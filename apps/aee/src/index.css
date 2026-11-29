@@ -37,9 +37,4 @@ body {
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 
-/* Fondo degradado de la pantalla de acceso y tarjetas de inicio. */
-.fons-acces { background: radial-gradient(120% 80% at 20% 0%, #2f7d5c 0%, #173f30 55%, #0f2b21 100%); }
-.degradat-1 { background: linear-gradient(135deg, #6dbb92 0%, #2f8a62 100%); }
-.degradat-2 { background: linear-gradient(135deg, #5fae86 0%, #23714f 100%); }
-.degradat-3 { background: linear-gradient(135deg, #2b5a47 0%, #13301f 100%); }
 .ratllat { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(0 0 0 / 0.05) 6px 12px); }

@@ -1,5 +1,7 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import type { EstadoLiq } from './demo/datos';
+import type { Aviso } from './demo/store';
 
 export function Boton({ variante = 'primario', className = '', ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variante?: 'primario' | 'secundario' | 'peligro' | 'suave' }) {
@@ -31,15 +33,25 @@ export function Etiqueta({ children, tono = 'neutro' }: { children: ReactNode; t
  * (cabecera fija, contenido con scroll); en escritorio, una ventana centrada.
  */
 export function Modal({ titulo, children, onCerrar, completo = false }: { titulo: string; children: ReactNode; onCerrar: () => void; completo?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const cerrar = useRef(onCerrar);
+  cerrar.current = onCerrar;
+  useEffect(() => {
+    const previo = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar.current(); };
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('keydown', tecla); previo?.focus?.(); };
+  }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-tinta/55 sm:items-center sm:p-4" onClick={onCerrar}>
-      <div role="dialog" aria-modal="true" aria-label={titulo}
-        className={`flex w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-superficie shadow-xl sm:rounded-3xl ${completo ? 'h-[94dvh] sm:h-auto sm:max-h-[90dvh]' : 'max-h-[94dvh] sm:max-h-[90dvh]'}`}
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={titulo}
+        className={`flex w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-superficie shadow-xl outline-none sm:rounded-3xl ${completo ? 'h-[94dvh] sm:h-auto sm:max-h-[90dvh]' : 'max-h-[94dvh] sm:max-h-[90dvh]'}`}
         onClick={e => e.stopPropagation()}>
         <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-linha sm:hidden" />
-        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-linha px-5 py-2">
-          <h2 className="text-lg font-bold">{titulo}</h2>
-          <button aria-label="Barrar" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-fons" onClick={onCerrar}><X size={20} /></button>
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-linha px-5 py-1">
+          <h2 className="min-w-0 truncate text-lg font-bold">{titulo}</h2>
+          <button aria-label="Barrar" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-fons" onClick={onCerrar}><X size={20} /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>
       </div>
@@ -117,6 +129,84 @@ export function Tabla({ cabecera, children }: { cabecera: string[]; children: Re
         </thead>
         <tbody className="divide-y divide-linha">{children}</tbody>
       </table>
+    </div>
+  );
+}
+
+/** Bloque de tareas: título con contador y acción opcional; si no hay nada, no se pinta (principio 3). */
+export function Seccion({ titulo, n, accion, children, id }: { titulo: string; n?: number; accion?: ReactNode; children: ReactNode; id?: string }) {
+  return (
+    <section aria-labelledby={id} className="overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha">
+      <header className="flex min-h-12 items-center gap-2 border-b border-linha px-4 py-1.5">
+        <h2 id={id} className="min-w-0 flex-1 text-sm font-bold">{titulo}{n !== undefined && <span className="ml-1.5 rounded-full bg-fons px-2 py-0.5 text-xs text-suau">{n}</span>}</h2>
+        {accion}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/** Píldora de filtro (toggle). */
+export function Pildora({ activa, onClick, children, tono }: { activa: boolean; onClick: () => void; children: ReactNode; tono?: 'error' }) {
+  const on = tono === 'error' ? 'bg-error text-white ring-error' : 'bg-marca text-white ring-marca';
+  return (
+    <button type="button" aria-pressed={activa} onClick={onClick}
+      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold ring-1 ${activa ? on : 'bg-superficie text-suau ring-linha hover:bg-fons'}`}>
+      {children}
+    </button>
+  );
+}
+
+export function Buscador({ valor, onCambio, placeholder, etiqueta }: { valor: string; onCambio: (v: string) => void; placeholder: string; etiqueta: string }) {
+  return (
+    <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl bg-superficie px-3 ring-1 ring-linha focus-within:ring-2 focus-within:ring-marca">
+      <Search size={16} className="shrink-0 text-suau" aria-hidden />
+      <span className="sr-only">{etiqueta}</span>
+      <input type="search" className="min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder={placeholder} value={valor} onChange={e => onCambio(e.target.value)} />
+      {valor && <button type="button" aria-label="Escafar" className="-mr-2 grid size-11 place-items-center text-suau" onClick={() => onCambio('')}><X size={16} /></button>}
+    </label>
+  );
+}
+
+export const iniciales = (n: string) => n.split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
+
+export function Avatar({ nombre, tono = 'neutro' }: { nombre: string; tono?: 'neutro' | 'ok' | 'error' | 'marca' }) {
+  const c = { neutro: 'bg-fons text-suau', ok: 'bg-ok text-white', error: 'bg-error text-white', marca: 'bg-marca-suau text-marca-fosc' }[tono];
+  return <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold ${c}`}>{iniciales(nombre)}</span>;
+}
+
+/** Línea vacía discreta (nada de tarjetas vacías). */
+export function Vacio({ children }: { children: ReactNode }) {
+  return <p className="px-4 py-3 text-sm text-suau">{children}</p>;
+}
+
+export const ESTADOS_LIQ: EstadoLiq[] = ['Borrador', 'Enviada', 'Revisada', 'Pagada'];
+export const TXT_LIQ: Record<EstadoLiq, string> = { Borrador: 'Borrador', Enviada: 'Manada', Revisada: 'Barrada', Pagada: 'Pagada' };
+export const TONO_LIQ: Record<EstadoLiq, Tono> = { Borrador: 'neutro', Enviada: 'info', Revisada: 'avis', Pagada: 'ok' };
+
+/** Progreso de una liquidación en 4 puntos, con el estado en texto (color + texto). */
+export function PasosLiq({ estado, compacto = false }: { estado: EstadoLiq; compacto?: boolean }) {
+  const i = ESTADOS_LIQ.indexOf(estado);
+  return (
+    <span className="inline-flex items-center gap-1.5" aria-label={`Estat: ${TXT_LIQ[estado]} (${i + 1} de 4)`}>
+      <span className="flex items-center gap-0.5" aria-hidden>
+        {ESTADOS_LIQ.map((e, j) => <span key={e} className={`h-1.5 rounded-full ${compacto ? 'w-2.5' : 'w-4'} ${j <= i ? (estado === 'Pagada' ? 'bg-ok' : 'bg-marca') : 'bg-linha'}`} />)}
+      </span>
+      <span className={`text-xs font-bold ${estado === 'Pagada' ? 'text-ok' : estado === 'Borrador' ? 'text-suau' : 'text-marca-fosc'}`}>{TXT_LIQ[estado]}</span>
+    </span>
+  );
+}
+
+/** Aviso inferior con «Desfèr» cuando la acción se puede deshacer (principio 7). */
+export function Toast({ aviso, deshacer, cerrar, conNav }: { aviso: Aviso | null; deshacer: () => void; cerrar: () => void; conNav: boolean }) {
+  if (!aviso) return null;
+  return (
+    <div role="status" className={`fixed inset-x-4 z-[60] mx-auto flex max-w-md items-center gap-2 rounded-2xl py-1.5 pl-4 pr-1.5 text-sm font-semibold shadow-lg ${conNav ? 'bottom-20 lg:bottom-4' : 'bottom-24'} ${aviso.tipo === 'ok' ? 'bg-marca-fosc text-white' : 'bg-error text-white'}`}>
+      {aviso.tipo === 'ok' && <Check size={16} className="shrink-0" aria-hidden />}
+      <span className="min-w-0 flex-1 py-1.5">{aviso.texto}</span>
+      {aviso.deshacer
+        ? <button className="min-h-11 shrink-0 rounded-xl px-3 font-bold text-acent underline-offset-2 hover:underline" onClick={deshacer}>Desfèr</button>
+        : <button aria-label="Barrar avís" className="grid size-11 shrink-0 place-items-center rounded-xl" onClick={cerrar}><X size={16} /></button>}
     </div>
   );
 }

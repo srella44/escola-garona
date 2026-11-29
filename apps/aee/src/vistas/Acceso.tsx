@@ -52,17 +52,16 @@ export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
   };
 
   return (
-    <div className="fons-acces flex min-h-dvh flex-col items-center px-4 pb-6 pt-10 text-white">
-      <Marca claro />
-      <p className="mt-2 text-sm text-white/80">Gestion d’activitats e monitors</p>
-      <div className="mt-6 w-full max-w-sm rounded-3xl bg-superficie p-5 text-tinta shadow-2xl">
+    <div className="flex min-h-dvh flex-col items-center bg-fons px-4 pb-6 pt-10">
+      <Marca />
+      <p className="mt-2 text-sm text-suau">Gestion d’activitats e monitors</p>
+      <div className="mt-6 w-full max-w-sm rounded-3xl bg-superficie p-5 text-tinta shadow-sm ring-1 ring-linha">
         {paso === 'usuari' && (
           <form onSubmit={e => { e.preventDefault(); if (usuario.trim()) { setPaso('pin'); setPin(''); setError(''); } }}>
             <h1 className="mb-3 flex items-center gap-2 text-lg font-bold"><User size={18} /> Accès</h1>
-            <Campo etiqueta="Usuari" autoComplete="username" autoCapitalize="none" placeholder="nòm.cognòm" value={usuario} onChange={e => setUsuario(e.target.value)} />
             {recordados.length > 0 && (
-              <div className="mt-3">
-                <p className="mb-1 text-xs font-semibold text-suau">Recordadi en aguest dispositiu</p>
+              <div className="mb-4">
+                <p className="mb-1 text-xs font-semibold text-suau">Entrar coma (recordadi en aguest dispositiu)</p>
                 <ul className="space-y-1.5">
                   {recordados.map(u => (
                     <li key={u} className="flex items-center gap-1 rounded-xl bg-fons">
@@ -75,6 +74,7 @@ export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
                 </ul>
               </div>
             )}
+            <Campo etiqueta={recordados.length ? 'Un aute usuari' : 'Usuari'} autoComplete="username" autoCapitalize="none" placeholder="nòm.cognòm" value={usuario} onChange={e => setUsuario(e.target.value)} />
             <Boton type="submit" className="mt-4 w-full" disabled={!usuario.trim()}>Continuar</Boton>
             <button type="button" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-marca" onClick={() => { setPaso('activar'); setError(''); }}>
               <KeyRound size={16} /> Prumèr accès (còdi d’activacion)
@@ -127,10 +127,10 @@ export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
           </form>
         )}
       </div>
-      <div className="mt-4 w-full max-w-sm rounded-2xl bg-white/10 px-4 py-3 text-xs text-white/90">
+      <div className="mt-4 w-full max-w-sm rounded-2xl bg-acent/25 px-4 py-3 text-xs text-marca-fosc">
         <b>Demo:</b> PIN <span className="font-mono">{PIN_DEMO}</span> entà toti. Prumèr accès: usuari <span className="font-mono">quim.rius</span>, còdi <span className="font-mono">{CODIGO_DEMO}</span>.
       </div>
-      <p className="mt-auto pt-6 text-xs text-white/60">AEE Escòla Garona · Val d’Aran · donades ficticies</p>
+      <p className="mt-auto pt-6 text-xs text-suau">AEE Escòla Garona · Val d’Aran · donades ficticies</p>
     </div>
   );
 }

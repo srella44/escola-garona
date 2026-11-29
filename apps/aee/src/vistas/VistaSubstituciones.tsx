@@ -7,7 +7,8 @@ import {
   aCentimos, asignacionesVigentes, candidatosSubstitucion, eliminarSubstitucionTemporal, euros, guardarSubstitucionTemporal,
   horarioVigente, nombreActividad, nombreMonitor,
 } from '../demo/logica';
-import { Boton, Campo, Etiqueta, Selector, Tarjeta } from '../ui';
+import { Boton, Campo, Etiqueta, Modal, Selector, Tarjeta } from '../ui';
+import { Plus } from 'lucide-react';
 
 export function VistaSubstituciones() {
   const { estado, ahora, ejecutar } = useDemo();
@@ -17,6 +18,7 @@ export function VistaSubstituciones() {
   const plazas = asignacionesVigentes(estado, f.actividadId, f.desde);
   const titular = plazas.find(p => String(p.plaza) === f.plaza);
   const diasAct = act ? horarioVigente(act, f.desde)?.dias ?? [] : [];
+  const [nueva, setNueva] = useState(false);
 
   return (
     <div className="space-y-4">
@@ -24,7 +26,8 @@ export function VistaSubstituciones() {
         <h1 className="text-xl font-extrabold">Substitucions temporaus</h1>
         <p className="text-sm text-suau">Pendent eth periòde, es sessions dera plaça les fè (e les cobre) eth substitut, ja validades. Es sessions intactes de mesi dubèrts s’ajusten soletes; es de mesi barradi non se tòquen.</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+      <Boton onClick={() => setNueva(true)}><Plus size={16} /> Substitucion naua</Boton>
+      <div className="grid gap-4">
         <ul className="space-y-2">
           {estado.substituciones.map(t => {
             const enCors = t.desde <= ahora.fecha && ahora.fecha <= t.hasta;
@@ -49,8 +52,7 @@ export function VistaSubstituciones() {
           })}
           {!estado.substituciones.length && <Tarjeta><p className="text-sm text-suau">Cap substitucion temporau.</p></Tarjeta>}
         </ul>
-        <Tarjeta>
-          <h2 className="mb-3 font-bold">Substitucion naua</h2>
+        {nueva && <Modal titulo="Substitucion naua" onCerrar={() => setNueva(false)}>
           <div className="grid gap-3">
             <Selector etiqueta="Activitat" valor={f.actividadId} onCambio={v => setF({ ...f, actividadId: v, plaza: '1', dias: [] })} opciones={activas.map(a => ({ v: a.id, t: a.nombre }))} />
             <Selector etiqueta="Plaça" valor={f.plaza} onCambio={v => setF({ ...f, plaza: v })} opciones={plazas.length ? plazas.map(p => ({ v: String(p.plaza), t: `Plaça ${p.plaza} · ${nombreMonitor(estado, p.monitorId)}` })) : [{ v: '1', t: 'Sense monitor ena data' }]} />
@@ -75,10 +77,10 @@ export function VistaSubstituciones() {
             const tarifaHora = f.tarifa.trim() ? aCentimos(f.tarifa) : null;
             if (f.tarifa.trim() && tarifaHora === null) return ejecutar({ ok: false, mensaje: 'Tarifa non valida.' });
             const dias = f.dias.length === diasAct.length ? [] : f.dias;
-            ejecutar(guardarSubstitucionTemporal(estado, { actividadId: f.actividadId, plaza: Number(f.plaza), substitutoId: f.substitutoId, desde: f.desde, hasta: f.hasta, dias, tarifaHora, observaciones: f.observaciones }, ADMIN),
-              'Substitucion temporau sauvada.');
+            if (ejecutar(guardarSubstitucionTemporal(estado, { actividadId: f.actividadId, plaza: Number(f.plaza), substitutoId: f.substitutoId, desde: f.desde, hasta: f.hasta, dias, tarifaHora, observaciones: f.observaciones }, ADMIN),
+              'Substitucion temporau sauvada.')) setNueva(false);
           }}>Sauvar</Boton>
-        </Tarjeta>
+        </Modal>}
       </div>
     </div>
   );

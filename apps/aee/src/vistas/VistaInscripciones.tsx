@@ -1,78 +1,82 @@
 import { useState } from 'react';
-import { AlertTriangle, Settings2 } from 'lucide-react';
-import { PACK_ID, type ConfigTemporada, type Frecuencia } from '../demo/datos';
+import { AlertTriangle, Plus, Settings2 } from 'lucide-react';
+import { PACK_ID, type ConfigTemporada, type EstadoDemo, type Frecuencia } from '../demo/datos';
 import { useDemo } from '../demo/store';
 import { ADMIN } from '../demo/semilla';
 import {
   aCentimos, alumno, centimosATexto, euros, frecuenciasDisponibles, guardarConfigTemporada, guardarTarifa, inscribir, minF,
-  nombreActividad, planCargos, resumenCobros, revisarTarifas, saldoConcepto, tarifaDe, type Resultado,
+  nombreActividad, normalizar, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, type Resultado,
 } from '../demo/logica';
-import { Boton, Campo, Etiqueta, Kpi, Modal, Selector, Tabla, Tarjeta } from '../ui';
-import { FichaAlumno } from './VistaAlumnado';
+import { Boton, Buscador, Campo, Etiqueta, Modal, Seccion, Segmentado, Selector } from '../ui';
 
-export function VistaInscripciones() {
+/** Inscripciones agrupadas por actividad (filas, no tabla con scroll lateral); alta en hoja inferior. */
+export function VistaInscripciones({ abrirFicha }: { abrirFicha: (alumnoId: string) => void }) {
   const { estado } = useDemo();
   const [filtro, setFiltro] = useState('toti');
-  const [ficha, setFicha] = useState<string | null>(null);
+  const [texto, setTexto] = useState('');
   const [config, setConfig] = useState(false);
-  if (ficha) return <FichaAlumno alumnoId={ficha} volver={() => setFicha(null)} />;
-  const r = resumenCobros(estado);
+  const [nueva, setNueva] = useState(false);
   const problemas = revisarTarifas(estado);
-  const ins = estado.inscripciones.filter(i => filtro === 'toti' || i.actividadId === filtro)
-    .sort((a, b) => nombreActividad(estado, a.actividadId).localeCompare(nombreActividad(estado, b.actividadId)) || (alumno(estado, a.alumnoId)?.nombre ?? '').localeCompare(alumno(estado, b.alumnoId)?.nombre ?? ''));
-  const opcionesAct = [{ v: PACK_ID, t: estado.temporada.config.etiquetaPack }, ...estado.actividades.filter(a => a.estado === 'Activa').map(a => ({ v: a.id, t: a.nombre }))];
+  const opcionesAct = opcionesActividad(estado);
+  const ins = estado.inscripciones
+    .filter(i => filtro === 'toti' || i.actividadId === filtro)
+    .filter(i => !texto || normalizar(alumno(estado, i.alumnoId)?.nombre ?? '').includes(normalizar(texto)))
+    .sort((a, b) => (alumno(estado, a.alumnoId)?.nombre ?? '').localeCompare(alumno(estado, b.alumnoId)?.nombre ?? ''));
+  const grupos = opcionesAct.map(o => ({ ...o, filas: ins.filter(i => i.actividadId === o.v) })).filter(g => g.filas.length);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-extrabold">Inscripcions e crubaments</h1>
-        <Boton variante="secundario" onClick={() => setConfig(true)}><Settings2 size={16} /> Tarifes dera temporada</Boton>
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        <Kpi titulo="Totau previst" valor={euros(r.previsto)} />
-        <Kpi titulo="Crubat" valor={euros(r.cobrado)} tono="ok" />
-        <Kpi titulo="Pendent" valor={euros(r.pendiente)} tono="avis" />
-      </div>
       {problemas.length > 0 && (
-        <Tarjeta className="bg-avis-suau/50">
-          <p className="flex items-center gap-2 font-bold text-avis"><AlertTriangle size={16} /> Revisar tarifes · {problemas.length}</p>
-          <ul className="mt-1 list-disc pl-5 text-sm">{problemas.map(p => <li key={p}>{p}</li>)}</ul>
-        </Tarjeta>
+        <div className="rounded-2xl bg-avis-suau px-4 py-3 text-sm text-avis">
+          <p className="flex items-center gap-2 font-bold"><AlertTriangle size={16} aria-hidden /> Revisar tarifes · {problemas.length}</p>
+          <ul className="mt-1 list-disc pl-5">{problemas.map(p => <li key={p}>{p}</li>)}</ul>
+        </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-        <NuevaInscripcion opcionesAct={opcionesAct} />
-        <Tarjeta className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-            <h2 className="font-bold">Inscripcions · {ins.length}</h2>
-            <Selector etiqueta="Activitat" valor={filtro} onCambio={setFiltro} opciones={[{ v: 'toti', t: 'Totes' }, ...opcionesAct]} />
-          </div>
-          <Tabla cabecera={['Alumne', 'Activitat', 'Periodicitat', 'Impòrt', 'Pagat', 'Estat']}>
-            {ins.map(i => {
+      <div className="grid gap-2 sm:grid-cols-[1fr_14rem_auto_auto] sm:items-end">
+        <Buscador etiqueta="Cercar alumne" placeholder="Cercar alumne" valor={texto} onCambio={setTexto} />
+        <Selector etiqueta="" valor={filtro} onCambio={setFiltro} opciones={[{ v: 'toti', t: 'Totes es activitats' }, ...opcionesAct]} />
+        <Boton variante="secundario" onClick={() => setConfig(true)}><Settings2 size={16} /> Tarifes</Boton>
+        <Boton onClick={() => setNueva(true)}><Plus size={16} /> Inscripcion</Boton>
+      </div>
+      {grupos.map(g => (
+        <Seccion key={g.v} titulo={g.t} n={g.filas.filter(i => i.estado === 'Actiu').length}>
+          <ul className="divide-y divide-linha">
+            {g.filas.map(i => {
               const cs = estado.conceptos.filter(c => c.inscripcionId === i.id && !c.anulado).map(c => saldoConcepto(estado, c));
               const pend = cs.reduce((t, c) => t + c.pendiente, 0);
               return (
-                <tr key={i.id} className="cursor-pointer hover:bg-fons" onClick={() => setFicha(i.alumnoId)}>
-                  <td className="px-2 py-2 font-semibold">{alumno(estado, i.alumnoId)?.nombre}</td>
-                  <td className="px-2 py-2">{nombreActividad(estado, i.actividadId)}</td>
-                  <td className="px-2 py-2">{i.frecuencia}</td>
-                  <td className="px-2 py-2">{i.exento ? <Etiqueta tono="marca">Exempta</Etiqueta> : euros(i.importe)}</td>
-                  <td className="px-2 py-2">{euros(cs.reduce((t, c) => t + c.pagado, 0))}{pend > 0 && <span className="text-xs text-avis"> · pend. {euros(pend)}</span>}</td>
-                  <td className="px-2 py-2"><Etiqueta tono={i.estado === 'Actiu' ? 'ok' : 'neutro'}>{i.estado}</Etiqueta></td>
-                </tr>
+                <li key={i.id}>
+                  <button onClick={() => abrirFicha(i.alumnoId)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate font-semibold ${i.estado === 'Baixa' ? 'text-suau line-through' : ''}`}>{alumno(estado, i.alumnoId)?.nombre}</span>
+                      <span className="block truncate text-xs text-suau">{i.frecuencia === 'Mensuau' ? 'Per mes' : i.frecuencia === 'Annau' ? 'Per cors' : 'Pack'} · {i.exento ? 'exempta' : euros(i.importe)}{i.estado === 'Baixa' ? ` · baisha eth ${i.fin}` : ''}</span>
+                    </span>
+                    {pend > 0 ? <span className="shrink-0 text-xs font-bold text-avis">pend. {euros(pend)}</span> : <Etiqueta tono={i.estado === 'Actiu' ? 'ok' : 'neutro'}>{i.estado === 'Actiu' ? 'Pagat' : 'Baisha'}</Etiqueta>}
+                  </button>
+                </li>
               );
             })}
-          </Tabla>
-        </Tarjeta>
-      </div>
+          </ul>
+        </Seccion>
+      ))}
+      {!grupos.length && <p className="text-sm text-suau">Cap inscripcion.</p>}
+      {nueva && <Modal titulo="Inscripcion naua" onCerrar={() => setNueva(false)}><NuevaInscripcion hecho={() => setNueva(false)} /></Modal>}
       {config && <ConfigTarifas cerrar={() => setConfig(false)} />}
     </div>
   );
 }
 
-function NuevaInscripcion({ opcionesAct }: { opcionesAct: { v: string; t: string }[] }) {
-  const { estado, ejecutar } = useDemo();
+const opcionesActividad = (estado: EstadoDemo) =>
+  [{ v: PACK_ID, t: estado.temporada.config.etiquetaPack }, ...estado.actividades.filter(a => a.estado === 'Activa').map(a => ({ v: a.id, t: a.nombre }))];
+
+/** Formulario de alta (en hoja). Con `alumnoId` viene de la ficha y no pregunta el alumno. */
+export function NuevaInscripcion({ alumnoId, hecho }: { alumnoId?: string; hecho: () => void }) {
+  const { estado, ahora, ejecutar } = useDemo();
+  const opcionesAct = opcionesActividad(estado);
   const alumnos = estado.alumnos.filter(a => !a.archivado).sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const [f, setF] = useState({ alumnoId: alumnos[0]?.id ?? '', actividadId: opcionesAct[1]?.v ?? PACK_ID, frecuencia: '' as Frecuencia | '', inicio: '2026-12-01', fin: '', importe: '', exento: false, motivo: '' });
+  const primeroMes = `${sumarDias(`${ahora.fecha.slice(0, 7)}-28`, 4).slice(0, 7)}-01`;
+  const [f, setF] = useState({ alumnoId: alumnoId ?? alumnos[0]?.id ?? '', actividadId: opcionesAct[1]?.v ?? PACK_ID, frecuencia: '' as Frecuencia | '', inicio: primeroMes, fin: '', importe: '', exento: false, motivo: '' });
+  const [adaptar, setAdaptar] = useState(false);
   const frecs = frecuenciasDisponibles(estado, f.actividadId);
   const frecuencia = (f.frecuencia && frecs.includes(f.frecuencia) ? f.frecuencia : frecs[0]) as Frecuencia | undefined;
   const estandar = frecuencia ? tarifaDe(estado, f.actividadId, frecuencia) : null;
@@ -82,35 +86,36 @@ function NuevaInscripcion({ opcionesAct }: { opcionesAct: { v: string; t: string
   const importe = f.exento ? 0 : f.importe.trim() ? aCentimos(f.importe) : estandar;
 
   return (
-    <Tarjeta className="min-w-0">
-      <h2 className="mb-3 font-bold">Inscripcion naua</h2>
-      <div className="grid gap-3">
-        <Selector etiqueta="Alumne (sonque non archivadi)" valor={f.alumnoId} onCambio={v => setF({ ...f, alumnoId: v })} opciones={alumnos.map(a => ({ v: a.id, t: `${a.nombre} · ${a.clase}` }))} />
-        <Selector etiqueta="Activitat" valor={f.actividadId} onCambio={v => setF({ ...f, actividadId: v, frecuencia: '' })} opciones={opcionesAct} />
-        {f.actividadId === PACK_ID && <p className="text-xs text-suau">Inclou: {estado.temporada.config.packIncluye.map(id => nombreActividad(estado, id)).join(', ')}</p>}
-        <Selector etiqueta="Periodicitat" valor={frecuencia ?? ''} onCambio={v => setF({ ...f, frecuencia: v as Frecuencia })}
-          opciones={frecs.length ? frecs.map(x => ({ v: x, t: `${x === 'Mensuau' ? 'Per mes' : x === 'Annau' ? 'Per cors' : 'Pack'} · ${euros(tarifaDe(estado, f.actividadId, x))}` })) : [{ v: '', t: 'Tarifa non configurada' }]} />
-        <div className="grid grid-cols-2 gap-2">
-          <Campo etiqueta="Alta" type="date" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} />
-          <Campo etiqueta="Baisha (opc.)" type="date" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} />
-        </div>
-        <Campo etiqueta="Tarifa adaptada (€, opcionau)" inputMode="decimal" placeholder={centimosATexto(estandar)} value={f.importe} disabled={f.exento} onChange={e => setF({ ...f, importe: e.target.value })} />
-        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={f.exento} onChange={e => setF({ ...f, exento: e.target.checked })} /> Exempta</label>
-        <Campo etiqueta="Motiu (obligatòri se exempta o adaptada)" value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />
-        {frecuencia && importe !== null && (
-          <p className="rounded-xl bg-fons px-3 py-2 text-sm">Tarifes familhaus: <b>{euros(importe)} × {n} {frecuencia === 'Mensuau' ? 'mesi' : 'crubament'} = {euros(importe * n)}</b></p>
-        )}
+    <div className="grid gap-3">
+      {!alumnoId && <Selector etiqueta="Alumne (sonque non archivadi)" valor={f.alumnoId} onCambio={v => setF({ ...f, alumnoId: v })} opciones={alumnos.map(a => ({ v: a.id, t: `${a.nombre} · ${a.clase}` }))} />}
+      <Selector etiqueta="Activitat" valor={f.actividadId} onCambio={v => setF({ ...f, actividadId: v, frecuencia: '' })} opciones={opcionesAct} />
+      {f.actividadId === PACK_ID && <p className="text-xs text-suau">Inclou: {estado.temporada.config.packIncluye.map(id => nombreActividad(estado, id)).join(', ')}</p>}
+      {frecs.length > 1
+        ? <Segmentado etiqueta="Periodicitat" valor={frecuencia ?? frecs[0]} onCambio={v => setF({ ...f, frecuencia: v })}
+            opciones={frecs.map(x => ({ v: x, t: `${x === 'Mensuau' ? 'Per mes' : x === 'Annau' ? 'Per cors' : 'Pack'} · ${euros(tarifaDe(estado, f.actividadId, x))}` }))} />
+        : <p className="rounded-xl bg-fons px-3 py-2 text-sm">{frecuencia ? `${frecuencia === 'Mensuau' ? 'Per mes' : frecuencia === 'Annau' ? 'Per cors' : 'Pack'} · ${euros(estandar)}` : 'Tarifa non configurada'}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <Campo etiqueta="Alta" type="date" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} />
+        <Campo etiqueta="Baisha (opcionau)" type="date" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} />
       </div>
-      <Boton className="mt-4 w-full" disabled={!frecuencia}
+      {!adaptar
+        ? <button type="button" className="min-h-11 justify-self-start text-sm font-semibold text-marca" onClick={() => setAdaptar(true)}>Tarifa adaptada o exempcion…</button>
+        : <>
+          <Campo etiqueta="Tarifa adaptada (€, opcionau)" inputMode="decimal" placeholder={centimosATexto(estandar)} value={f.importe} disabled={f.exento} onChange={e => setF({ ...f, importe: e.target.value })} />
+          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={f.exento} onChange={e => setF({ ...f, exento: e.target.checked })} /> Exempta</label>
+          <Campo etiqueta="Motiu (obligatòri se exempta o adaptada)" value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />
+        </>}
+      {frecuencia && importe !== null && (
+        <p className="rounded-xl bg-marca-suau px-3 py-2 text-sm text-marca-fosc">Se crearàn <b>{n} crubament{n === 1 ? '' : 's'} de {euros(importe)}</b> = {euros(importe * n)}</p>
+      )}
+      <Boton className="min-h-12 w-full" disabled={!frecuencia}
         onClick={() => {
           if (importe === null) return ejecutar({ ok: false, mensaje: 'Impòrt non valid.' });
-          if (ejecutar(inscribir(estado, { alumnoId: f.alumnoId, actividadId: f.actividadId, frecuencia, inicio: f.inicio, fin: f.fin || undefined, importe, exento: f.exento, motivo: f.motivo }, ADMIN))) {
-            setF({ ...f, importe: '', exento: false, motivo: '' });
-          }
+          if (ejecutar(inscribir(estado, { alumnoId: f.alumnoId, actividadId: f.actividadId, frecuencia, inicio: f.inicio, fin: f.fin || undefined, importe, exento: f.exento, motivo: f.motivo }, ADMIN))) hecho();
         }}>
         Inscriuer
       </Boton>
-    </Tarjeta>
+    </div>
   );
 }
 

@@ -1,63 +1,140 @@
-import { useState } from 'react';
-import { AlertTriangle, ChevronDown, Landmark, Lock, Trash2 } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { AlertTriangle, Check, ChevronDown, Landmark, Lock, Trash2, X } from 'lucide-react';
 import type { EstadoLiq } from '../demo/datos';
 import { useDemo } from '../demo/store';
 import { ADMIN } from '../demo/semilla';
 import {
-  aCentimos, anadirAjuste, cambiarEstadoLiquidacion, corregirLiquidacionPagada, eliminarAjuste, euros, guardarObservaciones,
-  formatearIban, horasTxt, mesDe, mesTxt, mesesEntre, monitor, monitoresDelMes, nombreActividad, resumenLiquidacion, revelarIban, type ResumenLiq,
+  aCentimos, anadirAjuste, cambiarEstadoLiquidacion, corregirLiquidacionPagada, eliminarAjuste, euros, fechaTxt, formatearIban, guardarObservaciones,
+  horasTxt, mesDe, mesTxt, mesesEntre, monitor, nombreActividad, nombreMonitor, pagoSesion, resolverClaseExtra, revelarIban, validarSubstitucion,
+  type ResumenLiq,
 } from '../demo/logica';
-import { Boton, Campo, Etiqueta, Kpi, SelectorMes, Tarjeta } from '../ui';
+import { avanzarLiquidaciones, resumenesMes } from '../demo/paneles';
+import { useNav } from '../App';
+import { Boton, Campo, Etiqueta, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
+import { ChipFecha } from './comun';
 
-const PASOS: EstadoLiq[] = ['Borrador', 'Enviada', 'Revisada', 'Pagada'];
+const bloqueos = (r: ResumenLiq) => [r.pendientes ? `${r.pendientes} per resòlver` : '', r.sinTarifa ? `${r.sinTarifa} sense tarifa` : ''].filter(Boolean);
 
+/**
+ * Pagos de los monitores como lista de comprobación del mes: 1) resolver lo
+ * pendiente, 2) enviar, 3) revisar y cerrar importes, 4) pagar. Cada paso se hace
+ * para todos de una vez (pasando por la máquina de estados de cada liquidación);
+ * el detalle por monitor, al tocar su fila.
+ */
 export function VistaLiquidaciones() {
-  const { estado, ahora } = useDemo();
-  const meses = mesesEntre(estado.temporada.inicio, ahora.fecha).filter(m => estado.sesiones.some(x => mesDe(x.fecha) === m));
-  const [mes, setMes] = useState(meses.at(-1) ?? mesDe(ahora.fecha));
+  const { estado, ahora, ejecutar } = useDemo();
+  const { params } = useNav();
+  const meses = mesesEntre(estado.temporada.inicio, ahora.fecha);
+  const [mes, setMes] = useState(params.mes ?? mesDe(ahora.fecha));
   const [abierto, setAbierto] = useState<string | null>(null);
-  const rs = monitoresDelMes(estado, mes).map(id => resumenLiquidacion(estado, id, mes)).filter(r => r.sesiones || r.ajustes || r.pendientes || r.liq);
+  const [fechaPago, setFechaPago] = useState(ahora.fecha);
+  const rs = resumenesMes(estado, mes);
+  const por = (e: EstadoLiq) => rs.filter(r => r.estado === e);
+  const listas = por('Enviada').filter(r => !bloqueos(r).length);
   const total = rs.reduce((t, r) => t + r.total, 0);
-  const pagado = rs.filter(r => r.estado === 'Pagada').reduce((t, r) => t + r.total, 0);
-  const sinTarifa = rs.reduce((t, r) => t + r.sinTarifa, 0);
-  const minutos = rs.reduce((t, r) => t + r.minutos, 0);
+  const pagado = por('Pagada').reduce((t, r) => t + r.total, 0);
+  const pendientes = estado.sesiones.filter(x => mesDe(x.fecha) === mes && ['pendent-validacion', 'pendent-aprovacion'].includes(pagoSesion(estado, x).estado));
+  const avanzar = (ids: string[], destino: EstadoLiq, op: { fechaPago?: string } = {}) =>
+    ejecutar(avanzarLiquidaciones(estado, mes, ids, destino, ADMIN, { ...op, hoy: ahora.fecha }));
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold">Pagaments des monitors</h1>
-          <p className="text-sm text-suau">1 Borrador · 2 Enviada · 3 Revisada (impòrts barradi) · 4 Pagada</p>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <SelectorMes mes={mes} meses={meses} onCambio={m => { setMes(m); setAbierto(null); }} texto={mesTxt} />
+
+      <section aria-label="Resum deth mes" className="rounded-2xl bg-superficie p-4 ring-1 ring-linha">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p><span className="text-2xl font-extrabold">{euros(total)}</span> <span className="text-sm font-semibold text-suau">· {horasTxt(rs.reduce((t, r) => t + r.minutos, 0))}</span></p>
+          <p className="text-sm text-suau"><b className="text-ok">{por('Pagada').length} de {rs.length}</b> pagades · {euros(total - pagado)} per pagar</p>
         </div>
-        <div className="w-full sm:w-64"><SelectorMes mes={mes} meses={meses} onCambio={setMes} texto={mesTxt} /></div>
-      </div>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Kpi titulo="Totau deth mes" valor={euros(total)} nota={horasTxt(minutos)} />
-        <Kpi titulo="Pagat" valor={euros(pagado)} tono="ok" />
-        <Kpi titulo="Pendent" valor={euros(total - pagado)} tono={total - pagado ? 'avis' : undefined} />
-        <Kpi titulo="Sessions sense tarifa" valor={sinTarifa} tono={sinTarifa ? 'error' : 'ok'} />
-      </div>
-      <ul className="space-y-2">
-        {rs.map(r => {
-          const ab = abierto === r.monitorId;
-          return (
-            <li key={r.monitorId}>
-              <button className="flex min-h-14 w-full items-center gap-2 rounded-2xl bg-superficie px-4 text-left ring-1 ring-linha" aria-expanded={ab} onClick={() => setAbierto(ab ? null : r.monitorId)}>
-                <span className="min-w-0 flex-1 truncate font-bold uppercase tracking-wide">{monitor(estado, r.monitorId)?.nombre}</span>
-                <ChevronDown size={16} className={`shrink-0 text-suau ${ab ? 'rotate-180' : ''}`} />
-                <span className="shrink-0 font-bold">{euros(r.total)}</span>
-                <Etiqueta tono={r.estado === 'Pagada' ? 'ok' : r.estado === 'Borrador' ? 'neutro' : 'avis'}>{r.estado}</Etiqueta>
-              </button>
-              {ab && <div className="mt-2"><TarjetaLiq r={r} hoy={ahora.fecha} /></div>}
-            </li>
-          );
-        })}
-      </ul>
+        <div className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+          {rs.map(r => <span key={r.monitorId} className={`flex-1 ${r.estado === 'Pagada' ? 'bg-ok' : r.estado === 'Revisada' ? 'bg-marca' : r.estado === 'Enviada' ? 'bg-marca-clar' : 'bg-linha'}`} />)}
+        </div>
+      </section>
+
+      <Seccion titulo="Procès deth mes">
+        <ol className="divide-y divide-linha">
+          <Paso n={1} hecho={!pendientes.length} titulo="Resòlver sessions pendentes" detalle={pendientes.length ? `${pendientes.length} substitucion(s) o classe(s) extra sense resòlver: blòquen eth barrat.` : 'Totes resòltes.'}>
+            {pendientes.length > 0 && (
+              <ul className="mt-2 space-y-1.5">
+                {pendientes.map(x => (
+                  <li key={x.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-fons px-2 py-1.5">
+                    <ChipFecha fecha={x.fecha} />
+                    <span className="min-w-0 flex-1 text-sm"><b>{nombreActividad(estado, x.actividadId)}</b><span className="block text-xs text-suau">{x.aprobacion ? `${x.tipo} de ${nombreMonitor(estado, x.monitorId)}` : `${nombreMonitor(estado, x.monitorId)} per ${nombreMonitor(estado, x.titularId)}`}</span></span>
+                    {x.aprobacion
+                      ? <span className="flex gap-1.5">
+                        <Boton variante="secundario" className="px-3" aria-label="Refusar" onClick={() => ejecutar(resolverClaseExtra(estado, x.id, false, ADMIN), 'Classa extra refusada.')}><X size={16} /></Boton>
+                        <Boton className="px-3" onClick={() => ejecutar(resolverClaseExtra(estado, x.id, true, ADMIN), 'Classa extra aprovada.')}>Aprovar</Boton>
+                      </span>
+                      : <Boton className="px-3" onClick={() => ejecutar(validarSubstitucion(estado, x.id, ADMIN), 'Substitucion validada.')}>Validar</Boton>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Paso>
+          <Paso n={2} hecho={!por('Borrador').length} titulo="Enviar a cada monitor"
+            detalle={por('Borrador').length ? `${por('Borrador').length} en borrador. En enviar, eth monitor ja non pòt cambiar es sues sessions.` : 'Totes enviades.'}>
+            {por('Borrador').length > 0 && <Boton className="mt-2" onClick={() => avanzar(por('Borrador').map(r => r.monitorId), 'Enviada')}>Enviar {por('Borrador').length}</Boton>}
+          </Paso>
+          <Paso n={3} hecho={!por('Enviada').length && !por('Borrador').length} titulo="Revisar e barrar impòrts"
+            detalle={por('Enviada').length ? `${listas.length} ${listas.length === 1 ? 'prèsta' : 'prèstes'}${por('Enviada').length - listas.length ? `, ${por('Enviada').length - listas.length} blocades (vé es motius dejós)` : ''}. Barrar congèle er impòrt.` : por('Borrador').length ? 'Prumèr, enviar.' : 'Totes barrades.'}>
+            {listas.length > 0 && <Boton className="mt-2" onClick={() => avanzar(listas.map(r => r.monitorId), 'Revisada')}><Lock size={15} /> Barrar {listas.length}</Boton>}
+          </Paso>
+          <Paso n={4} hecho={rs.length > 0 && por('Pagada').length === rs.length} titulo="Pagar"
+            detalle={por('Revisada').length ? `${por('Revisada').length} barrades per pagar · ${euros(por('Revisada').reduce((t, r) => t + r.total, 0))}` : por('Pagada').length === rs.length && rs.length ? 'Totes pagades.' : 'Quan siguen barrades.'}>
+            {por('Revisada').length > 0 && (
+              <div className="mt-2 flex flex-wrap items-end gap-2">
+                <Campo etiqueta="Data de pagament" type="date" value={fechaPago} onChange={e => setFechaPago(e.target.value)} />
+                <Boton onClick={() => avanzar(por('Revisada').map(r => r.monitorId), 'Pagada', { fechaPago })}>Marcar {por('Revisada').length} coma pagades</Boton>
+              </div>
+            )}
+          </Paso>
+        </ol>
+      </Seccion>
+
+      <Seccion titulo="Per monitor" n={rs.length}>
+        <ul className="divide-y divide-linha">
+          {rs.map(r => {
+            const ab = abierto === r.monitorId;
+            const b = bloqueos(r);
+            return (
+              <li key={r.monitorId}>
+                <button className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons" aria-expanded={ab} onClick={() => setAbierto(ab ? null : r.monitorId)}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{nombreMonitor(estado, r.monitorId)}</span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-suau">
+                      <PasosLiq estado={r.estado} compacto />
+                      <span>{r.sesiones} ses. · {horasTxt(r.minutos)}</span>
+                      {b.map(x => <span key={x} className="inline-flex items-center gap-1 font-bold text-avis"><AlertTriangle size={12} aria-hidden />{x}</span>)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-bold">{euros(r.total)}{r.congelado && <Lock size={12} className="ml-1 inline text-suau" aria-label="barrat" />}</span>
+                  <ChevronDown size={16} className={`shrink-0 text-suau transition ${ab ? 'rotate-180' : ''}`} aria-hidden />
+                </button>
+                {ab && <DetalleLiq r={r} hoy={ahora.fecha} />}
+              </li>
+            );
+          })}
+        </ul>
+        {!rs.length && <Vacio>Cap liquidacion aguest mes.</Vacio>}
+      </Seccion>
     </div>
   );
 }
 
-function TarjetaLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
+function Paso({ n, hecho, titulo, detalle, children }: { n: number; hecho: boolean; titulo: string; detalle: string; children?: ReactNode }) {
+  return (
+    <li className="flex gap-3 px-4 py-3">
+      <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold ${hecho ? 'bg-ok text-white' : 'bg-fons text-suau ring-1 ring-linha'}`}>{hecho ? <Check size={15} /> : n}</span>
+      <div className="min-w-0 flex-1">
+        <p className={`font-semibold ${hecho ? 'text-suau' : ''}`}>{titulo}<span className="sr-only">{hecho ? ' (hèt)' : ' (pendent)'}</span></p>
+        <p className="text-sm text-suau">{detalle}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
   const { estado, ejecutar } = useDemo();
   const m = monitor(estado, r.monitorId)!;
   const [aj, setAj] = useState({ motivo: '', importe: '' });
@@ -65,82 +142,79 @@ function TarjetaLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
   const [motivo, setMotivo] = useState('');
   const [obs, setObs] = useState(r.liq?.observaciones ?? '');
   const [iban, setIban] = useState(false);
-  const paso = PASOS.indexOf(r.estado);
+  const [mas, setMas] = useState(false);
   const ajustes = estado.ajustes.filter(a => a.monitorId === r.monitorId && a.mes === r.mes);
   const ir = (destino: EstadoLiq, op: { fechaPago?: string; motivo?: string } = {}) =>
-    ejecutar(cambiarEstadoLiquidacion(estado, r.monitorId, r.mes, destino, ADMIN, { ...op, hoy }), `Liquidacion: ${destino}.`);
+    ejecutar(cambiarEstadoLiquidacion(estado, r.monitorId, r.mes, destino, ADMIN, { ...op, hoy }), `${m.nombre}: ${destino}.`);
 
   return (
-    <Tarjeta>
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-fons px-3 py-1">
-        <Landmark size={16} className="text-suau" />
-        <span className="min-w-0 flex-1"><span className="block text-[11px] font-bold uppercase text-suau">Compde bancari</span>
-          <span className="block truncate font-mono text-sm">{!m.iban ? 'Sense IBAN' : iban ? formatearIban(m.iban) : 'Amagat'}</span></span>
-        {m.iban && <Boton variante="secundario" className="px-3" onClick={() => { if (iban) setIban(false); else if (ejecutar(revelarIban(estado, m.id, ADMIN), 'IBAN consultat (queda en registre).')) setIban(true); }}>{iban ? 'Amagar' : 'Mostrar er IBAN'}</Boton>}
-        <p className="w-full text-right text-xl font-extrabold">{euros(r.total)}{r.congelado && <Lock size={14} className="ml-1 inline text-suau" />}</p>
-      </div>
-      {r.sinTarifa > 0 && <p className="mt-2 flex gap-2 rounded-xl bg-avis-suau px-3 py-2 text-sm text-avis"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> {r.sinTarifa} session(s) sense tarifa configurada: non s’inclouen en impòrt enquia configurar era tarifa deth monitor o dera activitat.</p>}
-      <ol className="mt-3 grid grid-cols-4 gap-1 text-center text-[11px] font-semibold">
-        {PASOS.map((p, i) => (
-          <li key={p} className={`rounded-lg px-1 py-1.5 ${i <= paso ? 'bg-marca text-white' : 'bg-fons text-suau'}`}>{i + 1}. {p}</li>
-        ))}
-      </ol>
-      <table className="mt-3 w-full text-sm">
+    <div className="space-y-3 border-t border-linha bg-fons/60 px-4 py-3">
+      <table className="w-full text-sm">
         <tbody className="divide-y divide-linha">
           {r.lineas.map(l => (
-            <tr key={l.actividadId}><td className="py-1">{nombreActividad(estado, l.actividadId)}</td><td className="py-1 text-right text-suau">{l.sesiones} s · {horasTxt(l.minutos)}</td><td className="py-1 text-right font-semibold">{euros(l.importe)}</td></tr>
+            <tr key={l.actividadId}><td className="py-1.5">{nombreActividad(estado, l.actividadId)}</td><td className="py-1.5 text-right text-suau">{l.sesiones} s · {horasTxt(l.minutos)}</td><td className="w-24 py-1.5 text-right font-semibold">{euros(l.importe)}</td></tr>
           ))}
           {ajustes.map(a => (
-            <tr key={a.id}><td className="py-1">Ajustament: {a.motivo}</td><td className="py-1 text-right">
-              {!r.congelado && <button aria-label="Eliminar ajustament" className="inline-grid size-11 place-items-center rounded-full text-error" onClick={() => ejecutar(eliminarAjuste(estado, a.id, ADMIN))}><Trash2 size={15} /></button>}
-            </td><td className="py-1 text-right font-semibold">{euros(a.importe)}</td></tr>
+            <tr key={a.id}><td className="py-1.5">Ajustament: {a.motivo}</td><td className="py-1.5 text-right">
+              {!r.congelado && <button aria-label={`Eliminar ajustament ${a.motivo}`} className="inline-grid size-11 place-items-center rounded-full text-error" onClick={() => ejecutar(eliminarAjuste(estado, a.id, ADMIN))}><Trash2 size={15} /></button>}
+            </td><td className="py-1.5 text-right font-semibold">{euros(a.importe)}</td></tr>
           ))}
-          {r.congelado && r.ajustes !== 0 && !ajustes.length && <tr><td className="py-1">Ajustaments</td><td /><td className="py-1 text-right font-semibold">{euros(r.ajustes)}</td></tr>}
+          {r.congelado && r.ajustes !== 0 && !ajustes.length && <tr><td className="py-1.5">Ajustaments</td><td /><td className="py-1.5 text-right font-semibold">{euros(r.ajustes)}</td></tr>}
+          <tr className="font-bold"><td className="py-1.5">Totau</td><td /><td className="py-1.5 text-right">{euros(r.total)}</td></tr>
         </tbody>
       </table>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {r.pendientes > 0 && <Etiqueta tono="avis">{r.pendientes} pendenta(s) de validar/aprovar</Etiqueta>}
-        {r.sinTarifa > 0 && <Etiqueta tono="error">{r.sinTarifa} sense tarifa</Etiqueta>}
-        {r.cedidas > 0 && <Etiqueta>{r.cedidas} cedida(s) a substituts</Etiqueta>}
-        {r.congelado && <Etiqueta>Impòrts barradi</Etiqueta>}
-        {r.liq?.fechaPago && <Etiqueta tono="ok">Pagat eth {r.liq.fechaPago}</Etiqueta>}
+      {r.sinTarifa > 0 && <p className="flex gap-2 rounded-xl bg-avis-suau px-3 py-2 text-sm text-avis"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> {r.sinTarifa} session(s) sense tarifa: non comptades enquia configurar era tarifa deth monitor o dera activitat.</p>}
+      {r.cedidas > 0 && <p className="text-xs text-suau">{r.cedidas} session(s) cedides a substituts.</p>}
+      {r.liq?.fechaPago && <p className="text-sm font-semibold text-ok">Pagat eth {fechaTxt(r.liq.fechaPago)}.</p>}
+
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-superficie px-3 py-1 ring-1 ring-linha">
+        <Landmark size={16} className="text-suau" aria-hidden />
+        <span className="min-w-0 flex-1 truncate font-mono text-sm">{!m.iban ? 'Sense IBAN' : iban ? formatearIban(m.iban) : 'IBAN amagat'}</span>
+        {m.iban && <Boton variante="suave" className="px-3" onClick={() => { if (iban) setIban(false); else if (ejecutar(revelarIban(estado, m.id, ADMIN), 'IBAN consultat (queda en registre).')) setIban(true); }}>{iban ? 'Amagar' : 'Mostrar'}</Boton>}
       </div>
 
-      {!r.congelado && (
-        <div className="mt-3 grid grid-cols-[1fr_6rem_auto] items-end gap-2">
-          <Campo etiqueta="Ajustament: motiu" value={aj.motivo} onChange={e => setAj({ ...aj, motivo: e.target.value })} />
-          <Campo etiqueta="± €" inputMode="decimal" value={aj.importe} onChange={e => setAj({ ...aj, importe: e.target.value })} />
-          <Boton variante="secundario" onClick={() => {
-            const importe = aCentimos(aj.importe);
-            if (importe === null) return ejecutar({ ok: false, mensaje: 'Impòrt non valid.' });
-            if (ejecutar(anadirAjuste(estado, { monitorId: r.monitorId, mes: r.mes, motivo: aj.motivo, importe }, ADMIN), 'Ajustament apondut.')) setAj({ motivo: '', importe: '' });
-          }}>Apondre</Boton>
-        </div>
-      )}
-
-      <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-linha pt-3">
-        {r.estado === 'Borrador' && <Boton onClick={() => ir('Enviada')}>Mercar coma manada</Boton>}
-        {r.estado === 'Enviada' && <Boton onClick={() => ir('Revisada')}>Revisar e barrar impòrts</Boton>}
+      <div className="flex flex-wrap gap-2">
+        {r.estado === 'Borrador' && <Boton onClick={() => ir('Enviada')}>Enviar</Boton>}
+        {r.estado === 'Enviada' && <Boton disabled={bloqueos(r).length > 0} onClick={() => ir('Revisada')}><Lock size={15} /> Barrar impòrt</Boton>}
         {r.estado === 'Revisada' && <>
           <Campo etiqueta="Data de pagament" type="date" value={fechaPago} onChange={e => setFechaPago(e.target.value)} />
-          <Boton onClick={() => ir('Pagada', { fechaPago })}>Registrar pagament</Boton>
+          <Boton className="self-end" onClick={() => ir('Pagada', { fechaPago })}>Marcar coma pagada</Boton>
         </>}
-        {(r.estado === 'Revisada' || r.estado === 'Pagada') && (
-          <div className="flex w-full flex-wrap items-end gap-2">
-            <Campo className="min-w-40 flex-1" etiqueta={r.estado === 'Pagada' ? 'Motiu dera correccion' : 'Motiu dera reobertura'} value={motivo} onChange={e => setMotivo(e.target.value)} />
-            {r.estado === 'Revisada'
-              ? <Boton variante="secundario" onClick={() => { if (ir('Enviada', { motivo })) setMotivo(''); }}>Tornar a dubrir</Boton>
-              : <Boton variante="peligro" onClick={() => { if (ejecutar(corregirLiquidacionPagada(estado, r.monitorId, r.mes, motivo, ADMIN, hoy), 'Correccion registrada: torne a Revisada.')) setMotivo(''); }}>Correccion de pagament</Boton>}
+        <Boton variante="suave" onClick={() => setMas(!mas)} aria-expanded={mas}>{mas ? 'Mens accions' : 'Mès accions'}</Boton>
+      </div>
+
+      {mas && (
+        <div className="space-y-3 rounded-xl bg-superficie p-3 ring-1 ring-linha">
+          {!r.congelado && (
+            <div className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
+              <Campo etiqueta="Ajustament: motiu" value={aj.motivo} onChange={e => setAj({ ...aj, motivo: e.target.value })} />
+              <Campo etiqueta="± €" inputMode="decimal" value={aj.importe} onChange={e => setAj({ ...aj, importe: e.target.value })} />
+              <Boton variante="secundario" onClick={() => {
+                const importe = aCentimos(aj.importe);
+                if (importe === null) return ejecutar({ ok: false, mensaje: 'Impòrt non valid.' });
+                if (ejecutar(anadirAjuste(estado, { monitorId: r.monitorId, mes: r.mes, motivo: aj.motivo, importe }, ADMIN), 'Ajustament apondut.')) setAj({ motivo: '', importe: '' });
+              }}>Apondre</Boton>
+            </div>
+          )}
+          <div className="flex items-end gap-2">
+            <Campo className="flex-1" etiqueta="Observacions" value={obs} onChange={e => setObs(e.target.value)} />
+            <Boton variante="secundario" onClick={() => ejecutar(guardarObservaciones(estado, r.monitorId, r.mes, obs, ADMIN), 'Observacions sauvades.')}>Sauvar</Boton>
           </div>
-        )}
-      </div>
-      {r.liq?.correcciones.length ? (
-        <ul className="mt-2 text-xs text-suau">{r.liq.correcciones.map((c, i) => <li key={i}>Correccion {c.fecha} · {c.por} · abans {euros(c.totalAnterior)} pagat {c.fechaPagoAnterior ?? '—'} · {c.motivo}</li>)}</ul>
-      ) : null}
-      <div className="mt-3 flex items-end gap-2">
-        <Campo className="flex-1" etiqueta="Observacions" value={obs} onChange={e => setObs(e.target.value)} />
-        <Boton variante="suave" onClick={() => ejecutar(guardarObservaciones(estado, r.monitorId, r.mes, obs, ADMIN), 'Observacions sauvades.')}>Sauvar</Boton>
-      </div>
-    </Tarjeta>
+          {(r.estado === 'Revisada' || r.estado === 'Pagada') && (
+            <div className="flex flex-wrap items-end gap-2">
+              <Campo className="min-w-40 flex-1" etiqueta={r.estado === 'Pagada' ? 'Motiu dera correccion' : 'Motiu entà tornar a dubrir'} value={motivo} onChange={e => setMotivo(e.target.value)} />
+              {r.estado === 'Revisada'
+                ? <Boton variante="secundario" onClick={() => { if (ir('Enviada', { motivo })) setMotivo(''); }}>Tornar a dubrir</Boton>
+                : <Boton variante="peligro" onClick={() => { if (ejecutar(corregirLiquidacionPagada(estado, r.monitorId, r.mes, motivo, ADMIN, hoy), 'Correccion registrada: torne a «barrada».')) setMotivo(''); }}>Corregir pagament</Boton>}
+            </div>
+          )}
+          {r.estado === 'Pagada' && <p className="text-xs text-suau">Corregir un pagament dèishe era liquidacion barrada e apunte er impòrt e era data anteriors.</p>}
+          {r.liq?.correcciones.length ? (
+            <ul className="text-xs text-suau">{r.liq.correcciones.map((c, i) => <li key={i}>Correccion {c.fecha} · {c.por} · abans {euros(c.totalAnterior)} pagat {c.fechaPagoAnterior ?? '—'} · {c.motivo}</li>)}</ul>
+          ) : null}
+        </div>
+      )}
+      {r.estado !== 'Borrador' && <p className="text-xs text-suau"><Etiqueta tono="neutro">Manada eth {r.liq?.fechaEnvio ? fechaTxt(r.liq.fechaEnvio) : '—'}</Etiqueta></p>}
+    </div>
   );
 }

@@ -6,67 +6,82 @@ import { ADMIN } from '../demo/semilla';
 import {
   aCentimos, accesoPendiente, centimosATexto, generarCodigoActivacion, enmascararIban, euros, formatearIban, guardarMonitor, nombreActividad, normalizar, revelarIban,
 } from '../demo/logica';
-import { Boton, Campo, Etiqueta, Modal, Selector, Tarjeta } from '../ui';
+import { Avatar, Boton, Buscador, Campo, Etiqueta, Modal, Pildora, Selector } from '../ui';
 
+/** Monitores: lista buscable (estado de acceso y tarifa a la vista); IBAN, código y edición en una hoja. */
 export function VistaMonitores() {
   const { estado, ahora, ejecutar } = useDemo();
   const [pestana, setPestana] = useState<'actius' | 'desactivadi'>('actius');
-  const [visibles, setVisibles] = useState<Record<string, boolean>>({});
+  const [texto, setTexto] = useState('');
+  const [hoja, setHoja] = useState<string | null>(null);
+  const [verIban, setVerIban] = useState(false);
   const [editar, setEditar] = useState<Monitor | 'nau' | null>(null);
   const [codigo, setCodigo] = useState<{ nombre: string; usuario: string; codigo: string } | null>(null);
-  const lista = estado.monitores.filter(m => (pestana === 'actius') === m.activo);
+  const lista = estado.monitores.filter(m => (pestana === 'actius') === m.activo)
+    .filter(m => !texto || normalizar(`${m.nombre} ${m.usuario}`).includes(normalizar(texto)));
+  const actsDe = (id: string) => [...new Set(estado.asignaciones.filter(a => a.monitorId === id && (a.hasta === null || a.hasta >= ahora.fecha)).map(a => a.actividadId))];
+  const m = hoja ? estado.monitores.find(x => x.id === hoja) : undefined;
+  const cred = (id: string) => estado.credenciales.find(c => c.monitorId === id);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-extrabold">Monitors</h1>
-        <div className="flex items-end gap-2">
-          <Selector etiqueta="Mostrar" valor={pestana} onCambio={setPestana} opciones={[{ v: 'actius', t: 'Actius' }, { v: 'desactivadi', t: 'Desactivadi' }]} />
-          <Boton onClick={() => setEditar('nau')}><Plus size={16} /> Monitor nau</Boton>
-        </div>
+    <div className="mx-auto max-w-3xl space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-48 flex-1"><Buscador etiqueta="Cercar monitor" placeholder="Cercar monitor" valor={texto} onCambio={setTexto} /></div>
+        <Boton onClick={() => setEditar('nau')}><Plus size={16} /> Monitor</Boton>
       </div>
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {lista.map(m => {
-          const acts = [...new Set(estado.asignaciones.filter(a => a.monitorId === m.id && (a.hasta === null || a.hasta >= ahora.fecha)).map(a => a.actividadId))];
+      <div className="flex gap-2">
+        <Pildora activa={pestana === 'actius'} onClick={() => setPestana('actius')}>Actius</Pildora>
+        <Pildora activa={pestana === 'desactivadi'} onClick={() => setPestana('desactivadi')}>Desactivadi</Pildora>
+      </div>
+      <ul className="divide-y divide-linha overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha">
+        {lista.map(x => {
+          const acts = actsDe(x.id);
           return (
-            <Tarjeta key={m.id}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h2 className="truncate font-bold">{m.nombre}</h2>
-                  <p className="text-xs text-suau">{m.usuario} · {m.rol}</p>
-                </div>
-                {m.rol !== 'Administrador AEE' && (m.tarifaHora === null ? <Etiqueta tono="avis">Tarifa pendenta</Etiqueta> : <Etiqueta tono="ok">{euros(m.tarifaHora)}/h</Etiqueta>)}
-              </div>
-              {m.rol !== 'Administrador AEE' && (
-                <div className="mt-3 flex items-center gap-2 rounded-xl bg-fons px-3 py-1">
-                  <span className="min-w-0 flex-1 truncate font-mono text-sm" data-testid={`iban-${m.id}`}>{visibles[m.id] ? formatearIban(m.iban) : enmascararIban(m.iban)}</span>
-                  {m.iban && (
-                    <button className="grid size-11 shrink-0 place-items-center rounded-full text-marca hover:bg-superficie" aria-label={visibles[m.id] ? 'Amagar er IBAN' : 'Mostrar er IBAN'}
-                      onClick={() => {
-                        if (visibles[m.id]) return setVisibles({ ...visibles, [m.id]: false });
-                        if (ejecutar(revelarIban(estado, m.id, ADMIN), 'IBAN consultat: queda en registre de cambis.')) setVisibles({ ...visibles, [m.id]: true });
-                      }}>
-                      {visibles[m.id] ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  )}
-                </div>
-              )}
-              <div className="mt-2 flex flex-wrap gap-1">
-                {accesoPendiente(estado, m.id) ? <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta> : <Etiqueta tono="ok">Accès actiu</Etiqueta>}
-                {estado.credenciales.find(c => c.monitorId === m.id)?.bloqueado && <Etiqueta tono="error">Blocat</Etiqueta>}
-              </div>
-              <p className="mt-2 text-sm text-suau">{acts.length ? acts.map(a => nombreActividad(estado, a)).join(' · ') : 'Sense activitats'}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Boton variante="secundario" onClick={() => setEditar(m)}><Pencil size={15} /> Editar</Boton>
-                <Boton variante="secundario" onClick={() => {
-                  const codigo = String(100000 + Math.floor(Math.random() * 900000));
-                  if (ejecutar(generarCodigoActivacion(estado, m.id, codigo, ADMIN))) setCodigo({ nombre: m.nombre, usuario: m.usuario, codigo });
-                }}><KeyRound size={15} /> Còdi d’accès</Boton>
-              </div>
-            </Tarjeta>
+            <li key={x.id}>
+              <button onClick={() => { setHoja(x.id); setVerIban(false); }} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
+                <Avatar nombre={x.nombre} tono="marca" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{x.nombre}</span>
+                  <span className="block truncate text-xs text-suau">{x.rol === 'Administrador AEE' ? 'Administracion' : acts.length ? acts.map(a => nombreActividad(estado, a)).join(' · ') : 'Sense activitats'}</span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  {x.rol !== 'Administrador AEE' && (x.tarifaHora === null ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : <span className="text-sm font-bold">{euros(x.tarifaHora)}/h</span>)}
+                  {cred(x.id)?.bloqueado ? <Etiqueta tono="error">Blocat</Etiqueta> : accesoPendiente(estado, x.id) && <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta>}
+                </span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
+      {m && !editar && !codigo && (
+        <Modal titulo={m.nombre} onCerrar={() => setHoja(null)}>
+          <p className="text-sm text-suau">{m.usuario} · {m.rol}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {accesoPendiente(estado, m.id) ? <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta> : <Etiqueta tono="ok">Accès actiu</Etiqueta>}
+            {cred(m.id)?.bloqueado && <Etiqueta tono="error">Blocat per intents</Etiqueta>}
+            {m.rol !== 'Administrador AEE' && <Etiqueta tono={m.tarifaHora === null ? 'avis' : 'ok'}>{m.tarifaHora === null ? 'Tarifa pendenta' : `${euros(m.tarifaHora)}/h`}</Etiqueta>}
+          </div>
+          {m.rol !== 'Administrador AEE' && (
+            <div className="mt-3 flex items-center gap-2 rounded-xl bg-fons px-3 py-1">
+              <span className="min-w-0 flex-1 truncate font-mono text-sm" data-testid={`iban-${m.id}`}>{verIban ? formatearIban(m.iban) : enmascararIban(m.iban)}</span>
+              {m.iban && (
+                <button className="grid size-11 shrink-0 place-items-center rounded-full text-marca hover:bg-superficie" aria-label={verIban ? 'Amagar er IBAN' : 'Mostrar er IBAN'}
+                  onClick={() => { if (verIban) setVerIban(false); else if (ejecutar(revelarIban(estado, m.id, ADMIN), 'IBAN consultat: queda en registre de cambis.')) setVerIban(true); }}>
+                  {verIban ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              )}
+            </div>
+          )}
+          <p className="mt-3 text-sm"><span className="text-suau">Activitats:</span> {actsDe(m.id).map(a => nombreActividad(estado, a)).join(' · ') || '—'}</p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Boton variante="secundario" onClick={() => setEditar(m)}><Pencil size={15} /> Editar</Boton>
+            <Boton variante="secundario" onClick={() => {
+              const c = String(100000 + Math.floor(Math.random() * 900000));
+              if (ejecutar(generarCodigoActivacion(estado, m.id, c, ADMIN))) setCodigo({ nombre: m.nombre, usuario: m.usuario, codigo: c });
+            }}><KeyRound size={15} /> Còdi d’accès</Boton>
+          </div>
+        </Modal>
+      )}
       {codigo && (
         <Modal titulo={`Còdi d’accès · ${codigo.nombre}`} onCerrar={() => setCodigo(null)}>
           <p className="text-sm text-suau">Balha aguest còdi d’un sol usatge a {codigo.nombre} (usuari <b>{codigo.usuario}</b>). Damb eth, triarà un PIN naut. Eth PIN anterior ja non vau. Non se tornarà a mostrar.</p>
