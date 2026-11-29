@@ -40,7 +40,7 @@ Fuente de verdad: `docs/especificacions/*.md` (qué hace cada app) y `docs/arqui
 
 ## Diseño
 
-Libertad de diseño (indicación del usuario, 2026-11-29): las apps de Zite y los vídeos son referencia de flujo y contenido, no un modelo que copiar. Se puede rediseñar todo lo que **mejore** lo que hay: menos toques, más claridad, más rapidez, mejor en móvil. Si un cambio quita algo que se usa, explicarlo antes.
+Libertad de diseño (indicación del usuario, 2026-11-29; principios en `docs/diseno.md`): las apps de Zite y los vídeos son referencia de flujo y contenido, no un modelo que copiar. Se puede rediseñar todo lo que **mejore** lo que hay: menos toques, más claridad, más rapidez, mejor en móvil. Si un cambio quita algo que se usa, explicarlo antes.
 
 ## Comandos
 
