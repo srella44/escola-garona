@@ -7,6 +7,7 @@ Primera app que se termina (orden: AEE → Scenaris → Bibliotèques). Objetivo
 - **Acceso de monitores:** usuario + **PIN de 4 cifras**, sin lista pública de usuarios, código de activación de un solo uso, bloqueo por intentos (por usuario y por IP), sesión en cookie `HttpOnly`.
 - **Migración:** leer los datos de la AEE directamente de Zite desde la sesión; nunca pasan por GitHub. Informe previo antes de cargar.
 - **Fecha:** enero de 2027.
+- **Administración:** 2 personas (el usuario y otra persona de la AEE). Sus cuentas se crean directamente en producción; los nombres no van al repositorio.
 
 ## Estado de los datos en Zite (recuento, 2026-11-29)
 23 actividades, 47 tarifas, 3 monitores, 25 alumnos, 2 inscripciones, 20 conceptos, 2 cobros, 75 registros de sesión, 1 liquidación, 1 temporada. **Son datos reales** (confirmado por el usuario): se migran todos. El informe previo marcará los registros con pinta de prueba (p. ej. nombres «Prueba…») para que el usuario decida uno a uno.
@@ -23,4 +24,3 @@ Primera app que se termina (orden: AEE → Scenaris → Bibliotèques). Objetivo
 
 ## Pendiente
 - ¿`escolagarona.com` está en una cuenta de Cloudflare a la que tengas acceso? Hace falta para el subdominio `aee.` y el despliegue (token de API de Cloudflare cuando lleguemos a la fase 7).
-- Quién será administrador de la AEE (nombres y usuarios se cargan directamente en producción, no en el repositorio).
