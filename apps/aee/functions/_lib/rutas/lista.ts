@@ -4,6 +4,7 @@ import {
 import { Carga, filas } from '../carga';
 import { ejecutar, quien, type Ruta } from '../comun';
 import { generarPendientes } from '../generacion';
+import { instantanea } from '../instantanea';
 import { conflicte, invalid, json, noTrobat, prohibit, texto, type Cuerpo } from '../http';
 import { actorDe, type Ctx } from '../tipos';
 
@@ -32,7 +33,7 @@ function respuesta(ctx: Ctx, c: Carga, ses: Sesion, versio: string) {
     monitor: s.monitores.find(m => m.id === ses.monitorId)?.nombre ?? '—',
     acceso: puedePasarLista(s, actual, actorDe(ctx.usuario!), ctx.ahora), estado: estadoLista(s, actual, ctx.ahora),
     alumnes: plantilla(s, actual).map(p => ({ id: p.alumno.id, nombre: p.alumno.nombre, clase: p.alumno.clase, nivel: p.alumno.nivel, estado: p.estado, prueba: p.prueba })),
-    versio,
+    versio, ...instantanea(c, ctx.usuario!),
   };
 }
 

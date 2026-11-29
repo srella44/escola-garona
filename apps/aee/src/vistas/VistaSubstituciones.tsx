@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
-  DIAS_CORTOS, aCentimos, asignacionesVigentes, candidatosSubstitucion, eliminarSubstitucionTemporal, euros, guardarSubstitucionTemporal,
-  horarioVigente, nombreActividad, nombreMonitor,
+  DIAS_CORTOS, aCentimos, asignacionesVigentes, candidatosSubstitucion, euros, horarioVigente, nombreActividad, nombreMonitor,
 } from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
+import { ConPantalla, useDatos } from '../datos';
 import { Boton, Campo, Etiqueta, Modal, Selector, Tarjeta } from '../ui';
 import { Plus } from 'lucide-react';
 
 export function VistaSubstituciones() {
-  const { estado, ahora, ejecutar } = useDemo();
+  return <ConPantalla p={{ p: 'activitats' }}><VistaSubstitucionesIn /></ConPantalla>;
+}
+
+function VistaSubstitucionesIn() {
+  const { estado, ahora, hacer, avisar } = useDatos();
   const activas = estado.actividades.filter(a => a.estado === 'Activa');
   const [f, setF] = useState({ actividadId: activas[0]?.id ?? '', plaza: '1', substitutoId: '', desde: ahora.fecha, hasta: ahora.fecha, dias: [] as number[], tarifa: '', observaciones: '' });
   const act = estado.actividades.find(a => a.id === f.actividadId);
@@ -42,7 +44,7 @@ export function VistaSubstituciones() {
                     <div className="flex items-center gap-1">
                       {enCors && <Etiqueta tono="avis">En cors</Etiqueta>}
                       <button aria-label="Eliminar" className="grid size-11 place-items-center rounded-full text-error hover:bg-error-suau"
-                        onClick={() => ejecutar(eliminarSubstitucionTemporal(estado, t.id, ADMIN))}><Trash2 size={17} /></button>
+                        onClick={() => hacer({ t: 'eliminarSubstitucion', id: t.id }, { ok: 'Substitucion eliminada.' })}><Trash2 size={17} /></button>
                     </div>
                   </div>
                 </Tarjeta>
@@ -74,10 +76,10 @@ export function VistaSubstituciones() {
           </div>
           <Boton className="mt-4 w-full" disabled={!f.substitutoId} onClick={() => {
             const tarifaHora = f.tarifa.trim() ? aCentimos(f.tarifa) : null;
-            if (f.tarifa.trim() && tarifaHora === null) return ejecutar({ ok: false, mensaje: 'Tarifa non valida.' });
+            if (f.tarifa.trim() && tarifaHora === null) return avisar('error', 'Tarifa non valida.');
             const dias = f.dias.length === diasAct.length ? [] : f.dias;
-            if (ejecutar(guardarSubstitucionTemporal(estado, { actividadId: f.actividadId, plaza: Number(f.plaza), substitutoId: f.substitutoId, desde: f.desde, hasta: f.hasta, dias, tarifaHora, observaciones: f.observaciones }, ADMIN),
-              'Substitucion temporau sauvada.')) setNueva(false);
+            void hacer({ t: 'substitucion', datos: { actividadId: f.actividadId, plaza: Number(f.plaza), substitutoId: f.substitutoId, desde: f.desde, hasta: f.hasta, dias, tarifaHora, observaciones: f.observaciones } },
+              { ok: 'Substitucion temporau sauvada.' }).then(r => { if (r) setNueva(false); });
           }}>Sauvar</Boton>
         </Modal>}
       </div>

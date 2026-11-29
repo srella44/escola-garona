@@ -7,6 +7,7 @@ import { Carga, fila, filas, temporadaActiva } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { aTemporada } from '../filas';
 import { generarPendientes } from '../generacion';
+import { instantanea } from '../instantanea';
 import { anotacion } from '../guardar';
 import { entero, enteroONulo, fecha, invalid, json, mes as validarMes, noTrobat, regla, RE_FECHA, texto, uno, type Cuerpo } from '../http';
 import { finDeMes } from '../tiempo';
@@ -23,6 +24,7 @@ async function actividades(ctx: Ctx) {
   await c.tarifas();
   const s = c.estado();
   return json({
+    ...instantanea(c, ctx.usuario!),
     actividades: s.actividades, asignaciones: s.asignaciones, substituciones: s.substituciones, noLectivos: s.noLectivos, tarifas: s.tarifas,
     revisarTarifas: revisarTarifas(s), ...nombres(s),
   });
@@ -154,7 +156,7 @@ async function temporada(ctx: Ctx) {
   await c.tarifas();
   const s = c.estado();
   const todas = (await filas(ctx.db, `SELECT id, nom, inici, fi, estat FROM temporades ORDER BY inici DESC`)).map(r => ({ id: r.id, nombre: r.nom, inicio: r.inici, fin: r.fi, estado: r.estat }));
-  return json({ temporada: s.temporada, temporadas: todas, tarifas: s.tarifas, revisarTarifas: revisarTarifas(s), ...nombres(s) });
+  return json({ temporada: s.temporada, temporadas: todas, tarifas: s.tarifas, revisarTarifas: revisarTarifas(s), ...nombres(s), ...instantanea(c, ctx.usuario!) });
 }
 
 function config(b: unknown): ConfigTemporada {
@@ -234,7 +236,25 @@ async function informes(ctx: Ctx) {
   await c.liquidacionesMeses([mes]);
   await c.finanzasTemporada();
   const s = c.estado();
-  return json({ mes, ...informeMes(s, mes), cobros: resumenCobros(s), ...nombres(s) });
+  return json({ mes, ...informeMes(s, mes), cobros: resumenCobros(s), ...nombres(s), ...instantanea(c, ctx.usuario!) });
+}
+
+/**
+ * GET /api/admin/assistencia?mes=: sesiones del mes con su asistencia, el alumnado que aparece y las
+ * inscripciones de la temporada que cubren el mes (para el tamaño de cada lista).
+ */
+async function asistenciaMes(ctx: Ctx) {
+  const mes = validarMes(ctx.url.searchParams.get('mes') ?? mesDe(ctx.ahora.fecha));
+  const c = await Carga.abrir(ctx);
+  const ses = await c.sesionesRango(`${mes}-01`, finDeMes(mes));
+  await c.asistencias(ses.map(x => x.id));
+  await c.pruebasDeSesiones(ses.map(x => x.id));
+  const ins = await filas(ctx.db, `SELECT alumne_id FROM inscripcions WHERE temporada_id = ? AND estat <> 'Anullada' AND inici <= ? AND fi >= ?`,
+    c.temporada.id, finDeMes(mes), `${mes}-01`);
+  await c.familias([...new Set(ins.map(r => String(r.alumne_id)))]);
+  const s = c.estado();
+  await c.alumnosIds([...s.asistencias.map(a => a.alumnoId), ...s.pruebas.map(p => p.alumnoId)]);
+  return json({ mes, ...instantanea(c, ctx.usuario!) });
 }
 
 /** GET /api/admin/exportar/crubaments.csv (separador «;», BOM; protegido contra fórmulas). Queda en el registro. */
@@ -280,6 +300,7 @@ export const RUTAS_CONFIG: Ruta[] = [
   { m: 'POST', p: '/api/admin/temporades', a: 'admin', f: crearTemporada },
   { m: 'POST', p: '/api/admin/temporades/:id/activar', a: 'admin', f: activarTemporada },
   { m: 'GET', p: '/api/admin/informes', a: 'admin', f: informes },
+  { m: 'GET', p: '/api/admin/assistencia', a: 'admin', f: asistenciaMes },
   { m: 'GET', p: '/api/admin/exportar/crubaments.csv', a: 'admin', f: csv },
   { m: 'GET', p: '/api/admin/registre', a: 'admin', f: registre },
 ];

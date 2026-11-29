@@ -3,7 +3,7 @@ import {
   euros, fechaTxt, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, plantilla, agendaMonitor, mesMonitor, type Sesion,
   type FaseClase,
 } from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
+import { ConPantalla, useDatos } from '../datos';
 import { useNav } from '../App';
 import { Etiqueta, Seccion, type Tono } from '../ui';
 import { ChipFecha } from './comun';
@@ -21,8 +21,12 @@ const FASE: Record<FaseClase, { t: (s: Sesion) => string; tono: Tono }> = {
  * pasar y las próximas clases. El resumen del mes, a un toque.
  */
 export function Ara() {
+  return <ConPantalla p={{ p: 'ara' }}><AraIn /></ConPantalla>;
+}
+
+function AraIn() {
   const { yo } = useNav();
-  const { ahora } = useDemo();
+  const { ahora } = useDatos();
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <div>
@@ -39,7 +43,7 @@ export function Ara() {
 /** La clase de ahora + resto de hoy + listas atrasadas. También se usa en el inicio de quien es administrador y monitor. */
 export function BloqueAra({ compacto = false }: { compacto?: boolean }) {
   const { yo, abrirLista } = useNav();
-  const { estado, ahora } = useDemo();
+  const { estado, ahora } = useDatos();
   const a = agendaMonitor(estado, yo.id, ahora);
   const resto = a.hoy.filter(x => x.ses.id !== a.foco?.ses.id);
   const siguiente = a.proximas[0];
@@ -84,7 +88,7 @@ export function BloqueAra({ compacto = false }: { compacto?: boolean }) {
 }
 
 function Foco({ ses, fase, abrir }: { ses: Sesion; fase: FaseClase; abrir: () => void }) {
-  const { estado } = useDemo();
+  const { estado } = useDatos();
   const act = estado.actividades.find(x => x.id === ses.actividadId);
   const filas = plantilla(estado, ses);
   const presentes = filas.filter(f => f.estado === 'PRESENT').length;
@@ -115,7 +119,7 @@ function Foco({ ses, fase, abrir }: { ses: Sesion; fase: FaseClase; abrir: () =>
 }
 
 export function FilaClase({ ses, detalle, tono, accion, onClick, fecha = false }: { ses: Sesion; detalle: string; tono?: Tono; accion?: string; onClick: () => void; fecha?: boolean }) {
-  const { estado, ahora } = useDemo();
+  const { estado, ahora } = useDatos();
   return (
     <button onClick={onClick} disabled={!accion} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons disabled:hover:bg-transparent">
       {fecha ? <ChipFecha fecha={ses.fecha} hoy={ses.fecha === ahora.fecha} /> : <span className="w-11 shrink-0 text-sm font-bold">{ses.inicio}</span>}
@@ -130,7 +134,7 @@ export function FilaClase({ ses, detalle, tono, accion, onClick, fecha = false }
 
 function ResumenMesCorto() {
   const { yo, ir } = useNav();
-  const { estado, ahora } = useDemo();
+  const { estado, ahora } = useDatos();
   const mes = mesDe(ahora.fecha);
   const { r, estimadoEspera } = mesMonitor(estado, yo.id, mes);
   return (
@@ -147,7 +151,7 @@ function ResumenMesCorto() {
 
 function Proximas() {
   const { yo } = useNav();
-  const { estado, ahora } = useDemo();
+  const { estado, ahora } = useDatos();
   const { proximas } = agendaMonitor(estado, yo.id, ahora);
   if (!proximas.length) return null;
   return (

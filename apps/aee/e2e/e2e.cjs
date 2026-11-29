@@ -1,0 +1,407 @@
+/*
+ * Pruebas de extremo a extremo de la AEE (fase 5): interfaz construida (`vite build`) + API de Pages
+ * Functions + D1 LOCAL con la semilla FICTICIA, servidas por `wrangler pages dev`, y un Chromium
+ * de Playwright a 390 px (móvil) y 1280 px (escritorio).
+ *
+ *   cd apps/aee && npm run e2e
+ *
+ * Variables: AEE_E2E_CAPTURES (carpeta de capturas; por defecto <tmp>/aee-e2e), AEE_E2E_PUERTO (8788),
+ * AEE_E2E_ANCHOS ("390,1280"). Playwright no es dependencia del repositorio: se usa el instalado en la
+ * máquina (`require('playwright')`, con NODE_PATH si hace falta).
+ *
+ * Cada ancho empieza con la base local recién sembrada y recorre:
+ *  - monitor: entrar con PIN, «Ara», pasar y sauvar una lista, marcar una sustitución, clase extra,
+ *    cambiar el propio PIN, salir (y volver a entrar con el PIN nuevo; «Desbrembar»);
+ *  - administración: validar sustituciones en bloque, aprobar la clase extra, cobrar a una familia
+ *    (doble clic → un solo cobro), pasos de la liquidación del mes, ver un IBAN (y verlo en el
+ *    registro), exportar el CSV;
+ *  - dos navegadores con la misma lista: el segundo recibe el aviso de conflicto (409) y nada se pisa.
+ * En cada pantalla: sin errores en la consola ni de la página y sin desbordamiento horizontal.
+ */
+const { spawn, execSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const RAIZ = path.resolve(__dirname, '..');
+const PUERTO = Number(process.env.AEE_E2E_PUERTO || 8788);
+const BASE = `http://localhost:${PUERTO}`;
+const CAPTURAS = process.env.AEE_E2E_CAPTURES || path.join(os.tmpdir(), 'aee-e2e');
+const ANCHOS = (process.env.AEE_E2E_ANCHOS || '390,1280').split(',').map(Number);
+const PIN = '2580';
+const PIN_NOU = '3691';
+const WRANGLER = 'wrangler@4.159.0';
+
+fs.mkdirSync(CAPTURAS, { recursive: true });
+const resultados = [];
+let fallos = 0;
+
+function sh(cmd) {
+  execSync(cmd, { cwd: RAIZ, stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
+async function arrancarServidor() {
+  const p = spawn('npx', ['-y', WRANGLER, 'pages', 'dev', 'dist', '--port', String(PUERTO)], { cwd: RAIZ, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  let log = '';
+  p.stdout.on('data', d => { log += d; });
+  p.stderr.on('data', d => { log += d; });
+  for (let i = 0; i < 90; i++) {
+    try {
+      const r = await fetch(`${BASE}/api/acceso/sessio`);
+      if (r.ok) return { p, log: () => log };
+    } catch { /* aún no */ }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  throw new Error(`wrangler pages dev no arranca:\n${log}`);
+}
+function pararServidor(s) {
+  try { process.kill(-s.p.pid, 'SIGTERM'); } catch { /* ya parado */ }
+}
+
+/** Contexto con vigilancia: errores de consola/página y desbordamiento horizontal. */
+async function abrir(browser, ancho, nombre, op = {}) {
+  const ctx = await browser.newContext({ viewport: { width: ancho, height: ancho < 600 ? 844 : 900 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  const errores = [];
+  page.on('console', m => {
+    if (m.type() !== 'error') return;
+    // Respuestas 4xx esperadas en una prueba concreta (p. ej. el 409 del conflicto).
+    if (op.permitidos && op.permitidos.some(re => re.test(m.text()))) return;
+    errores.push(`consola: ${m.text()}`);
+  });
+  page.on('pageerror', e => errores.push(`página: ${e.message}`));
+  let n = 0;
+  const captura = async etiqueta => {
+    const f = path.join(CAPTURAS, `${ancho}-${nombre}-${String(++n).padStart(2, '0')}-${etiqueta}.png`);
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: f, fullPage: true });
+    const ancho2 = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    if (ancho2[0] > ancho2[1]) errores.push(`desbordamiento horizontal en «${etiqueta}»: ${ancho2[0]} > ${ancho2[1]}`);
+  };
+  return { ctx, page, errores, captura };
+}
+
+const aviso = (page, re) => page.locator('[role=status]').filter({ hasText: re }).first().waitFor({ timeout: 10000 });
+
+async function entrar(page, usuari, pin) {
+  await page.goto(BASE);
+  const recordado = page.getByRole('button', { name: new RegExp(`^${usuari.slice(0, 2).toUpperCase()} ${usuari.replace('.', '\\.')}$`) });
+  if (await recordado.isVisible().catch(() => false)) await recordado.click();
+  else {
+    await page.getByLabel(/Usuari/).fill(usuari);
+    await page.getByRole('button', { name: 'Continuar' }).click();
+  }
+  for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
+}
+async function salir(page) {
+  await page.getByRole('button', { name: 'Barrar session' }).first().click();
+  await page.getByRole('button', { name: 'Continuar' }).waitFor();
+}
+async function irA(page, ancho, seccion) {
+  await page.getByRole('navigation', { name: 'Seccions' }).getByRole('button', { name: seccion, exact: true }).click();
+}
+
+async function paso(nombre, fn) {
+  const t0 = Date.now();
+  try {
+    await fn();
+    resultados.push({ nombre, ok: true, ms: Date.now() - t0 });
+    console.log(`  ✓ ${nombre}`);
+  } catch (e) {
+    fallos++;
+    resultados.push({ nombre, ok: false, error: String(e && e.message || e).split('\n')[0] });
+    console.log(`  ✗ ${nombre}\n    ${String(e && e.stack || e).split('\n').slice(0, 4).join('\n    ')}`);
+  }
+}
+const comprobarErrores = (w, cual) => { if (w.errores.length) throw new Error(`${cual}: ${w.errores.join(' | ')}`); };
+
+async function monitor(browser, ancho) {
+  // 422 (PIN actual erróneo, a propósito) y 401 (PIN viejo tras cambiarlo, a propósito).
+  const w = await abrir(browser, ancho, 'monitor', { permitidos: [/status of 422/, /status of 401/] });
+  const { page, captura } = w;
+  await paso(`${ancho} monitor · entrar con PIN y «Ara»`, async () => {
+    await page.goto(BASE);
+    await captura('acces');
+    await entrar(page, 'aina.portet', PIN);
+    await page.getByRole('heading', { name: /Hola, Aina/ }).waitFor();
+    await page.getByText('Listes pendentes').waitFor();
+    await captura('ara');
+  });
+  await paso(`${ancho} monitor · pasar lista y sauvar`, async () => {
+    await page.getByRole('button', { name: /Passar/ }).first().click();
+    await page.getByTestId('lista').waitFor();
+    await captura('lista');
+    await page.getByRole('button', { name: /^Absent · / }).first().click();
+    const todos = page.getByRole('button', { name: /Marcar es \d+ pendents coma presents/ });
+    if (await todos.isVisible().catch(() => false)) await todos.click();
+    await page.getByRole('button', { name: /^Sauvar lista \(\d+\)$/ }).click();
+    await aviso(page, /Lista sauvada/);
+    await page.getByRole('heading', { name: /Hola, Aina/ }).waitFor();
+    await captura('lista-sauvada');
+  });
+  await paso(`${ancho} monitor · marcar una sustitución`, async () => {
+    await irA(page, ancho, 'Eth mèn mes');
+    await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
+    await captura('mes');
+    const filas = page.locator('section', { has: page.locator('h2', { hasText: /^Sessions/ }) }).locator('li > button');
+    const n = await filas.count();
+    let hecho = false;
+    for (let i = n - 1; i >= 0 && !hecho; i--) {
+      await filas.nth(i).click();
+      const corregir = page.getByRole('button', { name: /^Corregir/ });
+      if (await corregir.isVisible().catch(() => false)) {
+        await corregir.click();
+        await page.getByRole('button', { name: 'Un companh' }).click();
+        // Nuri: su mes no está enviado (con un compañero de mes enviado la regla lo rechaza, 422).
+        await page.getByLabel('Companh que l’a hèta').selectOption({ label: 'Nuri Bonet' });
+        await captura('substitucion');
+        await page.getByRole('dialog').getByRole('button', { name: 'Sauvar' }).click();
+        await aviso(page, /substitucion queda pendenta de validar/);
+        hecho = true;
+      } else {
+        await page.getByRole('button', { name: 'Barrar', exact: true }).click();
+      }
+    }
+    if (!hecho) throw new Error('cap session editable');
+  });
+  await paso(`${ancho} monitor · clase extra`, async () => {
+    await page.getByRole('button', { name: 'Classa extra' }).click();
+    const d = page.getByRole('dialog');
+    await d.getByRole('button', { name: 'Recuperacion' }).click();
+    await d.getByLabel('Data').fill('2026-11-27');
+    await d.getByLabel('Inici').fill('18:00');
+    await d.getByLabel('Fin').fill('19:00');
+    await d.getByLabel('Observacions (opcionau)').fill('Recuperacion (e2e, ficticia)');
+    await captura('extra');
+    await d.getByRole('button', { name: 'Registrar classa extra' }).click();
+    await aviso(page, /registrada|pendenta d’aprovar/);
+  });
+  await paso(`${ancho} monitor · cambiar el propio PIN`, async () => {
+    await page.getByRole('button', { name: 'Cambiar eth mèn PIN' }).click();
+    const d = page.getByRole('dialog', { name: 'Eth mèn perfil' });
+    await d.getByLabel('PIN actuau').fill('1111');
+    await d.getByLabel('PIN nau').fill(PIN_NOU);
+    await d.getByLabel('Repetís-lo').fill(PIN_NOU);
+    await d.getByRole('button', { name: 'Cambiar PIN' }).click();
+    await d.getByRole('alert').filter({ hasText: /PIN actuau non ei corrècte/ }).waitFor();
+    await d.getByLabel('PIN actuau').fill(PIN);
+    await captura('pin');
+    await d.getByRole('button', { name: 'Cambiar PIN' }).click();
+    await aviso(page, /PIN cambiat/);
+  });
+  await paso(`${ancho} monitor · salir, entrar con el PIN nuevo y «Desbrembar»`, async () => {
+    await salir(page);
+    await page.getByRole('button', { name: 'AI aina.portet', exact: true }).waitFor();
+    await captura('sortida');
+    await entrar(page, 'aina.portet', PIN);
+    await page.getByRole('alert').filter({ hasText: /incorrècte/ }).waitFor();
+    for (const d of PIN_NOU) await page.getByRole('button', { name: d, exact: true }).click();
+    await page.getByRole('heading', { name: /Hola, Aina/ }).waitFor();
+    await salir(page);
+    await page.getByRole('button', { name: 'Desbrembar aina.portet' }).click();
+    if (await page.getByRole('button', { name: 'AI aina.portet', exact: true }).count()) throw new Error('encara recordat');
+    const guardado = await page.evaluate(() => localStorage.getItem('aee_usuaris'));
+    if (guardado && guardado.includes('aina')) throw new Error(`localStorage: ${guardado}`);
+  });
+  await paso(`${ancho} monitor · sin errores ni desbordamiento`, async () => comprobarErrores(w, 'monitor'));
+  await w.ctx.close();
+}
+
+async function administracion(browser, ancho) {
+  const w = await abrir(browser, ancho, 'admin');
+  const { page, captura } = w;
+  await paso(`${ancho} admin · entrar e «Inici»`, async () => {
+    await entrar(page, 'admin.demo', PIN);
+    await page.getByRole('heading', { name: /causes pendentes|Tot en orde/ }).waitFor();
+    await captura('inici');
+  });
+  await paso(`${ancho} admin · validar sustituciones en bloque`, async () => {
+    const sec = page.locator('section', { has: page.locator('h2', { hasText: /^Substitucions per validar/ }) });
+    await sec.getByRole('button', { name: 'Validar totes' }).click();
+    await aviso(page, /validad|Fèt|substituc/i);
+    await sec.waitFor({ state: 'detached' });
+  });
+  await paso(`${ancho} admin · aprobar la clase extra del monitor`, async () => {
+    const fila = page.locator('li', { hasText: 'Recuperacion (e2e, ficticia)' });
+    await fila.getByRole('button', { name: 'Aprovar' }).click();
+    await aviso(page, /Classa extra aprovada/);
+    await fila.waitFor({ state: 'detached' });
+    await captura('inici-resolt');
+  });
+  await paso(`${ancho} admin · cobrar a una familia (doble clic → un solo cobro)`, async () => {
+    const sec = page.locator('section', { has: page.locator('h2', { hasText: /^Familhes damb deute/ }) });
+    await sec.getByRole('button', { name: 'Crubar' }).first().click();
+    const d = page.getByRole('dialog');
+    const boton = d.getByRole('button', { name: /^Crubar \d/ });
+    await boton.waitFor();
+    await captura('crubar');
+    const respuestas = [];
+    page.on('response', r => { if (r.url().endsWith('/api/admin/crubar')) respuestas.push(r); });
+    await boton.dblclick();
+    await aviso(page, /Crubat/);
+    await page.waitForTimeout(800);
+    const cuerpos = await Promise.all(respuestas.map(r => r.json()));
+    if (!respuestas.every(r => r.status() === 200)) throw new Error(`estados ${respuestas.map(r => r.status())}`);
+    const ids = cuerpos.map(c => JSON.stringify(c.cobraments));
+    if (new Set(ids).size !== 1) throw new Error(`cobros distintos: ${ids.join(' / ')}`);
+    const peticiones = respuestas.map(r => JSON.parse(r.request().postData()).peticio);
+    if (new Set(peticiones).size !== 1) throw new Error('peticio distinta');
+    // Reenvío de la misma petición (p. ej. la red reintenta): el servidor no vuelve a cobrar.
+    const r2 = await page.request.post(`${BASE}/api/admin/crubar`, {
+      headers: { 'Content-Type': 'application/json', 'X-AEE': '1', Origin: BASE }, data: respuestas[0].request().postData(),
+    });
+    const c2 = await r2.json();
+    if (r2.status() !== 200 || JSON.stringify(c2.cobraments) !== ids[0]) throw new Error(`reenvío: ${r2.status()} ${JSON.stringify(c2)}`);
+    console.log(`    (${respuestas.length} petición(es) desde la interfaz + 1 reenvío con la misma «peticio» → ${cuerpos[0].cobraments.length} cobro(s), sin duplicar)`);
+  });
+  await paso(`${ancho} admin · pasos de la liquidación del mes`, async () => {
+    await irA(page, ancho, 'Pagaments');
+    await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
+    await captura('pagaments');
+    const pasos = [/^Enviar \d+$/, /^Barrar \d+$/, /^Marcar \d+ coma pagades$/];
+    let hechos = 0;
+    for (const re of pasos) {
+      const b = page.getByRole('button', { name: re });
+      if (await b.isVisible().catch(() => false)) {
+        await b.click();
+        await aviso(page, /./);
+        await page.waitForTimeout(600);
+        hechos++;
+      }
+    }
+    // Mes anterior: lo barrado se paga.
+    await page.getByRole('button', { name: 'Mes anterior' }).click();
+    const pagar = page.getByRole('button', { name: /^Marcar \d+ coma pagades$/ });
+    await pagar.waitFor({ timeout: 8000 }).catch(() => {});
+    if (await pagar.isVisible().catch(() => false)) {
+      await pagar.click();
+      await aviso(page, /./);
+      hechos++;
+    }
+    await captura('pagaments-fets');
+    if (!hechos) throw new Error('cap pas fet');
+    console.log(`    (${hechos} paso(s) de liquidación)`);
+  });
+  await paso(`${ancho} admin · ver un IBAN y verlo en el registro`, async () => {
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('button', { name: /Monitors/ }).first().click();
+    await page.getByRole('button', { name: /Aina Portet/ }).click();
+    await page.getByRole('button', { name: 'Mostrar er IBAN' }).click();
+    await aviso(page, /IBAN consultat/);
+    const iban = await page.getByTestId('iban-m-aina').innerText();
+    if (!/^ES\d{2}( \d{4}){5}$/.test(iban.trim())) throw new Error(`IBAN: ${iban}`);
+    await captura('iban');
+    await page.getByRole('button', { name: 'Barrar', exact: true }).click();
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('button', { name: /Registre de cambis/ }).click();
+    await page.getByPlaceholder(/Filtrar/).fill('IBAN');
+    await page.getByTestId('registre').getByText('IBAN consultat').first().waitFor();
+    await captura('registre');
+  });
+  await paso(`${ancho} admin · exportar CSV`, async () => {
+    await irA(page, ancho, 'Familhes');
+    await page.getByRole('main').getByRole('button', { name: /^Mès$/ }).click();
+    const [descarga] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV' }).click()]);
+    const f = path.join(CAPTURAS, `${ancho}-crubaments.csv`);
+    await descarga.saveAs(f);
+    const t = fs.readFileSync(f, 'utf8');
+    if (!t.startsWith('﻿') || !t.includes(';') || t.split('\n').length < 3) throw new Error(`CSV: ${t.slice(0, 80)}`);
+    await captura('familhes');
+  });
+  await paso(`${ancho} admin · resto de pantallas sin errores (API)`, async () => {
+    const sinError = async etiqueta => {
+      await page.getByText('Cargant…').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+      if (await page.getByRole('alert').count()) throw new Error(`${etiqueta}: ${await page.getByRole('alert').first().innerText()}`);
+    };
+    await page.getByRole('main').getByRole('button', { name: 'Inscripcions' }).click();
+    await sinError('inscripcions');
+    await page.getByRole('main').getByRole('button', { name: 'Familhes', exact: true }).click();
+    await page.getByRole('main').getByRole('button', { name: /Exemple/ }).first().click();
+    await page.getByRole('heading', { name: /Exemple/ }).waitFor();
+    await sinError('ficha');
+    await captura('ficha');
+    await irA(page, ancho, 'Sessions');
+    await page.getByRole('button', { name: /^Per resòlver/ }).waitFor();
+    await sinError('sessions');
+    await captura('sessions');
+    for (const [t, re] of [['Activitats', /Activitats/], ['Substitucions', /Substitucions temporaus/], ['Assistencia', /Assisténcia/], ['Informes', /Informes/]]) {
+      await irA(page, ancho, 'Mès');
+      await page.getByRole('main').getByRole('button', { name: re }).first().click();
+      await page.getByRole('heading', { name: re }).first().waitFor();
+      await sinError(t);
+    }
+    await captura('informes');
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('button', { name: /Tarifes dera temporada/ }).click();
+    await page.getByRole('dialog', { name: /Tarifes/ }).waitFor();
+    await page.getByRole('button', { name: 'Barrar', exact: true }).click();
+  });
+  await paso(`${ancho} admin · salir`, async () => salir(page));
+  await paso(`${ancho} admin · sin errores ni desbordamiento`, async () => comprobarErrores(w, 'admin'));
+  await w.ctx.close();
+}
+
+async function conflicto(browser, ancho) {
+  const permitidos = [/status of 409/];
+  const a = await abrir(browser, ancho, 'conflicte-a', { permitidos });
+  const b = await abrir(browser, ancho, 'conflicte-b', { permitidos });
+  await paso(`${ancho} conflicto · dos navegadores con la misma lista`, async () => {
+    let rutaLista = '';
+    for (const w of [a, b]) {
+      await entrar(w.page, 'marta.sola', PIN);
+      await w.page.getByRole('heading', { name: /Hola, Marta/ }).waitFor();
+      const resp = w.page.waitForResponse(r => /\/api\/lista\/[^/]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'GET');
+      await w.page.getByRole('button', { name: /Passar/ }).first().click();
+      rutaLista = (await resp).url();
+      await w.page.getByTestId('lista').waitFor();
+    }
+    const titulo = async w => w.page.locator('header h1').first().innerText();
+    if (await titulo(a) !== await titulo(b)) throw new Error('listas distintas');
+    await a.page.getByRole('button', { name: /^Absent · / }).first().click();
+    await a.page.getByRole('button', { name: /^Sauvar lista/ }).click();
+    await aviso(a.page, /Lista sauvada/);
+    await b.page.getByRole('button', { name: /^Present · / }).first().click();
+    await b.page.getByRole('button', { name: /^Sauvar lista/ }).click();
+    await aviso(b.page, /Era lista a cambiat/);
+    await b.captura('conflicte');
+    // Lo de A no se ha pisado: en la base el primer alumno sigue ABSENT.
+    const actual = await (await b.page.request.get(rutaLista)).json();
+    if (actual.alumnes[0].estado !== 'ABSENT') throw new Error(`pisado: ${actual.alumnes[0].estado}`);
+    // B ya ve lo guardado por A (su borrador se descarta: tiene que volver a marcar a sabiendas).
+    await b.page.waitForFunction(() => document.querySelector('[aria-label^="Absent · "]')?.getAttribute('aria-pressed') === 'true');
+  });
+  await paso(`${ancho} conflicto · sin errores inesperados`, async () => { comprobarErrores(a, 'A'); comprobarErrores(b, 'B'); });
+  await a.ctx.close();
+  await b.ctx.close();
+}
+
+(async () => {
+  const preparar = !process.argv.includes('--sin-preparar');
+  if (preparar) {
+    console.log('Build de la interfaz…');
+    sh('npx vite build');
+  }
+  const browser = await chromium.launch();
+  try {
+    for (const ancho of ANCHOS) {
+      console.log(`\n== ${ancho} px ==`);
+      console.log('Base local: semilla ficticia…');
+      sh('npm run db:seed --silent');
+      const srv = await arrancarServidor();
+      try {
+        await monitor(browser, ancho);
+        await administracion(browser, ancho);
+        await conflicto(browser, ancho);
+      } finally {
+        pararServidor(srv);
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  fs.writeFileSync(path.join(CAPTURAS, 'resultats.json'), JSON.stringify(resultados, null, 2));
+  console.log(`\n${resultados.length - fallos} de ${resultados.length} pasos correctos · capturas en ${CAPTURAS}`);
+  process.exit(fallos ? 1 : 0);
+})();

@@ -1,0 +1,179 @@
+import type { EstadoAee } from '@garona/reglas-aee';
+import { ErrorFuente, type Accion, type Fuente, type Instantanea, type Pantalla, type Perfil, type ResultadoAccion } from './tipos';
+
+/*
+ * Fuente «api»: Pages Functions + D1. Cookie de sesión HttpOnly (`credentials: 'same-origin'`);
+ * todo POST lleva `X-AEE: 1` y JSON (protección CSRF del servidor). Errores con {error, missatge}.
+ */
+
+const enc = encodeURIComponent;
+type Datos = Record<string, unknown>;
+
+async function pedir<T = Datos>(metodo: 'GET' | 'POST', ruta: string, cuerpo?: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(ruta, {
+      method: metodo, credentials: 'same-origin', cache: 'no-store',
+      headers: metodo === 'POST' ? { 'Content-Type': 'application/json', 'X-AEE': '1' } : { Accept: 'application/json' },
+      body: metodo === 'POST' ? JSON.stringify(cuerpo ?? {}) : undefined,
+    });
+  } catch {
+    throw new ErrorFuente(0, 'Sense connexion damb eth servidor. Torna-i a ensajar.', 'xarxa');
+  }
+  const tipo = r.headers.get('Content-Type') ?? '';
+  const datos = tipo.includes('json') ? await r.json().catch(() => ({})) : await r.text();
+  if (!r.ok) {
+    const d = (typeof datos === 'object' && datos ? datos : {}) as { missatge?: string; error?: string };
+    throw new ErrorFuente(r.status, d.missatge ?? `Error ${r.status}.`, d.error ?? '');
+  }
+  return datos as T;
+}
+
+function ruta(p: Pantalla): string {
+  switch (p.p) {
+    case 'ara': return '/api/monitor/ara';
+    case 'mes': return `/api/monitor/mes?mes=${enc(p.mes)}`;
+    case 'lista': return `/api/lista/${enc(p.id)}`;
+    case 'inici': return '/api/admin/inici';
+    case 'familhes': {
+      const q = new URLSearchParams();
+      if (p.q) q.set('q', p.q);
+      if (p.filtro === 'deute') q.set('deute', '1');
+      if (p.filtro === 'socis') q.set('socis', '1');
+      if (p.filtro === 'archivadi') q.set('arxivats', '1');
+      if (p.pagina) q.set('pagina', String(p.pagina));
+      return `/api/admin/familhes?${q}`;
+    }
+    case 'familha': return `/api/admin/familhes/${enc(p.id)}`;
+    case 'inscripcions': return '/api/admin/inscripcions';
+    case 'sessions': return `/api/admin/sessions?desde=${enc(p.desde)}&fins=${enc(p.fins)}`;
+    case 'liquidacions': return `/api/admin/liquidacions?mes=${enc(p.mes)}`;
+    case 'monitors': return '/api/admin/monitors';
+    case 'activitats': return '/api/admin/activitats';
+    case 'temporada': return '/api/admin/temporada';
+    case 'informes': return `/api/admin/informes?mes=${enc(p.mes)}`;
+    case 'assistencia': return `/api/admin/assistencia?mes=${enc(p.mes)}`;
+  }
+}
+
+/** Petición de cada acción (método POST, ruta y cuerpo con los nombres de la API). */
+function peticion(a: Accion): [string, Datos] {
+  const ses = (admin: boolean, id: string, que: string) => `/api/${admin ? 'admin' : 'monitor'}/sessions/${enc(id)}/${que}`;
+  switch (a.t) {
+    case 'lista': return [`/api/lista/${enc(a.id)}`, { versio: a.versio, canvis: a.canvis }];
+    case 'prova': return [`/api/lista/${enc(a.id)}/prova${a.retirar ? '/retirar' : ''}`, { alumneId: a.alumneId }];
+    case 'marcar': return [ses(a.admin, a.id, 'marcar'), { accio: a.accio, substitutId: a.substitutId, inici: a.inici, fi: a.fi, versio: a.versio }];
+    case 'hora': return [ses(a.admin, a.id, 'hora'), { inici: a.inici, fi: a.fi, versio: a.versio }];
+    case 'extra': {
+      const d = a.datos;
+      return [a.admin ? '/api/admin/extra' : '/api/monitor/extra', { activitatId: d.actividadId, data: d.fecha, inici: d.inicio, fi: d.fin, tipus: d.tipo, monitorId: d.monitorId, detall: d.detalle }];
+    }
+    case 'validar': return ['/api/admin/substitucions/validar', { ids: a.ids }];
+    case 'resolverExtras': return ['/api/admin/extres/resoldre', { ids: a.ids, aprovar: a.aprovar }];
+    case 'revisarPrueba': {
+      const i = a.inscripcio;
+      return [`/api/admin/proves/${enc(a.id)}`, {
+        decisio: a.decisio,
+        inscripcio: i && { activitatId: i.actividadId, frequencia: i.frecuencia, inici: i.inicio, fi: i.fin, import: i.importe ?? null, exempt: i.exento, motiu: i.motivo },
+      }];
+    }
+    case 'noLectivo': return ['/api/admin/non-lectius', { data: a.fecha, motiu: a.motivo }];
+    case 'crearAlumno': return ['/api/admin/alumnes', { nom: a.nombre, classe: a.clase, nivell: a.nivel, peticio: a.peticio }];
+    case 'archivar': return [`/api/admin/alumnes/${enc(a.id)}/archivar`, { archivar: a.archivar }];
+    case 'eliminarAlumno': return [`/api/admin/alumnes/${enc(a.id)}/eliminar`, {}];
+    case 'inscribir': {
+      const i = a.datos;
+      return ['/api/admin/inscripcions', {
+        alumneId: i.alumnoId, activitatId: i.actividadId, frequencia: i.frecuencia, inici: i.inicio, fi: i.fin, import: i.importe ?? null,
+        exempt: i.exento, motiu: i.motivo, peticio: a.peticio,
+      }];
+    }
+    case 'baixa': return [`/api/admin/inscripcions/${enc(a.id)}/baixa`, { data: a.fecha, motiu: a.motivo }];
+    case 'eliminarInscripcion': return [`/api/admin/inscripcions/${enc(a.id)}/eliminar`, {}];
+    case 'socio': return [`/api/admin/socis/${enc(a.alumnoId)}`, { soci: a.socio, import: a.importe ?? null, exempt: a.exento ?? false, motiu: a.motivo ?? '' }];
+    case 'crubar': return ['/api/admin/crubar', { conceptes: a.conceptos, data: a.fecha, metode: a.metodo, peticio: a.peticio }];
+    case 'cobro': return ['/api/admin/cobraments', { concepte: a.conceptoId, import: a.importe, data: a.fecha, metode: a.metodo, peticio: a.peticio }];
+    case 'anularCobros': return ['/api/admin/cobraments/anullar', { ids: a.ids, motiu: a.motivo }];
+    case 'ajustarConcepto': return [`/api/admin/conceptes/${enc(a.id)}/ajustar`, { import: a.importe, exempt: a.exento, motiu: a.motivo }];
+    case 'anularConcepto': return [`/api/admin/conceptes/${enc(a.id)}/anullar`, { motiu: a.motivo }];
+    case 'guardarMonitor': {
+      const m = a.datos;
+      return ['/api/admin/monitors', { id: m.id, nom: m.nombre, usuari: m.usuario, rol: m.rol, actiu: m.activo, tarifaHora: m.tarifaHora, iban: m.iban }];
+    }
+    case 'codigo': return [`/api/admin/monitors/${enc(a.monitorId)}/codi`, {}];
+    case 'avanzarLiq': return ['/api/admin/liquidacions/avancar', { mes: a.mes, monitors: a.ids, desti: a.destino, dataPagament: a.fechaPago }];
+    case 'estadoLiq': return ['/api/admin/liquidacions/estat', { mes: a.mes, monitorId: a.monitorId, desti: a.destino, dataPagament: a.fechaPago, motiu: a.motivo, versio: a.versio }];
+    case 'corregirLiq': return ['/api/admin/liquidacions/corregir', { mes: a.mes, monitorId: a.monitorId, motiu: a.motivo }];
+    case 'observaciones': return ['/api/admin/liquidacions/observacions', { mes: a.mes, monitorId: a.monitorId, text: a.texto }];
+    case 'ajuste': return ['/api/admin/ajustos', { mes: a.mes, monitorId: a.monitorId, motiu: a.motivo, import: a.importe }];
+    case 'eliminarAjuste': return [`/api/admin/ajustos/${enc(a.id)}/eliminar`, {}];
+    case 'guardarActividad': {
+      const d = a.datos;
+      return ['/api/admin/activitats', {
+        id: d.id, nom: d.nombre, grup: d.grupo, franja: d.franja, estat: d.estado, tipusTarifa: d.tipoTarifa, tarifa: d.tarifa, inici: d.inicio ?? '', fi: d.fin ?? '',
+        horari: d.horario && { dies: d.horario.dias, inici: d.horario.inicio, fi: d.horario.fin },
+      }];
+    }
+    case 'horario': return [`/api/admin/activitats/${enc(a.id)}/horari`, { desde: a.desde, dies: a.dias, inici: a.inicio, fi: a.fin }];
+    case 'asignar': return ['/api/admin/assignacions', { activitatId: a.datos.actividadId, monitorId: a.datos.monitorId, placa: a.datos.plaza, desde: a.datos.desde, fins: a.datos.hasta ?? '' }];
+    case 'finalizarAsignacion': return [`/api/admin/assignacions/${enc(a.id)}/finalizar`, { fins: a.fins }];
+    case 'substitucion': {
+      const d = a.datos;
+      return ['/api/admin/substitucions', {
+        activitatId: d.actividadId, placa: d.plaza, substitutId: d.substitutoId, desde: d.desde, fins: d.hasta, dies: d.dias, tarifaHora: d.tarifaHora, observacions: d.observaciones,
+      }];
+    }
+    case 'eliminarSubstitucion': return [`/api/admin/substitucions/${enc(a.id)}/eliminar`, {}];
+    case 'configTemporada': return ['/api/admin/temporada/config', { config: a.config }];
+    case 'tarifas': throw new Error('tarifas: varias peticiones');
+  }
+}
+
+export function crearFuenteApi(): Fuente {
+  return {
+    modo: 'api',
+    jo: async () => (await pedir<{ usuari: Perfil | null }>('GET', '/api/acceso/sessio')).usuari,
+    entrar: async (usuari, pin) => (await pedir<{ usuari: Perfil }>('POST', '/api/acceso/entrar', { usuari, pin })).usuari,
+    activar: async (usuari, codi, pin, pin2) => (await pedir<{ usuari: Perfil }>('POST', '/api/acceso/activar', { usuari, codi, pin, pin2 })).usuari,
+    async sortir() { await pedir('POST', '/api/acceso/sortir', {}); },
+    async cambiarPin(actual, pin, pin2) { await pedir('POST', '/api/acceso/pin', { actual, pin, pin2 }); },
+    async leer(p) {
+      const { estat, versions, ahora, ...extra } = await pedir<Datos & { estat: EstadoAee; versions: Record<string, number>; ahora: Instantanea['ahora'] }>('GET', ruta(p));
+      return { estado: { ...estat, generarId: undefined }, versiones: versions ?? {}, ahora, extra };
+    },
+    async hacer(a): Promise<ResultadoAccion> {
+      if (a.t === 'tarifas') {
+        // Una petición por tarifa cambiada (la regla valida cada una).
+        let aviso: string | null = 'Sense cambis.';
+        for (const c of a.cambios) aviso = ((await pedir('POST', '/api/admin/tarifes', { activitatId: a.actividadId, frequencia: c.frecuencia, import: c.importe })).aviso as string | null) ?? 'Tarifa sauvada.';
+        return { aviso, datos: {} };
+      }
+      const [r, cuerpo] = peticion(a);
+      const { aviso, ...datos } = await pedir<Datos & { aviso?: string | null }>('POST', r, cuerpo);
+      return { aviso: aviso ?? null, datos };
+    },
+    async buscarPrueba(sesionId, q) {
+      return (await pedir<{ alumnes: { id: string; nombre: string; clase: string }[] }>('GET', `/api/lista/${enc(sesionId)}/cerca?q=${enc(q)}`)).alumnes;
+    },
+    revelarIban: async id => (await pedir<{ iban: string }>('POST', `/api/admin/monitors/${enc(id)}/iban`, {})).iban,
+    async registro({ q, abans }) {
+      const sp = new URLSearchParams();
+      if (q) sp.set('q', q);
+      if (abans) sp.set('abans', abans);
+      const r = await pedir<{ entrades: { id: number; at: string; actor_nom: string; accio: string; detall: string }[]; seguent: number | null }>('GET', `/api/admin/registre?${sp}`);
+      return {
+        entradas: r.entrades.map(e => ({ id: String(e.id), at: e.at, quien: e.actor_nom, accion: e.accio, detalle: e.detall })),
+        seguent: r.seguent === null ? null : String(r.seguent),
+      };
+    },
+    async exportarCsv() {
+      // Descarga directa: la cookie va sola (misma web) y el servidor la apunta en el registro.
+      const a = document.createElement('a');
+      a.href = '/api/admin/exportar/crubaments.csv';
+      a.download = '';
+      document.body.append(a);
+      a.click();
+      a.remove();
+    },
+  };
+}

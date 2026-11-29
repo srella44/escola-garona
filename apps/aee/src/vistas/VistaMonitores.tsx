@@ -1,20 +1,23 @@
 import { useState } from 'react';
 import { Eye, EyeOff, KeyRound, Pencil, Plus } from 'lucide-react';
 import {
-  aCentimos, accesoPendiente, centimosATexto, generarCodigoActivacion, enmascararIban, euros, formatearIban, guardarMonitor,
-  nombreActividad, normalizar, revelarIban, type Monitor, type Rol,
+  aCentimos, accesoPendiente, centimosATexto, enmascararIban, euros, formatearIban, nombreActividad, normalizar, type Monitor, type Rol,
 } from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
+import { ConPantalla, useDatos } from '../datos';
+import { fuente } from '../fuente';
 import { Avatar, Boton, Buscador, Campo, Etiqueta, Modal, Pildora, Selector } from '../ui';
 
 /** Monitores: lista buscable (estado de acceso y tarifa a la vista); IBAN, código y edición en una hoja. */
 export function VistaMonitores() {
-  const { estado, ahora, ejecutar } = useDemo();
+  return <ConPantalla p={{ p: 'monitors' }}><VistaMonitoresIn /></ConPantalla>;
+}
+
+function VistaMonitoresIn() {
+  const { estado, ahora, hacer, avisar, fallo } = useDatos();
   const [pestana, setPestana] = useState<'actius' | 'desactivadi'>('actius');
   const [texto, setTexto] = useState('');
   const [hoja, setHoja] = useState<string | null>(null);
-  const [verIban, setVerIban] = useState(false);
+  const [verIban, setVerIban] = useState<string | null>(null);
   const [editar, setEditar] = useState<Monitor | 'nau' | null>(null);
   const [codigo, setCodigo] = useState<{ nombre: string; usuario: string; codigo: string } | null>(null);
   const lista = estado.monitores.filter(m => (pestana === 'actius') === m.activo)
@@ -38,7 +41,7 @@ export function VistaMonitores() {
           const acts = actsDe(x.id);
           return (
             <li key={x.id}>
-              <button onClick={() => { setHoja(x.id); setVerIban(false); }} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
+              <button onClick={() => { setHoja(x.id); setVerIban(null); }} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
                 <Avatar nombre={x.nombre} tono="marca" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{x.nombre}</span>
@@ -63,10 +66,13 @@ export function VistaMonitores() {
           </div>
           {m.rol !== 'Administrador AEE' && (
             <div className="mt-3 flex items-center gap-2 rounded-xl bg-fons px-3 py-1">
-              <span className="min-w-0 flex-1 truncate font-mono text-sm" data-testid={`iban-${m.id}`}>{verIban ? formatearIban(m.iban) : enmascararIban(m.iban)}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-sm" data-testid={`iban-${m.id}`}>{verIban ? formatearIban(verIban) : enmascararIban(m.iban)}</span>
               {m.iban && (
                 <button className="grid size-11 shrink-0 place-items-center rounded-full text-marca hover:bg-superficie" aria-label={verIban ? 'Amagar er IBAN' : 'Mostrar er IBAN'}
-                  onClick={() => { if (verIban) setVerIban(false); else if (ejecutar(revelarIban(estado, m.id, ADMIN), 'IBAN consultat: queda en registre de cambis.')) setVerIban(true); }}>
+                  onClick={() => {
+                    if (verIban) return setVerIban(null);
+                    fuente.revelarIban(m.id).then(v => { setVerIban(v); avisar('ok', 'IBAN consultat: queda en registre de cambis.'); }).catch(fallo);
+                  }}>
                   {verIban ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               )}
@@ -76,8 +82,7 @@ export function VistaMonitores() {
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Boton variante="secundario" onClick={() => setEditar(m)}><Pencil size={15} /> Editar</Boton>
             <Boton variante="secundario" onClick={() => {
-              const c = String(100000 + Math.floor(Math.random() * 900000));
-              if (ejecutar(generarCodigoActivacion(estado, m.id, c, ADMIN, new Date().toISOString()))) setCodigo({ nombre: m.nombre, usuario: m.usuario, codigo: c });
+              void hacer({ t: 'codigo', monitorId: m.id }, { silencio: true }).then(r => { if (r) setCodigo({ nombre: m.nombre, usuario: m.usuario, codigo: String(r.datos.codi) }); });
             }}><KeyRound size={15} /> Còdi d’accès</Boton>
           </div>
         </Modal>
@@ -94,12 +99,13 @@ export function VistaMonitores() {
 }
 
 function EditarMonitor({ m, cerrar }: { m: Monitor | null; cerrar: () => void }) {
-  const { estado, ejecutar } = useDemo();
+  const { hacer, avisar } = useDatos();
   const [f, setF] = useState({ nombre: m?.nombre ?? '', usuario: m?.usuario ?? '', rol: m?.rol ?? 'Monitor' as Rol, activo: m?.activo ?? true, tarifa: centimosATexto(m?.tarifaHora ?? null), iban: '' });
   const guardar = () => {
     const tarifa = f.tarifa.trim() ? aCentimos(f.tarifa) : null;
-    if (f.tarifa.trim() && tarifa === null) return ejecutar({ ok: false, mensaje: 'Tarifa non valida.' });
-    if (ejecutar(guardarMonitor(estado, { id: m?.id, nombre: f.nombre, usuario: f.usuario, rol: f.rol, activo: f.activo, tarifaHora: tarifa, iban: f.iban }, ADMIN), 'Monitor sauvat.')) cerrar();
+    if (f.tarifa.trim() && tarifa === null) return avisar('error', 'Tarifa non valida.');
+    void hacer({ t: 'guardarMonitor', datos: { id: m?.id, nombre: f.nombre, usuario: f.usuario, rol: f.rol, activo: f.activo, tarifaHora: tarifa, iban: f.iban.replace(/\s/g, '').toUpperCase() } }, { ok: 'Monitor sauvat.' })
+      .then(r => { if (r) cerrar(); });
   };
   return (
     <Modal titulo={m ? `Editar · ${m.nombre}` : 'Monitor nau'} onCerrar={cerrar}>

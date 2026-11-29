@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import { ArrowLeft, Delete, KeyRound, User, X } from 'lucide-react';
-import { useDemo } from '../demo/store';
-import { CODIGO_DEMO, PIN_DEMO } from '../demo/semilla';
-import { activarCuenta, iniciarSesion } from '@garona/reglas-aee';
+import { fechaTxt, normalizarUsuario } from '@garona/reglas-aee';
+import { fuente } from '../fuente';
+import { ErrorFuente, type Perfil } from '../fuente/tipos';
 import { Boton, Campo } from '../ui';
 
-const CLAVE_RECORDADOS = 'aee_demo_usuaris';
-/** Usuarios recordados SOLO en este dispositivo (nunca una lista pública de usuarios). */
+/*
+ * Usuarios recordados SOLO en este dispositivo (nunca una lista pública de usuarios). Es lo único
+ * personal que se guarda en el navegador; «Desbrembar» lo quita. La demo propone sus usuarios ficticios.
+ */
+const DEMO = fuente.demo;
+const CLAVE_RECORDADOS = DEMO ? 'aee_demo_usuaris' : 'aee_usuaris';
 function leerRecordados(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(CLAVE_RECORDADOS) ?? 'null');
     if (Array.isArray(v)) return v.filter(x => typeof x === 'string').slice(0, 5);
   } catch { /* almacenamiento no disponible */ }
-  return ['pau.arjo', 'marta.sola', 'admin.demo'];
+  return DEMO ? DEMO.usuarios : [];
 }
 function guardarRecordados(v: string[]) {
   try { localStorage.setItem(CLAVE_RECORDADOS, JSON.stringify(v.slice(0, 5))); } catch { /* sin almacenamiento */ }
@@ -26,8 +30,20 @@ export function Marca({ claro = false }: { claro?: boolean }) {
   );
 }
 
-export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
-  const { estado, fijar } = useDemo();
+/** Franja «DEMO» (solo en el build de demostración). */
+export function BannerDemo() {
+  if (!DEMO) return null;
+  return (
+    <div className="bg-acent px-4 py-1 text-center text-xs font-semibold text-marca-fosc">
+      DEMO · donades ficticies · ara ei {fechaTxt(DEMO.ahora.fecha)}, {DEMO.ahora.hora}
+    </div>
+  );
+}
+
+const mensaje = (e: unknown) => (e instanceof ErrorFuente ? e.message : 'Error inesperat. Torna-i a ensajar.');
+
+export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
+  const [enviando, setEnviando] = useState(false);
   const [paso, setPaso] = useState<'usuari' | 'pin' | 'activar'>('usuari');
   const [recordados, setRecordados] = useState(leerRecordados);
   const [usuario, setUsuario] = useState('');
@@ -41,13 +57,15 @@ export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
   };
   const olvidar = (u: string) => { const v = recordados.filter(x => x !== u); setRecordados(v); guardarRecordados(v); };
   const teclear = (d: string) => {
-    if (pin.length >= 4) return;
+    if (pin.length >= 4 || enviando) return;
     const nuevo = pin + d;
     setPin(nuevo); setError('');
     if (nuevo.length === 4) {
-      const r = iniciarSesion(estado, usuario, nuevo, new Date().toISOString());
-      fijar(r.estado);
-      if (r.ok) { recordar(usuario.trim().toLowerCase()); entrar(r.monitorId); } else { setError(r.mensaje); setPin(''); }
+      setEnviando(true);
+      fuente.entrar(usuario, nuevo)
+        .then(p => { recordar(normalizarUsuario(usuario)); entrar(p); })
+        .catch(e => { setError(mensaje(e)); setPin(''); })
+        .finally(() => setEnviando(false));
     }
   };
 
@@ -88,7 +106,7 @@ export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
               <ArrowLeft size={16} className="text-marca" />
               <span><span className="block text-sm font-bold">{usuario.trim().toLowerCase()}</span><span className="block text-xs text-suau">Cambiar d’usuari</span></span>
             </button>
-            <p className="mt-4 text-center text-sm text-suau">Introdusís eth tòn PIN</p>
+            <p className="mt-4 text-center text-sm text-suau">{enviando ? 'Comprovant…' : 'Introdusís eth tòn PIN'}</p>
             <div className="my-3 flex justify-center gap-3" aria-label={`${pin.length} de 4 chifres`}>
               {[0, 1, 2, 3].map(i => <span key={i} className={`size-3.5 rounded-full ring-2 ring-marca ${i < pin.length ? 'bg-marca' : ''}`} />)}
             </div>
@@ -107,9 +125,12 @@ export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
         {paso === 'activar' && (
           <form onSubmit={e => {
             e.preventDefault();
-            const r = activarCuenta(estado, act.usuario, act.codigo, act.pin, act.pin2, new Date().toISOString());
-            if (!r.ok) return setError(r.mensaje);
-            fijar(r.estado); recordar(act.usuario.trim().toLowerCase()); entrar(r.monitorId);
+            if (enviando) return;
+            setEnviando(true); setError('');
+            fuente.activar(act.usuario, act.codigo, act.pin, act.pin2)
+              .then(p => { recordar(normalizarUsuario(act.usuario)); entrar(p); })
+              .catch(er => setError(mensaje(er)))
+              .finally(() => setEnviando(false));
           }}>
             <button type="button" className="mb-2 flex min-h-11 items-center gap-2 text-sm font-semibold text-marca" onClick={() => { setPaso('usuari'); setError(''); }}><ArrowLeft size={16} /> Tornar</button>
             <h1 className="mb-1 text-lg font-bold">Prumèr accès</h1>
@@ -123,14 +144,16 @@ export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
               </div>
             </div>
             {error && <p role="alert" className="mt-2 text-sm font-semibold text-error">{error}</p>}
-            <Boton type="submit" className="mt-4 w-full">Activar e entrar</Boton>
+            <Boton type="submit" className="mt-4 w-full" disabled={enviando}>{enviando ? 'Comprovant…' : 'Activar e entrar'}</Boton>
           </form>
         )}
       </div>
-      <div className="mt-4 w-full max-w-sm rounded-2xl bg-acent/25 px-4 py-3 text-xs text-marca-fosc">
-        <b>Demo:</b> PIN <span className="font-mono">{PIN_DEMO}</span> entà toti. Prumèr accès: usuari <span className="font-mono">quim.rius</span>, còdi <span className="font-mono">{CODIGO_DEMO}</span>.
-      </div>
-      <p className="mt-auto pt-6 text-xs text-suau">AEE Escòla Garona · Val d’Aran · donades ficticies</p>
+      {DEMO && (
+        <div className="mt-4 w-full max-w-sm rounded-2xl bg-acent/25 px-4 py-3 text-xs text-marca-fosc">
+          <b>Demo:</b> PIN <span className="font-mono">{DEMO.pin}</span> entà toti. Prumèr accès: usuari <span className="font-mono">{DEMO.usuario}</span>, còdi <span className="font-mono">{DEMO.codigo}</span>.
+        </div>
+      )}
+      <p className="mt-auto pt-6 text-xs text-suau">AEE Escòla Garona · Val d’Aran{DEMO ? ' · donades ficticies' : ''}</p>
     </div>
   );
 }

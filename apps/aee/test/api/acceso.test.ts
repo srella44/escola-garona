@@ -19,6 +19,8 @@ describe('entrar', () => {
     expect(filas[0].token_hash).not.toContain(token);
     const jo = await t.pedir('GET', '/api/acceso/jo', undefined, { cookie: token });
     expect(jo.datos.usuari.usuario).toBe('aina.portet');
+    expect((await t.pedir('GET', '/api/acceso/sessio', undefined, { cookie: token })).datos.usuari.id).toBe('m-aina');
+    expect(await t.pedir('GET', '/api/acceso/sessio')).toMatchObject({ estado: 200, datos: { usuari: null } });
     expect(t.sql(`SELECT accio FROM registre WHERE actor_id = 'm-aina'`).map(x => x.accio)).toContain('Accès');
   });
 
@@ -179,5 +181,72 @@ describe('CSRF', () => {
     const t = await montar();
     expect((await t.pedir('GET', '/api/no-existis')).estado).toBe(404);
     expect((await t.pedir('GET', '/api/acceso/entrar')).estado).toBe(405);
+  });
+});
+
+describe('sin enumeración de usuarios (fase 4)', () => {
+  it('pausa y bloqueo con los mismos estados y mensajes exista o no el usuario', async () => {
+    const t = await montar();
+    const secuencia = async (usuari: string) => {
+      const out: [number, string][] = [];
+      for (let i = 0; i < 11; i++) {
+        const r = await entrarCon(t, usuari, '1357', `192.0.2.${(i % 200) + 1}`);
+        out.push([r.estado, r.datos.missatge]);
+        // Reintento inmediato tras cada 3.er fallo: responde la pausa.
+        if ((i + 1) % 3 === 0 && i < 9) {
+          const p = await entrarCon(t, usuari, '1357', `198.51.100.${i}`);
+          out.push([p.estado, p.datos.missatge]);
+        }
+        t.reloj.instante = sumarMin(t.reloj.instante, 1.1);
+      }
+      return out;
+    };
+    const real = await secuencia('jep.calvet');
+    expect(real[0]).toEqual([401, ERROR_ACCESO]);
+    expect(real).toContainEqual([429, MENSAJE_PAUSA]);
+    expect(real.at(-1)).toEqual([429, MENSAJE_BLOQUEO]);
+    expect(await secuencia('ningun.usuari')).toEqual(real);
+    expect(await secuencia('quim.rius')).toEqual(real); // existe, sin PIN (código pendiente)
+    // El usuario inexistente no se guarda en claro.
+    const fantasmas = t.sql(`SELECT usuari_hmac, intents, bloquejada FROM intents_usuari`);
+    expect(fantasmas).toHaveLength(1);
+    expect(fantasmas[0]).toMatchObject({ intents: 10, bloquejada: 1 });
+    expect(String(fantasmas[0].usuari_hmac)).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(fantasmas)).not.toContain('ningun');
+  });
+  it('activar con un usuario inexistente también cuenta (misma pausa)', async () => {
+    const t = await montar();
+    const r: number[] = [];
+    for (let i = 0; i < 4; i++) r.push((await t.pedir('POST', '/api/acceso/activar', { usuari: 'ningun.usuari', codi: '000000', pin: '2468', pin2: '2468' })).estado);
+    expect(r).toEqual([401, 401, 401, 429]);
+  });
+});
+
+describe('cambiar el propio PIN', () => {
+  it('PIN actual + nuevo dos veces; revoca las demás sesiones; queda en el registro', async () => {
+    const t = await montar();
+    const movil = await t.entrar('aina.portet');
+    const otro = await t.entrar('aina.portet');
+    const r = await t.pedir('POST', '/api/acceso/pin', { actual: PIN_DEMO, pin: '3691', pin2: '3691' }, { cookie: movil });
+    expect(r.estado).toBe(200);
+    expect((await t.pedir('GET', '/api/acceso/jo', undefined, { cookie: movil })).estado).toBe(200);
+    expect((await t.pedir('GET', '/api/acceso/jo', undefined, { cookie: otro })).estado).toBe(401);
+    expect((await entrarCon(t, 'aina.portet', PIN_DEMO)).estado).toBe(401);
+    expect((await entrarCon(t, 'aina.portet', '3691')).estado).toBe(200);
+    expect(t.sql(`SELECT accio FROM registre WHERE actor_id = 'm-aina'`).map(x => x.accio)).toContain('PIN cambiat');
+  });
+  it('PIN débil o repetido mal → 422; PIN actual erróneo cuenta como fallo (pausa al 3.º)', async () => {
+    const t = await montar();
+    const ck = await t.entrar('jep.calvet');
+    expect((await t.pedir('POST', '/api/acceso/pin', { actual: PIN_DEMO, pin: '1234', pin2: '1234' }, { cookie: ck })).estado).toBe(422);
+    expect((await t.pedir('POST', '/api/acceso/pin', { actual: PIN_DEMO, pin: '3691', pin2: '3692' }, { cookie: ck })).estado).toBe(422);
+    for (let i = 0; i < 3; i++) expect((await t.pedir('POST', '/api/acceso/pin', { actual: '1357', pin: '3691', pin2: '3691' }, { cookie: ck })).estado).toBe(422);
+    const p = await t.pedir('POST', '/api/acceso/pin', { actual: PIN_DEMO, pin: '3691', pin2: '3691' }, { cookie: ck });
+    expect(p.estado).toBe(429);
+    expect(p.datos.missatge).toBe(MENSAJE_PAUSA);
+  });
+  it('sin sesión → 401', async () => {
+    const t = await montar();
+    expect((await t.pedir('POST', '/api/acceso/pin', { actual: PIN_DEMO, pin: '3691', pin2: '3691' })).estado).toBe(401);
   });
 });

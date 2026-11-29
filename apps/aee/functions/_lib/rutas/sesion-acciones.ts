@@ -1,7 +1,7 @@
 import { corregirHora, marcarSesion, mesDe, registrarClaseExtra, type Sesion } from '@garona/reglas-aee';
 import { Carga } from '../carga';
 import { ejecutar, quien } from '../comun';
-import { fecha, json, noTrobat, prohibit, texto, uno, type Cuerpo } from '../http';
+import { conflicte, entero, fecha, json, noTrobat, prohibit, texto, uno, type Cuerpo } from '../http';
 import { actorDe, type Ctx } from '../tipos';
 
 /*
@@ -22,22 +22,45 @@ async function cargarSesion(ctx: Ctx, admin: boolean): Promise<[Carga, Sesion]> 
   return [c, ses];
 }
 
+/**
+ * Concurrencia de las ediciones: si la interfaz manda la `versio` de la sesión que tenía en
+ * pantalla y ya no es la de la base, 409 (alguien la cambió entre medias): nunca se pisa en silencio.
+ */
+function comprobarVersion(c: Carga, ses: Sesion, b: Cuerpo) {
+  if (b.versio === undefined || b.versio === null) return;
+  const v = entero(b, 'versio', { min: 0 });
+  if (c.versiones.get(`s:${ses.id}`) !== v) throw conflicte('Aguesta session a cambiat dempús que la dubrisses: torna a cargar.');
+}
+const versionDe = (c: Carga, id: string) => (c.versiones.get(`s:${id}`) ?? 0) + 1;
+
 export const marcar = (admin: boolean) => async (ctx: Ctx, b: Cuerpo) => {
   const accio = uno(b, 'accio', ['normal', 'substitut', 'anullada'] as const);
   const substitut = texto(b, 'substitutId', { opcional: true, max: 100 }) || undefined;
+  // Opcional: hora real en el mismo cambio (un solo lote, una sola versión).
+  const h = b.inici !== undefined || b.fi !== undefined ? { inici: texto(b, 'inici', { max: 5 }), fi: texto(b, 'fi', { max: 5 }) } : null;
   const [c, ses] = await cargarSesion(ctx, admin);
+  comprobarVersion(c, ses, b);
   const u = ctx.usuario!;
-  const { r, estado } = await ejecutar(c, s => marcarSesion(s, ses.id, accio, actorDe(u, admin), substitut), { actor: quien(u), entidad: ['sessio', ses.id] });
-  return json({ ok: true, aviso: r.aviso ?? null, sesion: estado.sesiones.find(x => x.id === ses.id) });
+  const act = actorDe(u, admin);
+  const { r, estado } = await ejecutar(c, s => {
+    const r1 = marcarSesion(s, ses.id, accio, act, substitut);
+    if (!r1.ok || !h || accio === 'anullada') return r1;
+    const x = r1.estado.sesiones.find(y => y.id === ses.id)!;
+    if (x.inicio === h.inici && x.fin === h.fi) return r1;
+    const r2 = corregirHora(r1.estado, ses.id, h.inici, h.fi, act);
+    return r2.ok ? { ...r2, aviso: r1.aviso ?? r2.aviso } : r2;
+  }, { actor: quien(u), entidad: ['sessio', ses.id] });
+  return json({ ok: true, aviso: r.aviso ?? null, sesion: estado.sesiones.find(x => x.id === ses.id), versio: versionDe(c, ses.id) });
 };
 
 export const hora = (admin: boolean) => async (ctx: Ctx, b: Cuerpo) => {
   const inici = texto(b, 'inici', { max: 5 });
   const fi = texto(b, 'fi', { max: 5 });
   const [c, ses] = await cargarSesion(ctx, admin);
+  comprobarVersion(c, ses, b);
   const u = ctx.usuario!;
   const { r, estado } = await ejecutar(c, s => corregirHora(s, ses.id, inici, fi, actorDe(u, admin)), { actor: quien(u), entidad: ['sessio', ses.id] });
-  return json({ ok: true, aviso: r.aviso ?? null, sesion: estado.sesiones.find(x => x.id === ses.id) });
+  return json({ ok: true, aviso: r.aviso ?? null, sesion: estado.sesiones.find(x => x.id === ses.id), versio: versionDe(c, ses.id) });
 };
 
 /** Clase extra o recuperación. Monitor: de sus actividades y pendiente de aprobar; administración: aprobada. */

@@ -4,6 +4,7 @@ import {
 import { Carga, filas } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { generarPendientes } from '../generacion';
+import { instantanea } from '../instantanea';
 import { booleano, enteroONulo, fecha, invalid, json, lista, noTrobat, texto, uno, type Cuerpo } from '../http';
 import { finDeMes } from '../tiempo';
 import { actorDe, type Ctx } from '../tipos';
@@ -39,17 +40,18 @@ async function inici(ctx: Ctx) {
   await c.tarifas();
   const meses = await mesesPorLiquidar(ctx, c);
   for (const m of meses) await c.sesionesRango(`${m}-01`, finDeMes(m));
-  await c.liquidacionesMeses(meses);
+  // Mes en curso hasta hoy: el resumen del pie («enquia ara»).
+  await c.sesionesRango(`${mesDe(hoy)}-01`, hoy);
+  await c.liquidacionesMeses([...meses, mesDe(hoy)]);
   await c.finanzasTemporada();
   const s = c.estado();
   const t = tareasAdmin(s, ctx.ahora);
   const alumno = (id: string) => s.alumnos.find(a => a.id === id);
   return json({
-    ahora: ctx.ahora,
     substituciones: t.substituciones, extras: t.extras, listasHoy: t.listasHoy, configuracion: t.configuracion, liquidaciones: t.liquidaciones,
     pruebas: t.pruebas.map(p => ({ ...p, alumno: alumno(p.alumnoId)?.nombre ?? '—' })),
     familias: t.familias.map(f => ({ id: f.alumno.id, nombre: f.alumno.nombre, clase: f.alumno.clase, pendiente: f.pendiente })),
-    ...nombres(s),
+    ...nombres(s), ...instantanea(c, ctx.usuario!),
   });
 }
 

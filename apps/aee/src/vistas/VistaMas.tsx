@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import { BarChart3, ChevronRight, ClipboardList, History, RotateCcw, Settings2, Shapes, UserCog, UserRoundCog, Wallet } from 'lucide-react';
-import { useDemo } from '../demo/store';
+import { ConPantalla, useApp, useDatos } from '../datos';
+import { fuente } from '../fuente';
 import { useNav, type Vista } from '../App';
 import { ConfigTarifas } from './VistaInscripciones';
 
 /** «Mès»: lo que se usa poco, en una lista con lo que hay dentro de cada cosa. */
 export function VistaMas() {
+  return <ConPantalla p={{ p: 'activitats' }}><VistaMasIn /></ConPantalla>;
+}
+
+function VistaMasIn() {
   const { ir, imparte } = useNav();
-  const { estado, reiniciar, avisar } = useDemo();
+  const { estado } = useDatos();
+  const { avisar } = useApp();
   const [tarifas, setTarifas] = useState(false);
   const entradas: { v?: Vista; t: string; sub: string; icono: typeof Shapes; accion?: () => void }[] = [
     ...(imparte ? [{ v: 'mes' as const, t: 'Eth mèn mes', sub: 'Es mies sessions e eth mèn pagament', icono: Wallet }] : []),
@@ -32,8 +38,8 @@ export function VistaMas() {
           </li>
         ))}
       </ul>
-      <button className="flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-suau" onClick={() => { reiniciar(); avisar('ok', 'Demo reiniciada.'); }}><RotateCcw size={15} /> Reiniciar era demo</button>
-      {tarifas && <ConfigTarifas cerrar={() => setTarifas(false)} />}
+      {fuente.reiniciar && <button className="flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-suau" onClick={() => { fuente.reiniciar!(); avisar('ok', 'Demo reiniciada.'); }}><RotateCcw size={15} /> Reiniciar era demo</button>}
+      {tarifas && <ConPantalla p={{ p: 'temporada' }}><ConfigTarifas cerrar={() => setTarifas(false)} /></ConPantalla>}
     </div>
   );
 }

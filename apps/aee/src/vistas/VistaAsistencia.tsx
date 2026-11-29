@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { useDemo } from '../demo/store';
+import { ConPantalla, hoyInicial, useDatos } from '../datos';
 import { estadoLista, mesDe, mesTxt, mesesEntre, nombreActividad, plantilla } from '@garona/reglas-aee';
 import { Kpi, Selector, Tabla, Tarjeta } from '../ui';
 
 /** Informe de asistencia (solo lectura): por actividad y por alumno. */
 export function VistaAsistencia() {
-  const { estado, ahora } = useDemo();
-  const meses = mesesEntre(estado.temporada.inicio, ahora.fecha).filter(m => estado.sesiones.some(x => mesDe(x.fecha) === m)).reverse();
-  const [mes, setMes] = useState(meses[0] ?? mesDe(ahora.fecha));
+  const [mes, setMes] = useState(() => mesDe(hoyInicial()));
+  return <ConPantalla p={{ p: 'assistencia', mes }} mantener><VistaAsistenciaIn mes={mes} setMes={setMes} /></ConPantalla>;
+}
+
+function VistaAsistenciaIn({ mes, setMes }: { mes: string; setMes: (m: string) => void }) {
+  const { estado, ahora } = useDatos();
+  const meses = mesesEntre(estado.temporada.inicio, ahora.fecha).reverse();
   const [act, setAct] = useState('toti');
   const sesiones = estado.sesiones.filter(x => mesDe(x.fecha) === mes && x.tipo !== 'Cancelada' && x.aprobacion !== 'Refusada' && (act === 'toti' || x.actividadId === act));
   const estados = sesiones.map(x => estadoLista(estado, x, ahora));

@@ -42,3 +42,8 @@ La AEE es la primera app que pasa de demo a producción (enero de 2027). Maneja 
 - **Duración de sesión:** 12 h administración, 30 días monitores (en su móvil).
 - **Mensajes de pausa y bloqueo:** deben ser los mismos exista o no el usuario (pendiente en la fase 4: contar intentos también para usuarios inexistentes).
 - **Cambio de PIN por el propio monitor:** pendiente en la fase 4.
+
+## Notas de la fase 4 (2026-11-29, solo se añade)
+- **Mensajes de pausa y bloqueo iguales exista o no el usuario:** hecho. Los fallos con un usuario sin credencial (inexistente, inactivo o sin código) cuentan en `intents_usuari` (migración `0002`), con clave HMAC-SHA256(`IP_CLAU`, usuario normalizado), con la misma política; un usuario con código pendiente y sin PIN cuenta en su credencial. Las reglas (`contadoresDeUsuario`, `iniciarSesion`, `activarCuenta`) hacen lo mismo en la demo (`intentosUsuarios`). Las entradas fantasma no caducan (como el bloqueo de una cuenta real), para no delatar la existencia por la duración.
+- **Cambio de PIN por la propia persona:** hecho (`POST /api/acceso/pin`, regla `cambiarPin`): PIN actual + nuevo dos veces, mismas reglas de PIN débil, distinto del actual; un PIN actual erróneo cuenta como fallo de acceso; revoca las demás sesiones abiertas de la persona. En la interfaz, hoja «Eth mèn perfil» (avatar de la cabecera) y enlace en «Eth mèn mes».
+- **Interfaz ↔ API:** los GET devuelven además una instantánea del estado parcial (filtrada y saneada, `functions/_lib/instantanea.ts`) y la interfaz calcula con las mismas reglas; las ediciones de sesiones y liquidaciones aceptan la `versio` vista (409 si cambió). `GET /api/acceso/sessio` (público) dice si hay sesión sin generar un 401.

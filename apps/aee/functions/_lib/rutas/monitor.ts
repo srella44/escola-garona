@@ -4,6 +4,7 @@ import {
 import { Carga } from '../carga';
 import { nombres, type Ruta } from '../comun';
 import { generarPendientes } from '../generacion';
+import { instantanea } from '../instantanea';
 import { json, mes as validarMes } from '../http';
 import { finDeMes, inicioMesAnterior } from '../tiempo';
 import type { Ctx } from '../tipos';
@@ -23,13 +24,15 @@ async function ara(ctx: Ctx) {
   const ses = await c.sesionesRango(minF(sumarDias(hoy, -14), `${mes}-01`), hasta, { deMonitor: u.id });
   await c.asistencias(ses.map(x => x.id));
   await c.liquidacionesMeses([mes], u.id);
+  // Alumnado de las clases de hoy (la tarjeta de «ahora» cuenta alumnos y presentes).
+  for (const x of ses.filter(y => y.fecha === hoy && y.monitorId === u.id)) await c.plantillaDe(x.id);
   const s = c.estado();
   const a = agendaMonitor(s, u.id, ctx.ahora);
   const m = mesMonitor(s, u.id, mes);
   return json({
-    ahora: ctx.ahora, hoy: a.hoy, foco: a.foco, listasPendientes: a.listasPendientes, proximas: a.proximas,
+    hoy: a.hoy, foco: a.foco, listasPendientes: a.listasPendientes, proximas: a.proximas,
     mes: { mes, estado: m.r.estado, total: m.r.total, sesiones: m.r.sesiones, minutos: m.r.minutos, enEspera: m.enEspera.length, estimadoEspera: m.estimadoEspera },
-    ...nombres(s),
+    ...nombres(s), ...instantanea(c, u),
   });
 }
 
@@ -52,7 +55,7 @@ async function mesMonitorRuta(ctx: Ctx) {
     resumen: { ...m.r, liq: undefined }, enEspera: m.enEspera, estimadoEspera: m.estimadoEspera,
     companhs: candidatosSubstitucion(s, u.id).map(x => ({ id: x.id, nombre: x.nombre })),
     activitatsExtra: s.actividades.filter(a => propias.has(a.id)).map(a => ({ id: a.id, nombre: a.nombre })),
-    ...nombres(s),
+    ...nombres(s), ...instantanea(c, u),
   });
 }
 

@@ -4,6 +4,6 @@
     "outDir": "../../node_modules/.tmp/aee-functions",
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["functions", "test/api"],
+  "include": ["functions", "test/api", "scripts"],
   "references": [{ "path": "../../packages/reglas-aee" }]
 }

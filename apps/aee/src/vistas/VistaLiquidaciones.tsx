@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle, Check, ChevronDown, Landmark, Lock, Trash2, X } from 'lucide-react';
 import {
-  aCentimos, anadirAjuste, cambiarEstadoLiquidacion, corregirLiquidacionPagada, eliminarAjuste, euros, fechaTxt, formatearIban,
-  guardarObservaciones, horasTxt, mesDe, mesTxt, mesesEntre, monitor, nombreActividad, nombreMonitor, pagoSesion, resolverClaseExtra,
-  revelarIban, validarSubstitucion, avanzarLiquidaciones, resumenesMes, type EstadoLiq, type ResumenLiq,
+  aCentimos, euros, fechaTxt, formatearIban, horasTxt, mesDe, mesTxt, mesesEntre, monitor, nombreActividad, nombreMonitor, pagoSesion,
+  resumenesMes, type EstadoLiq, type ResumenLiq,
 } from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
+import { ConPantalla, hoyInicial, useDatos } from '../datos';
+import { fuente } from '../fuente';
 import { useNav } from '../App';
 import { Boton, Campo, Etiqueta, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
 import { ChipFecha } from './comun';
@@ -20,10 +19,14 @@ const bloqueos = (r: ResumenLiq) => [r.pendientes ? `${r.pendientes} per resòlv
  * el detalle por monitor, al tocar su fila.
  */
 export function VistaLiquidaciones() {
-  const { estado, ahora, ejecutar } = useDemo();
   const { params } = useNav();
+  const [mes, setMes] = useState(() => params.mes ?? mesDe(hoyInicial()));
+  return <ConPantalla p={{ p: 'liquidacions', mes }} mantener><VistaLiquidacionesIn mes={mes} setMes={setMes} /></ConPantalla>;
+}
+
+function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void }) {
+  const { estado, ahora, hacer } = useDatos();
   const meses = mesesEntre(estado.temporada.inicio, ahora.fecha);
-  const [mes, setMes] = useState(params.mes ?? mesDe(ahora.fecha));
   const [abierto, setAbierto] = useState<string | null>(null);
   const [fechaPago, setFechaPago] = useState(ahora.fecha);
   const rs = resumenesMes(estado, mes);
@@ -33,7 +36,7 @@ export function VistaLiquidaciones() {
   const pagado = por('Pagada').reduce((t, r) => t + r.total, 0);
   const pendientes = estado.sesiones.filter(x => mesDe(x.fecha) === mes && ['pendent-validacion', 'pendent-aprovacion'].includes(pagoSesion(estado, x).estado));
   const avanzar = (ids: string[], destino: EstadoLiq, op: { fechaPago?: string } = {}) =>
-    ejecutar(avanzarLiquidaciones(estado, mes, ids, destino, ADMIN, { ...op, hoy: ahora.fecha }));
+    void hacer({ t: 'avanzarLiq', mes, ids, destino, ...op }, { ok: 'Fèt.' });
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -60,10 +63,10 @@ export function VistaLiquidaciones() {
                     <span className="min-w-0 flex-1 text-sm"><b>{nombreActividad(estado, x.actividadId)}</b><span className="block text-xs text-suau">{x.aprobacion ? `${x.tipo} de ${nombreMonitor(estado, x.monitorId)}` : `${nombreMonitor(estado, x.monitorId)} per ${nombreMonitor(estado, x.titularId)}`}</span></span>
                     {x.aprobacion
                       ? <span className="flex gap-1.5">
-                        <Boton variante="secundario" className="px-3" aria-label="Refusar" onClick={() => ejecutar(resolverClaseExtra(estado, x.id, false, ADMIN), 'Classa extra refusada.')}><X size={16} /></Boton>
-                        <Boton className="px-3" onClick={() => ejecutar(resolverClaseExtra(estado, x.id, true, ADMIN), 'Classa extra aprovada.')}>Aprovar</Boton>
+                        <Boton variante="secundario" className="px-3" aria-label="Refusar" onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: false }, { texto: 'Classa extra refusada.' })}><X size={16} /></Boton>
+                        <Boton className="px-3" onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: true }, { texto: 'Classa extra aprovada.' })}>Aprovar</Boton>
                       </span>
-                      : <Boton className="px-3" onClick={() => ejecutar(validarSubstitucion(estado, x.id, ADMIN), 'Substitucion validada.')}>Validar</Boton>}
+                      : <Boton className="px-3" onClick={() => hacer({ t: 'validar', ids: [x.id] }, { texto: 'Substitucion validada.' })}>Validar</Boton>}
                   </li>
                 ))}
               </ul>
@@ -133,17 +136,21 @@ function Paso({ n, hecho, titulo, detalle, children }: { n: number; hecho: boole
 }
 
 function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
-  const { estado, ejecutar } = useDemo();
+  const { estado, hacer, versiones, avisar, fallo } = useDatos();
   const m = monitor(estado, r.monitorId)!;
   const [aj, setAj] = useState({ motivo: '', importe: '' });
   const [fechaPago, setFechaPago] = useState(hoy);
   const [motivo, setMotivo] = useState('');
   const [obs, setObs] = useState(r.liq?.observaciones ?? '');
-  const [iban, setIban] = useState(false);
+  const [iban, setIban] = useState<string | null>(null);
   const [mas, setMas] = useState(false);
   const ajustes = estado.ajustes.filter(a => a.monitorId === r.monitorId && a.mes === r.mes);
   const ir = (destino: EstadoLiq, op: { fechaPago?: string; motivo?: string } = {}) =>
-    ejecutar(cambiarEstadoLiquidacion(estado, r.monitorId, r.mes, destino, ADMIN, { ...op, hoy }), `${m.nombre}: ${destino}.`);
+    hacer({ t: 'estadoLiq', mes: r.mes, monitorId: r.monitorId, destino, ...op, versio: versiones[`l:${r.monitorId}|${r.mes}`] }, { ok: `${m.nombre}: ${destino}.` });
+  const mostrarIban = () => {
+    if (iban) return setIban(null);
+    fuente.revelarIban(m.id).then(v => { setIban(v); avisar('ok', 'IBAN consultat (queda en registre).'); }).catch(fallo);
+  };
 
   return (
     <div className="space-y-3 border-t border-linha bg-fons/60 px-4 py-3">
@@ -154,7 +161,7 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
           ))}
           {ajustes.map(a => (
             <tr key={a.id}><td className="py-1.5">Ajustament: {a.motivo}</td><td className="py-1.5 text-right">
-              {!r.congelado && <button aria-label={`Eliminar ajustament ${a.motivo}`} className="inline-grid size-11 place-items-center rounded-full text-error" onClick={() => ejecutar(eliminarAjuste(estado, a.id, ADMIN))}><Trash2 size={15} /></button>}
+              {!r.congelado && <button aria-label={`Eliminar ajustament ${a.motivo}`} className="inline-grid size-11 place-items-center rounded-full text-error" onClick={() => hacer({ t: 'eliminarAjuste', id: a.id }, { ok: 'Ajustament eliminat.' })}><Trash2 size={15} /></button>}
             </td><td className="py-1.5 text-right font-semibold">{euros(a.importe)}</td></tr>
           ))}
           {r.congelado && r.ajustes !== 0 && !ajustes.length && <tr><td className="py-1.5">Ajustaments</td><td /><td className="py-1.5 text-right font-semibold">{euros(r.ajustes)}</td></tr>}
@@ -167,8 +174,8 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-superficie px-3 py-1 ring-1 ring-linha">
         <Landmark size={16} className="text-suau" aria-hidden />
-        <span className="min-w-0 flex-1 truncate font-mono text-sm">{!m.iban ? 'Sense IBAN' : iban ? formatearIban(m.iban) : 'IBAN amagat'}</span>
-        {m.iban && <Boton variante="suave" className="px-3" onClick={() => { if (iban) setIban(false); else if (ejecutar(revelarIban(estado, m.id, ADMIN), 'IBAN consultat (queda en registre).')) setIban(true); }}>{iban ? 'Amagar' : 'Mostrar'}</Boton>}
+        <span className="min-w-0 flex-1 truncate font-mono text-sm" data-testid={`iban-liq-${m.id}`}>{!m.iban ? 'Sense IBAN' : iban ? formatearIban(iban) : 'IBAN amagat'}</span>
+        {m.iban && <Boton variante="suave" className="px-3" onClick={mostrarIban}>{iban ? 'Amagar' : 'Mostrar'}</Boton>}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -189,21 +196,21 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
               <Campo etiqueta="± €" inputMode="decimal" value={aj.importe} onChange={e => setAj({ ...aj, importe: e.target.value })} />
               <Boton variante="secundario" onClick={() => {
                 const importe = aCentimos(aj.importe);
-                if (importe === null) return ejecutar({ ok: false, mensaje: 'Impòrt non valid.' });
-                if (ejecutar(anadirAjuste(estado, { monitorId: r.monitorId, mes: r.mes, motivo: aj.motivo, importe }, ADMIN), 'Ajustament apondut.')) setAj({ motivo: '', importe: '' });
+                if (importe === null) return avisar('error', 'Impòrt non valid.');
+                void hacer({ t: 'ajuste', mes: r.mes, monitorId: r.monitorId, motivo: aj.motivo, importe }, { ok: 'Ajustament apondut.' }).then(x => { if (x) setAj({ motivo: '', importe: '' }); });
               }}>Apondre</Boton>
             </div>
           )}
           <div className="flex items-end gap-2">
             <Campo className="flex-1" etiqueta="Observacions" value={obs} onChange={e => setObs(e.target.value)} />
-            <Boton variante="secundario" onClick={() => ejecutar(guardarObservaciones(estado, r.monitorId, r.mes, obs, ADMIN), 'Observacions sauvades.')}>Sauvar</Boton>
+            <Boton variante="secundario" onClick={() => hacer({ t: 'observaciones', mes: r.mes, monitorId: r.monitorId, texto: obs }, { ok: 'Observacions sauvades.' })}>Sauvar</Boton>
           </div>
           {(r.estado === 'Revisada' || r.estado === 'Pagada') && (
             <div className="flex flex-wrap items-end gap-2">
               <Campo className="min-w-40 flex-1" etiqueta={r.estado === 'Pagada' ? 'Motiu dera correccion' : 'Motiu entà tornar a dubrir'} value={motivo} onChange={e => setMotivo(e.target.value)} />
               {r.estado === 'Revisada'
-                ? <Boton variante="secundario" onClick={() => { if (ir('Enviada', { motivo })) setMotivo(''); }}>Tornar a dubrir</Boton>
-                : <Boton variante="peligro" onClick={() => { if (ejecutar(corregirLiquidacionPagada(estado, r.monitorId, r.mes, motivo, ADMIN, hoy), 'Correccion registrada: torne a «barrada».')) setMotivo(''); }}>Corregir pagament</Boton>}
+                ? <Boton variante="secundario" onClick={() => { void ir('Enviada', { motivo }).then(x => { if (x) setMotivo(''); }); }}>Tornar a dubrir</Boton>
+                : <Boton variante="peligro" onClick={() => { void hacer({ t: 'corregirLiq', mes: r.mes, monitorId: r.monitorId, motivo }, { ok: 'Correccion registrada: torne a «barrada».' }).then(x => { if (x) setMotivo(''); }); }}>Corregir pagament</Boton>}
             </div>
           )}
           {r.estado === 'Pagada' && <p className="text-xs text-suau">Corregir un pagament dèishe era liquidacion barrada e apunte er impòrt e era data anteriors.</p>}

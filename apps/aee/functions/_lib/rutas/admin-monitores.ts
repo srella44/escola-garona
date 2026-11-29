@@ -8,7 +8,9 @@ import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { descifrarIban, ibanValido } from '../cripto';
 import { aAjuste } from '../filas';
 import { anotacion } from '../guardar';
-import { booleano, entero, enteroONulo, json, lista, mes as validarMes, noTrobat, regla, texto, uno, type Cuerpo } from '../http';
+import { instantanea } from '../instantanea';
+import type { Credencial } from '@garona/reglas-aee';
+import { booleano, conflicte, entero, enteroONulo, json, lista, mes as validarMes, noTrobat, regla, texto, uno, type Cuerpo } from '../http';
 import { finDeMes } from '../tiempo';
 import { actorDe, type Ctx } from '../tipos';
 
@@ -22,7 +24,16 @@ async function listar(ctx: Ctx) {
       c.pin_hash IS NOT NULL AS activat, c.codi_caduca, c.bloquejada, c.bloquejat_fins, coalesce(c.intents, 0) AS intents
     FROM monitors m LEFT JOIN credencials c ON c.monitor_id = m.id ORDER BY m.actiu DESC, m.nom`);
   const asig = await filas(ctx.db, `SELECT monitor_id, activitat_id, placa, desde, fins FROM assignacions WHERE fins IS NULL OR fins >= ?`, ctx.ahora.fecha);
+  const c = await Carga.abrir(ctx);
+  await c.asignacionesVigentesDesde(ctx.ahora.fecha);
+  // Estado de acceso para la interfaz, sin hashes ni códigos: «•» solo dice que hay PIN o código.
+  const credenciales: Credencial[] = rs.map(r => ({
+    monitorId: String(r.id), pin: Number(r.activat) === 1 ? '•' : null, codigoActivacion: r.codi_caduca && String(r.codi_caduca) > ctx.instante ? '•' : null,
+    codigoCaduca: r.codi_caduca ? String(r.codi_caduca) : null, intentos: Number(r.intents), bloqueado: Number(r.bloquejada) === 1,
+    bloqueadoHasta: r.bloquejat_fins ? String(r.bloquejat_fins) : null,
+  }));
   return json({
+    ...instantanea(c, ctx.usuario!, { credenciales }),
     monitors: rs.map(r => ({
       id: r.id, nombre: r.nom, usuario: r.usuari, rol: r.rol, activo: Number(r.actiu) === 1, tarifaHora: r.tarifa_hora, iban: r.iban_mascara ?? null,
       acceso: {
@@ -81,6 +92,7 @@ async function ver(ctx: Ctx) {
   const s = c.estado();
   const rs = resumenesMes(s, mes);
   return json({
+    ...instantanea(c, ctx.usuario!),
     mes, resumenes: rs, ajustes: s.ajustes,
     totales: { total: rs.reduce((t, r) => t + r.total, 0), pagado: rs.filter(r => r.estado === 'Pagada').reduce((t, r) => t + r.total, 0), sinTarifa: rs.reduce((t, r) => t + r.sinTarifa, 0) },
     ibanes: Object.fromEntries(s.monitores.map(m => [m.id, m.iban || null])), ...nombres(s),
@@ -108,6 +120,10 @@ async function estat(ctx: Ctx, b: Cuerpo) {
   const desti = uno(b, 'desti', ESTADOS);
   const op = { fechaPago: texto(b, 'dataPagament', { opcional: true, max: 10 }) || undefined, motivo: texto(b, 'motiu', { opcional: true, max: 300 }) || undefined, hoy: ctx.ahora.fecha };
   const c = await cargarMes(ctx, mes);
+  // Versión que tenía la pantalla (opcional): si otra persona movió esta liquidación entre medias, 409.
+  if (b.versio !== undefined && b.versio !== null && c.versiones.get(`l:${monitorId}|${mes}`) !== entero(b, 'versio', { min: 0 })) {
+    throw conflicte('Aguesta liquidacion a cambiat dempús que la dubrisses: torna a cargar.');
+  }
   const u = ctx.usuario!;
   const { r } = await ejecutar(c, s => cambiarEstadoLiquidacion(s, monitorId, mes, desti, actorDe(u, true), op), { actor: quien(u), entidad: ['liquidacio', `${monitorId}|${mes}`] });
   return json({ ok: true, aviso: r.aviso ?? null });

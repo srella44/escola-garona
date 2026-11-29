@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { ChevronRight, Download, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
 import {
-  PACK_ID, alumno, csvCrubaments, esSocio, euros, nombreActividad, normalizar, resumenCobros, anularCobros, cobrarConceptos,
-  conceptosPendientes, deudaVencida, type Metodo,
+  PACK_ID, alumno, esSocio, euros, nombreActividad, normalizar, resumenCobros, conceptosPendientes, deudaVencida, type Metodo,
 } from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
+import { ConPantalla, idPeticion, useDatos, useRetardado } from '../datos';
+import { fuente } from '../fuente';
 import { useNav } from '../App';
 import { Avatar, Boton, Buscador, Campo, Modal, Pildora, Segmentado, Selector, Vacio } from '../ui';
 import { FichaAlumno, NuevoAlumno } from './VistaAlumnado';
@@ -19,23 +18,49 @@ type Filtro = 'toti' | 'deute' | 'socis' | 'archivadi';
  */
 export function VistaFamilias() {
   const { params } = useNav();
-  const { estado, ahora } = useDemo();
   const [pestana, setPestana] = useState<'familhes' | 'inscripcions'>('familhes');
   const [ficha, setFicha] = useState<string | null>(params.alumnoId ?? null);
   const [filtro, setFiltro] = useState<Filtro>(params.filtro === 'deute' ? 'deute' : 'toti');
   const [texto, setTexto] = useState('');
+  const [pagina, setPagina] = useState(0);
+  const q = useRetardado(texto.trim());
+  if (ficha) return <ConPantalla p={{ p: 'familha', id: ficha }}><FichaAlumno alumnoId={ficha} volver={() => setFicha(null)} /></ConPantalla>;
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <Segmentado etiqueta="" valor={pestana} onCambio={setPestana} opciones={[{ v: 'familhes', t: 'Familhes' }, { v: 'inscripcions', t: 'Inscripcions' }]} />
+      {pestana === 'inscripcions'
+        ? <ConPantalla p={{ p: 'inscripcions' }}><VistaInscripciones abrirFicha={setFicha} /></ConPantalla>
+        : (
+          // En la API la lista se filtra y pagina en el servidor (q, filtro, página); en la demo, aquí.
+          <ConPantalla p={{ p: 'familhes', q: q || undefined, filtro: filtro === 'toti' ? undefined : filtro, pagina: pagina || undefined }} mantener>
+            <ListaFamilias filtro={filtro} setFiltro={f => { setFiltro(f); setPagina(0); }} texto={texto} setTexto={t => { setTexto(t); setPagina(0); }}
+              pagina={pagina} setPagina={setPagina} abrir={setFicha} />
+          </ConPantalla>
+        )}
+    </div>
+  );
+}
+
+interface Paginacion { total: number; mas: boolean; porPagina: number }
+
+function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, abrir }: {
+  filtro: Filtro; setFiltro: (f: Filtro) => void; texto: string; setTexto: (t: string) => void; pagina: number; setPagina: (n: number) => void; abrir: (id: string) => void;
+}) {
+  const { estado, ahora, extra } = useDatos();
   const [mas, setMas] = useState(false);
   const [f, setF] = useState({ act: 'toti', grop: 'toti' });
   const [crubar, setCrubar] = useState<string | null>(null);
   const [nuevo, setNuevo] = useState(false);
   const [tarifas, setTarifas] = useState(false);
-  if (ficha && estado.alumnos.some(a => a.id === ficha)) return <FichaAlumno alumnoId={ficha} volver={() => setFicha(null)} />;
-
-  const filas = estado.alumnos.map(a => ({
+  // API: solo la página que ha mandado el servidor (con sus totales); demo: todo el estado.
+  const ids = extra.ids as string[] | undefined;
+  const base = ids ? ids.map(id => estado.alumnos.find(a => a.id === id)!).filter(Boolean) : estado.alumnos;
+  const filas = base.map(a => ({
     a, deuda: deudaVencida(estado, a.id, ahora), socio: esSocio(estado, a.id),
     acts: estado.inscripciones.filter(i => i.alumnoId === a.id && i.estado === 'Actiu').map(i => i.actividadId),
   }));
-  const cuenta = { deute: filas.filter(x => x.deuda > 0 && !x.a.archivado).length, socis: filas.filter(x => x.socio).length, archivadi: filas.filter(x => x.a.archivado).length };
+  const cuenta = (extra.cuentas as { deute: number; socis: number; archivadi: number } | undefined)
+    ?? { deute: filas.filter(x => x.deuda > 0 && !x.a.archivado).length, socis: filas.filter(x => x.socio).length, archivadi: filas.filter(x => x.a.archivado).length };
   const lista = filas
     .filter(x => (filtro === 'archivadi') === x.a.archivado)
     .filter(x => filtro !== 'deute' || x.deuda > 0)
@@ -44,21 +69,14 @@ export function VistaFamilias() {
     .filter(x => f.grop === 'toti' || x.a.clase === f.grop)
     .filter(x => !texto || normalizar(`${x.a.nombre} ${x.a.clase}`).includes(normalizar(texto)))
     .sort((x, y) => (filtro === 'deute' ? y.deuda - x.deuda : 0) || x.a.nombre.localeCompare(y.a.nombre));
-  const r = resumenCobros(estado);
-  const vencido = filas.reduce((t, x) => t + x.deuda, 0);
-  const exportar = () => {
-    const blob = new Blob([csvCrubaments(estado, lista.map(x => x.a.id))], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const enlace = document.createElement('a');
-    enlace.href = url; enlace.download = 'crubaments-aee-demo.csv'; enlace.click();
-    URL.revokeObjectURL(url);
-  };
-  const grupos = [...new Set(estado.alumnos.map(a => a.clase))].sort();
+  const r = (extra.resumen as ReturnType<typeof resumenCobros> | undefined) ?? resumenCobros(estado);
+  const vencido = (extra.vencido as number | undefined) ?? filas.reduce((t, x) => t + x.deuda, 0);
+  const exportar = () => { fuente.exportarCsv(lista.map(x => x.a.id)).catch(() => {}); };
+  const grupos = (extra.grops as string[] | undefined) ?? [...new Set(estado.alumnos.map(a => a.clase))].sort();
+  const pag = ids ? { total: Number(extra.total), mas: !!extra.mas, porPagina: Number(extra.porPagina) } as Paginacion : null;
+  const setFicha = abrir;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Segmentado etiqueta="" valor={pestana} onCambio={setPestana} opciones={[{ v: 'familhes', t: 'Familhes' }, { v: 'inscripcions', t: 'Inscripcions' }]} />
-      {pestana === 'inscripcions' ? <VistaInscripciones abrirFicha={setFicha} /> : (
         <>
           <section aria-label="Crubaments dera temporada" className="rounded-2xl bg-superficie p-4 ring-1 ring-linha">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -108,12 +126,17 @@ export function VistaFamilias() {
             ))}
           </ul>
           {!lista.length && <Vacio>Cap familha damb aguesti filtres.</Vacio>}
+          {pag && (pag.mas || pagina > 0) && (
+            <div className="flex items-center justify-between gap-2 text-sm text-suau">
+              <Boton variante="secundario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anteriors</Boton>
+              <span>{pagina * pag.porPagina + 1}–{Math.min(pag.total, (pagina + 1) * pag.porPagina)} de {pag.total}</span>
+              <Boton variante="secundario" disabled={!pag.mas} onClick={() => setPagina(pagina + 1)}>Seguents</Boton>
+            </div>
+          )}
+          {crubar && <HojaCrubar alumnoId={crubar} cerrar={() => setCrubar(null)} />}
+          {nuevo && <NuevoAlumno cerrar={() => setNuevo(false)} abrir={setFicha} />}
+          {tarifas && <ConPantalla p={{ p: 'temporada' }}><ConfigTarifas cerrar={() => setTarifas(false)} /></ConPantalla>}
         </>
-      )}
-      {crubar && <HojaCrubar alumnoId={crubar} cerrar={() => setCrubar(null)} />}
-      {nuevo && <NuevoAlumno cerrar={() => setNuevo(false)} />}
-      {tarifas && <ConfigTarifas cerrar={() => setTarifas(false)} />}
-    </div>
   );
 }
 
@@ -123,13 +146,19 @@ const METODOS: { v: Metodo; t: string }[] = [{ v: 'Transferéncia', t: 'Transfer
  * Hoja «Crubar»: todo lo vencido ya marcado; un toque cobra el total. Los meses
  * futuros se pueden añadir. Se deshace desde el aviso (anula los pagos con motivo).
  */
-export function HojaCrubar({ alumnoId, cerrar }: { alumnoId: string; cerrar: () => void }) {
-  const { estado, ahora, ejecutar } = useDemo();
+export function HojaCrubar(p: { alumnoId: string; cerrar: () => void }) {
+  return <ConPantalla p={{ p: 'familha', id: p.alumnoId }} compacto><HojaCrubarIn {...p} /></ConPantalla>;
+}
+
+function HojaCrubarIn({ alumnoId, cerrar }: { alumnoId: string; cerrar: () => void }) {
+  const { estado, ahora, hacer } = useDatos();
   const [futuros, setFuturos] = useState(false);
   const [sel, setSel] = useState<Set<string>>(() => new Set(conceptosPendientes(estado, alumnoId, ahora).map(x => x.c.id)));
   const [metodo, setMetodo] = useState<Metodo>('Transferéncia');
   const [fecha, setFecha] = useState(ahora.fecha);
-  const [requestId] = useState(() => `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  // Un id por cobro: si el botón se pulsa dos veces o la red reintenta, el servidor cobra una sola vez.
+  const [requestId] = useState(idPeticion);
+  const [enviando, setEnviando] = useState(false);
   const a = alumno(estado, alumnoId);
   const todos = conceptosPendientes(estado, alumnoId, ahora, true);
   const vencidos = new Set(conceptosPendientes(estado, alumnoId, ahora).map(x => x.c.id));
@@ -137,9 +166,14 @@ export function HojaCrubar({ alumnoId, cerrar }: { alumnoId: string; cerrar: () 
   const nFuturos = todos.length - vencidos.size;
   const total = todos.filter(x => sel.has(x.c.id)).reduce((t, x) => t + x.pendiente, 0);
   const alternar = (id: string) => setSel(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const crubar = () => {
-    const r = cobrarConceptos(estado, { conceptoIds: todos.filter(x => sel.has(x.c.id)).map(x => x.c.id), fecha, metodo, requestId }, ADMIN);
-    if (ejecutar(r, undefined, r.ok ? s => anularCobros(s, r.cobroIds, 'Desfèt dès der avís', ADMIN) : undefined)) cerrar();
+  const crubar = async () => {
+    setEnviando(true);
+    const r = await hacer({ t: 'crubar', conceptos: todos.filter(x => sel.has(x.c.id)).map(x => x.c.id), fecha, metodo, peticio: requestId }, {
+      ok: `Crubat ${euros(total)}.`,
+      deshacer: res => (Array.isArray(res.datos.cobraments) ? { t: 'anularCobros', ids: res.datos.cobraments as string[], motivo: 'Desfèt dès der avís' } : null),
+    });
+    setEnviando(false);
+    if (r) cerrar();
   };
 
   return (
@@ -168,7 +202,7 @@ export function HojaCrubar({ alumnoId, cerrar }: { alumnoId: string; cerrar: () 
         <Campo etiqueta="Data" type="date" value={fecha} onChange={e => setFecha(e.target.value)} />
       </div>
       <p className="mt-2 text-xs text-suau">Entà un pagament parciau, obrís era ficha dera familha.</p>
-      <Boton className="mt-4 min-h-12 w-full text-base" disabled={!total} onClick={crubar}>Crubar {euros(total)}</Boton>
+      <Boton className="mt-4 min-h-12 w-full text-base" disabled={!total} aria-busy={enviando} onClick={() => { if (!enviando) void crubar(); }}>{enviando ? 'Sauvant…' : `Crubar ${euros(total)}`}</Boton>
     </Modal>
   );
 }

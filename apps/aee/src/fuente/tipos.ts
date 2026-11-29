@@ -1,0 +1,122 @@
+import type {
+  Ahora, ConfigTemporada, DatosActividad, DatosInscripcion, DatosMonitor, EstadoAee, EstadoAsistencia, EstadoLiq, Metodo, Rol,
+} from '@garona/reglas-aee';
+
+/*
+ * Fuente de datos de la interfaz. Las mismas pantallas funcionan sobre:
+ * - `demo`: el estado ficticio en memoria (build `vite build --mode demo`, un solo HTML);
+ * - `api`: la API de Pages Functions + D1 (build normal).
+ * Las pantallas leen una «instantánea» (estado parcial con la forma de las reglas) y piden
+ * cambios como acciones; la demo las resuelve con las reglas del paquete y la API, en el servidor
+ * con esas mismas reglas.
+ */
+
+export interface Perfil { id: string; nombre: string; usuario: string; rol: Rol; admin: boolean; imparte: boolean }
+
+/** Pantallas (cada una = una lectura filtrada en la API). */
+export type Pantalla =
+  | { p: 'ara' }
+  | { p: 'mes'; mes: string }
+  | { p: 'lista'; id: string }
+  | { p: 'inici' }
+  | { p: 'familhes'; q?: string; filtro?: 'deute' | 'socis' | 'archivadi'; pagina?: number }
+  | { p: 'familha'; id: string }
+  | { p: 'inscripcions' }
+  | { p: 'sessions'; desde: string; fins: string }
+  | { p: 'liquidacions'; mes: string }
+  | { p: 'monitors' }
+  | { p: 'activitats' }
+  | { p: 'temporada' }
+  | { p: 'informes'; mes: string }
+  | { p: 'assistencia'; mes: string };
+
+export interface Instantanea {
+  estado: EstadoAee;
+  ahora: Ahora;
+  /** `versio` de sesiones (`s:<id>`) y liquidaciones (`l:<monitor>|<mes>`) vistas (solo API). */
+  versiones: Record<string, number>;
+  /** Lo demás que devuelve la pantalla (p. ej. `versio` de la lista, totales, paginación). */
+  extra: Record<string, unknown>;
+}
+
+export type Accion =
+  | { t: 'lista'; id: string; canvis: Record<string, EstadoAsistencia>; versio: string }
+  | { t: 'prova'; id: string; alumneId: string; retirar: boolean }
+  | { t: 'marcar'; id: string; accio: 'normal' | 'substitut' | 'anullada'; substitutId?: string; inici?: string; fi?: string; versio?: number; admin: boolean }
+  | { t: 'hora'; id: string; inici: string; fi: string; versio?: number; admin: boolean }
+  | { t: 'extra'; admin: boolean; datos: { actividadId: string; fecha: string; inicio: string; fin: string; tipo: 'Extraordinària' | 'Recuperacion'; monitorId: string; detalle: string } }
+  | { t: 'validar'; ids: string[] }
+  | { t: 'resolverExtras'; ids: string[]; aprovar: boolean }
+  | { t: 'revisarPrueba'; id: string; decisio: 'Revisat' | 'Descartat' | 'Inscrit'; inscripcio?: DatosInscripcion }
+  | { t: 'noLectivo'; fecha: string; motivo: string }
+  | { t: 'crearAlumno'; nombre: string; clase: string; nivel: string; peticio: string }
+  | { t: 'archivar'; id: string; archivar: boolean }
+  | { t: 'eliminarAlumno'; id: string }
+  | { t: 'inscribir'; datos: DatosInscripcion; peticio: string }
+  | { t: 'baixa'; id: string; fecha: string; motivo: string }
+  | { t: 'eliminarInscripcion'; id: string }
+  | { t: 'socio'; alumnoId: string; socio: boolean; importe?: number; exento?: boolean; motivo?: string }
+  | { t: 'crubar'; conceptos: string[]; fecha: string; metodo: Metodo; peticio: string }
+  | { t: 'cobro'; conceptoId: string; importe: number; fecha: string; metodo: Metodo; peticio: string }
+  | { t: 'anularCobros'; ids: string[]; motivo: string }
+  | { t: 'ajustarConcepto'; id: string; importe: number; exento: boolean; motivo: string }
+  | { t: 'anularConcepto'; id: string; motivo: string }
+  | { t: 'guardarMonitor'; datos: DatosMonitor }
+  | { t: 'codigo'; monitorId: string }
+  | { t: 'avanzarLiq'; mes: string; ids: string[]; destino: EstadoLiq; fechaPago?: string }
+  | { t: 'estadoLiq'; mes: string; monitorId: string; destino: EstadoLiq; fechaPago?: string; motivo?: string; versio?: number }
+  | { t: 'corregirLiq'; mes: string; monitorId: string; motivo: string }
+  | { t: 'observaciones'; mes: string; monitorId: string; texto: string }
+  | { t: 'ajuste'; mes: string; monitorId: string; motivo: string; importe: number }
+  | { t: 'eliminarAjuste'; id: string }
+  | { t: 'guardarActividad'; datos: DatosActividad }
+  | { t: 'horario'; id: string; desde: string; dias: number[]; inicio: string; fin: string }
+  | { t: 'asignar'; datos: { actividadId: string; monitorId: string; plaza: number; desde: string; hasta: string | null } }
+  | { t: 'finalizarAsignacion'; id: string; fins: string }
+  | { t: 'substitucion'; datos: { actividadId: string; plaza: number; substitutoId: string; desde: string; hasta: string; dias: number[]; tarifaHora: number | null; observaciones: string } }
+  | { t: 'eliminarSubstitucion'; id: string }
+  | { t: 'configTemporada'; config: ConfigTemporada }
+  | { t: 'tarifas'; actividadId: string; cambios: { frecuencia: 'Mensuau' | 'Annau'; importe: number | null }[] };
+
+/** Respuesta de una acción: aviso de la regla (si lo hay) y datos propios (p. ej. ids de pagos, código). */
+export interface ResultadoAccion { aviso: string | null; datos: Record<string, unknown> }
+
+export interface EntradaRegistro { id: string; at: string; quien: string; accion: string; detalle: string }
+
+/** Error con el formato de la API ({error, missatge}); `estado` 0 = sin conexión. */
+export class ErrorFuente extends Error {
+  readonly estado: number;
+  readonly codigo: string;
+  constructor(estado: number, missatge: string, codigo = '') {
+    super(missatge);
+    this.estado = estado;
+    this.codigo = codigo;
+  }
+}
+
+export interface Fuente {
+  modo: 'demo' | 'api';
+  /** Usuario de la sesión abierta (cookie en la API); null si hay que entrar. */
+  jo(): Promise<Perfil | null>;
+  entrar(usuari: string, pin: string): Promise<Perfil>;
+  activar(usuari: string, codi: string, pin: string, pin2: string): Promise<Perfil>;
+  sortir(): Promise<void>;
+  cambiarPin(actual: string, pin: string, pin2: string): Promise<void>;
+  leer(p: Pantalla): Promise<Instantanea>;
+  /** Solo la demo: lectura inmediata (el estado ya está en memoria). */
+  leerYa?: (p: Pantalla) => Instantanea;
+  /** Solo la demo: avisa de cada cambio del estado en memoria. */
+  suscribir?: (f: () => void) => () => void;
+  hacer(a: Accion): Promise<ResultadoAccion>;
+  buscarPrueba(sesionId: string, q: string): Promise<{ id: string; nombre: string; clase: string }[]>;
+  revelarIban(monitorId: string): Promise<string>;
+  registro(op: { q?: string; abans?: string }): Promise<{ entradas: EntradaRegistro[]; seguent: string | null }>;
+  /** Descarga el CSV de cobros (la demo, de los alumnos indicados; la API, de la temporada). */
+  exportarCsv(alumnoIds?: string[]): Promise<void>;
+  /** Solo la demo. */
+  reiniciar?: () => void;
+  /** Solo la demo: datos de acceso ficticios y hora fija que enseña la pantalla de entrada. */
+  demo?: { pin: string; usuario: string; codigo: string; ahora: Ahora; usuarios: string[] };
+}
+
+export const clavePantalla = (p: Pantalla) => JSON.stringify(p);

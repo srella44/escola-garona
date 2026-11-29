@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { AlertTriangle, ClipboardCheck, Hourglass, Pencil, Plus } from 'lucide-react';
+import { AlertTriangle, ChevronRight, ClipboardCheck, Hourglass, KeyRound, Pencil, Plus } from 'lucide-react';
 import {
-  ESTADO_PAGO_TXT, candidatosSubstitucion, corregirHora, estadoLista, euros, fechaTxt, horasTxt, marcarSesion, mesDe, mesEnviado, mesTxt,
-  mesesEntre, minutosEntre, nombreActividad, nombreMonitor, registrarClaseExtra, sesionEmpezada, sesionesDeMonitor, mesMonitor,
-  type EstadoLiq, type Sesion, type Actor, type Resultado,
+  ESTADO_PAGO_TXT, candidatosSubstitucion, estadoLista, euros, fechaTxt, horasTxt, mesDe, mesEnviado, mesTxt,
+  mesesEntre, minutosEntre, nombreActividad, nombreMonitor, sesionEmpezada, sesionesDeMonitor, mesMonitor,
+  type EstadoLiq, type Sesion, type Actor,
 } from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
+import { ConPantalla, hoyInicial, useDatos } from '../datos';
 import { useNav } from '../App';
 import { Boton, Campo, Etiqueta, Modal, PasosLiq, Seccion, Segmentado, Selector, SelectorMes, Vacio } from '../ui';
 import { ChipFecha } from './comun';
@@ -23,10 +23,14 @@ const EXPLICA: Record<EstadoLiq, string> = {
  * lugar de las tres pestañas Sessions / Calendari / Istoric.
  */
 export function MonMes() {
-  const { yo, abrirLista } = useNav();
-  const { estado, ahora } = useDemo();
+  const [mes, setMes] = useState(() => mesDe(hoyInicial()));
+  return <ConPantalla p={{ p: 'mes', mes }} mantener><MonMesIn mes={mes} setMes={setMes} /></ConPantalla>;
+}
+
+function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void }) {
+  const { yo, abrirLista, abrirPerfil } = useNav();
+  const { estado, ahora } = useDatos();
   const meses = mesesEntre(estado.temporada.inicio, ahora.fecha);
-  const [mes, setMes] = useState(mesDe(ahora.fecha));
   const [hoja, setHoja] = useState<Sesion | null>(null);
   const [corregir, setCorregir] = useState<Sesion | null>(null);
   const [extra, setExtra] = useState(false);
@@ -105,15 +109,21 @@ export function MonMes() {
         {!filas.length && <Vacio>Cap session aguest mes.</Vacio>}
       </Seccion>
 
+      <button onClick={abrirPerfil} className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-2 text-left text-sm ring-1 ring-linha hover:bg-superficie">
+        <KeyRound size={16} className="shrink-0 text-suau" aria-hidden />
+        <span className="min-w-0 flex-1 font-semibold">Cambiar eth mèn PIN</span>
+        <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
+      </button>
+
       {hoja && <HojaSesion ses={hoja} actor={yo} cerrar={() => setHoja(null)} lista={() => { setHoja(null); abrirLista(hoja.id); }} corregir={() => { setCorregir(hoja); setHoja(null); }} />}
-      {corregir && <CorregirRegistre ses={corregir} actor={yo} cerrar={() => setCorregir(null)} />}
+      {corregir && <CorregirRegistre ses={corregir} cerrar={() => setCorregir(null)} />}
       {extra && <ClaseExtra fecha={ahora.fecha} actor={yo} cerrar={() => setExtra(false)} />}
     </div>
   );
 }
 
 function HojaSesion({ ses, actor, cerrar, lista, corregir }: { ses: Sesion; actor: Actor; cerrar: () => void; lista: () => void; corregir: () => void }) {
-  const { estado, ahora } = useDemo();
+  const { estado, ahora } = useDatos();
   const fila = sesionesDeMonitor(estado, actor.id, mesDe(ses.fecha)).find(x => x.ses.id === ses.id);
   const editable = ses.plaza !== null && ses.titularId === actor.id && !mesEnviado(estado, actor.id, mesDe(ses.fecha));
   const puedeLista = ses.monitorId === actor.id && ses.tipo !== 'Cancelada' && sesionEmpezada(ses, ahora);
@@ -136,19 +146,26 @@ function HojaSesion({ ses, actor, cerrar, lista, corregir }: { ses: Sesion; acto
 }
 
 type Quien = 'jo' | 'substitucion' | 'anullada';
-function CorregirRegistre({ ses, actor, cerrar }: { ses: Sesion; actor: Actor; cerrar: () => void }) {
-  const { estado, ejecutar } = useDemo();
+function CorregirRegistre({ ses, cerrar }: { ses: Sesion; cerrar: () => void }) {
+  const { estado, hacer, versiones } = useDatos();
   const inicial: Quien = ses.tipo === 'Cancelada' ? 'anullada' : ses.substitucion && ses.monitorId !== ses.titularId ? 'substitucion' : 'jo';
   const [quien, setQuien] = useState<Quien>(inicial);
   const [sub, setSub] = useState(ses.substitucion ? ses.monitorId : '');
   const [h, setH] = useState({ inicio: ses.inicio, fin: ses.fin });
-  const guardar = () => {
-    let r: Resultado = { ok: true, estado };
-    if (quien !== inicial || (quien === 'substitucion' && sub !== ses.monitorId)) {
-      r = marcarSesion(estado, ses.id, quien === 'jo' ? 'normal' : quien === 'substitucion' ? 'substitut' : 'anullada', actor, sub);
-    }
-    if (r.ok && (h.inicio !== ses.inicio || h.fin !== ses.fin)) r = corregirHora(r.estado, ses.id, h.inicio, h.fin, actor);
-    if (ejecutar(r, quien === 'substitucion' ? 'Sauvat. Era substitucion queda pendenta de validar.' : 'Registre sauvat.')) cerrar();
+  const [enviando, setEnviando] = useState(false);
+  // Un solo cambio (quién + hora) con la versión que se ve: si otro la cambió, 409 y se recarga.
+  const guardar = async () => {
+    const marca = quien !== inicial || (quien === 'substitucion' && sub !== ses.monitorId);
+    const hora = h.inicio !== ses.inicio || h.fin !== ses.fin;
+    if (!marca && !hora) return cerrar();
+    const versio = versiones[`s:${ses.id}`];
+    setEnviando(true);
+    const r = await hacer(marca
+      ? { t: 'marcar', id: ses.id, accio: quien === 'jo' ? 'normal' : quien === 'substitucion' ? 'substitut' : 'anullada', substitutId: sub || undefined, ...(hora ? { inici: h.inicio, fi: h.fin } : {}), versio, admin: false }
+      : { t: 'hora', id: ses.id, inici: h.inicio, fi: h.fin, versio, admin: false },
+    { ok: quien === 'substitucion' ? 'Sauvat. Era substitucion queda pendenta de validar.' : 'Registre sauvat.' });
+    setEnviando(false);
+    if (r) cerrar();
   };
   return (
     <Modal titulo="Corregir session" onCerrar={cerrar}>
@@ -168,13 +185,14 @@ function CorregirRegistre({ ses, actor, cerrar }: { ses: Sesion; actor: Actor; c
         )}
         <p className="text-xs text-suau">Ua substitucion que marques tu non se pague enquia que la valide era administracion. Ua classa anullada non la cobre degun.</p>
       </div>
-      <Boton className="mt-5 w-full" disabled={quien === 'substitucion' && !sub} onClick={guardar}>Sauvar</Boton>
+      <Boton className="mt-5 w-full" disabled={(quien === 'substitucion' && !sub) || enviando} onClick={() => void guardar()}>{enviando ? 'Sauvant…' : 'Sauvar'}</Boton>
     </Modal>
   );
 }
 
 function ClaseExtra({ fecha, actor, cerrar }: { fecha: string; actor: Actor; cerrar: () => void }) {
-  const { estado, ahora, ejecutar } = useDemo();
+  const { estado, ahora, hacer } = useDatos();
+  const [enviando, setEnviando] = useState(false);
   const mias = [...new Set(estado.asignaciones.filter(a => a.monitorId === actor.id).map(a => a.actividadId))].map(id => estado.actividades.find(a => a.id === id)!).filter(Boolean);
   const h = mias[0]?.horarios.at(-1);
   const [f, setF] = useState({ actividadId: mias[0]?.id ?? '', fecha, inicio: h?.inicio ?? '16:30', fin: h?.fin ?? '17:30', tipo: 'Recuperacion' as 'Recuperacion' | 'Extraordinària', detalle: '' });
@@ -204,7 +222,12 @@ function ClaseExtra({ fecha, actor, cerrar }: { fecha: string; actor: Actor; cer
           </div>
           <Campo etiqueta="Observacions (opcionau)" value={f.detalle} onChange={e => setF({ ...f, detalle: e.target.value })} />
           <p className="text-xs text-suau">Es classes extra se paguen sonque quan les aprove era administracion.</p>
-          <Boton className="w-full" onClick={() => { if (ejecutar(registrarClaseExtra(estado, { ...f, monitorId: actor.id }, actor, ahora))) cerrar(); }}>Registrar classa extra</Boton>
+          <Boton className="w-full" disabled={enviando} onClick={async () => {
+            setEnviando(true);
+            const r = await hacer({ t: 'extra', admin: false, datos: { ...f, monitorId: actor.id } }, { ok: 'Classa extra registrada: pendenta d’aprovar.' });
+            setEnviando(false);
+            if (r) cerrar();
+          }}>Registrar classa extra</Boton>
         </div>
       )}
     </Modal>

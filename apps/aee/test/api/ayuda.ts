@@ -3,14 +3,10 @@
  * semilla FICTICIA de @garona/reglas-aee/semilla pasando por la misma capa de guardado que usa
  * el servidor (modo «migracio»), y peticiones en el mismo proceso contra `manejar`.
  */
-import { caducidadCodigo, POLITICA_ACCESO_PRODUCCION } from '@garona/reglas-aee';
-import { CODIGO_DEMO, estadoInicial, INSTANTE_DEMO, PIN_DEMO } from '@garona/reglas-aee/semilla';
+import { CODIGO_DEMO, INSTANTE_DEMO, PIN_DEMO } from '@garona/reglas-aee/semilla';
 import { manejar } from '../../functions/_lib/app';
-import { Carga } from '../../functions/_lib/carga';
-import { derivar, salNueva } from '../../functions/_lib/cripto';
-import { guardar } from '../../functions/_lib/guardar';
-import { ahoraMadrid } from '../../functions/_lib/tiempo';
-import type { Ctx, Env } from '../../functions/_lib/tipos';
+import type { Env } from '../../functions/_lib/tipos';
+import { sembrar } from '../../scripts/sembrar';
 import { crearD1 } from './d1-sqlite';
 
 export const ORIGEN = 'https://aee.exemple.test';
@@ -27,27 +23,7 @@ export async function montar(op: { sembrar?: boolean } = {}) {
   let n = 0;
   const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 
-  if (op.sembrar !== false) {
-    const s = estadoInicial();
-    await db.prepare(`INSERT INTO temporades (id, nom, inici, fi, estat, config) VALUES (?, ?, ?, ?, 'Activa', ?)`)
-      .bind(s.temporada.id, s.temporada.nombre, s.temporada.inicio, s.temporada.fin, JSON.stringify(s.temporada.config)).run();
-    const ctx: Ctx = {
-      req: new Request(ORIGEN), env, db, url: new URL(ORIGEN), instante: reloj.instante, ahora: ahoraMadrid(new Date(reloj.instante)), uuid, usuario: null, params: {},
-    };
-    const carga = await Carga.abrir(ctx);
-    await guardar(carga, carga.estado(), { ...s, registro: [] }, { actor: { id: null, nombre: 'Semilla' }, modo: 'migracio', accion: 'Carga de proves' });
-    for (const m of s.monitores) {
-      const c = s.credenciales.find(x => x.monitorId === m.id)!;
-      const sal = salNueva();
-      if (c.pin) {
-        await db.prepare(`INSERT INTO credencials (monitor_id, pin_hash, pin_salt, pin_iteracions) VALUES (?, ?, ?, 100000)`)
-          .bind(m.id, await derivar(c.pin, sal, env.PIN_PEBRE), sal).run();
-      } else if (c.codigoActivacion) {
-        await db.prepare(`INSERT INTO credencials (monitor_id, codi_activacio_hash, codi_activacio_salt, codi_caduca) VALUES (?, ?, ?, ?)`)
-          .bind(m.id, await derivar(c.codigoActivacion, sal, env.PIN_PEBRE), sal, caducidadCodigo(reloj.instante, POLITICA_ACCESO_PRODUCCION)).run();
-      }
-    }
-  }
+  if (op.sembrar !== false) await sembrar(env, { instante: reloj.instante, uuid, origen: ORIGEN });
 
   async function pedir(metodo: 'GET' | 'POST', ruta: string, cuerpo?: unknown, o: { cookie?: string | null; csrf?: boolean; origen?: string | null; ip?: string; cabeceras?: Record<string, string> } = {}): Promise<Respuesta> {
     const h = new Headers(o.cabeceras ?? {});

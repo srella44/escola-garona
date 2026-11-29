@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { ArrowRight, Check, ChevronRight, CircleCheck, Settings2, X } from 'lucide-react';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
+import { ConPantalla, useDatos } from '../datos';
 import {
-  euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, pagoSesion, resolverClaseExtra,
-  revisarPrueba, validarSubstitucion, resumenesMes, tareasAdmin, validarSubstituciones,
+  euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, pagoSesion, resumenesMes, tareasAdmin,
 } from '@garona/reglas-aee';
 import { useNav } from '../App';
 import { Avatar, Boton, Seccion, TXT_LIQ } from '../ui';
@@ -18,7 +16,11 @@ import { HojaCrubar } from './VistaFamilias';
  * orden no se pinta. Sustituye al tablero de indicadores y a «Avisi».
  */
 export function InicioAdmin() {
-  const { estado, ahora, ejecutar } = useDemo();
+  return <ConPantalla p={{ p: 'inici' }}><InicioAdminIn /></ConPantalla>;
+}
+
+function InicioAdminIn() {
+  const { estado, ahora, hacer } = useDatos();
   const { ir, imparte, abrirLista, yo } = useNav();
   const t = tareasAdmin(estado, ahora);
   const [crubar, setCrubar] = useState<string | null>(null);
@@ -36,13 +38,13 @@ export function InicioAdmin() {
       {imparte && (
         <div className="space-y-3">
           <h3 className="text-xs font-bold uppercase tracking-wide text-suau">Es mies classes d’aué · {yo.nombre.split(' ')[0]}</h3>
-          <BloqueAra compacto />
+          <ConPantalla p={{ p: 'ara' }} compacto><BloqueAra compacto /></ConPantalla>
         </div>
       )}
 
       {t.substituciones.length > 0 && (
         <Seccion titulo="Substitucions per validar" n={t.substituciones.length}
-          accion={t.substituciones.length > 1 && <Boton variante="secundario" className="px-3" onClick={() => ejecutar(validarSubstituciones(estado, t.substituciones.map(x => x.id), ADMIN))}><Check size={16} /> Validar totes</Boton>}>
+          accion={t.substituciones.length > 1 && <Boton variante="secundario" className="px-3" onClick={() => hacer({ t: 'validar', ids: t.substituciones.map(x => x.id) })}><Check size={16} /> Validar totes</Boton>}>
           <ul className="divide-y divide-linha">
             {t.substituciones.map(x => (
               <li key={x.id} className="flex min-h-14 items-center gap-3 px-4 py-2">
@@ -51,7 +53,7 @@ export function InicioAdmin() {
                   <span className="block truncate font-semibold">{nombreActividad(estado, x.actividadId)}</span>
                   <span className="block truncate text-xs text-suau"><b className="text-tinta">{nombreMonitor(estado, x.monitorId)}</b> per {nombreMonitor(estado, x.titularId)} · {x.inicio}–{x.fin}</span>
                 </span>
-                <Boton className="shrink-0 px-3" onClick={() => ejecutar(validarSubstitucion(estado, x.id, ADMIN), 'Substitucion validada: ara se pague ath substitut.')}>Validar</Boton>
+                <Boton className="shrink-0 px-3" onClick={() => hacer({ t: 'validar', ids: [x.id] }, { texto: 'Substitucion validada: ara se pague ath substitut.' })}>Validar</Boton>
               </li>
             ))}
           </ul>
@@ -69,8 +71,8 @@ export function InicioAdmin() {
                   <span className="block text-xs text-suau"><b className="text-tinta">{nombreMonitor(estado, x.monitorId)}</b> · {x.inicio}–{x.fin} · {horasTxt(x.minutos)}{x.detalle ? ` · «${x.detalle}»` : ''}</span>
                 </span>
                 <span className="col-start-2 flex gap-1.5 sm:col-start-3">
-                  <Boton variante="secundario" className="px-3" aria-label={`Refusar ${nombreActividad(estado, x.actividadId)} ${x.fecha}`} onClick={() => ejecutar(resolverClaseExtra(estado, x.id, false, ADMIN), 'Classa extra refusada: non se pague.')}><X size={16} /> Refusar</Boton>
-                  <Boton className="px-3" onClick={() => ejecutar(resolverClaseExtra(estado, x.id, true, ADMIN), 'Classa extra aprovada.')}><Check size={16} /> Aprovar</Boton>
+                  <Boton variante="secundario" className="px-3" aria-label={`Refusar ${nombreActividad(estado, x.actividadId)} ${x.fecha}`} onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: false }, { texto: 'Classa extra refusada: non se pague.' })}><X size={16} /> Refusar</Boton>
+                  <Boton className="px-3" onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: true }, { texto: 'Classa extra aprovada.' })}><Check size={16} /> Aprovar</Boton>
                 </span>
               </li>
             ))}
@@ -134,8 +136,8 @@ export function InicioAdmin() {
                     <span className="block text-xs text-suau">{nombreActividad(estado, p.actividadId)} · {fechaTxt(p.fecha)} · avís de {nombreMonitor(estado, p.monitorId)}</span>
                   </span>
                   <span className="col-start-2 flex gap-1.5 sm:col-start-3">
-                    <Boton variante="secundario" className="px-3" onClick={() => ejecutar(revisarPrueba(estado, p.id, 'Descartat', ADMIN), 'Pròva descartada.')}>Descartar</Boton>
-                    <Boton className="px-3" disabled={!frec} onClick={() => ejecutar(revisarPrueba(estado, p.id, 'Inscrit', ADMIN, { alumnoId: p.alumnoId, actividadId: p.actividadId, frecuencia: frec, inicio, exento: false, motivo: '' }), 'Inscrit definitivament.')}>Inscriuer</Boton>
+                    <Boton variante="secundario" className="px-3" onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Descartat' }, { texto: 'Pròva descartada.' })}>Descartar</Boton>
+                    <Boton className="px-3" disabled={!frec} onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Inscrit', inscripcio: { alumnoId: p.alumnoId, actividadId: p.actividadId, frecuencia: frec, inicio, exento: false, motivo: '' } }, { texto: 'Inscrit definitivament.' })}>Inscriuer</Boton>
                   </span>
                 </li>
               );

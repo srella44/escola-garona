@@ -1,10 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, Trash2, Undo2, UserPlus, X } from 'lucide-react';
-import {
-  anadirPrueba, buscarParaPrueba, fechaTxt, guardarLista, nombreActividad, nombreMonitor, plantilla, puedePasarLista, retirarPrueba,
-  type EstadoAsistencia, type Actor,
-} from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
+import { fechaTxt, nombreActividad, nombreMonitor, plantilla, puedePasarLista, type EstadoAsistencia, type Actor } from '@garona/reglas-aee';
+import { useDatos, useRetardado } from '../datos';
+import { fuente } from '../fuente';
 import { Boton, Buscador, Modal } from '../ui';
 
 const CLAVE_PREF = 'aee_lista_toti_presents';
@@ -22,14 +20,27 @@ function guardarPref(v: boolean) {
  * con un «Desfèr» que restaura la lista anterior.
  */
 export function PasarLista({ sesionId, actor, volver }: { sesionId: string; actor: Actor; volver: () => void }) {
-  const { estado, ahora, ejecutar } = useDemo();
-  const ses = estado.sesiones.find(x => x.id === sesionId)!;
-  const filas = useMemo(() => plantilla(estado, ses), [estado, ses]);
+  const { estado, ahora, hacer, extra } = useDatos();
+  const ses = estado.sesiones.find(x => x.id === sesionId);
+  const filas = useMemo(() => (ses ? plantilla(estado, ses) : []), [estado, ses]);
   const [borrador, setBorrador] = useState<Record<string, EstadoAsistencia>>({});
   const [historia, setHistoria] = useState<Record<string, EstadoAsistencia>[]>([]);
   const [totiPresents, setTotiPresents] = useState(leerPref);
   const [prueba, setPrueba] = useState(false);
   const [busca, setBusca] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  // Si la lista cambia en el servidor (otro dispositivo; p. ej. tras un 409), el borrador se descarta:
+  // se ve lo guardado y se vuelve a marcar, en lugar de reenviar a ciegas encima del cambio del otro.
+  const versio = String(extra.versio ?? '');
+  useEffect(() => { setBorrador({}); setHistoria([]); }, [versio]);
+  if (!ses) {
+    return (
+      <div className="mx-auto max-w-xl p-4">
+        <button onClick={volver} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-marca"><ArrowLeft size={18} /> Tornar</button>
+        <p className="mt-4 text-sm text-suau">Session non trobada.</p>
+      </div>
+    );
+  }
   const acceso = puedePasarLista(estado, ses, actor, ahora);
   const yaPasada = filas.some(f => f.estado !== 'Pendent' && !f.prueba);
 
@@ -43,12 +54,19 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
   const cambiar = (nuevo: Record<string, EstadoAsistencia>) => { setHistoria(h => [...h, borrador]); setBorrador({ ...borrador, ...nuevo }); };
   const pulsar = (id: string, actual: EstadoAsistencia, nuevo: EstadoAsistencia) => cambiar({ [id]: actual === nuevo ? 'Pendent' : nuevo });
   const deshacer = () => { setBorrador(historia.at(-1) ?? {}); setHistoria(h => h.slice(0, -1)); };
-  const sauvar = () => {
+  // Guardar no es optimista (otro dispositivo puede haberla cambiado: 409 → se recarga y se avisa);
+  // el «Desfèr» del aviso vuelve a guardar lo anterior con la versión nueva.
+  const sauvar = async () => {
+    if (enviando) return;
     const previos = Object.fromEntries(Object.keys(cambios).map(id => [id, filas.find(f => f.alumno.id === id)!.estado]));
     const p = cuenta('PRESENT'); const a = cuenta('ABSENT');
-    const r = guardarLista(estado, ses.id, cambios, actor, ahora);
-    if (ejecutar(r.ok ? { ...r, aviso: `Lista sauvada: ${p} presents, ${a} absents.` } : r, undefined,
-      s => guardarLista(s, ses.id, previos, actor, ahora))) volver();
+    setEnviando(true);
+    const r = await hacer({ t: 'lista', id: ses.id, canvis: cambios, versio: String(extra.versio ?? '') }, {
+      texto: `Lista sauvada: ${p} presents, ${a} absents.`,
+      deshacer: res => ({ t: 'lista', id: ses.id, canvis: previos, versio: String(res.datos.versio ?? '') }),
+    });
+    setEnviando(false);
+    if (r) volver();
   };
 
   return (
@@ -99,8 +117,9 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
                 </div>
                 {f.prueba && (
                   <button disabled={!acceso.ok} aria-label={`Retirar ${f.alumno.nombre} (a pròva)`} className="grid size-11 shrink-0 place-items-center rounded-xl text-suau hover:bg-fons disabled:opacity-40"
-                    onClick={() => ejecutar(retirarPrueba(estado, ses.id, f.alumno.id, actor, ahora), `${f.alumno.nombre} retirat dera lista.`,
-                      s => anadirPrueba(s, ses.id, f.alumno.id, actor, ahora))}><Trash2 size={16} /></button>
+                    onClick={() => hacer({ t: 'prova', id: ses.id, alumneId: f.alumno.id, retirar: true }, {
+                      texto: `${f.alumno.nombre} retirat dera lista.`, deshacer: () => ({ t: 'prova', id: ses.id, alumneId: f.alumno.id, retirar: false }),
+                    })}><Trash2 size={16} /></button>
                 )}
                 <div className="flex shrink-0 gap-1" role="group" aria-label={f.alumno.nombre}>
                   <button disabled={!acceso.ok} aria-pressed={v === 'PRESENT'} aria-label={`Present · ${f.alumno.nombre}`} onClick={() => pulsar(f.alumno.id, v, 'PRESENT')}
@@ -123,8 +142,8 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-linha bg-superficie px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto flex max-w-xl items-center gap-2">
           <Boton variante="secundario" disabled={!historia.length} onClick={deshacer} aria-label="Desfèr eth darrèr cambi"><Undo2 size={16} /> <span className="hidden min-[380px]:inline">Desfèr</span></Boton>
-          <Boton className="min-h-12 flex-1 text-base" disabled={!acceso.ok || !n} onClick={sauvar}>
-            {n ? `Sauvar lista (${n})` : yaPasada ? 'Lista sauvada' : 'Sauvar lista'}
+          <Boton className="min-h-12 flex-1 text-base" disabled={!acceso.ok || !n || enviando} onClick={() => void sauvar()}>
+            {enviando ? 'Sauvant…' : n ? `Sauvar lista (${n})` : yaPasada ? 'Lista sauvada' : 'Sauvar lista'}
           </Boton>
         </div>
       </div>
@@ -133,17 +152,33 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
         <Modal titulo="Alumne a pròva" onCerrar={() => { setPrueba(false); setBusca(''); }}>
           <p className="mb-3 text-sm text-suau">Aguesta pròva non cree ua inscripcion ne ua quòta. Era administracion ne recebrà un avís.</p>
           <Buscador etiqueta="Cercar alumne" placeholder="Nòm (minim 2 letres)" valor={busca} onCambio={setBusca} />
+          <ResultadosPrueba sesionId={ses.id} q={busca} elegir={a => hacer({ t: 'prova', id: ses.id, alumneId: a, retirar: false }).then(r => { if (r) { setPrueba(false); setBusca(''); } })} />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/** Búsqueda de alumnado para «a pròva» (en la API, en el servidor: el monitor no tiene el censo). */
+function ResultadosPrueba({ sesionId, q, elegir }: { sesionId: string; q: string; elegir: (alumnoId: string) => void }) {
+  const qr = useRetardado(q.trim(), fuente.modo === 'demo' ? 0 : 250);
+  const [res, setRes] = useState<{ id: string; nombre: string; clase: string }[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    if (qr.length < 2) { setRes([]); return; }
+    fuente.buscarPrueba(sesionId, qr).then(r => { if (vivo) setRes(r); }).catch(() => { if (vivo) setRes([]); });
+    return () => { vivo = false; };
+  }, [sesionId, qr]);
+  return (
           <ul className="mt-2 space-y-1">
-            {buscarParaPrueba(estado, ses, busca).map(a => (
+            {res.map(a => (
               <li key={a.id}>
-                <button className="min-h-12 w-full rounded-xl bg-fons px-3 text-left" onClick={() => { if (ejecutar(anadirPrueba(estado, ses.id, a.id, actor, ahora))) { setPrueba(false); setBusca(''); } }}>
+                <button className="min-h-12 w-full rounded-xl bg-fons px-3 text-left" onClick={() => elegir(a.id)}>
                   <span className="block text-sm font-semibold">{a.nombre}</span><span className="text-xs text-suau">{a.clase}</span>
                 </button>
               </li>
             ))}
+            {qr.length >= 2 && !res.length && <li className="px-1 py-2 text-sm text-suau">Cap alumne trobat.</li>}
           </ul>
-        </Modal>
-      )}
-    </div>
   );
 }

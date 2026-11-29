@@ -8,7 +8,9 @@
     "build:demo": "tsc -p tsconfig.json --noEmit && vite build --mode demo",
     "typecheck:api": "tsc -b tsconfig.functions.json",
     "db:local": "npx -y wrangler@4.159.0 d1 migrations apply aee --local",
-    "dev:api": "npm run db:local && npx -y wrangler@4.159.0 pages dev dist --port 8788"
+    "db:seed": "[ -f .dev.vars ] || cp .dev.vars.example .dev.vars; rm -rf .wrangler/state/v3/d1 && npm run db:local && vite-node scripts/semilla-dev.js && npx -y wrangler@4.159.0 d1 execute aee --local --file=.wrangler/semilla-dev.sql",
+    "dev:api": "npm run db:local && npx -y wrangler@4.159.0 pages dev dist --port 8788",
+    "e2e": "node e2e/e2e.cjs"
   },
   "dependencies": {
     "@garona/reglas-aee": "*",

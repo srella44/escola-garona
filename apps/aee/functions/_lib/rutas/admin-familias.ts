@@ -1,11 +1,13 @@
 import {
   ajustarConcepto, anularConcepto, anularCobros, archivarAlumno, baixaInscripcion, cambiarSocio, claveAlumno, cobrarConceptos, conceptosPendientes,
-  crearAlumno, deudaVencida, eliminarInscripcion, esSocio, estadoPagoAlumno, inscribir, normalizar, resumenCobros, saldoConcepto,
+  crearAlumno, deudaVencida, eliminarAlumno, eliminarInscripcion, esSocio, estadoPagoAlumno, inscribir, normalizar, registrarCobro, resumenCobros,
+  saldoConcepto,
 } from '@garona/reglas-aee';
+import { instantanea } from '../instantanea';
 import { Carga, fila, filas } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { aAlumno } from '../filas';
-import { booleano, entero, enteroONulo, fecha, invalid, json, lista, noTrobat, texto, uno, type Cuerpo } from '../http';
+import { booleano, entero, enteroONulo, fecha, invalid, json, lista, noTrobat, regla, texto, uno, type Cuerpo } from '../http';
 import { actorDe, type Ctx } from '../tipos';
 import { datosInscripcion } from './admin-inici';
 
@@ -13,7 +15,11 @@ import { datosInscripcion } from './admin-inici';
 
 const POR_PAGINA = 100;
 
-/** GET /api/admin/familhes?q=&classe=&arxivats=1&deute=1&pagina=0: lista paginada (nunca trunca en silencio: devuelve el total). */
+/**
+ * GET /api/admin/familhes?q=&classe=&arxivats=1&deute=1&socis=1&pagina=0: lista paginada (nunca trunca en
+ * silencio: devuelve el total). Con los totales de la temporada (cobrado, previsto, deuda vencida) y los
+ * contadores de los filtros, calculados con las reglas sobre los cargos de la temporada activa.
+ */
 async function listar(ctx: Ctx) {
   const sp = ctx.url.searchParams;
   const c = await Carga.abrir(ctx);
@@ -27,18 +33,34 @@ async function listar(ctx: Ctx) {
     w.push(`id IN (SELECT alumne_id FROM conceptes WHERE temporada_id = ? AND anullat = 0 AND exempt = 0 AND saldat = 0)`);
     p.push(c.temporada.id);
   }
+  if (sp.get('socis') === '1') {
+    w.push(`id IN (SELECT alumne_id FROM socis WHERE temporada_id = ? AND soci = 1)`);
+    p.push(c.temporada.id);
+  }
   const pagina = Math.max(0, Number(sp.get('pagina') ?? 0) || 0);
   const total = Number((await fila(ctx.db, `SELECT count(*) AS n FROM alumnes WHERE ${w.join(' AND ')}`, ...p))?.n ?? 0);
   const rs = await filas(ctx.db, `SELECT * FROM alumnes WHERE ${w.join(' AND ')} ORDER BY classe, nom LIMIT ? OFFSET ?`, ...p, POR_PAGINA, pagina * POR_PAGINA);
   const alumnos = rs.map(aAlumno);
+  await c.finanzasTemporada();
   await c.familias(alumnos.map(a => a.id));
   const s = c.estado();
+  const activos = s.alumnos.filter(a => !a.archivado);
+  const cuentas = {
+    deute: activos.filter(a => deudaVencida(s, a.id, ctx.ahora) > 0).length,
+    socis: Number((await fila(ctx.db, `SELECT count(*) AS n FROM socis x JOIN alumnes a ON a.id = x.alumne_id WHERE x.temporada_id = ? AND x.soci = 1 AND a.archivat = 0`, c.temporada.id))?.n ?? 0),
+    archivadi: Number((await fila(ctx.db, `SELECT count(*) AS n FROM alumnes WHERE archivat = 1`))?.n ?? 0),
+  };
+  const vencido = activos.reduce((t, a) => t + deudaVencida(s, a.id, ctx.ahora), 0);
   let filasOut = alumnos.map(a => ({
     ...a, socio: esSocio(s, a.id), actividades: s.inscripciones.filter(i => i.alumnoId === a.id && i.estado === 'Actiu').length,
     estadoPago: estadoPagoAlumno(s, a.id), deuda: deudaVencida(s, a.id, ctx.ahora),
   }));
   if (sp.get('deute') === '1') filasOut = filasOut.filter(f => f.deuda > 0);
-  return json({ total, pagina, porPagina: POR_PAGINA, mas: (pagina + 1) * POR_PAGINA < total, alumnes: filasOut });
+  const grops = (await filas(ctx.db, `SELECT DISTINCT classe FROM alumnes WHERE archivat = 0 ORDER BY classe`)).map(r => String(r.classe));
+  return json({
+    total, pagina, porPagina: POR_PAGINA, mas: (pagina + 1) * POR_PAGINA < total, alumnes: filasOut, ids: alumnos.map(a => a.id),
+    resumen: resumenCobros(s), vencido, cuentas, grops, ...instantanea(c, ctx.usuario!),
+  });
 }
 
 /** GET /api/admin/familhes/:id: ficha con socio, inscripciones, cargos con saldo, pagos, asistencia y pruebas. */
@@ -53,6 +75,7 @@ async function ficha(ctx: Ctx) {
   const baixes = await filas(ctx.db, `SELECT id FROM inscripcions WHERE alumne_id = ? AND temporada_id = ? AND estat = 'Anullada'`, id, c.temporada.id);
   const asist = await filas(ctx.db, `SELECT a.estat, count(*) AS n FROM assistencia a JOIN sessions s ON s.id = a.sessio_id
     WHERE a.alumne_id = ? AND s.data BETWEEN ? AND ? GROUP BY a.estat`, id, c.temporada.inicio, c.temporada.fin);
+  const historia = await historiaEnBase(ctx, id);
   const s = c.estado();
   return json({
     alumno: s.alumnos.find(a => a.id === id), socio: s.socios.find(x => x.alumnoId === id) ?? null,
@@ -61,8 +84,55 @@ async function ficha(ctx: Ctx) {
     pendientes: conceptosPendientes(s, id, ctx.ahora).map(x => ({ id: x.c.id, etiqueta: x.c.etiqueta, pendiente: x.pendiente })),
     cobros: s.cobros, resumen: resumenCobros(s, id), deuda: deudaVencida(s, id, ctx.ahora),
     asistencia: Object.fromEntries(asist.map(r => [String(r.estat), Number(r.n)])),
-    pruebas: s.pruebas, ...nombres(s),
+    pruebas: s.pruebas, historia, ...nombres(s), ...instantanea(c, ctx.usuario!),
   });
+}
+
+/** Historia del alumno en TODA la base (todas las temporadas): con historia solo se puede archivar. */
+async function historiaEnBase(ctx: Ctx, id: string) {
+  const n = async (sql: string) => Number((await fila(ctx.db, sql, id))?.n ?? 0);
+  return {
+    inscripciones: await n(`SELECT count(*) AS n FROM inscripcions WHERE alumne_id = ?`),
+    conceptos: await n(`SELECT count(*) AS n FROM conceptes WHERE alumne_id = ?`),
+    cobros: await n(`SELECT count(*) AS n FROM cobraments WHERE alumne_id = ?`),
+    asistencias: await n(`SELECT count(*) AS n FROM assistencia WHERE alumne_id = ?`),
+    socio: await n(`SELECT count(*) AS n FROM socis WHERE alumne_id = ?`),
+    pruebas: await n(`SELECT count(*) AS n FROM proves WHERE alumne_id = ?`),
+  };
+}
+
+/** POST /api/admin/alumnes/:id/eliminar: solo sin historia (si no, archivar). */
+async function eliminarAlumnoRuta(ctx: Ctx) {
+  const id = ctx.params.id;
+  const c = await Carga.abrir(ctx);
+  await c.alumnosIds([id]);
+  if (!c.estado().alumnos.some(a => a.id === id)) throw noTrobat('Alumne non trobat.');
+  const h = await historiaEnBase(ctx, id);
+  if (Object.values(h).some(x => x > 0)) throw regla('Aguest alumne a istoria (inscripcions, crubaments, assisténcia o sòci). Sonque se pòt archivar.');
+  const u = ctx.usuario!;
+  await ejecutar(c, s => eliminarAlumno(s, id, actorDe(u, true)), { actor: quien(u), entidad: ['alumne', id] });
+  return json({ ok: true });
+}
+
+/**
+ * POST /api/admin/cobraments {concepte, import, data, metode, peticio}: pago (también parcial) de un cargo.
+ * Idempotente por `peticio` como «crubar».
+ */
+async function cobroParcial(ctx: Ctx, b: Cuerpo) {
+  const d = {
+    conceptoId: texto(b, 'concepte', { max: 100 }), importe: entero(b, 'import', { min: 1, max: 9_999_999 }), fecha: fecha(b, 'data'),
+    metodo: uno(b, 'metode', ['Efectiu', 'Transferéncia', 'D’auti'] as const), requestId: texto(b, 'peticio', { max: 80 }),
+  };
+  if (d.requestId.length < 8) throw invalid('«peticio» non valida.');
+  const c = await Carga.abrir(ctx);
+  const [k] = await c.conceptosIds([d.conceptoId]);
+  if (!k) throw noTrobat('Crubament non trobat.');
+  // Pagos de la temporada con la misma clave (idempotencia en la regla).
+  const previo = await fila(ctx.db, `SELECT concepte_id FROM cobraments WHERE clau = ?`, `${c.temporada.id}|${d.requestId}`);
+  if (previo && String(previo.concepte_id) !== d.conceptoId) throw regla('Peticion repetida damb donades diferentes.');
+  const u = ctx.usuario!;
+  const { r } = await ejecutar(c, s => registrarCobro(s, d, actorDe(u, true)), { actor: quien(u), entidad: ['alumne', k.alumnoId] });
+  return json({ ok: true, aviso: r.aviso ?? null });
 }
 
 /** POST /api/admin/alumnes {nom, classe, nivell, peticio?}: idempotente por `peticio`. */
@@ -87,6 +157,19 @@ async function archivar(ctx: Ctx, b: Cuerpo) {
   const u = ctx.usuario!;
   await ejecutar(c, s => archivarAlumno(s, ctx.params.id, arch, actorDe(u, true)), { actor: quien(u), entidad: ['alumne', ctx.params.id] });
   return json({ ok: true });
+}
+
+/**
+ * GET /api/admin/inscripcions: inscripciones vivas de la temporada activa con sus cargos y pagos, las
+ * tarifas y el alumnado no archivado (para el alta). Todo filtrado por la temporada activa.
+ */
+async function listarInscripciones(ctx: Ctx) {
+  const c = await Carga.abrir(ctx);
+  const ids = (await filas(ctx.db, `SELECT alumne_id AS id FROM inscripcions WHERE temporada_id = ? AND estat <> 'Anullada'
+    UNION SELECT id FROM alumnes WHERE archivat = 0`, c.temporada.id)).map(r => String(r.id));
+  await c.familias(ids);
+  await c.tarifas();
+  return json(instantanea(c, ctx.usuario!));
 }
 
 /** POST /api/admin/inscripcions {alumneId, activitatId|'pack', frequencia?, inici, fi?, import?, exempt, motiu, peticio?} */
@@ -187,6 +270,9 @@ export const RUTAS_FAMILIAS: Ruta[] = [
   { m: 'GET', p: '/api/admin/familhes/:id', a: 'admin', f: ficha },
   { m: 'POST', p: '/api/admin/alumnes', a: 'admin', f: crear },
   { m: 'POST', p: '/api/admin/alumnes/:id/archivar', a: 'admin', f: archivar },
+  { m: 'POST', p: '/api/admin/alumnes/:id/eliminar', a: 'admin', f: eliminarAlumnoRuta },
+  { m: 'POST', p: '/api/admin/cobraments', a: 'admin', f: cobroParcial },
+  { m: 'GET', p: '/api/admin/inscripcions', a: 'admin', f: listarInscripciones },
   { m: 'POST', p: '/api/admin/inscripcions', a: 'admin', f: inscribirRuta },
   { m: 'POST', p: '/api/admin/inscripcions/:id/baixa', a: 'admin', f: baixa },
   { m: 'POST', p: '/api/admin/inscripcions/:id/eliminar', a: 'admin', f: eliminar },

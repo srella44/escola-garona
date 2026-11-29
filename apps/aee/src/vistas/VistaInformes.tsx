@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { useDemo } from '../demo/store';
+import { ConPantalla, hoyInicial, useDatos } from '../datos';
 import { euros, horasTxt, informeMes, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, resumenCobros, saldoConcepto } from '@garona/reglas-aee';
 import { Etiqueta, Kpi, Selector, Tabla, Tarjeta } from '../ui';
 
 /** Informes simples en pantalla (la app real genera además PDF y CSV). */
 export function VistaInformes() {
-  const { estado, ahora } = useDemo();
-  const meses = mesesEntre(estado.temporada.inicio, ahora.fecha).filter(m => estado.sesiones.some(x => mesDe(x.fecha) === m)).reverse();
-  const [mes, setMes] = useState(meses[0] ?? mesDe(ahora.fecha));
+  const [mes, setMes] = useState(() => mesDe(hoyInicial()));
+  return <ConPantalla p={{ p: 'informes', mes }} mantener><VistaInformesIn mes={mes} setMes={setMes} /></ConPantalla>;
+}
+
+function VistaInformesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void }) {
+  const { estado, ahora } = useDatos();
+  const meses = mesesEntre(estado.temporada.inicio, ahora.fecha).reverse();
   const inf = informeMes(estado, mes);
   const cobros = resumenCobros(estado);
   const porActividadCobros = new Map<string, { previsto: number; cobrado: number; pendiente: number }>();

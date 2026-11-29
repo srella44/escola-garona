@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activarCuenta, aplicarIntento, claveAlumno, codigoVigente, estadoBloqueo, generarCodigoActivacion, iniciarSesion, inicioVentanaIp, ipBloqueada,
+  activarCuenta, aplicarIntento, cambiarPin, ERROR_ACCESO, ERROR_PIN_ACTUAL, MENSAJE_BLOQUEO, claveAlumno, codigoVigente, estadoBloqueo, generarCodigoActivacion, iniciarSesion, inicioVentanaIp, ipBloqueada,
   MENSAJE_PAUSA, POLITICA_ACCESO, POLITICA_ACCESO_PRODUCCION, revelarIban, sellarRegistro, sumarMinutos, validarPinNuevo,
   type ContadoresAcceso, type EstadoAee, type Resultado,
 } from '../src/index';
@@ -93,5 +93,79 @@ describe('clave del censo', () => {
     expect(claveAlumno(' Arnau  Exemple', 'I3 A')).toBe(claveAlumno('arnau exemple', 'i3 a'));
     expect(claveAlumno('Cèlia Exemple', 'I3 A')).toBe(claveAlumno('Celia Exemple', 'I3 A'));
     expect(claveAlumno('Arnau Exemple', 'I3 A')).not.toBe(claveAlumno('Arnau Exemple', 'I4 A'));
+  });
+});
+
+describe('sin enumeración: usuarios inexistentes cuentan igual (ADR 0005, fase 4)', () => {
+  it('la misma secuencia de mensajes (error, pausa, bloqueo) exista o no el usuario', () => {
+    const P = POLITICA_ACCESO_PRODUCCION;
+    const secuencia = (usuario: string) => {
+      let s = estadoInicial();
+      const out: string[] = [];
+      for (let i = 0; i < 12; i++) {
+        // Un minuto y pico entre intentos: la pausa se acaba pero los fallos siguen sumando.
+        const r = iniciarSesion(s, usuario, '1111', sumarMinutos(INSTANTE_DEMO, i * 1.5), P);
+        s = r.estado;
+        out.push(r.ok ? 'ok' : r.mensaje);
+        // Reintento inmediato: durante la pausa responde la pausa (también para el inexistente).
+        if ((i + 1) % 3 === 0 && i < 9) out.push((iniciarSesion(s, usuario, '1111', sumarMinutos(INSTANTE_DEMO, i * 1.5 + 0.1), P) as { mensaje: string }).mensaje);
+      }
+      return out;
+    };
+    const real = secuencia('pau.arjo');
+    expect(secuencia('nadie.existeix')).toEqual(real);
+    expect(secuencia('quim.rius')).toEqual(real); // existe pero sin PIN (código pendiente)
+    expect(real).toContain(MENSAJE_PAUSA);
+    expect(real.at(-1)).toBe(MENSAJE_BLOQUEO);
+    expect(real[0]).toBe(ERROR_ACCESO);
+  });
+  it('los contadores del inexistente van por usuario normalizado y no tocan las credenciales', () => {
+    const s = iniciarSesion(estadoInicial(), '  Nadie.Existeix ', '1111', INSTANTE_DEMO).estado;
+    expect(s.intentosUsuarios?.['nadie.existeix']).toMatchObject({ intentos: 1 });
+    expect(s.credenciales).toEqual(estadoInicial().credenciales);
+  });
+  it('códigos de activación erróneos también cuentan, exista o no el usuario', () => {
+    let a = estadoInicial();
+    let b = estadoInicial();
+    const ma: string[] = [];
+    const mb: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const ra = activarCuenta(a, 'quim.rius', '000000', '2468', '2468', INSTANTE_DEMO);
+      const rb = activarCuenta(b, 'ningun.usuari', '000000', '2468', '2468', INSTANTE_DEMO);
+      a = ra.estado; b = rb.estado;
+      ma.push(ra.ok ? 'ok' : ra.mensaje); mb.push(rb.ok ? 'ok' : rb.mensaje);
+    }
+    expect(ma).toEqual(mb);
+    expect(ma.at(-1)).toBe(MENSAJE_BLOQUEO);
+  });
+});
+
+describe('cambiar el propio PIN', () => {
+  it('PIN actual + nuevo dos veces; el nuevo vale y el viejo no', () => {
+    const r = cambiarPin(estadoInicial(), 'm-pau', PIN_DEMO, '3691', '3691', INSTANTE_DEMO);
+    if (!r.ok) throw new Error(r.mensaje);
+    expect(r.estado.registro[0]).toMatchObject({ accion: 'PIN cambiat' });
+    expect(iniciarSesion(r.estado, 'pau.arjo', '3691', INSTANTE_DEMO).ok).toBe(true);
+    expect(iniciarSesion(r.estado, 'pau.arjo', PIN_DEMO, INSTANTE_DEMO).ok).toBe(false);
+  });
+  it('PIN débil, distinto o igual al actual → rechazo sin cambiar nada', () => {
+    const s = estadoInicial();
+    for (const [p1, p2] of [['1234', '1234'], ['3691', '3692'], ['777', '777'], [PIN_DEMO, PIN_DEMO]]) {
+      const r = cambiarPin(s, 'm-pau', PIN_DEMO, p1, p2, INSTANTE_DEMO);
+      expect(r.ok).toBe(false);
+      expect(r.estado).toBe(s);
+    }
+  });
+  it('un PIN actual erróneo cuenta como fallo (pausa y bloqueo como al entrar)', () => {
+    let s = estadoInicial();
+    for (let i = 0; i < 3; i++) {
+      const r = cambiarPin(s, 'm-pau', '0000', '3691', '3691', INSTANTE_DEMO, POLITICA_ACCESO_PRODUCCION);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.mensaje).toBe(ERROR_PIN_ACTUAL);
+      s = r.estado;
+    }
+    const r = cambiarPin(s, 'm-pau', PIN_DEMO, '3691', '3691', INSTANTE_DEMO, POLITICA_ACCESO_PRODUCCION);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.mensaje).toBe(MENSAJE_PAUSA);
   });
 });

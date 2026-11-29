@@ -99,36 +99,86 @@ export function ipBloqueada(fallos: string[], instante: string, politica: Politi
 
 type ResultadoAcceso = { ok: true; estado: EstadoAee; monitorId: string } | { ok: false; estado: EstadoAee; mensaje: string };
 
+export const ERROR_PIN_ACTUAL = 'Eth PIN actuau non ei corrècte.';
+const CERO: ContadoresAcceso = { intentos: 0, bloqueado: false, bloqueadoHasta: null };
+
 function conCredencial(s: EstadoAee, monitorId: string, n: Partial<Credencial>): EstadoAee {
   return { ...s, credenciales: s.credenciales.map(x => (x.monitorId === monitorId ? { ...x, ...n } : x)) };
 }
 
 /**
+ * Contadores que cuentan un intento con `usuario`: los de su credencial si existe; si no
+ * (usuario inexistente, inactivo o sin credencial), unos «fantasma» por usuario normalizado.
+ * Así la pausa y el bloqueo llegan igual exista o no el usuario: no se puede enumerar.
+ */
+export function contadoresDeUsuario(s: EstadoAee, usuario: string): { clave: { monitorId: string } | { usuario: string }; c: ContadoresAcceso } {
+  const m = monitorPorUsuario(s.monitores, usuario);
+  const cred = m && s.credenciales.find(x => x.monitorId === m.id);
+  if (m && cred) return { clave: { monitorId: m.id }, c: cred };
+  const u = normalizarUsuario(usuario);
+  return { clave: { usuario: u }, c: s.intentosUsuarios?.[u] ?? CERO };
+}
+
+function contar(s: EstadoAee, usuario: string, correcto: boolean, instante: string, politica: PoliticaAcceso): EstadoAee {
+  const { clave, c } = contadoresDeUsuario(s, usuario);
+  const n = aplicarIntento(c, correcto, instante, politica);
+  if ('monitorId' in clave) return conCredencial(s, clave.monitorId, n);
+  return { ...s, intentosUsuarios: { ...(s.intentosUsuarios ?? {}), [clave.usuario]: n } };
+}
+
+/**
  * Mismo mensaje para usuario inexistente, inactivo, sin PIN o PIN erróneo (sin
- * enumeración). `verificador` es lo que se compara con `Credencial.pin`.
- * Devuelve siempre el estado: un fallo también cuenta.
+ * enumeración), y los fallos cuentan siempre, también con un usuario que no existe:
+ * la pausa y el bloqueo dicen lo mismo en los dos casos. `verificador` es lo que se
+ * compara con `Credencial.pin`. Devuelve siempre el estado: un fallo también cuenta.
  */
 export function iniciarSesion(s: EstadoAee, usuario: string, verificador: string, instante: string, politica: PoliticaAcceso = POLITICA_ACCESO): ResultadoAcceso {
-  const m = monitorPorUsuario(s.monitores, usuario);
-  const c = m && s.credenciales.find(x => x.monitorId === m.id);
-  if (!m || !c || !c.pin) return { ok: false, estado: s, mensaje: ERROR_ACCESO };
+  const { c } = contadoresDeUsuario(s, usuario);
   const b = estadoBloqueo(c, instante);
   if (b.bloqueado) return { ok: false, estado: s, mensaje: b.mensaje };
-  const correcto = c.pin === verificador;
-  const estado = conCredencial(s, m.id, aplicarIntento(c, correcto, instante, politica));
-  if (!correcto) return { ok: false, estado, mensaje: ERROR_ACCESO };
+  const m = monitorPorUsuario(s.monitores, usuario);
+  const cred = m && s.credenciales.find(x => x.monitorId === m.id);
+  const correcto = !!(m && cred?.pin && cred.pin === verificador);
+  const estado = contar(s, usuario, correcto, instante, politica);
+  if (!correcto || !m) return { ok: false, estado, mensaje: ERROR_ACCESO };
   return { ok: true, estado: anotar(estado, m.nombre, 'Accès', m.usuario), monitorId: m.id };
 }
 
-/** Primer acceso o reinicio: código de un solo uso generado por la administración + PIN nuevo (dos veces). */
-export function activarCuenta(s: EstadoAee, usuario: string, codigo: string, pin: string, pin2: string, instante: string): { ok: true; estado: EstadoAee; monitorId: string } | { ok: false; mensaje: string } {
+/**
+ * Primer acceso o reinicio: código de un solo uso generado por la administración + PIN nuevo
+ * (dos veces). Los códigos erróneos también cuentan para el bloqueo (ADR 0005), exista o no el usuario.
+ */
+export function activarCuenta(s: EstadoAee, usuario: string, codigo: string, pin: string, pin2: string, instante: string, politica: PoliticaAcceso = POLITICA_ACCESO): ResultadoAcceso {
+  const { c } = contadoresDeUsuario(s, usuario);
+  const b = estadoBloqueo(c, instante);
+  if (b.bloqueado) return { ok: false, estado: s, mensaje: b.mensaje };
   const m = monitorPorUsuario(s.monitores, usuario);
-  const c = m && s.credenciales.find(x => x.monitorId === m.id);
-  if (!m || !c || !codigoVigente(c, instante) || c.codigoActivacion !== codigo.trim()) return { ok: false, mensaje: ERROR_ACTIVACION };
+  const cred = m && s.credenciales.find(x => x.monitorId === m.id);
+  if (!m || !cred || !codigoVigente(cred, instante) || cred.codigoActivacion !== codigo.trim()) {
+    return { ok: false, estado: contar(s, usuario, false, instante, politica), mensaje: ERROR_ACTIVACION };
+  }
   const e = validarPinNuevo(pin, pin2);
-  if (e) return { ok: false, mensaje: e };
+  if (e) return { ok: false, estado: s, mensaje: e };
   const estado = conCredencial(s, m.id, { pin, codigoActivacion: null, codigoCaduca: null, intentos: 0, bloqueado: false, bloqueadoHasta: null });
   return { ok: true, estado: anotar(estado, m.nombre, 'Prumèr accès', m.usuario), monitorId: m.id };
+}
+
+/**
+ * Cambio de PIN por la propia persona (con sesión): PIN actual + nuevo dos veces. Un PIN
+ * actual erróneo cuenta como fallo de acceso (pausa y bloqueo como al entrar); en el
+ * servidor `actual` y `nuevo` son verificadores calculados fuera del paquete.
+ */
+export function cambiarPin(s: EstadoAee, monitorId: string, actual: string, pin: string, pin2: string, instante: string, politica: PoliticaAcceso = POLITICA_ACCESO): ResultadoAcceso {
+  const m = monitor(s, monitorId);
+  const cred = s.credenciales.find(x => x.monitorId === monitorId);
+  if (!m || !cred?.pin) return { ok: false, estado: s, mensaje: ERROR_PIN_ACTUAL };
+  const b = estadoBloqueo(cred, instante);
+  if (b.bloqueado) return { ok: false, estado: s, mensaje: b.mensaje };
+  if (cred.pin !== actual) return { ok: false, estado: conCredencial(s, monitorId, aplicarIntento(cred, false, instante, politica)), mensaje: ERROR_PIN_ACTUAL };
+  const e = validarPinNuevo(pin, pin2) ?? (pin === actual ? 'Eth PIN nau a d’èster diferent der actuau.' : null);
+  if (e) return { ok: false, estado: s, mensaje: e };
+  const estado = conCredencial(s, monitorId, { pin, intentos: 0, bloqueado: false, bloqueadoHasta: null });
+  return { ok: true, estado: anotar(estado, m.nombre, 'PIN cambiat', m.usuario), monitorId };
 }
 
 /** La administración genera un código de un solo uso (caduca); el PIN anterior deja de valer. */

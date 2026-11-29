@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { AlertTriangle, Plus, Settings2 } from 'lucide-react';
 import {
-  PACK_ID, aCentimos, alumno, centimosATexto, euros, frecuenciasDisponibles, guardarConfigTemporada, guardarTarifa, inscribir, minF,
+  PACK_ID, aCentimos, alumno, centimosATexto, euros, frecuenciasDisponibles, minF,
   nombreActividad, normalizar, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, type ConfigTemporada, type EstadoAee,
-  type Frecuencia, type Resultado,
+  type Frecuencia,
 } from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
+import { ConPantalla, idPeticion, useDatos } from '../datos';
 import { Boton, Buscador, Campo, Etiqueta, Modal, Seccion, Segmentado, Selector } from '../ui';
 
 /** Inscripciones agrupadas por actividad (filas, no tabla con scroll lateral); alta en hoja inferior. */
 export function VistaInscripciones({ abrirFicha }: { abrirFicha: (alumnoId: string) => void }) {
-  const { estado } = useDemo();
+  const { estado } = useDatos();
   const [filtro, setFiltro] = useState('toti');
   const [texto, setTexto] = useState('');
   const [config, setConfig] = useState(false);
@@ -61,7 +60,7 @@ export function VistaInscripciones({ abrirFicha }: { abrirFicha: (alumnoId: stri
       ))}
       {!grupos.length && <p className="text-sm text-suau">Cap inscripcion.</p>}
       {nueva && <Modal titulo="Inscripcion naua" onCerrar={() => setNueva(false)}><NuevaInscripcion hecho={() => setNueva(false)} /></Modal>}
-      {config && <ConfigTarifas cerrar={() => setConfig(false)} />}
+      {config && <ConPantalla p={{ p: 'temporada' }}><ConfigTarifas cerrar={() => setConfig(false)} /></ConPantalla>}
     </div>
   );
 }
@@ -71,7 +70,9 @@ const opcionesActividad = (estado: EstadoAee) =>
 
 /** Formulario de alta (en hoja). Con `alumnoId` viene de la ficha y no pregunta el alumno. */
 export function NuevaInscripcion({ alumnoId, hecho }: { alumnoId?: string; hecho: () => void }) {
-  const { estado, ahora, ejecutar } = useDemo();
+  const { estado, ahora, hacer, avisar } = useDatos();
+  const [peticio] = useState(idPeticion);
+  const [enviando, setEnviando] = useState(false);
   const opcionesAct = opcionesActividad(estado);
   const alumnos = estado.alumnos.filter(a => !a.archivado).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const primeroMes = `${sumarDias(`${ahora.fecha.slice(0, 7)}-28`, 4).slice(0, 7)}-01`;
@@ -108,10 +109,13 @@ export function NuevaInscripcion({ alumnoId, hecho }: { alumnoId?: string; hecho
       {frecuencia && importe !== null && (
         <p className="rounded-xl bg-marca-suau px-3 py-2 text-sm text-marca-fosc">Se crearàn <b>{n} crubament{n === 1 ? '' : 's'} de {euros(importe)}</b> = {euros(importe * n)}</p>
       )}
-      <Boton className="min-h-12 w-full" disabled={!frecuencia}
-        onClick={() => {
-          if (importe === null) return ejecutar({ ok: false, mensaje: 'Impòrt non valid.' });
-          if (ejecutar(inscribir(estado, { alumnoId: f.alumnoId, actividadId: f.actividadId, frecuencia, inicio: f.inicio, fin: f.fin || undefined, importe, exento: f.exento, motivo: f.motivo }, ADMIN))) hecho();
+      <Boton className="min-h-12 w-full" disabled={!frecuencia || enviando}
+        onClick={async () => {
+          if (importe === null) return avisar('error', 'Impòrt non valid.');
+          setEnviando(true);
+          const r = await hacer({ t: 'inscribir', peticio, datos: { alumnoId: f.alumnoId, actividadId: f.actividadId, frecuencia, inicio: f.inicio, fin: f.fin || undefined, importe, exento: f.exento, motivo: f.motivo } }, { ok: 'Inscrit.' });
+          setEnviando(false);
+          if (r) hecho();
         }}>
         Inscriuer
       </Boton>
@@ -120,16 +124,16 @@ export function NuevaInscripcion({ alumnoId, hecho }: { alumnoId?: string; hecho
 }
 
 export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
-  const { estado, ejecutar } = useDemo();
+  const { estado, hacer, avisar } = useDatos();
   const c = estado.temporada.config;
   const [f, setF] = useState({ cuota: centimosATexto(c.cuotaSocio), pack: centimosATexto(c.precioPack), anual: centimosATexto(c.anualEsperado) });
   const [t, setT] = useState<Record<string, string>>({});
   const activas = estado.actividades.filter(a => a.estado === 'Activa');
   const guardar = () => {
     const cuotaSocio = aCentimos(f.cuota); const precioPack = aCentimos(f.pack); const anualEsperado = aCentimos(f.anual);
-    if (cuotaSocio === null || precioPack === null || anualEsperado === null) return ejecutar({ ok: false, mensaje: 'Impòrts non valids.' });
+    if (cuotaSocio === null || precioPack === null || anualEsperado === null) return avisar('error', 'Impòrts non valids.');
     const nueva: ConfigTemporada = { ...c, cuotaSocio, precioPack, anualEsperado };
-    ejecutar(guardarConfigTemporada(estado, nueva, ADMIN), 'Configuracion sauvada. S’aplique as inscripcions naues.');
+    void hacer({ t: 'configTemporada', config: nueva }, { ok: 'Configuracion sauvada. S’aplique as inscripcions naues.' });
   };
   return (
     <Modal titulo={`Tarifes · ${estado.temporada.nombre}`} onCerrar={cerrar}>
@@ -152,14 +156,15 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
                   value={t[k] ?? centimosATexto(tarifaDe(estado, a.id, fr))} onChange={e => setT({ ...t, [k]: e.target.value })} />;
               })}
               <Boton variante="secundario" onClick={() => {
-                let r: Resultado = { ok: true, estado, aviso: 'Sense cambis.' };
+                const cambios: { frecuencia: 'Mensuau' | 'Annau'; importe: number | null }[] = [];
                 for (const fr of ['Mensuau', 'Annau'] as const) {
                   const k = `${a.id}|${fr}`;
-                  if (t[k] === undefined || !r.ok) continue;
+                  if (t[k] === undefined) continue;
                   const v = t[k].trim() ? aCentimos(t[k]) : null;
-                  r = t[k].trim() && v === null ? { ok: false, mensaje: 'Impòrt non valid.' } : guardarTarifa(r.estado, a.id, fr, v, ADMIN);
+                  if (t[k].trim() && v === null) return avisar('error', 'Impòrt non valid.');
+                  cambios.push({ frecuencia: fr, importe: v });
                 }
-                ejecutar(r);
+                void hacer({ t: 'tarifas', actividadId: a.id, cambios });
               }}>Sauvar</Boton>
             </div>
           </li>

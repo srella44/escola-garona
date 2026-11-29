@@ -1,11 +1,10 @@
 import { createContext, useContext, useState } from 'react';
 import { CalendarDays, Clock, Home, LogOut, Menu, Users, Wallet, type LucideIcon } from 'lucide-react';
-import { AHORA_DEMO } from './demo/semilla';
-import { DemoProvider, useDemo } from './demo/store';
-import { fijarAdministrador } from './demo/semilla';
-import { esAdminRol, esMonitorQueImparte, fechaTxt, monitor, type Actor } from '@garona/reglas-aee';
-import { Toast, iniciales } from './ui';
-import { Acceso, Marca } from './vistas/Acceso';
+import type { Actor } from '@garona/reglas-aee';
+import { ConPantalla, DatosProvider, useApp } from './datos';
+import { Guardando, Toast, iniciales } from './ui';
+import { Acceso, BannerDemo, Marca } from './vistas/Acceso';
+import { HojaPerfil } from './vistas/Perfil';
 import { Ara } from './vistas/Ara';
 import { PasarLista } from './vistas/PasarLista';
 import { MonMes } from './vistas/MonMes';
@@ -34,6 +33,8 @@ interface Nav {
   yo: Actor;
   /** Persona que además imparte clases (rol monitor o administrador + monitor). */
   imparte: boolean;
+  /** Hoja «Eth mèn perfil» (cambiar el PIN, salir). */
+  abrirPerfil: () => void;
 }
 const NavCtx = createContext<Nav | null>(null);
 export function useNav() {
@@ -43,7 +44,7 @@ export function useNav() {
 }
 
 export default function App() {
-  return <DemoProvider><Marco /></DemoProvider>;
+  return <DatosProvider><Marco /></DatosProvider>;
 }
 
 const ITEMS: Record<'monitor' | 'admin', { v: Vista; t: string; icono: LucideIcon }[]> = {
@@ -61,63 +62,61 @@ const TITULOS: Record<Vista, string> = {
 const DE_MAS: Vista[] = ['monitors', 'activitats', 'substitucions', 'informes', 'assistencia', 'registre'];
 
 function Marco() {
-  const { estado, aviso, deshacerAviso, cerrarAviso } = useDemo();
-  const [yoId, setYoId] = useState<string | null>(null);
+  const { perfil: yo, listo, fijarPerfil, salir: salirApp, aviso, cerrarAviso, guardando } = useApp();
   const [vista, setVista] = useState<Vista>('ara');
   const [params, setParams] = useState<Params>({});
   const [listaId, setListaId] = useState<string | null>(null);
+  const [perfil, setPerfil] = useState(false);
   // Cada navegación (también tocar la sección actual) vuelve a la raíz de la pantalla.
   const [visita, setVisita] = useState(0);
-  const yo = yoId ? monitor(estado, yoId) : undefined;
+  const toast = (conNav: boolean) => <Toast aviso={aviso} deshacer={() => aviso?.deshacer?.()} cerrar={cerrarAviso} conNav={conNav} />;
 
-  const banner = (
-    <div className="bg-acent px-4 py-1 text-center text-xs font-semibold text-marca-fosc">
-      DEMO · donades ficticies · ara ei {fechaTxt(AHORA_DEMO.fecha)}, {AHORA_DEMO.hora}
-    </div>
-  );
+  if (!listo) return <div className="min-h-dvh bg-fons" aria-busy="true" />;
 
   if (!yo) {
     return (
       <div className="min-h-dvh overflow-x-clip">
-        {banner}
-        <Acceso entrar={id => {
-          const m = monitor(estado, id);
-          if (m && esAdminRol(m.rol)) fijarAdministrador(m.id, m.nombre);
-          setYoId(id); setListaId(null); setParams({});
-          setVista(m && esAdminRol(m.rol) ? 'inici' : 'ara');
+        <BannerDemo />
+        <Acceso entrar={p => {
+          fijarPerfil(p);
+          setListaId(null); setParams({}); setPerfil(false);
+          setVista(p.admin ? 'inici' : 'ara');
         }} />
-        <Toast aviso={aviso} deshacer={deshacerAviso} cerrar={cerrarAviso} conNav={false} />
+        {toast(false)}
       </div>
     );
   }
 
-  const admin = esAdminRol(yo.rol);
-  const imparte = esMonitorQueImparte(yo);
+  const admin = yo.admin;
+  const imparte = yo.imparte;
   const items = admin ? ITEMS.admin : ITEMS.monitor;
   const permitida = (v: Vista) => (admin ? v !== 'ara' && (v !== 'mes' || imparte) : v === 'ara' || v === 'mes');
   const actual: Vista = permitida(vista) ? vista : items[0].v;
   const marcada = DE_MAS.includes(actual) || (admin && actual === 'mes') ? 'mas' : actual;
   const nav: Nav = {
-    vista: actual, params, yo: { id: yo.id, nombre: yo.nombre, admin: false }, imparte,
+    vista: actual, params, yo: { id: yo.id, nombre: yo.nombre, admin: false }, imparte, abrirPerfil: () => setPerfil(true),
     ir: (v, p = {}) => { setVista(v); setParams(p); setListaId(null); setVisita(n => n + 1); window.scrollTo({ top: 0 }); },
     abrirLista: id => { setListaId(id); window.scrollTo({ top: 0 }); },
   };
   // Quien es administrador pasa lista con permisos de administración (puede abrir cualquier sesión).
   const actorLista: Actor = { id: yo.id, nombre: yo.nombre, admin };
 
-  if (listaId && estado.sesiones.some(x => x.id === listaId)) {
+  if (listaId) {
     return (
       <NavCtx.Provider value={nav}>
         <div className="min-h-dvh overflow-x-clip">
-          {banner}
-          <PasarLista key={listaId} sesionId={listaId} actor={actorLista} volver={() => setListaId(null)} />
-          <Toast aviso={aviso} deshacer={deshacerAviso} cerrar={cerrarAviso} conNav={false} />
+          <BannerDemo />
+          <ConPantalla p={{ p: 'lista', id: listaId }}>
+            <PasarLista key={listaId} sesionId={listaId} actor={actorLista} volver={() => setListaId(null)} />
+          </ConPantalla>
+          <Guardando n={guardando} />
+          {toast(false)}
         </div>
       </NavCtx.Provider>
     );
   }
 
-  const salir = () => { setYoId(null); setListaId(null); };
+  const salir = () => { setListaId(null); setPerfil(false); void salirApp(); };
   const navegacion = (
     <>
       {items.map(it => {
@@ -136,13 +135,15 @@ function Marco() {
   return (
     <NavCtx.Provider value={nav}>
       <div className="min-h-dvh overflow-x-clip">
-        {banner}
+        <BannerDemo />
         <header className="sticky top-0 z-40 border-b border-linha bg-superficie/95 backdrop-blur">
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-1.5">
             <button className="flex min-h-11 items-center" onClick={() => nav.ir(items[0].v)} aria-label="Inici"><Marca /></button>
             <h1 className="min-w-0 truncate text-base font-extrabold lg:hidden">{TITULOS[actual]}</h1>
-            <span className="ml-auto hidden text-sm font-semibold text-suau sm:inline">{yo.nombre}</span>
-            <span className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-marca text-xs font-bold text-white sm:hidden" title={yo.nombre} aria-hidden>{iniciales(yo.nombre)}</span>
+            <button className="ml-auto flex min-h-11 shrink-0 items-center gap-2 rounded-full pl-1 pr-1 hover:bg-fons sm:pr-3" onClick={() => setPerfil(true)} aria-label={`Eth mèn perfil · ${yo.nombre}`}>
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-marca text-xs font-bold text-white" aria-hidden>{iniciales(yo.nombre)}</span>
+              <span className="hidden text-sm font-semibold text-suau sm:inline">{yo.nombre}</span>
+            </button>
             <button aria-label="Barrar session" title="Barrar session" className="grid size-11 shrink-0 place-items-center rounded-full text-suau hover:bg-fons" onClick={salir}>
               <LogOut size={18} />
             </button>
@@ -171,7 +172,9 @@ function Marco() {
         <nav aria-label="Seccions" className="fixed inset-x-0 bottom-0 z-40 border-t border-linha bg-superficie pb-[env(safe-area-inset-bottom)] lg:hidden">
           <div className="mx-auto flex max-w-xl px-1">{navegacion}</div>
         </nav>
-        <Toast aviso={aviso} deshacer={deshacerAviso} cerrar={cerrarAviso} conNav />
+        <Guardando n={guardando} />
+        {toast(true)}
+        {perfil && <HojaPerfil perfil={yo} cerrar={() => setPerfil(false)} salir={salir} />}
       </div>
     </NavCtx.Provider>
   );

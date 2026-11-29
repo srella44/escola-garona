@@ -2,6 +2,7 @@ import { estadoLista, mesDe, mesesEntre, minF, pagoSesion, sesionesPrevistas, su
 import { Carga } from '../carga';
 import { nombres, type Ruta } from '../comun';
 import { generarPendientes } from '../generacion';
+import { instantanea } from '../instantanea';
 import { invalid, json, RE_FECHA } from '../http';
 import { inicioMesAnterior } from '../tiempo';
 import type { Ctx } from '../tipos';
@@ -26,15 +27,18 @@ async function agenda(ctx: Ctx) {
   await c.calendario(desde, fins);
   const ses = await c.sesionesRango(desde, fins, { deMonitor: monitor, actividadId: actividad });
   await c.asistencias(ses.map(x => x.id));
-  await c.liquidacionesMeses(mesesEntre(desde, fins));
+  // Lo pendiente de resolver (de cualquier fecha) va siempre: la agenda lo cuenta y lo enseña aparte.
+  const porResolver = await c.sesionesPorResolver();
+  await c.liquidacionesMeses([...new Set([...mesesEntre(desde, fins), ...porResolver.map(x => mesDe(x.fecha))])]);
   const s = c.estado();
   const previstas = fins >= hoy ? sesionesPrevistas(s, desde < hoy ? hoy : desde, fins, ctx.ahora)
     .filter(p => (!monitor || p.monitorId === monitor || p.titularId === monitor) && (!actividad || p.actividadId === actividad)) : [];
   return json({
     desde, fins,
-    sesiones: s.sesiones.map(x => ({ ...x, pago: pagoSesion(s, x), lista: estadoLista(s, x, ctx.ahora) })),
+    sesiones: s.sesiones.filter(x => x.fecha >= desde && x.fecha <= fins && (!monitor || x.monitorId === monitor || x.titularId === monitor) && (!actividad || x.actividadId === actividad))
+      .map(x => ({ ...x, pago: pagoSesion(s, x), lista: estadoLista(s, x, ctx.ahora) })),
     previstas, liquidaciones: s.liquidaciones.filter(l => l.mes >= mesDe(desde) && l.mes <= mesDe(minF(fins, hoy))).map(l => ({ monitorId: l.monitorId, mes: l.mes, estado: l.estado })),
-    ...nombres(s),
+    ...nombres(s), ...instantanea(c, ctx.usuario!),
   });
 }
 

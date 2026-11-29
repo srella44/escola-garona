@@ -41,7 +41,7 @@ export async function temporadaActiva(db: D1Database): Promise<Temporada> {
   return aTemporada(r);
 }
 
-type Colecciones = Omit<EstadoAee, 'temporada' | 'registro' | 'credenciales' | 'secuencia' | 'generarId'>;
+type Colecciones = Omit<EstadoAee, 'temporada' | 'registro' | 'credenciales' | 'secuencia' | 'generarId' | 'intentosUsuarios'>;
 type Clave = keyof Colecciones;
 const CLAVE: { [K in Clave]: (x: Colecciones[K][number]) => string } = {
   actividades: x => x.id, monitores: x => x.id, asignaciones: x => x.id, substituciones: x => x.id, noLectivos: x => x.fecha,

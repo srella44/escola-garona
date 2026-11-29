@@ -35,14 +35,15 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 ## Seguridad (versión real)
 - AEE: PIN y códigos de activación con hash (la demo los guarda en claro).
 - AEE (ADR 0005): crear los secretos `IBAN_CLAU`, `PIN_PEBRE` e `IP_CLAU` en Pages (fase 7). Política de PIN aplicada en la API: pausa de 1 min cada 3 fallos, bloqueo al 10.º, códigos erróneos cuentan, 20 fallos por IP en 15 min, código de 72 h. El ADR 0005 aún dice «bloqueo al 5.º» en la lista de mitigaciones (la sección final dice 10) y `SameSite=Strict` (la API usa `Lax`, como se pidió en la fase 3): corregir el ADR.
-- AEE: el mensaje de bloqueo/pausa es distinto del de PIN erróneo (viene de las reglas), así que tras 3 fallos revela que el usuario existe. ¿Aceptable o se unifica?
+- AEE: resuelto en la fase 4 que la pausa y el bloqueo no revelen si el usuario existe (los inexistentes también cuentan). Sigue abierto: ¿unificar además el texto de pausa con el de PIN erróneo?
 - AEE: duración de la sesión (12 h administración, 30 días monitores) por confirmar.
 
 ## AEE · producción (fases 3–8 de `docs/plan-aee.md`)
 - Resuelto en la fase 3: ids uuid (las reglas reciben `generarId`); inscripción eliminada → `estat = 'Anullada'` al guardar; el servidor solo crea liquidaciones en Borrador/Enviada (modo «migracio» para la carga de Zite); los códigos de activación erróneos cuentan para el bloqueo.
-- Fase 4: conectar la interfaz a la API (los endpoints devuelven los tipos de `@garona/reglas-aee`).
-- Script de semilla para la D1 local de desarrollo (hoy hay que insertar a mano temporada, actividad y cuenta; los tests usan la semilla ficticia en memoria).
-- Endpoints que faltan respecto a la demo/Zite: cambio de PIN por el propio monitor, importación de alumnado, editar/eliminar alumno, PDF, CSV de asistencia y de registros, eliminar día no lectivo.
+- Hecho en las fases 4 y 5: interfaz conectada (fuente `demo`/`api`), cambio de PIN propio, intentos de usuarios inexistentes, semilla local (`npm run db:seed`) y e2e (`npm run e2e`).
+- Interfaz en modo API, diferencias con la demo: la lista de «Familhes» se pagina de 100 en 100 en el servidor (los filtros de actividad y grupo de «Mès» solo miran la página cargada); el CSV de «Familhes» exporta toda la temporada (la demo, solo lo filtrado); «Classa extra» del monitor y los meses de informes no se filtran por meses con sesiones.
+- Endpoints que faltan respecto a Zite: importación de alumnado, editar nombre/grupo de un alumno, PDF, CSV de asistencia y de registros, eliminar día no lectivo (la interfaz rediseñada tampoco ofrece estas acciones; no hay nada oculto en modo API).
+- `intents_usuari` crece con cada usuario inexistente probado (limitado por el tope por IP); decidir si se purga y cómo sin delatar cuentas.
 - Eliminar una sustitución temporal ya usada en meses cerrados o en sesiones tocadas a mano se rechaza (la clave foránea lo impediría); confirmar que es lo deseado.
 - Opcional: Worker con Cron Trigger diario para adelantar la generación de sesiones (`docs/despliegue-aee.md`).
 
@@ -51,5 +52,6 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 - Bibliotèques: «Escaneja eth tòn carnet o un libre», «Prestat!», «Tornat!», «Desfer», «Aguest libre ja ei tòn», «Quin exemplar as ena man?», «Disponible ara», «Taulell de prèstec», «Ja ei plaçat», «Vençudi per reclamar», «Fuelha A4», nombres de los meses.
 - AEE: «Eth mèn mes», «Ath dia», «Desfèr», «Començar damb toti presents», «Barrar N», «Per resòlver», «Classa d'ara».
 - AEE, API (fase 3): «Cau tornar a entrar.», «Non as permís entà hèr aquerò.», «Peticion non permetuda.», «Quauquarrés a cambiat mentre i trabalhaves: torna a cargar.», «Era lista a cambiat dempús que l'ues dubèrt: torna-la a cargar.», «Aguesta session non ei tua.», «Non i a cap temporada activa.», «IBAN non valid (ES + 22 chifres damb dígits de contròl corrèctes).», «Compde blocat», «Sortida», «Sessions generades», «Observacions sauvades», «Exportacion CSV», «Temporada creada/activada», «Aguesta substitucion ja s'a utilizat en sessions barrades o modificades a man: non se pòt eliminar.», «Ua liquidacion naua sonque pòt començar en Borrador o Enviada.».
+- AEE, fase 4: «Eth mèn perfil», «Cambiar eth PIN», «Cambiar eth mèn PIN», «PIN actuau», «Eth PIN actuau non ei corrècte.», «Eth PIN nau a d’èster diferent der actuau.», «PIN cambiat. Es autes sessions obèrtes s’an barrat.», «Sauvant…», «Cargant…», «Comprovant…», «Tornar a ensajar», «S’an tornat a cargar es donades.», «Aguesta session a cambiat dempús que la dubrisses: torna a cargar.», «Aguesta liquidacion a cambiat…», «Sense connexion damb eth servidor.», «Anteriors / Seguents», «Mès entrades», «Cap alumne trobat.», «Session non trobada.», «Fèt.».
 - AEE, reglas y base de datos: «Massa intents. Torna-i a ensajar en quauqui minuts.» y los mensajes de los triggers de D1 («mes barrat», «supèra eth pendent», «sonque se pòden anullar», «sonque se pòt apondre», «transicion non permetuda», «se marquen coma Anullada, non s'esborren»).
 

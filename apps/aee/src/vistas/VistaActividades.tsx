@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { CalendarClock, Pencil, Plus, UserPlus } from 'lucide-react';
 import {
-  DIAS_CORTOS, TIPO_TARIFA_TXT, aCentimos, asignarMonitor, cambiarHorario, candidatosSubstitucion, centimosATexto, euros,
-  finalizarAsignacion, guardarActividad, horarioVigente, horasTxt, minutosEntre, nombreMonitor, type Actividad, type Franja,
+  DIAS_CORTOS, TIPO_TARIFA_TXT, aCentimos, candidatosSubstitucion, centimosATexto, euros,
+  horarioVigente, horasTxt, minutosEntre, nombreMonitor, type Actividad, type Franja,
   type TipoTarifa, type DatosActividad,
 } from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
+import { ConPantalla, useDatos } from '../datos';
 import { Boton, Campo, Etiqueta, Modal, Selector, Tarjeta } from '../ui';
 
 export function VistaActividades() {
-  const { estado, ahora } = useDemo();
+  return <ConPantalla p={{ p: 'activitats' }}><VistaActividadesIn /></ConPantalla>;
+}
+
+function VistaActividadesIn() {
+  const { estado, ahora } = useDatos();
   const [filtro, setFiltro] = useState<'Activa' | 'toti'>('Activa');
   const [editar, setEditar] = useState<Actividad | 'naua' | null>(null);
   const [horario, setHorario] = useState<Actividad | null>(null);
@@ -71,7 +74,7 @@ export function VistaActividades() {
 }
 
 function EditarActividad({ a, cerrar }: { a: Actividad | null; cerrar: () => void }) {
-  const { estado, ejecutar } = useDemo();
+  const { estado, hacer, avisar } = useDatos();
   const [f, setF] = useState({
     nombre: a?.nombre ?? '', grupo: a?.grupo ?? '', franja: a?.franja ?? 'Primària' as Franja, estado: a?.estado ?? 'Activa' as Actividad['estado'],
     tipoTarifa: a?.tipoTarifa ?? 'monitor' as TipoTarifa, tarifa: centimosATexto(a?.tarifa ?? null), inicio: a?.inicio ?? '', fin: a?.fin ?? '',
@@ -79,13 +82,13 @@ function EditarActividad({ a, cerrar }: { a: Actividad | null; cerrar: () => voi
   });
   const guardar = () => {
     const tarifa = f.tarifa.trim() ? aCentimos(f.tarifa) : null;
-    if (f.tarifa.trim() && tarifa === null) return ejecutar({ ok: false, mensaje: 'Tarifa non valida.' });
+    if (f.tarifa.trim() && tarifa === null) return avisar('error', 'Tarifa non valida.');
     const d: DatosActividad = {
       id: a?.id, nombre: f.nombre, grupo: f.grupo, franja: f.franja, estado: f.estado, tipoTarifa: f.tipoTarifa,
       tarifa: f.tipoTarifa === 'monitor' ? null : tarifa, inicio: f.inicio || null, fin: f.fin || null,
       horario: a ? undefined : { desde: estado.temporada.inicio, dias: f.dias, inicio: f.hInicio, fin: f.hFin },
     };
-    if (ejecutar(guardarActividad(estado, d, ADMIN), a ? 'Activitat sauvada.' : 'Activitat creada.')) cerrar();
+    void hacer({ t: 'guardarActividad', datos: d }, { ok: a ? 'Activitat sauvada.' : 'Activitat creada.' }).then(r => { if (r) cerrar(); });
   };
   return (
     <Modal titulo={a ? `Editar · ${a.nombre}` : 'Activitat naua'} onCerrar={cerrar}>
@@ -127,21 +130,21 @@ function DiasHoras({ dias, inicio, fin, cambio }: { dias: number[]; inicio: stri
 }
 
 function CambiarHorario({ a, cerrar }: { a: Actividad; cerrar: () => void }) {
-  const { estado, ahora, ejecutar } = useDemo();
-  const h = horarioVigente(a, ahora.fecha)!;
+  const { ahora, hacer } = useDatos();
+  const h = horarioVigente(a, ahora.fecha) ?? a.horarios.at(-1) ?? { dias: [1], inicio: '16:30', fin: '17:30', desde: ahora.fecha };
   const [f, setF] = useState({ desde: ahora.fecha, dias: h.dias, inicio: h.inicio, fin: h.fin });
   return (
     <Modal titulo={`Cambiar orari · ${a.nombre}`} onCerrar={cerrar}>
       <p className="text-sm text-suau">Era session se identifique per activitat, data e plaça, non pera ora. Es sessions intactes des mesi dubèrts s’actualizen sense duplicar-se; es des mesi barradi non se tòquen.</p>
       <Campo className="mt-3" etiqueta="A partir deth dia" type="date" value={f.desde} onChange={e => setF({ ...f, desde: e.target.value })} />
       <DiasHoras dias={f.dias} inicio={f.inicio} fin={f.fin} cambio={(dias, inicio, fin) => setF({ ...f, dias, inicio, fin })} />
-      <Boton className="mt-4 w-full" onClick={() => { if (ejecutar(cambiarHorario(estado, a.id, f, ADMIN), 'Orari cambiat.')) cerrar(); }}>Sauvar orari</Boton>
+      <Boton className="mt-4 w-full" onClick={() => hacer({ t: 'horario', id: a.id, ...f }, { ok: 'Orari cambiat.' }).then(r => { if (r) cerrar(); })}>Sauvar orari</Boton>
     </Modal>
   );
 }
 
 function Asignaciones({ a, cerrar }: { a: Actividad; cerrar: () => void }) {
-  const { estado, ahora, ejecutar } = useDemo();
+  const { estado, ahora, hacer } = useDatos();
   const asig = estado.asignaciones.filter(x => x.actividadId === a.id);
   const [f, setF] = useState({ monitorId: '', plaza: '1', desde: ahora.fecha, hasta: '' });
   const [fin, setFin] = useState<Record<string, string>>({});
@@ -156,7 +159,7 @@ function Asignaciones({ a, cerrar }: { a: Actividad; cerrar: () => void }) {
             {!x.hasta && (
               <div className="mt-1 flex items-end gap-2">
                 <Campo etiqueta="Finalizar eth dia" type="date" value={fin[x.id] ?? ''} onChange={e => setFin({ ...fin, [x.id]: e.target.value })} />
-                <Boton variante="secundario" disabled={!fin[x.id]} onClick={() => ejecutar(finalizarAsignacion(estado, x.id, fin[x.id], ADMIN), 'Assignacion finalizada.')}>Finalizar</Boton>
+                <Boton variante="secundario" disabled={!fin[x.id]} onClick={() => hacer({ t: 'finalizarAsignacion', id: x.id, fins: fin[x.id] }, { ok: 'Assignacion finalizada.' })}>Finalizar</Boton>
               </div>
             )}
           </li>
@@ -170,7 +173,7 @@ function Asignaciones({ a, cerrar }: { a: Actividad; cerrar: () => void }) {
         <Campo etiqueta="Enquia (opcionau)" type="date" value={f.hasta} onChange={e => setF({ ...f, hasta: e.target.value })} />
       </div>
       <Boton className="mt-3 w-full" disabled={!f.monitorId}
-        onClick={() => ejecutar(asignarMonitor(estado, { actividadId: a.id, monitorId: f.monitorId, plaza: Number(f.plaza), desde: f.desde, hasta: f.hasta || null }, ADMIN), 'Monitor assignat.')}>
+        onClick={() => hacer({ t: 'asignar', datos: { actividadId: a.id, monitorId: f.monitorId, plaza: Number(f.plaza), desde: f.desde, hasta: f.hasta || null } }, { ok: 'Monitor assignat.' })}>
         Assignar
       </Boton>
     </Modal>

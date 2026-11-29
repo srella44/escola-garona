@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { CalendarX, Check, ChevronLeft, ChevronRight, ClipboardList, Plus, X } from 'lucide-react';
 import {
-  ESTADO_PAGO_TXT, anadirNoLectivo, candidatosSubstitucion, corregirHora, diaSemana, estadoLista, euros, fechaTxt, horasTxt, marcarSesion,
-  mesCerrado, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, pagoSesion, registrarClaseExtra, resolverClaseExtra,
-  sesionEmpezada, sesionesPrevistas, sumarDias, validarSubstitucion, type Sesion, type SesionPrevista,
+  ESTADO_PAGO_TXT, candidatosSubstitucion, diaSemana, estadoLista, euros, fechaTxt, horasTxt,
+  mesCerrado, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, pagoSesion,
+  sesionEmpezada, sesionesPrevistas, sumarDias, type EstadoAee, type Sesion, type SesionPrevista,
 } from '@garona/reglas-aee';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
+import { ConPantalla, hoyInicial, useDatos } from '../datos';
 import { useNav } from '../App';
 import { Boton, Campo, Etiqueta, Modal, Pildora, Segmentado, Selector, SelectorMes, Vacio, type Tono } from '../ui';
 import { fechaCorta } from './comun';
@@ -20,13 +19,26 @@ const lunes = (f: string) => sumarDias(f, 1 - diaSemana(f));
  * ilegible en el móvil). Cada sesión se resuelve en una hoja inferior.
  */
 export function VistaSesiones() {
-  const { estado, ahora } = useDemo();
   const { params } = useNav();
-  const pendientes = estado.sesiones.filter(x => ['pendent-validacion', 'pendent-aprovacion'].includes(pagoSesion(estado, x).estado));
   const [modo, setModo] = useState<Modo>(params.filtro === 'pendents' ? 'pendents' : 'setmana');
-  const [semana, setSemana] = useState(lunes(ahora.fecha));
+  const [semana, setSemana] = useState(() => lunes(hoyInicial()));
+  const [mes, setMes] = useState(() => mesDe(hoyInicial()));
+  // La API lee solo el periodo que se ve (lo pendiente de resolver llega siempre).
+  const [desde, fins] = modo === 'mes' ? [`${mes}-01`, finMes(mes)] : [semana, sumarDias(semana, 6)];
+  return (
+    <ConPantalla p={{ p: 'sessions', desde, fins }} mantener>
+      <VistaSesionesIn modo={modo} setModo={setModo} semana={semana} setSemana={setSemana} mes={mes} setMes={setMes} />
+    </ConPantalla>
+  );
+}
+const finMes = (m: string) => sumarDias(`${sumarDias(`${m}-28`, 4).slice(0, 7)}-01`, -1);
+
+function VistaSesionesIn({ modo, setModo, semana, setSemana, mes, setMes }: {
+  modo: Modo; setModo: (m: Modo) => void; semana: string; setSemana: (s: string) => void; mes: string; setMes: (m: string) => void;
+}) {
+  const { estado, ahora } = useDatos();
+  const pendientes = estado.sesiones.filter(x => ['pendent-validacion', 'pendent-aprovacion'].includes(pagoSesion(estado, x).estado));
   const meses = mesesEntre(estado.temporada.inicio, ahora.fecha);
-  const [mes, setMes] = useState(mesDe(ahora.fecha));
   const [mon, setMon] = useState('toti');
   const [act, setAct] = useState('toti');
   const [hoja, setHoja] = useState<Sesion | null>(null);
@@ -93,7 +105,7 @@ export function VistaSesiones() {
   );
 }
 
-function estadoSesion(s: ReturnType<typeof useDemo>['estado'], x: Sesion): { t: string; tono: Tono } | null {
+function estadoSesion(s: EstadoAee, x: Sesion): { t: string; tono: Tono } | null {
   const p = pagoSesion(s, x);
   if (p.estado === 'anullada') return { t: 'Anullada', tono: 'neutro' };
   if (p.estado === 'pendent-validacion') return { t: 'Substitucion per validar', tono: 'avis' };
@@ -105,7 +117,7 @@ function estadoSesion(s: ReturnType<typeof useDemo>['estado'], x: Sesion): { t: 
 }
 
 function FilaSesionAdmin({ ses, onClick }: { ses: Sesion; onClick: () => void }) {
-  const { estado, ahora } = useDemo();
+  const { estado, ahora } = useDatos();
   const p = pagoSesion(estado, ses);
   const e = estadoSesion(estado, ses);
   const sinLista = ses.tipo !== 'Cancelada' && sesionEmpezada(ses, ahora) && estadoLista(estado, ses, ahora) === 'Lista pendenta';
@@ -126,7 +138,7 @@ function FilaSesionAdmin({ ses, onClick }: { ses: Sesion; onClick: () => void })
 }
 
 function FilaPrevista({ p }: { p: SesionPrevista }) {
-  const { estado } = useDemo();
+  const { estado } = useDatos();
   return (
     <div className="flex min-h-14 items-center gap-3 px-4 py-2 text-suau">
       <span className="w-11 shrink-0 text-sm font-bold">{p.inicio}</span>
@@ -142,25 +154,34 @@ function FilaPrevista({ p }: { p: SesionPrevista }) {
 type Quien = 'titular' | 'substitut' | 'anullada';
 /** Todo lo que se puede hacer con una sesión, en una hoja: resolver, cambiar quién la hizo, la hora o abrir la lista. */
 export function HojaSesionAdmin({ sesionId, cerrar }: { sesionId: string; cerrar: () => void }) {
-  const { estado, ahora, ejecutar } = useDemo();
+  const { estado, ahora, hacer, versiones } = useDatos();
   const { abrirLista } = useNav();
-  const ses = estado.sesiones.find(x => x.id === sesionId)!;
+  const ses = estado.sesiones.find(x => x.id === sesionId);
+  if (!ses) return null;
+  return <HojaSesionAdminIn ses={ses} cerrar={cerrar} estado={estado} ahora={ahora} hacer={hacer} versio={versiones[`s:${ses.id}`]} abrirLista={abrirLista} />;
+}
+
+function HojaSesionAdminIn({ ses, cerrar, estado, ahora, hacer, versio, abrirLista }: {
+  ses: Sesion; cerrar: () => void; estado: EstadoAee; ahora: ReturnType<typeof useDatos>['ahora']; hacer: ReturnType<typeof useDatos>['hacer'];
+  versio: number | undefined; abrirLista: (id: string) => void;
+}) {
   const p = pagoSesion(estado, ses);
   const cerrado = [ses.monitorId, ses.titularId].some(m => mesCerrado(estado, m, mesDe(ses.fecha)));
   const inicial: Quien = ses.tipo === 'Cancelada' ? 'anullada' : ses.substitucion && !ses.susTemporalId ? 'substitut' : 'titular';
   const [quien, setQuien] = useState<Quien>(inicial);
   const [sub, setSub] = useState(ses.substitucion ? ses.monitorId : '');
   const [h, setH] = useState({ inicio: ses.inicio, fin: ses.fin });
-  const hecho = (ok: boolean) => { if (ok) cerrar(); };
+  const hecho = (p: ReturnType<typeof hacer>) => { void p.then(r => { if (r) cerrar(); }); };
 
+  // Quién + hora en un solo cambio, con la versión que se ve (otro cambio entre medias → 409 y recarga).
   const guardar = () => {
-    if (quien !== inicial || (quien === 'substitut' && sub !== ses.monitorId)) {
-      const r = marcarSesion(estado, ses.id, quien === 'titular' ? 'normal' : quien === 'substitut' ? 'substitut' : 'anullada', ADMIN, sub);
-      if (!r.ok) return ejecutar(r);
-      const r2 = h.inicio !== ses.inicio || h.fin !== ses.fin ? corregirHora(r.estado, ses.id, h.inicio, h.fin, ADMIN) : r;
-      return hecho(ejecutar(r2, quien === 'anullada' ? 'Classa anullada: non la cobre degun.' : 'Session sauvada.'));
+    const marca = quien !== inicial || (quien === 'substitut' && sub !== ses.monitorId);
+    const hora = h.inicio !== ses.inicio || h.fin !== ses.fin;
+    if (marca) {
+      return hecho(hacer({ t: 'marcar', id: ses.id, accio: quien === 'titular' ? 'normal' : quien === 'substitut' ? 'substitut' : 'anullada', substitutId: sub || undefined, ...(hora ? { inici: h.inicio, fi: h.fin } : {}), versio, admin: true },
+        { ok: quien === 'anullada' ? 'Classa anullada: non la cobre degun.' : 'Session sauvada.' }));
     }
-    if (h.inicio !== ses.inicio || h.fin !== ses.fin) return hecho(ejecutar(corregirHora(estado, ses.id, h.inicio, h.fin, ADMIN)));
+    if (hora) return hecho(hacer({ t: 'hora', id: ses.id, inici: h.inicio, fi: h.fin, versio, admin: true }, { ok: 'Ora corregida.' }));
     cerrar();
   };
 
@@ -173,13 +194,13 @@ export function HojaSesionAdmin({ sesionId, cerrar }: { sesionId: string; cerrar
       {p.estado === 'pendent-validacion' && (
         <div className="mt-4 rounded-2xl bg-avis-suau p-3">
           <p className="text-sm font-semibold text-avis">{nombreMonitor(estado, ses.monitorId)} diu qu’a hèt era classa en lòc de {nombreMonitor(estado, ses.titularId)}.</p>
-          <Boton className="mt-2 w-full" onClick={() => hecho(ejecutar(validarSubstitucion(estado, ses.id, ADMIN), 'Substitucion validada: ara se pague ath substitut.'))}><Check size={16} /> Validar substitucion</Boton>
+          <Boton className="mt-2 w-full" onClick={() => hecho(hacer({ t: 'validar', ids: [ses.id] }, { texto: 'Substitucion validada: ara se pague ath substitut.' }))}><Check size={16} /> Validar substitucion</Boton>
         </div>
       )}
       {p.estado === 'pendent-aprovacion' && (
         <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-avis-suau p-3">
-          <Boton variante="secundario" onClick={() => hecho(ejecutar(resolverClaseExtra(estado, ses.id, false, ADMIN), 'Classa extra refusada.'))}><X size={16} /> Refusar</Boton>
-          <Boton onClick={() => hecho(ejecutar(resolverClaseExtra(estado, ses.id, true, ADMIN), 'Classa extra aprovada.'))}><Check size={16} /> Aprovar</Boton>
+          <Boton variante="secundario" onClick={() => hecho(hacer({ t: 'resolverExtras', ids: [ses.id], aprovar: false }, { texto: 'Classa extra refusada.' }))}><X size={16} /> Refusar</Boton>
+          <Boton onClick={() => hecho(hacer({ t: 'resolverExtras', ids: [ses.id], aprovar: true }, { texto: 'Classa extra aprovada.' }))}><Check size={16} /> Aprovar</Boton>
         </div>
       )}
 
@@ -207,7 +228,7 @@ export function HojaSesionAdmin({ sesionId, cerrar }: { sesionId: string; cerrar
 }
 
 function ExtraAdmin({ cerrar }: { cerrar: () => void }) {
-  const { estado, ahora, ejecutar } = useDemo();
+  const { estado, ahora, hacer } = useDatos();
   const monitores = candidatosSubstitucion(estado, '');
   const [f, setF] = useState({ actividadId: estado.actividades[0].id, monitorId: monitores[0]?.id ?? '', fecha: ahora.fecha, inicio: '16:30', fin: '17:30', tipo: 'Extraordinària' as 'Extraordinària' | 'Recuperacion', detalle: '' });
   return (
@@ -221,13 +242,13 @@ function ExtraAdmin({ cerrar }: { cerrar: () => void }) {
         <Campo etiqueta="Inici" type="time" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} />
         <Campo etiqueta="Fin" type="time" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} />
       </div>
-      <Boton className="mt-4 w-full" onClick={() => { if (ejecutar(registrarClaseExtra(estado, f, ADMIN, ahora))) cerrar(); }}>Registrar</Boton>
+      <Boton className="mt-4 w-full" onClick={() => hacer({ t: 'extra', admin: true, datos: f }, { ok: 'Classa extra registrada.' }).then(r => { if (r) cerrar(); })}>Registrar</Boton>
     </Modal>
   );
 }
 
 function NoLectivo({ cerrar }: { cerrar: () => void }) {
-  const { estado, ahora, ejecutar } = useDemo();
+  const { estado, ahora, hacer } = useDatos();
   const [f, setF] = useState({ fecha: ahora.fecha, motivo: '' });
   return (
     <Modal titulo="Dia non lectiu" onCerrar={cerrar}>
@@ -237,7 +258,7 @@ function NoLectivo({ cerrar }: { cerrar: () => void }) {
         <Campo etiqueta="Motiu" value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />
       </div>
       <ul className="mt-3 text-xs text-suau">{estado.noLectivos.map(n => <li key={n.fecha}>{fechaTxt(n.fecha)} · {n.motivo}</li>)}</ul>
-      <Boton className="mt-4 w-full" onClick={() => { if (ejecutar(anadirNoLectivo(estado, f.fecha, f.motivo, ADMIN), 'Dia non lectiu apondut.')) cerrar(); }}>Apondre</Boton>
+      <Boton className="mt-4 w-full" onClick={() => hacer({ t: 'noLectivo', fecha: f.fecha, motivo: f.motivo }, { ok: 'Dia non lectiu apondut.' }).then(r => { if (r) cerrar(); })}>Apondre</Boton>
     </Modal>
   );
 }

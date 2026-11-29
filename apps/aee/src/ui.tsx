@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import type { EstadoLiq } from '@garona/reglas-aee';
-import type { Aviso } from './demo/store';
+import type { Aviso } from './datos';
 
 export function Boton({ variante = 'primario', className = '', ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variante?: 'primario' | 'secundario' | 'peligro' | 'suave' }) {
@@ -207,6 +207,18 @@ export function Toast({ aviso, deshacer, cerrar, conNav }: { aviso: Aviso | null
       {aviso.deshacer
         ? <button className="min-h-11 shrink-0 rounded-xl px-3 font-bold text-acent underline-offset-2 hover:underline" onClick={deshacer}>Desfèr</button>
         : <button aria-label="Barrar avís" className="grid size-11 shrink-0 place-items-center rounded-xl" onClick={cerrar}><X size={16} /></button>}
+    </div>
+  );
+}
+
+/** Indicador discreto mientras se guarda (las acciones que no se pueden deshacer no se pintan antes de tiempo). */
+export function Guardando({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center">
+      <span className="flex items-center gap-2 rounded-full bg-tinta/85 px-3 py-1.5 text-xs font-bold text-white shadow">
+        <span className="size-2 animate-pulse rounded-full bg-acent motion-reduce:animate-none" aria-hidden /> Sauvant…
+      </span>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import {
-  aplicarIntento, caducidadCodigo, codigoVigente, ERROR_ACCESO, ERROR_ACTIVACION, esAdminRol, esMonitorQueImparte, estadoBloqueo, inicioVentanaIp,
+  aplicarIntento, caducidadCodigo, codigoVigente, ERROR_ACCESO, ERROR_ACTIVACION, ERROR_PIN_ACTUAL, esAdminRol, esMonitorQueImparte, estadoBloqueo, inicioVentanaIp,
   ipBloqueada, normalizarUsuario, POLITICA_ACCESO_PRODUCCION, sumarMinutos, validarPinNuevo, type ContadoresAcceso, type Rol,
 } from '@garona/reglas-aee';
 import { fila, filas } from './carga';
@@ -129,6 +129,51 @@ async function contarFallo(ctx: Ctx, cred: Cred, ip: string) {
   }
 }
 
+/*
+ * Usuarios sin credencial (inexistentes, inactivos o sin código): sus intentos también cuentan,
+ * en `intents_usuari`, con la clave HMAC del usuario normalizado (nunca en claro). Así la pausa
+ * y el bloqueo dicen lo mismo exista o no el usuario (ADR 0005, fase 4).
+ */
+async function claveUsuario(ctx: Ctx, usuari: string): Promise<string> {
+  if (!ctx.env.IP_CLAU) throw new Error('Manca eth secret IP_CLAU.');
+  return hmac(ctx.env.IP_CLAU, `usuari:${normalizarUsuario(usuari)}`);
+}
+async function contadoresFantasma(ctx: Ctx, clave: string): Promise<ContadoresAcceso> {
+  const r = await fila(ctx.db, `SELECT intents, bloquejada, bloquejat_fins FROM intents_usuari WHERE usuari_hmac = ?`, clave);
+  return r ? { intentos: Number(r.intents), bloqueado: Number(r.bloquejada) === 1, bloqueadoHasta: r.bloquejat_fins === null ? null : String(r.bloquejat_fins) }
+    : { intentos: 0, bloqueado: false, bloqueadoHasta: null };
+}
+/** Mismo cálculo que `contarFallo`, sobre los contadores «fantasma» (escritura optimista). */
+async function contarFalloFantasma(ctx: Ctx, clave: string, c0: ContadoresAcceso, ip: string) {
+  let c = c0;
+  for (let i = 0; i < 5; i++) {
+    const n = aplicarIntento(c, false, ctx.instante, POLITICA);
+    const [up] = await ctx.db.batch([
+      ctx.db.prepare(`INSERT INTO intents_usuari (usuari_hmac, intents, bloquejada, bloquejat_fins, modificat) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT (usuari_hmac) DO UPDATE SET intents = excluded.intents, bloquejada = excluded.bloquejada, bloquejat_fins = excluded.bloquejat_fins,
+        modificat = excluded.modificat WHERE intents_usuari.intents = ?`)
+        .bind(clave, n.intentos, n.bloqueado ? 1 : 0, n.bloqueadoHasta, ctx.instante, c.intentos),
+      ...(i === 0 ? falloIp(ctx, ip) : []),
+    ]);
+    if ((up.meta.changes ?? 0) > 0) return;
+    c = await contadoresFantasma(ctx, clave);
+  }
+}
+
+/** Usuario sin credencial: mismo trabajo (una derivación), mismos contadores y mismos mensajes que uno real. */
+async function intentoFantasma(ctx: Ctx, usuari: string, secreto: string, ip: string, error: string): Promise<never> {
+  const clave = await claveUsuario(ctx, usuari);
+  const c = await contadoresFantasma(ctx, clave);
+  const bloqueo = estadoBloqueo(c, ctx.instante);
+  if (bloqueo.bloqueado) {
+    await ctx.db.batch(falloIp(ctx, ip));
+    throw massaIntents(bloqueo.mensaje);
+  }
+  await derivar(secreto, salNueva(), ctx.env.PIN_PEBRE);
+  await contarFalloFantasma(ctx, clave, c, ip);
+  throw new ErrorApi(401, 'acces', error);
+}
+
 /** Sesión nueva: cookie + fila en sessions_auth (solo el hash del token). */
 async function abrirSesion(ctx: Ctx, cred: Cred, accio: string, previas: D1PreparedStatement[]): Promise<Response> {
   const token = tokenNuevo();
@@ -158,19 +203,16 @@ export async function entrar(ctx: Ctx, b: Cuerpo): Promise<Response> {
   const ip = await claveIp(ctx);
   await comprobarIp(ctx, ip);
   const cred = await credencial(ctx, usuari);
-  if (!cred || !cred.pinHash || !cred.pinSalt) {
-    // Mismo trabajo y mismo error que con un PIN erróneo: no se distingue si el usuario existe.
-    await derivar(pin, salNueva(), ctx.env.PIN_PEBRE);
-    await ctx.db.batch(falloIp(ctx, ip));
-    throw new ErrorApi(401, 'acces', ERROR_ACCESO);
-  }
+  // Mismo trabajo, mismos contadores y mismo error que con un PIN erróneo: no se distingue si el usuario existe.
+  if (!cred) return intentoFantasma(ctx, usuari, pin, ip, ERROR_ACCESO);
   const bloqueo = estadoBloqueo(cred.contadores, ctx.instante);
   if (bloqueo.bloqueado) {
     await ctx.db.batch(falloIp(ctx, ip));
     throw massaIntents(bloqueo.mensaje);
   }
-  const v = await derivar(pin, cred.pinSalt, ctx.env.PIN_PEBRE, cred.pinIter ?? ITERACIONES);
-  if (!igualConstante(v, cred.pinHash)) {
+  const v = await derivar(pin, cred.pinSalt ?? salNueva(), ctx.env.PIN_PEBRE, cred.pinIter ?? ITERACIONES);
+  if (!cred.pinHash || !igualConstante(v, cred.pinHash)) {
+    // Sin PIN (código pendiente) también cuenta: si no, el mensaje de pausa delataría la cuenta.
     await contarFallo(ctx, cred, ip);
     throw new ErrorApi(401, 'acces', ERROR_ACCESO);
   }
@@ -190,11 +232,7 @@ export async function activar(ctx: Ctx, b: Cuerpo): Promise<Response> {
   const ip = await claveIp(ctx);
   await comprobarIp(ctx, ip);
   const cred = await credencial(ctx, usuari);
-  if (!cred) {
-    await derivar(codi, salNueva(), ctx.env.PIN_PEBRE);
-    await ctx.db.batch(falloIp(ctx, ip));
-    throw new ErrorApi(401, 'acces', ERROR_ACTIVACION);
-  }
+  if (!cred) return intentoFantasma(ctx, usuari, codi, ip, ERROR_ACTIVACION);
   const bloqueo = estadoBloqueo(cred.contadores, ctx.instante);
   if (bloqueo.bloqueado) {
     await ctx.db.batch(falloIp(ctx, ip));
@@ -236,6 +274,39 @@ export async function sortir(ctx: Ctx): Promise<Response> {
 export function jo(ctx: Ctx): Response {
   const u = requerirUsuario(ctx);
   return json({ usuari: perfil(u.id, u.nombre, u.usuario, u.rol) });
+}
+
+/**
+ * POST /api/acceso/pin {actual, pin, pin2}: la propia persona cambia su PIN. Un PIN actual erróneo
+ * cuenta como fallo de acceso (pausa y bloqueo, `POLITICA`); el PIN nuevo pasa las mismas reglas que
+ * al activar. Se revocan las demás sesiones abiertas de la persona (la actual sigue).
+ */
+export async function cambiarPinRuta(ctx: Ctx, b: Cuerpo): Promise<Response> {
+  const u = requerirUsuario(ctx);
+  const actual = texto(b, 'actual', { max: 12 });
+  const pin = texto(b, 'pin', { max: 12 });
+  const pin2 = texto(b, 'pin2', { max: 12 });
+  const ip = await claveIp(ctx);
+  await comprobarIp(ctx, ip);
+  const cred = await credencial(ctx, u.usuario);
+  if (!cred?.pinHash || !cred.pinSalt) throw regla(ERROR_PIN_ACTUAL);
+  const bloqueo = estadoBloqueo(cred.contadores, ctx.instante);
+  if (bloqueo.bloqueado) throw massaIntents(bloqueo.mensaje);
+  const v = await derivar(actual, cred.pinSalt, ctx.env.PIN_PEBRE, cred.pinIter ?? ITERACIONES);
+  if (!igualConstante(v, cred.pinHash)) {
+    await contarFallo(ctx, cred, ip);
+    throw regla(ERROR_PIN_ACTUAL);
+  }
+  const e = validarPinNuevo(pin, pin2) ?? (pin === actual ? 'Eth PIN nau a d’èster diferent der actuau.' : null);
+  if (e) throw regla(e);
+  const sal = salNueva();
+  await ctx.db.batch([
+    ctx.db.prepare(`UPDATE credencials SET pin_hash = ?, pin_salt = ?, pin_iteracions = ?, intents = 0, bloquejada = 0, bloquejat_fins = NULL, modificat = ? WHERE monitor_id = ?`)
+      .bind(await derivar(pin, sal, ctx.env.PIN_PEBRE), sal, ITERACIONES, ctx.instante, u.id),
+    ctx.db.prepare(`UPDATE sessions_auth SET revocada = 1 WHERE monitor_id = ? AND id <> ? AND revocada = 0`).bind(u.id, u.sesionAuthId),
+    anotacion(ctx.db, { id: u.id, nombre: u.nombre }, 'PIN cambiat', u.usuario, ['monitor', u.id]),
+  ]);
+  return json({ ok: true, aviso: 'PIN cambiat.' });
 }
 
 /**

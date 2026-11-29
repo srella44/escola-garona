@@ -164,6 +164,12 @@ export interface EstadoAee {
   asistencias: Asistencia[];
   registro: Registro[];
   credenciales: Credencial[];
+  /**
+   * Contadores de intentos de usuarios que no existen o no tienen credencial (clave: usuario
+   * normalizado en la demo; en el servidor, HMAC del usuario). Así la pausa y el bloqueo dicen
+   * lo mismo exista o no el usuario (ADR 0005). Opcional: estados antiguos no lo traen.
+   */
+  intentosUsuarios?: Record<string, Pick<Credencial, 'intentos' | 'bloqueado' | 'bloqueadoHasta'>>;
   pruebas: Prueba[];
   /** Contador para ids deterministas. */
   secuencia: number;
