@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Check, ChevronRight, CircleCheck, Settings2, X } from 'lucide-react';
+import { ArrowRight, CalendarRange, Check, ChevronRight, CircleCheck, Settings2, X } from 'lucide-react';
 import { ConPantalla, useDatos } from '../datos';
 import {
   euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, pagoSesion, resumenesMes, tareasAdmin,
@@ -20,7 +20,7 @@ export function InicioAdmin() {
 }
 
 function InicioAdminIn() {
-  const { estado, ahora, hacer } = useDatos();
+  const { estado, ahora, hacer, extra } = useDatos();
   const { ir, imparte, abrirLista, yo } = useNav();
   const t = tareasAdmin(estado, ahora);
   const [crubar, setCrubar] = useState<string | null>(null);
@@ -179,6 +179,14 @@ function InicioAdminIn() {
             ))}
           </ul>
         </Seccion>
+      )}
+
+      {extra.calendariPendent === true && (
+        <button onClick={() => ir('calendari')} className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-superficie px-4 py-2 text-left text-sm ring-1 ring-linha hover:bg-fons">
+          <CalendarRange size={18} className="shrink-0 text-avis" aria-hidden />
+          <span className="min-w-0 flex-1"><b>Calendari escolar de {estado.temporada.nombre}</b>: puja-lo e marca es dies non lectius.</span>
+          <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
+        </button>
       )}
 
       {!total && (

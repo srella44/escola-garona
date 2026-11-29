@@ -1,7 +1,7 @@
 import {
   mesDe, resolverClaseExtra, revisarPrueba, tareasAdmin, validarSubstituciones, type DatosInscripcion, type EstadoAee, type Frecuencia, type Resultado,
 } from '@garona/reglas-aee';
-import { Carga, filas } from '../carga';
+import { Carga, fila, filas } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { generarPendientes } from '../generacion';
 import { instantanea } from '../instantanea';
@@ -47,7 +47,10 @@ async function inici(ctx: Ctx) {
   const s = c.estado();
   const t = tareasAdmin(s, ctx.ahora);
   const alumno = (id: string) => s.alumnos.find(a => a.id === id);
+  // Cambio de curso: la temporada activa aún no tiene el calendario de la escuela.
+  const calendariPendent = !(await fila(ctx.db, `SELECT 1 AS x FROM documents WHERE temporada_id = ? AND tipus = 'calendari' AND actual = 1`, c.temporada.id));
   return json({
+    calendariPendent,
     substituciones: t.substituciones, extras: t.extras, listasHoy: t.listasHoy, configuracion: t.configuracion, liquidaciones: t.liquidaciones,
     pruebas: t.pruebas.map(p => ({ ...p, alumno: alumno(p.alumnoId)?.nombre ?? '—' })),
     familias: t.familias.map(f => ({ id: f.alumno.id, nombre: f.alumno.nombre, clase: f.alumno.clase, pendiente: f.pendiente })),

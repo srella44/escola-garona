@@ -70,4 +70,34 @@ describe('fuente demo', () => {
     expect(msgs.slice(0, 5)).toEqual(Array(5).fill(ERROR_ACCESO));
     expect(msgs[5]).toBe(MENSAJE_BLOQUEO);
   });
+
+  it('calendari escolar: el fichero solo en memoria, uno actual; días no lectivos en bloque con previsión', async () => {
+    const f = crearFuenteDemo();
+    await f.entrar('admin.demo', PIN_DEMO);
+    expect(f.leerYa!({ p: 'inici' }).extra.calendariPendent).toBe(true);
+    const pdf = new File([new TextEncoder().encode('%PDF-1.4\n08/12/26 Hesta (ficticia)\n')], 'calendari.pdf', { type: 'application/pdf' });
+    const d1 = await f.subirCalendario('t-2627', pdf);
+    const d2 = await f.subirCalendario('t-2627', pdf);
+    const c = f.leerYa!({ p: 'calendari' }).extra;
+    expect((c.documento as { id: string }).id).toBe(d2.id);
+    expect((c.anteriores as { id: string }[]).map(x => x.id)).toEqual([d1.id]);
+    expect(new TextDecoder().decode(await f.bytesDocumento(d2.id))).toContain('%PDF');
+    expect(f.leerYa!({ p: 'inici' }).extra.calendariPendent).toBe(false);
+    const html = new File(['<html>'], 'x.html', { type: 'text/html' });
+    expect((await falla(f.subirCalendario('t-2627', html))).estado).toBe(422);
+    const cambios = [{ fecha: '2026-11-05', motivo: 'Vaga (proves)' }];
+    expect(await f.preverNoLectivos(cambios)).toMatchObject({ anadits: 1, anullades: 3, senseTocar: 1 });
+    await f.hacer({ t: 'noLectivos', cambios });
+    expect((f.leerYa!({ p: 'calendari' }).extra.noLectivosSel as { fecha: string }[]).map(n => n.fecha)).toContain('2026-11-05');
+    await f.hacer({ t: 'quitarNoLectivo', fecha: '2026-11-05' });
+    expect(f.leerYa!({ p: 'calendari' }).estado.sesiones.filter(x => x.fecha === '2026-11-05').every(x => x.tipo !== 'Cancelada')).toBe(true);
+  });
+
+  it('calendari escolar: un monitor no puede subir ni prever', async () => {
+    const f = crearFuenteDemo();
+    await f.entrar('aina.portet', PIN_DEMO);
+    const pdf = new File(['%PDF-1.4'], 'c.pdf', { type: 'application/pdf' });
+    expect((await falla(f.subirCalendario('t-2627', pdf))).estado).toBe(403);
+    expect((await falla(f.preverNoLectivos([{ fecha: '2026-11-05', motivo: 'x' }]))).estado).toBe(403);
+  });
 });

@@ -1,5 +1,5 @@
-import type { EstadoAee } from '@garona/reglas-aee';
-import { ErrorFuente, type Accion, type Fuente, type Instantanea, type Pantalla, type Perfil, type ResultadoAccion } from './tipos';
+import { MAX_DOCUMENTO, type EstadoAee } from '@garona/reglas-aee';
+import { ErrorFuente, type Accion, type EfecteNoLectius, type Fuente, type Instantanea, type MetaDocumento, type Pantalla, type Perfil, type ResultadoAccion } from './tipos';
 
 /*
  * Fuente «api»: Pages Functions + D1. Cookie de sesión HttpOnly (`credentials: 'same-origin'`);
@@ -53,6 +53,7 @@ function ruta(p: Pantalla): string {
     case 'temporada': return '/api/admin/temporada';
     case 'informes': return `/api/admin/informes?mes=${enc(p.mes)}`;
     case 'assistencia': return `/api/admin/assistencia?mes=${enc(p.mes)}`;
+    case 'calendari': return `/api/admin/calendari${p.temporadaId ? `?temporada=${enc(p.temporadaId)}` : ''}`;
   }
 }
 
@@ -78,6 +79,10 @@ function peticion(a: Accion): [string, Datos] {
       }];
     }
     case 'noLectivo': return ['/api/admin/non-lectius', { data: a.fecha, motiu: a.motivo }];
+    case 'noLectivos': return ['/api/admin/non-lectius/lot', { canvis: a.cambios.map(c => ({ data: c.fecha, motiu: c.motivo })) }];
+    case 'inicioUso': return ['/api/admin/parametres/inici-usatge', { data: a.fecha }];
+    case 'fechasTemporada': return [`/api/admin/temporades/${enc(a.id)}/dates`, { inici: a.inicio, fi: a.fin }];
+    case 'quitarNoLectivo': return [`/api/admin/non-lectius/${enc(a.fecha)}/eliminar`, {}];
     case 'crearAlumno': return ['/api/admin/alumnes', { nom: a.nombre, classe: a.clase, nivell: a.nivel, peticio: a.peticio }];
     case 'archivar': return [`/api/admin/alumnes/${enc(a.id)}/archivar`, { archivar: a.archivar }];
     case 'eliminarAlumno': return [`/api/admin/alumnes/${enc(a.id)}/eliminar`, {}];
@@ -165,6 +170,24 @@ export function crearFuenteApi(): Fuente {
         entradas: r.entrades.map(e => ({ id: String(e.id), at: e.at, quien: e.actor_nom, accion: e.accio, detalle: e.detall })),
         seguent: r.seguent === null ? null : String(r.seguent),
       };
+    },
+    async subirCalendario(temporadaId, f) {
+      if (f.size > MAX_DOCUMENTO) throw new ErrorFuente(413, 'Eth fichèr ei massa gran (màxim 1,9 MB).', 'massa_gran');
+      const b = new Uint8Array(await f.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+      const r = await pedir<{ documento: MetaDocumento }>('POST', '/api/admin/calendari/document', { temporadaId, nom: f.name, mime: f.type, contingut: btoa(bin) });
+      return r.documento;
+    },
+    urlDocumento: id => `/api/admin/documents/${enc(id)}`,
+    async bytesDocumento(id) {
+      let r: Response;
+      try { r = await fetch(`/api/admin/documents/${enc(id)}`, { credentials: 'same-origin', cache: 'no-store' }); } catch { throw new ErrorFuente(0, 'Sense connexion damb eth servidor.', 'xarxa'); }
+      if (!r.ok) throw new ErrorFuente(r.status, `Error ${r.status}.`);
+      return r.arrayBuffer();
+    },
+    async preverNoLectivos(cambios) {
+      return (await pedir<{ efecte: EfecteNoLectius }>('POST', '/api/admin/non-lectius/previsualitzar', { canvis: cambios.map(c => ({ data: c.fecha, motiu: c.motivo })) })).efecte;
     },
     async exportarCsv() {
       // Descarga directa: la cookie va sola (misma web) y el servidor la apunta en el registro.

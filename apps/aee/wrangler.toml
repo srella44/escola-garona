@@ -15,5 +15,6 @@ migrations_dir = "../../migrations/aee"
 #   IBAN_CLAU  32 bytes aleatorios en base64: clave AES-GCM 256 de los IBAN (`openssl rand -base64 32`).
 #   PIN_PEBRE  secreto que se mezcla con PIN y códigos antes de PBKDF2 (cambiarlo invalida todos los PIN).
 #   IP_CLAU    secreto del HMAC con que se guardan las IP de los intentos fallidos.
+#   ARRENCADA_CLAU  TEMPORAL: solo para crear las primeras cuentas de administración; borrarlo justo después.
 # En local van en apps/aee/.dev.vars (ignorado por git; plantilla en .dev.vars.example).
 # Variable opcional (no secreta): ORIGENS = orígenes extra permitidos en peticiones que cambian datos.

@@ -310,6 +310,26 @@ export async function cambiarPinRuta(ctx: Ctx, b: Cuerpo): Promise<Response> {
 }
 
 /**
+ * Código de activación nuevo (6 cifras, 72 h, un solo uso): anula el PIN, desbloquea y revoca las
+ * sesiones abiertas del monitor. Devuelve el código en claro (solo para la respuesta) y las
+ * sentencias del lote (incluida la entrada del registro con `actor` y `accio`).
+ */
+async function emitirCodigo(ctx: Ctx, monitorId: string, nombre: string, actor: { id: string | null; nombre: string }, accio: string) {
+  const codi = codigoNuevo();
+  const sal = salNueva();
+  const caduca = caducidadCodigo(ctx.instante, POLITICA);
+  const sentencias = [
+    ctx.db.prepare(`INSERT INTO credencials (monitor_id, codi_activacio_hash, codi_activacio_salt, codi_caduca, modificat) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (monitor_id) DO UPDATE SET pin_hash = NULL, pin_salt = NULL, pin_iteracions = NULL, codi_activacio_hash = excluded.codi_activacio_hash,
+      codi_activacio_salt = excluded.codi_activacio_salt, codi_caduca = excluded.codi_caduca, intents = 0, bloquejada = 0, bloquejat_fins = NULL, modificat = excluded.modificat`)
+      .bind(monitorId, await derivar(codi, sal, ctx.env.PIN_PEBRE), sal, caduca, ctx.instante),
+    ctx.db.prepare(`UPDATE sessions_auth SET revocada = 1 WHERE monitor_id = ? AND revocada = 0`).bind(monitorId),
+    anotacion(ctx.db, actor, accio, nombre, ['monitor', monitorId]),
+  ];
+  return { codi, caduca, sentencias };
+}
+
+/**
  * Administración: código de activación nuevo (6 cifras, 72 h, un solo uso). Anula el PIN,
  * desbloquea, revoca las sesiones abiertas del monitor y queda en el registro. El código
  * solo se devuelve en esta respuesta.
@@ -320,16 +340,51 @@ export async function generarCodigo(ctx: Ctx, monitorId: string): Promise<Respon
   const m = await fila(ctx.db, `SELECT id, nom, actiu FROM monitors WHERE id = ?`, monitorId);
   if (!m) throw new ErrorApi(404, 'no_trobat', 'Monitor non trobat.');
   if (Number(m.actiu) !== 1) throw invalid('Eth monitor non ei actiu.');
-  const codi = codigoNuevo();
-  const sal = salNueva();
-  const caduca = caducidadCodigo(ctx.instante, POLITICA);
-  await ctx.db.batch([
-    ctx.db.prepare(`INSERT INTO credencials (monitor_id, codi_activacio_hash, codi_activacio_salt, codi_caduca, modificat) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT (monitor_id) DO UPDATE SET pin_hash = NULL, pin_salt = NULL, pin_iteracions = NULL, codi_activacio_hash = excluded.codi_activacio_hash,
-      codi_activacio_salt = excluded.codi_activacio_salt, codi_caduca = excluded.codi_caduca, intents = 0, bloquejada = 0, bloquejat_fins = NULL, modificat = excluded.modificat`)
-      .bind(monitorId, await derivar(codi, sal, ctx.env.PIN_PEBRE), sal, caduca, ctx.instante),
-    ctx.db.prepare(`UPDATE sessions_auth SET revocada = 1 WHERE monitor_id = ? AND revocada = 0`).bind(monitorId),
-    anotacion(ctx.db, { id: u.id, nombre: u.nombre }, 'Còdi d’accès generat', String(m.nom), ['monitor', monitorId]),
-  ]);
+  const { codi, caduca, sentencias } = await emitirCodigo(ctx, monitorId, String(m.nom), { id: u.id, nombre: u.nombre }, 'Còdi d’accès generat');
+  await ctx.db.batch(sentencias);
   return json({ codi, caduca });
+}
+
+/* ---------- Arrencada: primeras cuentas de administración ---------- */
+
+/** Longitud mínima del secreto: con uno más corto la ruta no existe. */
+const MIN_ARRENCADA = 32;
+export const arrencadaActiva = (env: { ARRENCADA_CLAU?: string }) => (env.ARRENCADA_CLAU ?? '').length >= MIN_ARRENCADA;
+
+/**
+ * POST /api/acceso/arrencada {usuaris: string[]} con la cabecera `X-AEE-Arrencada: <ARRENCADA_CLAU>`.
+ * Solo existe mientras el secreto `ARRENCADA_CLAU` está puesto (si no, 404 como cualquier ruta
+ * inexistente): sirve para dar el primer código de activación a las cuentas de administración, que
+ * no se puede calcular fuera de Cloudflare (lleva `PIN_PEBRE`). Mismo camino que «Còdi d’accès»
+ * (hash con pebre, 72 h, un solo uso, anula el PIN y revoca sesiones); los códigos se devuelven
+ * solo en esta respuesta. Secreto comparado en tiempo constante; los fallos cuentan en el límite
+ * por IP como los de acceso. Exige las cabeceras CSRF habituales (las comprueba el enrutador).
+ */
+export async function arrencada(ctx: Ctx, b: Cuerpo): Promise<Response> {
+  const secreto = ctx.env.ARRENCADA_CLAU ?? '';
+  if (!arrencadaActiva(ctx.env)) throw new ErrorApi(404, 'no_trobat', 'Aguesta adreça dera API non existís.');
+  const ip = await claveIp(ctx);
+  await comprobarIp(ctx, ip);
+  const dada = ctx.req.headers.get('X-AEE-Arrencada') ?? '';
+  // Se comparan los SHA-256 (misma longitud siempre): ni la longitud del secreto se filtra por el tiempo.
+  if (!igualConstante(await sha256(dada), await sha256(secreto))) {
+    await ctx.db.batch(falloIp(ctx, ip));
+    throw prohibit('Clau d’arrencada incorrècta.');
+  }
+  const v = b.usuaris;
+  if (!Array.isArray(v) || !v.length || v.length > 5 || v.some(x => typeof x !== 'string' || x.length > 60)) throw invalid('«usuaris» non valid (1–5 usuaris).');
+  const usuaris = [...new Set((v as string[]).map(normalizarUsuario))];
+  const actor = { id: null, nombre: 'Arrencada' };
+  const codis: { usuari: string; nom: string; codi: string; caduca: string }[] = [];
+  const sentencias: D1PreparedStatement[] = [];
+  for (const usuari of usuaris) {
+    const m = await fila(ctx.db, `SELECT id, nom, usuari, rol, actiu FROM monitors WHERE usuari = ?`, usuari);
+    // Todo o nada: un solo usuario que no sea de administración (o no exista) anula la petición.
+    if (!m || Number(m.actiu) !== 1 || !esAdminRol(String(m.rol) as Rol)) throw regla(`«${usuari}» non ei un compde d’administracion actiu.`);
+    const e = await emitirCodigo(ctx, String(m.id), String(m.nom), actor, 'Arrencada: còdi d’accès');
+    sentencias.push(...e.sentencias);
+    codis.push({ usuari, nom: String(m.nom), codi: e.codi, caduca: e.caduca });
+  }
+  await ctx.db.batch(sentencias);
+  return json({ codis, aviso: 'Còdis mostrats sonque un còp. Borra eth secret ARRENCADA_CLAU ara madeish.' });
 }

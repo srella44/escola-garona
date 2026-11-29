@@ -1,4 +1,4 @@
-import { activar, cambiarPinRuta, entrar, jo, perfil, sortir } from '../acceso';
+import { activar, arrencada, arrencadaActiva, cambiarPinRuta, entrar, jo, perfil, sortir } from '../acceso';
 import { json } from '../http';
 import type { Ruta } from '../comun';
 
@@ -10,4 +10,6 @@ export const RUTAS_ACCESO: Ruta[] = [
   // Al abrir la app: ¿hay sesión? (200 con null en lugar de 401, sin error en la consola del navegador).
   { m: 'GET', p: '/api/acceso/sessio', a: 'publico', f: ctx => json({ usuari: ctx.usuario ? perfil(ctx.usuario.id, ctx.usuario.nombre, ctx.usuario.usuario, ctx.usuario.rol) : null }) },
   { m: 'POST', p: '/api/acceso/pin', a: 'usuario', f: cambiarPinRuta },
+  // Solo existe mientras el secreto ARRENCADA_CLAU está puesto (primeras cuentas de administración; docs/despliegue-aee.md).
+  { m: 'POST', p: '/api/acceso/arrencada', a: 'publico', f: arrencada, activa: arrencadaActiva },
 ];

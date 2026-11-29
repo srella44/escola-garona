@@ -65,9 +65,11 @@ export function errorDeBase(e: unknown): ErrorApi | null {
 
 export type Cuerpo = Record<string, unknown>;
 
-export async function leerCuerpo(req: Request): Promise<Cuerpo> {
+export async function leerCuerpo(req: Request, max = 100_000): Promise<Cuerpo> {
+  const largo = Number(req.headers.get('Content-Length') ?? 0);
+  if (largo > max * 4) throw new ErrorApi(413, 'massa_gran', 'Peticion massa grana.');
   const texto = await req.text();
-  if (texto.length > 100_000) throw invalid('Peticion massa grana.');
+  if (texto.length > max) throw new ErrorApi(413, 'massa_gran', 'Peticion massa grana.');
   if (!texto) return {};
   try {
     const v = JSON.parse(texto) as unknown;

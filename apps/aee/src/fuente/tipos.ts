@@ -1,5 +1,5 @@
 import type {
-  Ahora, ConfigTemporada, DatosActividad, DatosInscripcion, DatosMonitor, EstadoAee, EstadoAsistencia, EstadoLiq, Metodo, Rol,
+  Ahora, CambioNoLectivo, ConfigTemporada, DatosActividad, DatosInscripcion, DatosMonitor, EstadoAee, EstadoAsistencia, EstadoLiq, Metodo, Rol,
 } from '@garona/reglas-aee';
 
 /*
@@ -28,7 +28,8 @@ export type Pantalla =
   | { p: 'activitats' }
   | { p: 'temporada' }
   | { p: 'informes'; mes: string }
-  | { p: 'assistencia'; mes: string };
+  | { p: 'assistencia'; mes: string }
+  | { p: 'calendari'; temporadaId?: string };
 
 export interface Instantanea {
   estado: EstadoAee;
@@ -49,6 +50,10 @@ export type Accion =
   | { t: 'resolverExtras'; ids: string[]; aprovar: boolean }
   | { t: 'revisarPrueba'; id: string; decisio: 'Revisat' | 'Descartat' | 'Inscrit'; inscripcio?: DatosInscripcion }
   | { t: 'noLectivo'; fecha: string; motivo: string }
+  | { t: 'noLectivos'; cambios: CambioNoLectivo[] }
+  | { t: 'quitarNoLectivo'; fecha: string }
+  | { t: 'fechasTemporada'; id: string; inicio: string; fin: string }
+  | { t: 'inicioUso'; fecha: string | null }
   | { t: 'crearAlumno'; nombre: string; clase: string; nivel: string; peticio: string }
   | { t: 'archivar'; id: string; archivar: boolean }
   | { t: 'eliminarAlumno'; id: string }
@@ -77,6 +82,12 @@ export type Accion =
   | { t: 'eliminarSubstitucion'; id: string }
   | { t: 'configTemporada'; config: ConfigTemporada }
   | { t: 'tarifas'; actividadId: string; cambios: { frecuencia: 'Mensuau' | 'Annau'; importe: number | null }[] };
+
+/** Calendario de la escuela (u otro documento) de una temporada, sin el contenido. */
+export interface MetaDocumento { id: string; nom: string; mime: string; mida: number; actual: boolean; pujatAt: string; pujatPer: string }
+export interface TemporadaResumen { id: string; nombre: string; inicio: string; fin: string; estado: string }
+/** Lo que pasaría al guardar unos días no lectivos (lo calcula la regla, en el servidor o en la demo). */
+export interface EfecteNoLectius { anadits: number; tirats: number; renomenats: number; anullades: number; restablides: number; senseTocar: number }
 
 /** Respuesta de una acción: aviso de la regla (si lo hay) y datos propios (p. ej. ids de pagos, código). */
 export interface ResultadoAccion { aviso: string | null; datos: Record<string, unknown> }
@@ -111,6 +122,14 @@ export interface Fuente {
   buscarPrueba(sesionId: string, q: string): Promise<{ id: string; nombre: string; clase: string }[]>;
   revelarIban(monitorId: string): Promise<string>;
   registro(op: { q?: string; abans?: string }): Promise<{ entradas: EntradaRegistro[]; seguent: string | null }>;
+  /** Calendario escolar de una temporada (PDF o imagen, validado también en el servidor). */
+  subirCalendario(temporadaId: string, f: File): Promise<MetaDocumento>;
+  /** Dirección para ver un documento (la API la sirve solo a la administración; la demo, en memoria). */
+  urlDocumento(id: string): string;
+  /** Contenido de un documento (para leer el PDF en el navegador). */
+  bytesDocumento(id: string): Promise<ArrayBuffer>;
+  /** Previsión de un cambio de días no lectivos, sin guardar. */
+  preverNoLectivos(cambios: CambioNoLectivo[]): Promise<EfecteNoLectius>;
   /** Descarga el CSV de cobros (la demo, de los alumnos indicados; la API, de la temporada). */
   exportarCsv(alumnoIds?: string[]): Promise<void>;
   /** Solo la demo. */

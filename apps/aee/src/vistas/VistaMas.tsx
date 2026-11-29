@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BarChart3, ChevronRight, ClipboardList, History, RotateCcw, Settings2, Shapes, UserCog, UserRoundCog, Wallet } from 'lucide-react';
+import { BarChart3, CalendarRange, ChevronRight, ClipboardList, History, RotateCcw, Settings2, Shapes, UserCog, UserRoundCog, Wallet } from 'lucide-react';
 import { ConPantalla, useApp, useDatos } from '../datos';
 import { fuente } from '../fuente';
 import { useNav, type Vista } from '../App';
@@ -19,6 +19,7 @@ function VistaMasIn() {
     ...(imparte ? [{ v: 'mes' as const, t: 'Eth mèn mes', sub: 'Es mies sessions e eth mèn pagament', icono: Wallet }] : []),
     { v: 'monitors', t: 'Monitors', sub: `${estado.monitores.filter(m => m.activo).length} actius · tarifes, accès e IBAN`, icono: UserCog },
     { v: 'activitats', t: 'Activitats', sub: `${estado.actividades.filter(a => a.estado === 'Activa').length} actives · orari e monitors`, icono: Shapes },
+    { v: 'calendari', t: 'Calendari escolar', sub: `Calendari dera escòla e ${estado.noLectivos.length} dies non lectius`, icono: CalendarRange },
     { v: 'substitucions', t: 'Substitucions temporaus', sub: `${estado.substituciones.length} programades`, icono: UserRoundCog },
     { t: 'Tarifes dera temporada', sub: `${estado.temporada.nombre} · quòta, pack e prètzi`, icono: Settings2, accion: () => setTarifas(true) },
     { v: 'assistencia', t: 'Assisténcia', sub: 'Per activitat e per alumne', icono: ClipboardList },

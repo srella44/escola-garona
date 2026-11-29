@@ -1,5 +1,5 @@
 import {
-  activarCuenta, anadirAjuste, anadirNoLectivo, anadirPrueba, anularCobros, anularConcepto, ajustarConcepto, archivarAlumno, asignarMonitor,
+  activarCuenta, anadirAjuste, anadirNoLectivo, aplicarNoLectivos, cambiarFechasTemporada, preverNoLectivos, quitarNoLectivo, validarDocumento, anadirPrueba, anularCobros, anularConcepto, ajustarConcepto, archivarAlumno, asignarMonitor,
   avanzarLiquidaciones, baixaInscripcion, buscarParaPrueba, cambiarEstadoLiquidacion, cambiarHorario, cambiarPin, cambiarSocio, cobrarConceptos,
   corregirHora, corregirLiquidacionPagada, crearAlumno, csvCrubaments, eliminarAjuste, eliminarAlumno, eliminarInscripcion, eliminarSubstitucionTemporal,
   esAdminRol, esMonitorQueImparte, finalizarAsignacion, generarCodigoActivacion, generarSesiones, guardarActividad, guardarConfigTemporada, guardarLista,
@@ -8,7 +8,7 @@ import {
   type Actor, type EstadoAee, type Monitor, type Resultado,
 } from '@garona/reglas-aee';
 import { AHORA_DEMO, CODIGO_DEMO, PIN_DEMO, estadoInicial } from '@garona/reglas-aee/semilla';
-import { ErrorFuente, type Accion, type Fuente, type Instantanea, type Perfil, type ResultadoAccion } from './tipos';
+import { ErrorFuente, type Accion, type Fuente, type Instantanea, type MetaDocumento, type Pantalla, type Perfil, type ResultadoAccion } from './tipos';
 
 /*
  * Fuente «demo»: el estado ficticio vive en memoria (se pierde al recargar). Cada acción pasa
@@ -29,20 +29,43 @@ function descargar(nombre: string, texto: string) {
 export function crearFuenteDemo(): Fuente {
   let estado = estadoInicial();
   let yo: Perfil | null = null;
+  // «Data d'inici d'usatge dera app» (en la API, el parámetro `aee.generar_des_de`).
+  let inicioUso: string | null = null;
   const oyentes = new Set<() => void>();
   // Las reglas no leen el reloj: el registro se sella aquí, al guardar (en el servidor, al insertar).
   const guardar = (s: EstadoAee) => { estado = sellarRegistro(s, instante()); oyentes.forEach(f => f()); };
   const aplicar = (r: Resultado | { ok: true; estado: EstadoAee; aviso?: string } | { ok: false; mensaje: string }, datos: Record<string, unknown> = {}): ResultadoAccion => {
     if (!r.ok) throw regla(r.mensaje);
     // Como el trabajo diario del servidor: las sesiones que falten se generan al guardar.
-    guardar(generarSesiones(r.estado, AHORA_DEMO));
+    guardar(generarSesiones(r.estado, AHORA_DEMO, inicioUso ?? undefined));
     return { aviso: r.aviso ?? null, datos };
   };
   const actor = (admin: boolean): Actor => {
     if (!yo) throw new ErrorFuente(401, 'Cau tornar a entrar.');
     return { id: yo.id, nombre: yo.nombre, admin: admin && yo.admin };
   };
-  const instantaneaDemo = (): Instantanea => ({ estado, ahora: AHORA_DEMO, versiones: {}, extra: {} });
+  // Calendarios subidos: solo en memoria (se pierden al recargar), como el resto de la demo.
+  const documentos: (MetaDocumento & { temporadaId: string; blob: Blob; url: string })[] = [];
+  const meta = ({ temporadaId: _t, blob: _b, url: _u, ...m }: (typeof documentos)[number]): MetaDocumento => m;
+  const extraDe = (p?: Pantalla): Record<string, unknown> => {
+    const t = estado.temporada;
+    const docs = documentos.filter(d => d.temporadaId === t.id).reverse();
+    if (p?.p === 'inici') return { calendariPendent: !docs.some(d => d.actual) };
+    if (p?.p !== 'calendari') return {};
+    return {
+      inicioUso, temporadaSel: { id: t.id, nombre: t.nombre, inicio: t.inicio, fin: t.fin, estado: 'Activa' },
+      temporadas: [{ id: t.id, nombre: t.nombre, inicio: t.inicio, fin: t.fin, estado: 'Activa' }],
+      noLectivosSel: estado.noLectivos.filter(n => n.fecha >= t.inicio && n.fecha <= t.fin),
+      documento: docs.find(d => d.actual) ? meta(docs.find(d => d.actual)!) : null, anteriores: docs.filter(d => !d.actual).map(meta),
+    };
+  };
+  const instantaneaDemo = (p?: Pantalla): Instantanea => ({ estado, ahora: AHORA_DEMO, versiones: {}, extra: extraDe(p) });
+
+  const adminDemo = () => {
+    const a = actor(true);
+    if (!a.admin) throw new ErrorFuente(403, 'Sonque era administracion dera AEE pòt hèr aquerò.');
+    return a;
+  };
 
   function hacer(a: Accion): ResultadoAccion {
     const s = estado;
@@ -67,6 +90,15 @@ export function crearFuenteDemo(): Fuente {
       }
       case 'revisarPrueba': return aplicar(revisarPrueba(s, a.id, a.decisio, adm(), a.inscripcio));
       case 'noLectivo': return aplicar(anadirNoLectivo(s, a.fecha, a.motivo, adm()));
+      case 'noLectivos': return aplicar(aplicarNoLectivos(s, a.cambios, adm()));
+      case 'inicioUso': {
+        adm();
+        if (a.fecha !== null && !/^\d{4}-\d{2}-\d{2}$/.test(a.fecha)) throw regla('Data non valida.');
+        inicioUso = a.fecha;
+        return aplicar({ ok: true, estado: { ...s, registro: [{ at: '', quien: adm().nombre, accion: 'Data d’inici d’usatge', detalle: a.fecha ?? '—' }, ...s.registro] } });
+      }
+      case 'fechasTemporada': return aplicar(a.id === s.temporada.id ? cambiarFechasTemporada(s, a.inicio, a.fin, adm()) : { ok: false, mensaje: 'Temporada non trobada.' });
+      case 'quitarNoLectivo': return aplicar(quitarNoLectivo(s, a.fecha, adm()));
       case 'crearAlumno': {
         const r = crearAlumno(s, { nombre: a.nombre, clase: a.clase, nivel: a.nivel }, adm());
         return aplicar(r, r.ok ? { alumno: r.estado.alumnos.at(-1) } : {});
@@ -135,8 +167,8 @@ export function crearFuenteDemo(): Fuente {
       guardar(r.estado);
       if (!r.ok) throw regla(r.mensaje);
     },
-    leer: async () => instantaneaDemo(),
-    leerYa: () => instantaneaDemo(),
+    leer: async p => instantaneaDemo(p),
+    leerYa: p => instantaneaDemo(p),
     suscribir(f) { oyentes.add(f); return () => { oyentes.delete(f); }; },
     hacer: async a => hacer(a),
     async buscarPrueba(sesionId, q) {
@@ -154,6 +186,31 @@ export function crearFuenteDemo(): Fuente {
           .map((r, i) => ({ id: String(i), at: r.at, quien: r.quien, accion: r.accion, detalle: r.detalle })),
         seguent: null,
       };
+    },
+    async subirCalendario(temporadaId, f) {
+      const a = adminDemo();
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const e = validarDocumento({ nombre: f.name, mime: f.type, bytes });
+      if (e) throw regla(e);
+      for (const d of documentos) if (d.temporadaId === temporadaId) d.actual = false;
+      const blob = new Blob([bytes], { type: f.type });
+      const d = { id: `doc-${documentos.length + 1}`, nom: f.name, mime: f.type, mida: bytes.length, actual: true, pujatAt: instante(), pujatPer: a.nombre, temporadaId, blob, url: URL.createObjectURL(blob) };
+      documentos.push(d);
+      guardar({ ...estado, registro: [{ at: '', quien: a.nombre, accion: 'Calendari escolar pujat', detalle: `${estado.temporada.nombre} · ${f.name}` }, ...estado.registro] });
+      return meta(d);
+    },
+    urlDocumento: id => documentos.find(d => d.id === id)?.url ?? '',
+    async bytesDocumento(id) {
+      const d = documentos.find(x => x.id === id);
+      if (!d) throw new ErrorFuente(404, 'Document non trobat.');
+      return d.blob.arrayBuffer();
+    },
+    async preverNoLectivos(cambios) {
+      adminDemo();
+      const r = preverNoLectivos(estado, cambios);
+      if (!r.ok) throw regla(r.mensaje);
+      const e = r.efecto;
+      return { anadits: e.anadidos.length, tirats: e.quitados.length, renomenats: e.renombrados.length, anullades: e.anuladas, restablides: e.restauradas, senseTocar: e.sinTocar };
     },
     async exportarCsv(ids) { descargar('crubaments-aee-demo.csv', csvCrubaments(estado, ids)); },
     reiniciar() { guardar(estadoInicial()); },

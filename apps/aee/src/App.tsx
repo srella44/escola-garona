@@ -19,9 +19,10 @@ import { VistaSubstituciones } from './vistas/VistaSubstituciones';
 import { VistaInformes } from './vistas/VistaInformes';
 import { VistaAsistencia } from './vistas/VistaAsistencia';
 import { VistaRegistro } from './vistas/VistaRegistro';
+import { VistaCalendario } from './vistas/VistaCalendario';
 
 export type Vista = 'ara' | 'mes' | 'inici' | 'familhes' | 'sessions' | 'pagaments' | 'mas'
-  | 'monitors' | 'activitats' | 'substitucions' | 'informes' | 'assistencia' | 'registre';
+  | 'monitors' | 'activitats' | 'substitucions' | 'informes' | 'assistencia' | 'registre' | 'calendari';
 /** Parámetros de navegación (abrir un mes, un filtro o una ficha directamente desde una tarea). */
 export interface Params { mes?: string; filtro?: string; alumnoId?: string }
 
@@ -56,10 +57,10 @@ const ITEMS: Record<'monitor' | 'admin', { v: Vista; t: string; icono: LucideIco
 };
 const TITULOS: Record<Vista, string> = {
   ara: 'Ara', mes: 'Eth mèn mes', inici: 'Inici', familhes: 'Familhes', sessions: 'Sessions', pagaments: 'Pagaments', mas: 'Mès',
-  monitors: 'Monitors', activitats: 'Activitats', substitucions: 'Substitucions temporaus', informes: 'Informes', assistencia: 'Assisténcia', registre: 'Registre de cambis',
+  monitors: 'Monitors', activitats: 'Activitats', substitucions: 'Substitucions temporaus', informes: 'Informes', assistencia: 'Assisténcia', registre: 'Registre de cambis', calendari: 'Calendari escolar',
 };
 /** Pantallas de «Mès» que marcan «Mès» en la navegación. */
-const DE_MAS: Vista[] = ['monitors', 'activitats', 'substitucions', 'informes', 'assistencia', 'registre'];
+const DE_MAS: Vista[] = ['monitors', 'activitats', 'substitucions', 'informes', 'assistencia', 'registre', 'calendari'];
 
 function Marco() {
   const { perfil: yo, listo, fijarPerfil, salir: salirApp, aviso, cerrarAviso, guardando } = useApp();
@@ -167,6 +168,7 @@ function Marco() {
             {actual === 'informes' && <VistaInformes />}
             {actual === 'assistencia' && <VistaAsistencia />}
             {actual === 'registre' && <VistaRegistro />}
+            {actual === 'calendari' && <VistaCalendario />}
           </main>
         </div>
         <nav aria-label="Seccions" className="fixed inset-x-0 bottom-0 z-40 border-t border-linha bg-superficie pb-[env(safe-area-inset-bottom)] lg:hidden">

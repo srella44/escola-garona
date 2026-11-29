@@ -197,7 +197,8 @@ export async function guardar(carga: Carga, antes: EstadoAee, despues: EstadoAee
   const nuevasSesiones: string[] = [];
 
   if (JSON.stringify(antes.temporada) !== JSON.stringify(despues.temporada)) {
-    altas.push(db.prepare(`UPDATE temporades SET nom = ?, config = ? WHERE id = ?`).bind(despues.temporada.nombre, JSON.stringify(despues.temporada.config), despues.temporada.id));
+    altas.push(db.prepare(`UPDATE temporades SET nom = ?, inici = ?, fi = ?, config = ? WHERE id = ?`)
+      .bind(despues.temporada.nombre, despues.temporada.inicio, despues.temporada.fin, JSON.stringify(despues.temporada.config), despues.temporada.id));
   }
 
   // En una migración las liquidaciones ya cerradas van al final: si no, los triggers de mes cerrado rechazarían sus sesiones y ajustes.

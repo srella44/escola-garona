@@ -11,6 +11,7 @@ import { RUTAS_FAMILIAS } from './rutas/admin-familias';
 import { RUTAS_SESIONES } from './rutas/admin-sesiones';
 import { RUTAS_MONITORES } from './rutas/admin-monitores';
 import { RUTAS_CONFIG } from './rutas/admin-config';
+import { RUTAS_CALENDARI } from './rutas/admin-calendari';
 
 /*
  * Enrutador de la API (una sola Pages Function: functions/api/[[ruta]].ts). Cada ruta declara
@@ -18,7 +19,7 @@ import { RUTAS_CONFIG } from './rutas/admin-config';
  */
 
 export const RUTAS: Ruta[] = [
-  ...RUTAS_ACCESO, ...RUTAS_MONITOR, ...RUTAS_LISTA, ...RUTAS_ADMIN_INICI, ...RUTAS_FAMILIAS, ...RUTAS_SESIONES, ...RUTAS_MONITORES, ...RUTAS_CONFIG,
+  ...RUTAS_ACCESO, ...RUTAS_MONITOR, ...RUTAS_LISTA, ...RUTAS_ADMIN_INICI, ...RUTAS_FAMILIAS, ...RUTAS_SESIONES, ...RUTAS_MONITORES, ...RUTAS_CONFIG, ...RUTAS_CALENDARI,
 ];
 
 const COMPILADAS = RUTAS.map(r => {
@@ -44,7 +45,7 @@ export async function manejar(req: Request, env: Env, op: Opciones = {}): Promis
   };
   try {
     const metodo = req.method === 'HEAD' ? 'GET' : req.method;
-    const coinciden = COMPILADAS.filter(c => c.re.test(url.pathname));
+    const coinciden = COMPILADAS.filter(c => c.re.test(url.pathname) && (!c.r.activa || c.r.activa(env)));
     if (!coinciden.length) throw new ErrorApi(404, 'no_trobat', 'Aguesta adreça dera API non existís.');
     const c = coinciden.find(x => x.r.m === metodo);
     if (!c) throw new ErrorApi(405, 'metode', 'Metòde non permetut.', { Allow: [...new Set(coinciden.map(x => x.r.m))].join(', ') });
@@ -53,7 +54,7 @@ export async function manejar(req: Request, env: Env, op: Opciones = {}): Promis
     if (metodo !== 'GET') comprobarCsrf(ctx);
     ctx.usuario = await usuarioDeSesion(ctx);
     autorizar(c.r.a, ctx);
-    const cuerpo = metodo === 'POST' ? await leerCuerpo(req) : {};
+    const cuerpo = metodo === 'POST' ? await leerCuerpo(req, c.r.max) : {};
     return await c.r.f(ctx, cuerpo);
   } catch (e) {
     if (e instanceof ErrorApi) return respuestaError(e);

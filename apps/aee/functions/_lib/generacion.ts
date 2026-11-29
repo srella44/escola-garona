@@ -20,6 +20,15 @@ import type { Ctx } from './tipos';
  */
 
 const P_FINS = 'sessions:generades_fins';
+/**
+ * Fecha de puesta en marcha (parámetro `aee.generar_des_de`, AAAA-MM-DD): el generador nunca crea
+ * sesiones antes de ella (p. ej. tras borrar las sesiones de prueba migradas de Zite). Sin ella, nada cambia.
+ */
+export const P_INICI_US = 'aee.generar_des_de';
+export async function inicioUso(db: D1Database): Promise<string | null> {
+  const v = (await fila(db, `SELECT valor FROM parametres WHERE clau = ?`, P_INICI_US))?.valor;
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+}
 const P_DARRERA = 'sessions:darrera_generacio';
 /** Entre lecturas, no se repite la revisión durante este tiempo si ya está generado hasta hoy. */
 const PAUSA_MS = 10 * 60_000;
@@ -41,9 +50,11 @@ export async function generarPendientes(ctx: Ctx, op: { forzar?: boolean; desde?
   else if (sumarDias(fins, 1) < desde) desde = sumarDias(fins, 1);
   if (op.desde && op.desde < desde) desde = op.desde;
   desde = maxF(desde, t.inicio);
+  const uso = await inicioUso(db);
+  if (uso) desde = maxF(desde, uso);
 
   let nuevas = 0;
-  for (const mes of mesesEntre(desde, hasta)) {
+  for (const mes of desde <= hasta ? mesesEntre(desde, hasta) : []) {
     const a = maxF(desde, `${mes}-01`);
     const b = minF(hasta, finDeMes(mes));
     const carga = await Carga.abrir(ctx);

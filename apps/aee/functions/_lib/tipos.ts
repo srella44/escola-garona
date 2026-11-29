@@ -9,6 +9,11 @@ export interface Env {
   PIN_PEBRE: string;
   /** Secreto del HMAC de las IP (intents_ip no guarda la IP en claro). */
   IP_CLAU: string;
+  /**
+   * Secreto de un solo uso para `POST /api/acceso/arrencada` (primeras cuentas de administración).
+   * Sin él (o con menos de 32 caracteres) la ruta no existe (404). Se borra justo después de usarla.
+   */
+  ARRENCADA_CLAU?: string;
   /** Orígenes permitidos además del de la propia petición (separados por comas), p. ej. el de `wrangler pages dev`. */
   ORIGENS?: string;
 }

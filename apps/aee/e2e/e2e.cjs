@@ -15,6 +15,10 @@
  *  - administración: validar sustituciones en bloque, aprobar la clase extra, cobrar a una familia
  *    (doble clic → un solo cobro), pasos de la liquidación del mes, ver un IBAN (y verlo en el
  *    registro), exportar el CSV;
+ *  - «Calendari escolar»: subir un PDF FICTICIO con la estructura de la plantilla de la escuela
+ *    (`e2e/pdf-calendari-ficticiu.cjs`), días no lectivos marcados solos al interpretarlo, dudosos a
+ *    mano, correcciones (intervalo, día, arrastre), previsión («N sessions s’anullaràn»), guardar,
+ *    quitar un día y usar las fechas de la AEE como inicio y fin de la temporada;
  *  - dos navegadores con la misma lista: el segundo recibe el aviso de conflicto (409) y nada se pisa.
  * En cada pantalla: sin errores en la consola ni de la página y sin desbordamiento horizontal.
  */
@@ -23,6 +27,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { pdfCalendariFicticiu } = require('./pdf-calendari-ficticiu.cjs');
 
 const RAIZ = path.resolve(__dirname, '..');
 const PUERTO = Number(process.env.AEE_E2E_PUERTO || 8788);
@@ -336,6 +341,72 @@ async function administracion(browser, ancho) {
     await page.getByRole('button', { name: /Tarifes dera temporada/ }).click();
     await page.getByRole('dialog', { name: /Tarifes/ }).waitFor();
     await page.getByRole('button', { name: 'Barrar', exact: true }).click();
+  });
+  await paso(`${ancho} admin · calendari escolar: pujar, interpretacion automatica, correccions, previsio e sauvar`, async () => {
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('main').getByRole('button', { name: /Calendari escolar/ }).click();
+    await page.getByRole('heading', { name: 'Calendari escolar' }).waitFor();
+    await captura('calendari-vuet');
+    // PDF FICTICIO con la estructura de la plantilla de la escuela, para el curso de la semilla (2026/27).
+    await page.getByTestId('fichèr-calendari').setInputFiles({ name: 'calendari-ficticiu.pdf', mimeType: 'application/pdf', buffer: pdfCalendariFicticiu(2026) });
+    await aviso(page, /Calendari escolar pujat/);
+    if (ancho < 1024) await page.getByRole('button', { name: /Calendari dera escòla/ }).click();
+    await page.getByTestId('visor-pdf').locator('canvas').first().waitFor();
+    // Interpretado y marcado solo (sin guardar): Nadau (12 laborables), 17/02 y Setmana Santa (3), todo futuro.
+    const interp = page.getByRole('region', { name: 'Calendari interpretat' });
+    await interp.getByTestId('interpretacio').filter({ hasText: /^16 de 16 marcats/ }).waitFor();
+    await page.getByRole('button', { name: /^Dimars 29 de deseme · non lectiu: Vacances de Nadau · cambi sense sauvar$/ }).waitFor();
+    await page.getByText('16 cambi(s) sense sauvar').waitFor();
+    await captura('calendari-interpretat');
+    // Lo dudoso (ataronjat) solo si se pide.
+    await interp.getByRole('button', { name: 'Marcar dubtós 2027-06-09' }).click();
+    // Correcciones a mano: un intervalo con su motivo, un día suelto y (escritorio) arrastrar.
+    await page.getByRole('button', { name: 'Interval', exact: true }).click();
+    await page.getByLabel('Motiu').fill('Vacances (e2e)');
+    await page.getByRole('button', { name: /^Deluns 15 de hereuèr/ }).click();
+    await page.getByRole('button', { name: /^Divendres 19 de hereuèr/ }).click();
+    await page.getByRole('button', { name: 'Dia', exact: true }).click();
+    await page.getByRole('button', { name: 'Dimèrcles 25 de noveme', exact: true }).click();
+    if (ancho >= 1024) {
+      await page.getByRole('button', { name: 'Deluns 1 de març', exact: true }).scrollIntoViewIfNeeded();
+      const a = await page.getByRole('button', { name: 'Deluns 1 de març', exact: true }).boundingBox();
+      const b = await page.getByRole('button', { name: 'Dimèrcles 3 de març', exact: true }).boundingBox();
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+      await page.mouse.up();
+      if (await page.getByRole('button', { name: /^Dimars 2 de març · non lectiu: / }).count() !== 1) throw new Error('arrastrar no marca el intervalo');
+    }
+    await captura('calendari-cambis');
+    await page.getByRole('button', { name: 'Revisar e sauvar' }).click();
+    const d = page.getByRole('dialog', { name: 'Sauvar dies non lectius' });
+    const previsio = await d.getByTestId('previsio').innerText();
+    if (!/\d+ session\(s\) s’anullaràn/.test(previsio)) throw new Error(`previsió: ${previsio}`);
+    await captura('calendari-previsio');
+    await d.getByRole('button', { name: 'Confirmar' }).click();
+    await aviso(page, /apondut|anullada|non lectiu/);
+    await page.getByRole('button', { name: /^Deluns 15 de hereuèr · non lectiu: Vacances \(e2e\)$/ }).waitFor();
+    await page.getByRole('button', { name: /^Dimars 29 de deseme · non lectiu: Vacances de Nadau$/ }).waitFor();
+    if (await page.getByText(/cambi\(s\) sense sauvar/).count()) throw new Error('encara i a cambis');
+    console.log(`    (${previsio.trim()})`);
+    // Quitar un día desde la lista, con «Desfèr».
+    await page.getByRole('button', { name: 'Tirar Dimèrcles 25 de noveme' }).click();
+    await aviso(page, /tirat/);
+    await page.getByRole('button', { name: 'Dimèrcles 25 de noveme', exact: true }).waitFor();
+    // Fechas de la AEE de la nota al pie → inicio y fin de la temporada.
+    await interp.getByRole('button', { name: 'Utilizar-les coma inici e fin dera temporada' }).click();
+    await aviso(page, /Dates dera temporada/);
+    await page.getByText(/7 oct\. 2026 – 6 jun\. 2027/).first().waitFor();
+    // El fichero solo lo sirve la API a la administración (con sesión).
+    const doc = await page.evaluate(async () => {
+      const r = await fetch('/api/admin/calendari');
+      const j = await r.json();
+      const f = await fetch(`/api/admin/documents/${j.documento.id}`);
+      return { tipo: f.headers.get('Content-Type'), inicio: new TextDecoder().decode((await f.arrayBuffer()).slice(0, 5)) };
+    });
+    if (doc.tipo !== 'application/pdf' || doc.inicio !== '%PDF-') throw new Error(`document: ${JSON.stringify(doc)}`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await captura('calendari');
   });
   await paso(`${ancho} admin · salir`, async () => salir(page));
   await paso(`${ancho} admin · sin errores ni desbordamiento`, async () => comprobarErrores(w, 'admin'));

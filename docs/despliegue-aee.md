@@ -9,10 +9,11 @@ La AEE se publica en **Cloudflare Pages** (interfaz `apps/aee/dist` + API `apps/
   - `IBAN_CLAU`: 32 bytes en base64 (`openssl rand -base64 32`). Clave AES-GCM de los IBAN. **Guardar una copia fuera de Cloudflare**: sin ella los IBAN cifrados no se recuperan.
   - `PIN_PEBRE`: secreto que se mezcla con PIN y códigos antes de PBKDF2. Cambiarlo invalida todos los PIN (habría que generar códigos nuevos).
   - `IP_CLAU`: secreto del HMAC de las IP en `intents_ip`.
+  - `ARRENCADA_CLAU` (**temporal**): solo mientras se crean las primeras cuentas de administración (ver «Primeras cuentas de administración»). Sin él, la ruta de arranque no existe (404). Se borra justo después.
 - Variable opcional `ORIGENS`: orígenes extra aceptados en peticiones que cambian datos (además del propio).
 
 ## Estado de producción (2026-11-29)
-- **D1 `aee`** creada en Europa occidental (id en `apps/aee/wrangler.toml`), migraciones 0001–0002 aplicadas.
+- **D1 `aee`** creada en Europa occidental (id en `apps/aee/wrangler.toml`), migraciones 0001–0002 aplicadas (la 0003, `documents`, pendiente: aplicarla antes de publicar «Calendari escolar»).
 - **Proyecto de Pages `aee-escolagarona`** conectado a GitHub (como Tutoria): cada `push` a la rama de producción publica. Raíz `apps/aee`, build `cd ../.. && npm ci && npm run build -w @garona/aee`, salida `dist`, `NODE_VERSION=22`, enlace D1 `AEE`. Rama de producción provisional: `claude/escola-garona-workspace-wzcvfw` (pasar a `main` cuando exista).
 - **Secretos** `IBAN_CLAU`, `PIN_PEBRE`, `IP_CLAU` generados aleatoriamente y guardados solo en Cloudflare (nadie los ha visto). Si se pierde `IBAN_CLAU`, los IBAN se vuelven a introducir.
 - **Publicado y comprobado** en `https://aee-escolagarona.pages.dev` (página, API, sesión, CSRF, PIN).
@@ -27,6 +28,27 @@ La AEE se publica en **Cloudflare Pages** (interfaz `apps/aee/dist` + API `apps/
 4. Temporada activa y cuentas de administración directamente en producción (los nombres no van al repositorio). Cada cuenta entra con un código de activación generado desde la administración (la primera, con un script de un solo uso que inserta su código con hash).
 5. Dominio `aee.escolagarona.com`: CNAME en GoDaddy → `<proyecto>.pages.dev` y dominio personalizado en Pages.
 6. Copias de seguridad diarias de D1 (Time Travel de D1 + exportación periódica `wrangler d1 export`).
+
+## Primeras cuentas de administración (arranque)
+`PIN_PEBRE` solo existe en Cloudflare, así que el código de activación con hash no se puede calcular fuera. Para las primeras cuentas hay una ruta de un solo uso, `POST /api/acceso/arrencada`, que **solo existe mientras el secreto `ARRENCADA_CLAU` está puesto** (con 32 caracteres o más; si no, 404 como cualquier dirección inexistente). Hace lo mismo que «Còdi d’accès» de la administración (código de 6 cifras con hash y pebre, 72 h, un solo uso, anula el PIN y revoca sesiones), lo apunta en el registro («Arrencada: còdi d’accès», actor «Arrencada») y devuelve los códigos **una sola vez**. Solo acepta usuarios existentes, activos y con rol de administración (todo o nada). Pide las cabeceras CSRF de siempre (`X-AEE: 1`, JSON, `Origin` del sitio); el secreto se compara en tiempo constante y los fallos cuentan en el límite por IP (20 en 15 min).
+
+Desde `apps/aee` (los secretos de Pages se aplican en el **siguiente despliegue**):
+1. Migraciones al día: `npx wrangler d1 migrations apply aee --remote` (la 0003 crea `documents`; hay que aplicarla antes de publicar este código).
+2. Si las cuentas no existen, crearlas (nombres reales solo en producción, nunca en el repositorio):
+   `npx wrangler d1 execute aee --remote --command "INSERT INTO monitors (id, nom, usuari, rol) VALUES ('$(uuidgen | tr A-Z a-z)', '<Nom>', '<usuari>', 'Administrador AEE')"` (o `'Administrador AEE + Monitor'` si además da clases; usuario en minúsculas, 3–40 caracteres).
+3. Secreto: `CLAU=$(openssl rand -hex 32)` y `printf %s "$CLAU" | npx wrangler pages secret put ARRENCADA_CLAU --project-name aee-escolagarona`; volver a desplegar (un `push` a la rama de producción o «Retry deployment» en el panel).
+4. Pedir los códigos (una sola vez):
+   ```
+   curl -sS https://aee-escolagarona.pages.dev/api/acceso/arrencada \
+     -H 'Content-Type: application/json' -H 'X-AEE: 1' -H 'Origin: https://aee-escolagarona.pages.dev' \
+     -H "X-AEE-Arrencada: $CLAU" -d '{"usuaris":["<usuari1>","<usuari2>"]}'
+   ```
+   Respuesta: `{"codis":[{"usuari","nom","codi","caduca"}…]}`. Pasar cada código a su persona por un canal privado; cada una entra con «Prumèr accès» (usuario + código + PIN nuevo dos veces) antes de 72 h.
+5. **Borrar el secreto en seguida:** `npx wrangler pages secret delete ARRENCADA_CLAU --project-name aee-escolagarona`, volver a desplegar y comprobar que la ruta ya no existe (el mismo `curl` → 404). `unset CLAU`.
+6. A partir de aquí, los códigos nuevos se generan desde la administración (Monitors › «Còdi d’accès»).
+
+## Calendari escolar (cada cambio de curso)
+«Mès › Calendari escolar» (o el aviso de «Inici» si la temporada activa no tiene calendario): subir el calendario de la escuela (PDF o imagen, máx. 1,9 MB por el límite de fila de D1; se guarda en `documents`, uno actual por temporada y los anteriores conservados; solo lo ve la administración) y marcar los días no lectivos sobre el calendario de la temporada. Si el PDF es la plantilla de la escuela (12 tablas de mes con «Set.» + Dl..Dg y celdas de color), la app la **interpreta y marca sola** los días no lectivos (sin guardar): rojo/rosa = fiesta o «Liure disposicion», azul/lavanda = vacaciones (solo entre el inicio y el final de curso, en verde), naranja = «dubtós» (se lista aparte y solo se marca a mano); el nombre sale de la leyenda «Hèstes e diades» (se ignora su año, que trae erratas) y las fechas de la AEE de la nota al pie se ofrecen como inicio y fin de la temporada (`POST /api/admin/temporades/:id/dates`). Los días pasados se enseñan pero no se marcan solos. La administración revisa, corrige a mano si hace falta y guarda de una vez. Si la plantilla no se reconoce, solo sugerencias de fechas sueltas del texto. Comprobación local con un PDF real (no se sube al repositorio): `cd apps/aee && npx vite-node scripts/comprobar-calendari.js -- <calendari.pdf>`. Al guardar se ve antes cuántas sesiones ya generadas se anulan; nunca se tocan meses cerrados ni sesiones modificadas a mano. API: `GET /api/admin/calendari?temporada=`, `POST /api/admin/calendari/document`, `GET /api/admin/documents/:id`, `POST /api/admin/non-lectius/previsualitzar|lot`, `POST /api/admin/non-lectius/:data/eliminar`. `pdfjs-dist` se carga solo en esa pantalla (trozo aparte y su worker en `dist/assets`); la demo de un solo HTML no lo incluye.
 
 ## Migración desde Zite (fase 6)
 Los datos reales nunca entran en el repositorio: volcado, SQL, informe e IBAN viven en una carpeta de trabajo fuera de él (el script se niega a leer o escribir dentro). Desde `apps/aee`:
@@ -54,7 +76,7 @@ npm run dev:api                     # http://localhost:8788
 cd apps/aee
 npm run e2e                         # build + semilla + wrangler pages dev + Chromium a 390 y 1280 px
 ```
-`e2e/e2e.cjs` usa el Playwright instalado en la máquina (`require('playwright')`, no es dependencia del repositorio) y `npx -y wrangler@4.159.0`. Por cada ancho: siembra la D1 local, arranca `wrangler pages dev` (puerto `AEE_E2E_PUERTO`, 8788) y recorre: monitor (PIN, «Ara», pasar y sauvar lista, marcar una sustitución, clase extra, cambiar el propio PIN, salir, volver a entrar con el PIN nuevo, «Desbrembar»), administración (validar sustituciones en bloque, aprobar la clase extra, cobrar con doble clic → un solo cobro, pasos de liquidación del mes, ver un IBAN y verlo en el registro, CSV) y dos navegadores con la misma lista (el segundo recibe el 409 y no pisa nada). Falla si hay errores en la consola o de la página o desbordamiento horizontal. Capturas y `resultats.json` en `AEE_E2E_CAPTURES` (por defecto `<tmp>/aee-e2e`); `AEE_E2E_ANCHOS=390` para un solo ancho; `--sin-preparar` se salta el build.
+`e2e/e2e.cjs` usa el Playwright instalado en la máquina (`require('playwright')`, no es dependencia del repositorio) y `npx -y wrangler@4.159.0`. Por cada ancho: siembra la D1 local, arranca `wrangler pages dev` (puerto `AEE_E2E_PUERTO`, 8788) y recorre: monitor (PIN, «Ara», pasar y sauvar lista, marcar una sustitución, clase extra, cambiar el propio PIN, salir, volver a entrar con el PIN nuevo, «Desbrembar»), administración (validar sustituciones en bloque, aprobar la clase extra, cobrar con doble clic → un solo cobro, pasos de liquidación del mes, ver un IBAN y verlo en el registro, CSV, «Calendari escolar» con un PDF ficticio generado en la prueba: sugerencias, intervalo, arrastre en escritorio, previsión, guardar y quitar un día) y dos navegadores con la misma lista (el segundo recibe el 409 y no pisa nada). Falla si hay errores en la consola o de la página o desbordamiento horizontal. Capturas y `resultats.json` en `AEE_E2E_CAPTURES` (por defecto `<tmp>/aee-e2e`); `AEE_E2E_ANCHOS=390` para un solo ancho; `--sin-preparar` se salta el build.
 
 ## Seguridad de la API (resumen)
 - Sesión: cookie `__Host-aee` (`HttpOnly; Secure; SameSite=Lax; Path=/`), token de 32 bytes, en D1 solo su SHA-256; 12 h para administración, 30 días para monitores; se revoca al salir, al desactivar al monitor o al generar un código nuevo.
@@ -62,6 +84,9 @@ npm run e2e                         # build + semilla + wrangler pages dev + Chr
 - PIN: PBKDF2-SHA256 100 000 iteraciones + sal de 16 bytes + `PIN_PEBRE`; comparación en tiempo constante. Política `POLITICA_ACCESO_PRODUCCION` (pausa de 1 min cada 3 fallos, bloqueo al 10.º, códigos erróneos cuentan, 20 fallos por IP en 15 min).
 - Permisos por ruta en el servidor (`functions/_lib/app.ts`): público / con sesión / monitor / administración; un monitor solo ve y toca sus sesiones.
 - Registro `registre` solo de añadir (triggers); toda escritura deja entrada con el actor.
+
+## Puesta en marcha: «Data d’inici d’usatge dera app»
+Parámetro `aee.generar_des_de` (AAAA-MM-DD, tabla `parametres`): el generador perezoso nunca crea sesiones antes de esa fecha (tampoco al quitar una sustitución temporal). Se edita en «Calendari escolar» (queda en el registro) o con `POST /api/admin/parametres/inici-usatge {data}` (`null` lo quita). Sin él, todo igual que antes. Tras borrar las sesiones de prueba migradas de Zite: ponerlo (p. ej. `2026-12-01`) **antes** de que alguien abra la app, o directamente `npx wrangler d1 execute aee --remote --command "INSERT INTO parametres (clau, valor) VALUES ('aee.generar_des_de', '2026-12-01') ON CONFLICT (clau) DO UPDATE SET valor = excluded.valor"`.
 
 ## Generación de sesiones
 Pages no tiene cron: las lecturas que muestran sesiones generan lo que falta de forma perezosa e idempotente (`functions/_lib/generacion.ts`; claves únicas de D1, `ON CONFLICT DO NOTHING`, nunca pisa sesiones tocadas a mano). **Opcional más adelante:** un Worker aparte con *Cron Trigger* diario (p. ej. 05:00 Europe/Madrid) con el mismo enlace D1 que llame a `generarPendientes`; seguiría siendo idempotente y solo adelantaría el trabajo.

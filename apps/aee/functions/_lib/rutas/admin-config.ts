@@ -1,12 +1,12 @@
 import {
   anadirNoLectivo, asignarMonitor, cambiarHorario, csvCrubaments, eliminarSubstitucionTemporal, finalizarAsignacion, generarSesiones, guardarActividad,
-  guardarConfigTemporada, guardarSubstitucionTemporal, guardarTarifa, informeMes, mesDe, mesesEntre, minF, resumenCobros, revisarTarifas, sumarDias,
+  guardarConfigTemporada, guardarSubstitucionTemporal, guardarTarifa, informeMes, maxF, mesDe, mesesEntre, minF, resumenCobros, revisarTarifas, sumarDias,
   type ConfigTemporada, type DatosActividad, type EstadoAee, type Franja, type TipoTarifa,
 } from '@garona/reglas-aee';
 import { Carga, fila, filas, temporadaActiva } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { aTemporada } from '../filas';
-import { generarPendientes } from '../generacion';
+import { generarPendientes, inicioUso } from '../generacion';
 import { instantanea } from '../instantanea';
 import { anotacion } from '../guardar';
 import { entero, enteroONulo, fecha, invalid, json, mes as validarMes, noTrobat, regla, RE_FECHA, texto, uno, type Cuerpo } from '../http';
@@ -123,11 +123,13 @@ async function eliminarSubstitucion(ctx: Ctx) {
     await c.liquidacionesMeses(mesesEntre(st.desde, hasta));
   }
   const u = ctx.usuario!;
+  // Nunca se crean sesiones antes de la puesta en marcha (`aee.generar_des_de`).
+  const desdeGen = maxF(st.desde, (await inicioUso(ctx.db)) ?? st.desde);
   await ejecutar(c, s0 => {
     const r = eliminarSubstitucionTemporal(s0, st.id, actorDe(u, true));
     if (!r.ok || st.desde > hasta) return r;
     const soloEsta: EstadoAee = { ...r.estado, actividades: r.estado.actividades.filter(a => a.id === st.actividadId) };
-    const s = { ...generarSesiones(soloEsta, { fecha: hasta, hora: '23:59' }, st.desde), actividades: r.estado.actividades };
+    const s = { ...generarSesiones(soloEsta, { fecha: hasta, hora: '23:59' }, desdeGen), actividades: r.estado.actividades };
     if (s.sesiones.some(x => x.susTemporalId === st.id)) {
       return { ok: false as const, mensaje: 'Aguesta substitucion ja s’a utilizat en sessions barrades o modificades a man: non se pòt eliminar.' };
     }
@@ -156,7 +158,7 @@ async function temporada(ctx: Ctx) {
   await c.tarifas();
   const s = c.estado();
   const todas = (await filas(ctx.db, `SELECT id, nom, inici, fi, estat FROM temporades ORDER BY inici DESC`)).map(r => ({ id: r.id, nombre: r.nom, inicio: r.inici, fin: r.fi, estado: r.estat }));
-  return json({ temporada: s.temporada, temporadas: todas, tarifas: s.tarifas, revisarTarifas: revisarTarifas(s), ...nombres(s), ...instantanea(c, ctx.usuario!) });
+  return json({ inicioUso: await inicioUso(ctx.db), temporada: s.temporada, temporadas: todas, tarifas: s.tarifas, revisarTarifas: revisarTarifas(s), ...nombres(s), ...instantanea(c, ctx.usuario!) });
 }
 
 function config(b: unknown): ConfigTemporada {

@@ -37,7 +37,7 @@ describe('esquema D1 de la AEE', () => {
     const tablas = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all().map(r => r.name);
     expect(tablas).toEqual([
       'activitats', 'ajustos', 'alumnes', 'assignacions', 'assistencia', 'cobraments', 'conceptes', 'credencials', 'dies_non_lectius',
-      'horaris', 'inscripcions', 'intents_ip', 'intents_usuari', 'liquidacions', 'monitors', 'parametres', 'proves', 'registre', 'sessions', 'sessions_auth',
+      'documents', 'horaris', 'inscripcions', 'intents_ip', 'intents_usuari', 'liquidacions', 'monitors', 'parametres', 'proves', 'registre', 'sessions', 'sessions_auth',
       'socis', 'substitucions_temporals', 'tarifes', 'temporades',
     ]);
   });
@@ -175,5 +175,25 @@ describe('esquema D1 de la AEE', () => {
     falla(`INSERT INTO sessions_auth (id, token_hash, monitor_id, caduca) VALUES ('sa3', 'h3', 'm2', '2000-01-01T00:00:00.000Z')`);
     falla(`INSERT INTO monitors (id, nom, usuari, rol) VALUES ('m9', 'Dup', 'aina.demo', 'Monitor')`);
     falla(`INSERT INTO monitors (id, nom, usuari, rol) VALUES ('m9', 'Majuscules', 'Aina.Demo2', 'Monitor')`);
+  });
+
+  it('documentos: uno actual por temporada, tipos y tamaño acotados, nunca se borran ni cambian', () => {
+    const { run, falla } = base();
+    const pdf = Uint8Array.from('%PDF-1.4 ficticiu', c => c.charCodeAt(0));
+    const doc = (id, actual = 1, mime = 'application/pdf', b = pdf, mida = b.length) => run(
+      `INSERT INTO documents (id, temporada_id, tipus, nom, mime, mida, contingut, actual, pujat_per) VALUES (?, 't1', 'calendari', 'calendari.pdf', ?, ?, ?, ?, 'adm')`,
+      id, mime, mida, b, actual);
+    doc('d1');
+    expect(() => doc('d2')).toThrow(); // dos actuales
+    run(`UPDATE documents SET actual = 0 WHERE id = 'd1'`);
+    doc('d2');
+    falla(`UPDATE documents SET actual = 1 WHERE id = 'd1'`);
+    falla(`UPDATE documents SET nom = 'auta.pdf' WHERE id = 'd2'`);
+    falla(`DELETE FROM documents WHERE id = 'd1'`);
+    expect(() => doc('d3', 0, 'text/html')).toThrow();
+    expect(() => doc('d4', 0, 'application/pdf', pdf, pdf.length + 1)).toThrow(); // mida ≠ contingut
+    const gran = new Uint8Array(1_900_001);
+    expect(() => doc('d5', 0, 'application/pdf', gran)).toThrow();
+    falla(`INSERT INTO documents (id, temporada_id, tipus, nom, mime, mida, contingut) VALUES ('d6', 't9', 'calendari', 'x.pdf', 'application/pdf', 1, x'25')`);
   });
 });

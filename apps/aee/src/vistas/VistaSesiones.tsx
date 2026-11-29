@@ -249,6 +249,7 @@ function ExtraAdmin({ cerrar }: { cerrar: () => void }) {
 
 function NoLectivo({ cerrar }: { cerrar: () => void }) {
   const { estado, ahora, hacer } = useDatos();
+  const { ir } = useNav();
   const [f, setF] = useState({ fecha: ahora.fecha, motivo: '' });
   return (
     <Modal titulo="Dia non lectiu" onCerrar={cerrar}>
@@ -259,6 +260,7 @@ function NoLectivo({ cerrar }: { cerrar: () => void }) {
       </div>
       <ul className="mt-3 text-xs text-suau">{estado.noLectivos.map(n => <li key={n.fecha}>{fechaTxt(n.fecha)} · {n.motivo}</li>)}</ul>
       <Boton className="mt-4 w-full" onClick={() => hacer({ t: 'noLectivo', fecha: f.fecha, motivo: f.motivo }, { ok: 'Dia non lectiu apondut.' }).then(r => { if (r) cerrar(); })}>Apondre</Boton>
+      <Boton variante="suave" className="mt-2 w-full" onClick={() => ir('calendari')}>Calendari escolar: intervals, vacances e calendari dera escòla</Boton>
     </Modal>
   );
 }

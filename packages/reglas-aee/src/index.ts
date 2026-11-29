@@ -9,6 +9,8 @@ export * from './textos';
 export * from './formato';
 export * from './base';
 export * from './calendario';
+export * from './calendarioEscolar';
+export * from './calendarioPdf';
 export * from './sesiones';
 export * from './pagos';
 export * from './liquidaciones';

@@ -156,6 +156,10 @@ export class Carga {
     if (f.actividadId) { sql += ` AND activitat_id = ?`; p.push(f.actividadId); }
     return this.ponerSesiones(await filas(this.db, sql, ...p));
   }
+  /** Sesiones de unas fechas sueltas (p. ej. los días no lectivos que cambian), sin cargar los días de en medio. */
+  async sesionesFechas(fechas: string[]) {
+    return this.ponerSesiones(await filasEn(this.db, `SELECT * FROM sessions WHERE data IN (?#)`, fechas));
+  }
   async sesionesIds(ids: string[]) {
     return this.ponerSesiones(await filasEn(this.db, `SELECT * FROM sessions WHERE id IN (?#)`, ids));
   }
