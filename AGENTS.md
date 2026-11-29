@@ -7,7 +7,7 @@ Instrucciones para cualquier agente de código que trabaje en este repositorio.
 Reconstrucción, fuera de Zite, de las 4 aplicaciones de la Escòla Garona (Val d'Aran):
 
 1. **Scenaris · Avaloracion**: profesorado. Evaluación del alumnado en los escenarios, informes, consola.
-2. **Scenaris · Eleccion**: alumnado de 4au a 6au. Elección de escenario por turno con código individual.
+2. **Scenaris · Eleccion**: alumnado de 4au a 6au. Elección de escenario por turno; se entra con el usuario del correo escolar (decisión 0004).
 3. **Bibliotèques**: Bibliotèca de 4au y Bibliotèca generau. Catálogo, quioscos de préstamo, consola.
 4. **AEE**: extraescolares de la asociación de familias. Monitores, inscripciones, cobros, liquidaciones.
 

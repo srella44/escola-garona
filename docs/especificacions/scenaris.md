@@ -100,7 +100,7 @@ Especificación funcional extraída del código de Zite (`avaloracion-scenaris-e
 
 ## 8. Seguridad y privacidad
 - Profesorado: usuario + contraseña (sin mínimo de longitud por decisión del centro, nunca vacía), PBKDF2, bloqueo 15 min tras 5 fallos, sesiones con token cuyo hash se guarda, caducidad, cierre por inactividad.
-- Alumnado: código individual por curso. **En la reconstrucción: solo códigos aleatorios (no identificadores de correo), límite de intentos por IP y por código, y la web pública no devuelve más que nombre de pila y clase.**
+- Alumnado: entra con el usuario de su correo escolar, sin contraseña (decisión del usuario, ver `docs/decisiones/0004-acceso-alumnado.md`). Mitigaciones: límite de intentos, solo con turno abierto, datos mínimos, trazabilidad y, si se confirma, solo desde la red de la escuela.
 - Registro de cambios de toda acción relevante. Copias («Evaluation Backups») antes de reiniciar o eliminar evaluaciones.
 - Sin datos reales en el repositorio; datos de demostración ficticios.
 
@@ -113,7 +113,7 @@ Especificación funcional extraída del código de Zite (`avaloracion-scenaris-e
 | 3 | Borrar un turno anula evaluaciones con datos sin confirmar y, para elecciones antiguas, puede anular las de alumnos que no eligieron en ese turno | `electionStaffAction.ts` (`deleteRound`, `legacyOwner`) | Bloquear si hay evaluaciones con datos; confirmación con recuento |
 | 4 | Lógica de elección copiada en las dos apps y ya diferente (la web del alumnado puede marcar ABSENT con el enlace apagado; la 4.ª plaza solo existe en la consola) | `choiceSync.ts`, `selectionLimits.ts` | Un único módulo de reglas compartido |
 | 5 | La web del alumnado acepta «ABSENT» si se manipula la petición | `chooseScenario.ts` | Rechazar en servidor |
-| 6 | Códigos de alumno adivinables y sin límite de intentos | `chooseScenario.ts`, `electionBoard.ts` | § 8 |
+| 6 | Usuarios de alumno adivinables y sin límite de intentos | `chooseScenario.ts`, `electionBoard.ts` | Riesgo aceptado; mitigaciones de la decisión 0004 |
 | 7 | `adminAssign` permite repetir escenario y usa otro formato de clave | `adminAssign.ts` | Eliminar; todo pasa por elecciones |
 | 8 | El informe usa una sola versión de rúbrica por trimestre; si cambia a mitad, desaparecen indicadores | `report.ts` | Agrupar por versión o impedir el cambio con evaluaciones |
 | 9 | Cada cierre de evaluación reprocesa todas las elecciones y cada una descarga 5 tablas completas; todos los endpoints descargan tablas enteras | `confirmParticipation.ts`, `choiceSync.ts`, `common.ts` | Consultas por clave; reintento solo de pendientes |
