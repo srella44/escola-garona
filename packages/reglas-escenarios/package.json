@@ -1,0 +1,7 @@
+{
+  "name": "@garona/reglas-escenarios",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

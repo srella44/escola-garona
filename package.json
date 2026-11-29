@@ -1,0 +1,19 @@
+{
+  "name": "escola-garona",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -b",
+    "lint": "oxlint"
+  },
+  "devDependencies": {
+    "oxlint": "^1.31.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
