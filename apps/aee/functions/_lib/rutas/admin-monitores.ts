@@ -1,0 +1,172 @@
+import {
+  anadirAjuste, avanzarLiquidaciones, cambiarEstadoLiquidacion, corregirLiquidacionPagada, eliminarAjuste, guardarMonitor, guardarObservaciones, resumenesMes,
+  revelarIban, type DatosMonitor, type EstadoLiq, type Rol,
+} from '@garona/reglas-aee';
+import { generarCodigo } from '../acceso';
+import { Carga, fila, filas } from '../carga';
+import { ejecutar, nombres, quien, type Ruta } from '../comun';
+import { descifrarIban, ibanValido } from '../cripto';
+import { aAjuste } from '../filas';
+import { anotacion } from '../guardar';
+import { booleano, entero, enteroONulo, json, lista, mes as validarMes, noTrobat, regla, texto, uno, type Cuerpo } from '../http';
+import { finDeMes } from '../tiempo';
+import { actorDe, type Ctx } from '../tipos';
+
+/* Monitores (IBAN siempre enmascarado; revelarlo queda en el registro) y liquidaciones como pasos del mes. */
+
+const ROLES = ['Monitor', 'Administrador AEE', 'Administrador AEE + Monitor'] as const;
+
+/** GET /api/admin/monitors */
+async function listar(ctx: Ctx) {
+  const rs = await filas(ctx.db, `SELECT m.id, m.nom, m.usuari, m.rol, m.actiu, m.tarifa_hora, m.iban_mascara,
+      c.pin_hash IS NOT NULL AS activat, c.codi_caduca, c.bloquejada, c.bloquejat_fins, coalesce(c.intents, 0) AS intents
+    FROM monitors m LEFT JOIN credencials c ON c.monitor_id = m.id ORDER BY m.actiu DESC, m.nom`);
+  const asig = await filas(ctx.db, `SELECT monitor_id, activitat_id, placa, desde, fins FROM assignacions WHERE fins IS NULL OR fins >= ?`, ctx.ahora.fecha);
+  return json({
+    monitors: rs.map(r => ({
+      id: r.id, nombre: r.nom, usuario: r.usuari, rol: r.rol, activo: Number(r.actiu) === 1, tarifaHora: r.tarifa_hora, iban: r.iban_mascara ?? null,
+      acceso: {
+        activado: Number(r.activat) === 1, codigoPendiente: !!r.codi_caduca && String(r.codi_caduca) > ctx.instante,
+        bloqueado: Number(r.bloquejada) === 1, pausaHasta: r.bloquejat_fins && String(r.bloquejat_fins) > ctx.instante ? r.bloquejat_fins : null, intentos: Number(r.intents),
+      },
+      actividades: asig.filter(a => a.monitor_id === r.id).map(a => ({ id: a.activitat_id, plaza: a.placa, desde: a.desde, hasta: a.fins })),
+    })),
+  });
+}
+
+/** POST /api/admin/monitors {id?, nom, usuari, rol, actiu, tarifaHora, iban?}: IBAN validado (módulo 97) y cifrado al guardar. */
+async function guardar(ctx: Ctx, b: Cuerpo) {
+  const iban = texto(b, 'iban', { opcional: true, max: 40 }).replace(/\s/g, '').toUpperCase();
+  if (iban && !ibanValido(iban)) throw regla('IBAN non valid (ES + 22 chifres damb dígits de contròl corrèctes).');
+  const d: DatosMonitor = {
+    id: texto(b, 'id', { opcional: true, max: 100 }) || undefined, nombre: texto(b, 'nom', { max: 120 }), usuario: texto(b, 'usuari', { max: 40 }),
+    rol: uno(b, 'rol', ROLES) as Rol, activo: booleano(b, 'actiu', true), tarifaHora: enteroONulo(b, 'tarifaHora'), iban,
+  };
+  const c = await Carga.abrir(ctx);
+  const antes = c.estado().monitores.find(m => m.id === d.id);
+  if (d.id && !antes) throw noTrobat('Monitor non trobat.');
+  const u = ctx.usuario!;
+  // Desactivar a alguien cierra sus sesiones abiertas en el mismo lote.
+  const extra = antes?.activo && !d.activo ? [ctx.db.prepare(`UPDATE sessions_auth SET revocada = 1 WHERE monitor_id = ? AND revocada = 0`).bind(d.id!)] : [];
+  const { estado } = await ejecutar(c, s => guardarMonitor(s, d, actorDe(u, true)), { actor: quien(u), entidad: ['monitor', d.id ?? null], extra });
+  const m = d.id ? estado.monitores.find(x => x.id === d.id)! : estado.monitores.at(-1)!;
+  return json({ ok: true, monitor: { id: m.id, nombre: m.nombre, usuario: m.usuario } }, d.id ? 200 : 201);
+}
+
+/** POST /api/admin/monitors/:id/iban: descifra el IBAN para la administración; queda «IBAN consultat» en el registro. */
+async function revelar(ctx: Ctx) {
+  const c = await Carga.abrir(ctx);
+  const u = ctx.usuario!;
+  const r = revelarIban(c.estado(), ctx.params.id, actorDe(u, true));
+  if (!r.ok) throw regla(r.mensaje);
+  const row = await fila(ctx.db, `SELECT nom, iban_cifrat FROM monitors WHERE id = ?`, ctx.params.id);
+  if (!row?.iban_cifrat) throw regla('Aguest monitor non a IBAN.');
+  await anotacion(ctx.db, quien(u), 'IBAN consultat', String(row.nom), ['monitor', ctx.params.id]).run();
+  return json({ iban: await descifrarIban(String(row.iban_cifrat), ctx.env.IBAN_CLAU) });
+}
+
+/* ---------- Liquidaciones ---------- */
+
+async function cargarMes(ctx: Ctx, mes: string) {
+  const c = await Carga.abrir(ctx);
+  await c.sesionesRango(`${mes}-01`, finDeMes(mes));
+  await c.liquidacionesMeses([mes]);
+  return c;
+}
+
+/** GET /api/admin/liquidacions?mes= */
+async function ver(ctx: Ctx) {
+  const mes = validarMes(ctx.url.searchParams.get('mes'));
+  const c = await cargarMes(ctx, mes);
+  const s = c.estado();
+  const rs = resumenesMes(s, mes);
+  return json({
+    mes, resumenes: rs, ajustes: s.ajustes,
+    totales: { total: rs.reduce((t, r) => t + r.total, 0), pagado: rs.filter(r => r.estado === 'Pagada').reduce((t, r) => t + r.total, 0), sinTarifa: rs.reduce((t, r) => t + r.sinTarifa, 0) },
+    ibanes: Object.fromEntries(s.monitores.map(m => [m.id, m.iban || null])), ...nombres(s),
+  });
+}
+
+const ESTADOS: EstadoLiq[] = ['Borrador', 'Enviada', 'Revisada', 'Pagada'];
+
+/** POST /api/admin/liquidacions/avancar {mes, monitors, desti, dataPagament?}: un paso para varios monitores; las que no pueden, se saltan y se dice por qué. */
+async function avanzar(ctx: Ctx, b: Cuerpo) {
+  const mes = validarMes(texto(b, 'mes', { max: 7 }));
+  const ids = lista(b, 'monitors');
+  const desti = uno(b, 'desti', ESTADOS);
+  const fechaPago = texto(b, 'dataPagament', { opcional: true, max: 10 }) || undefined;
+  const c = await cargarMes(ctx, mes);
+  const u = ctx.usuario!;
+  const { r } = await ejecutar(c, s => avanzarLiquidaciones(s, mes, ids, desti, actorDe(u, true), { fechaPago, hoy: ctx.ahora.fecha }), { actor: quien(u), entidad: ['liquidacio', mes] });
+  return json({ ok: true, aviso: r.aviso ?? null, saltades: (r as { saltadas?: unknown[] }).saltadas ?? [] });
+}
+
+/** POST /api/admin/liquidacions/estat {mes, monitorId, desti, dataPagament?, motiu?}: transición de una (Revisada → Enviada exige motivo). */
+async function estat(ctx: Ctx, b: Cuerpo) {
+  const mes = validarMes(texto(b, 'mes', { max: 7 }));
+  const monitorId = texto(b, 'monitorId', { max: 100 });
+  const desti = uno(b, 'desti', ESTADOS);
+  const op = { fechaPago: texto(b, 'dataPagament', { opcional: true, max: 10 }) || undefined, motivo: texto(b, 'motiu', { opcional: true, max: 300 }) || undefined, hoy: ctx.ahora.fecha };
+  const c = await cargarMes(ctx, mes);
+  const u = ctx.usuario!;
+  const { r } = await ejecutar(c, s => cambiarEstadoLiquidacion(s, monitorId, mes, desti, actorDe(u, true), op), { actor: quien(u), entidad: ['liquidacio', `${monitorId}|${mes}`] });
+  return json({ ok: true, aviso: r.aviso ?? null });
+}
+
+/** POST /api/admin/liquidacions/corregir {mes, monitorId, motiu}: Pagada → Revisada con corrección registrada. */
+async function corregir(ctx: Ctx, b: Cuerpo) {
+  const mes = validarMes(texto(b, 'mes', { max: 7 }));
+  const monitorId = texto(b, 'monitorId', { max: 100 });
+  const motiu = texto(b, 'motiu', { max: 300 });
+  const c = await cargarMes(ctx, mes);
+  const u = ctx.usuario!;
+  await ejecutar(c, s => corregirLiquidacionPagada(s, monitorId, mes, motiu, actorDe(u, true), ctx.ahora.fecha), { actor: quien(u), entidad: ['liquidacio', `${monitorId}|${mes}`] });
+  return json({ ok: true });
+}
+
+async function observaciones(ctx: Ctx, b: Cuerpo) {
+  const mes = validarMes(texto(b, 'mes', { max: 7 }));
+  const monitorId = texto(b, 'monitorId', { max: 100 });
+  const t = texto(b, 'text', { opcional: true, max: 2000 });
+  const c = await Carga.abrir(ctx);
+  await c.liquidacionesMeses([mes], monitorId);
+  const u = ctx.usuario!;
+  await ejecutar(c, s => guardarObservaciones(s, monitorId, mes, t, actorDe(u, true)), {
+    actor: quien(u), entidad: ['liquidacio', `${monitorId}|${mes}`], accion: 'Observacions sauvades', detalle: `${monitorId} · ${mes}`,
+  });
+  return json({ ok: true });
+}
+
+async function ajuste(ctx: Ctx, b: Cuerpo) {
+  const a = { monitorId: texto(b, 'monitorId', { max: 100 }), mes: validarMes(texto(b, 'mes', { max: 7 })), motivo: texto(b, 'motiu', { max: 300 }), importe: entero(b, 'import', { min: -9_999_999, max: 9_999_999 }) };
+  const c = await Carga.abrir(ctx);
+  await c.liquidacionesMeses([a.mes], a.monitorId);
+  const u = ctx.usuario!;
+  const { estado } = await ejecutar(c, s => anadirAjuste(s, a, actorDe(u, true)), { actor: quien(u), entidad: ['liquidacio', `${a.monitorId}|${a.mes}`] });
+  return json({ ok: true, ajuste: estado.ajustes.at(-1) }, 201);
+}
+
+async function eliminarAjusteRuta(ctx: Ctx) {
+  const r = await fila(ctx.db, `SELECT * FROM ajustos WHERE id = ?`, ctx.params.id);
+  if (!r) throw noTrobat('Ajustament non trobat.');
+  const a = aAjuste(r);
+  const c = await Carga.abrir(ctx);
+  await c.liquidacionesMeses([a.mes], a.monitorId);
+  const u = ctx.usuario!;
+  await ejecutar(c, s => eliminarAjuste(s, a.id, actorDe(u, true)), { actor: quien(u), entidad: ['liquidacio', `${a.monitorId}|${a.mes}`] });
+  return json({ ok: true });
+}
+
+export const RUTAS_MONITORES: Ruta[] = [
+  { m: 'GET', p: '/api/admin/monitors', a: 'admin', f: listar },
+  { m: 'POST', p: '/api/admin/monitors', a: 'admin', f: guardar },
+  { m: 'POST', p: '/api/admin/monitors/:id/iban', a: 'admin', f: revelar },
+  { m: 'POST', p: '/api/admin/monitors/:id/codi', a: 'admin', f: ctx => generarCodigo(ctx, ctx.params.id) },
+  { m: 'GET', p: '/api/admin/liquidacions', a: 'admin', f: ver },
+  { m: 'POST', p: '/api/admin/liquidacions/avancar', a: 'admin', f: avanzar },
+  { m: 'POST', p: '/api/admin/liquidacions/estat', a: 'admin', f: estat },
+  { m: 'POST', p: '/api/admin/liquidacions/corregir', a: 'admin', f: corregir },
+  { m: 'POST', p: '/api/admin/liquidacions/observacions', a: 'admin', f: observaciones },
+  { m: 'POST', p: '/api/admin/ajustos', a: 'admin', f: ajuste },
+  { m: 'POST', p: '/api/admin/ajustos/:id/eliminar', a: 'admin', f: eliminarAjusteRuta },
+];

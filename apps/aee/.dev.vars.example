@@ -1,0 +1,5 @@
+# Copiar a .dev.vars (ignorado por git) para `npm run dev:api`. Valores SOLO de desarrollo.
+IBAN_CLAU=AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=
+PIN_PEBRE=pebre-de-desvolopament
+IP_CLAU=ip-de-desvolopament
+ORIGENS=http://localhost:8788,http://127.0.0.1:8788

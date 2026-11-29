@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../../node_modules/.tmp/aee-functions",
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["functions", "test/api"],
+  "references": [{ "path": "../../packages/reglas-aee" }]
+}

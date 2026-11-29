@@ -1,4 +1,4 @@
 {
   "files": [],
-  "references": [{ "path": "./packages/reglas-escenarios" }, { "path": "./packages/reglas-aee" }]
+  "references": [{ "path": "./packages/reglas-escenarios" }, { "path": "./packages/reglas-aee" }, { "path": "./apps/aee/tsconfig.functions.json" }]
 }

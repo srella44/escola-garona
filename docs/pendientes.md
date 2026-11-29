@@ -34,17 +34,22 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 
 ## Seguridad (versión real)
 - AEE: PIN y códigos de activación con hash (la demo los guarda en claro).
-- AEE (ADR 0005): crear el secreto `IBAN_CLAU` y el de HMAC de IP en Pages; confirmar la política de PIN de producción (pausa de 1 min cada 3 fallos, bloqueo al 5.º, 20 fallos por IP en 15 min, código de 72 h).
+- AEE (ADR 0005): crear los secretos `IBAN_CLAU`, `PIN_PEBRE` e `IP_CLAU` en Pages (fase 7). Política de PIN aplicada en la API: pausa de 1 min cada 3 fallos, bloqueo al 10.º, códigos erróneos cuentan, 20 fallos por IP en 15 min, código de 72 h. El ADR 0005 aún dice «bloqueo al 5.º» en la lista de mitigaciones (la sección final dice 10) y `SameSite=Strict` (la API usa `Lax`, como se pidió en la fase 3): corregir el ADR.
+- AEE: el mensaje de bloqueo/pausa es distinto del de PIN erróneo (viene de las reglas), así que tras 3 fallos revela que el usuario existe. ¿Aceptable o se unifica?
+- AEE: duración de la sesión (12 h administración, 30 días monitores) por confirmar.
 
 ## AEE · producción (fases 3–8 de `docs/plan-aee.md`)
-- Ids: las reglas crean ids deterministas por contador (`sig`); el servidor necesita uuid. Decidir en la fase 3 si las reglas reciben un generador de ids o si el servidor los sustituye al guardar.
-- Inscripción «eliminada»: en D1 pasa a `estat = 'Anullada'` (sus cargos la referencian); las reglas aún la quitan de la lista.
-- Liquidaciones: la base no impide crear una fila directamente en Revisada/Pagada (útil para migrar desde Zite); el servidor solo las crea en Borrador/Enviada.
-- Los intentos fallidos con el código de activación no cuentan para el bloqueo por usuario (solo el límite por IP).
+- Resuelto en la fase 3: ids uuid (las reglas reciben `generarId`); inscripción eliminada → `estat = 'Anullada'` al guardar; el servidor solo crea liquidaciones en Borrador/Enviada (modo «migracio» para la carga de Zite); los códigos de activación erróneos cuentan para el bloqueo.
+- Fase 4: conectar la interfaz a la API (los endpoints devuelven los tipos de `@garona/reglas-aee`).
+- Script de semilla para la D1 local de desarrollo (hoy hay que insertar a mano temporada, actividad y cuenta; los tests usan la semilla ficticia en memoria).
+- Endpoints que faltan respecto a la demo/Zite: cambio de PIN por el propio monitor, importación de alumnado, editar/eliminar alumno, PDF, CSV de asistencia y de registros, eliminar día no lectivo.
+- Eliminar una sustitución temporal ya usada en meses cerrados o en sesiones tocadas a mano se rechaza (la clave foránea lo impediría); confirmar que es lo deseado.
+- Opcional: Worker con Cron Trigger diario para adelantar la generación de sesiones (`docs/despliegue-aee.md`).
 
 ## Textos del rediseño (revisión de aranés al final)
 - Scenaris: «Auei», «Mès», «Fèt», «Sauvar e barrar», «Qui a escrit qué», «Demoren N places», «Enregistrar N pendents», «Consòla».
 - Bibliotèques: «Escaneja eth tòn carnet o un libre», «Prestat!», «Tornat!», «Desfer», «Aguest libre ja ei tòn», «Quin exemplar as ena man?», «Disponible ara», «Taulell de prèstec», «Ja ei plaçat», «Vençudi per reclamar», «Fuelha A4», nombres de los meses.
 - AEE: «Eth mèn mes», «Ath dia», «Desfèr», «Començar damb toti presents», «Barrar N», «Per resòlver», «Classa d'ara».
+- AEE, API (fase 3): «Cau tornar a entrar.», «Non as permís entà hèr aquerò.», «Peticion non permetuda.», «Quauquarrés a cambiat mentre i trabalhaves: torna a cargar.», «Era lista a cambiat dempús que l'ues dubèrt: torna-la a cargar.», «Aguesta session non ei tua.», «Non i a cap temporada activa.», «IBAN non valid (ES + 22 chifres damb dígits de contròl corrèctes).», «Compde blocat», «Sortida», «Sessions generades», «Observacions sauvades», «Exportacion CSV», «Temporada creada/activada», «Aguesta substitucion ja s'a utilizat en sessions barrades o modificades a man: non se pòt eliminar.», «Ua liquidacion naua sonque pòt començar en Borrador o Enviada.».
 - AEE, reglas y base de datos: «Massa intents. Torna-i a ensajar en quauqui minuts.» y los mensajes de los triggers de D1 («mes barrat», «supèra eth pendent», «sonque se pòden anullar», «sonque se pòt apondre», «transicion non permetuda», «se marquen coma Anullada, non s'esborren»).
 

@@ -22,14 +22,20 @@ describe('decisiones de acceso (sin hash ni reloj)', () => {
     expect(aplicarIntento(c, true, INSTANTE_DEMO)).toEqual(cero);
     expect(aplicarIntento(c, false, INSTANTE_DEMO).bloqueado).toBe(true);
   });
-  it('producción: pausa de un minuto al 3.er fallo; el bloqueo no depende de la pausa', () => {
+  it('producción: pausa de un minuto cada 3 fallos y bloqueo al 10.º (ADR 0005)', () => {
     let c = cero;
     for (let i = 0; i < 3; i++) c = aplicarIntento(c, false, INSTANTE_DEMO, POLITICA_ACCESO_PRODUCCION);
     expect(c.bloqueadoHasta).toBe(sumarMinutos(INSTANTE_DEMO, 1));
     const b = estadoBloqueo({ bloqueado: false, bloqueadoHasta: c.bloqueadoHasta }, sumarMinutos(INSTANTE_DEMO, 0.5));
     expect(b).toMatchObject({ bloqueado: true, mensaje: MENSAJE_PAUSA });
     expect(estadoBloqueo({ bloqueado: false, bloqueadoHasta: c.bloqueadoHasta }, sumarMinutos(INSTANTE_DEMO, 1)).bloqueado).toBe(false);
-    for (let i = 0; i < 2; i++) c = aplicarIntento(c, false, INSTANTE_DEMO, POLITICA_ACCESO_PRODUCCION);
+    for (let i = 4; i <= 9; i++) {
+      c = aplicarIntento(c, false, sumarMinutos(INSTANTE_DEMO, i), POLITICA_ACCESO_PRODUCCION);
+      expect(c.bloqueado).toBe(false);
+      if (i % 3 === 0) expect(c.bloqueadoHasta).toBe(sumarMinutos(INSTANTE_DEMO, i + 1));
+    }
+    c = aplicarIntento(c, false, INSTANTE_DEMO, POLITICA_ACCESO_PRODUCCION);
+    expect(c.intentos).toBe(10);
     expect(c.bloqueado).toBe(true);
     expect(estadoBloqueo(c, '2030-01-01T00:00:00.000Z').bloqueado).toBe(true);
   });

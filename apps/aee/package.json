@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
-    "build:demo": "tsc -p tsconfig.json --noEmit && vite build --mode demo"
+    "build:demo": "tsc -p tsconfig.json --noEmit && vite build --mode demo",
+    "typecheck:api": "tsc -b tsconfig.functions.json",
+    "db:local": "npx -y wrangler@4.159.0 d1 migrations apply aee --local",
+    "dev:api": "npm run db:local && npx -y wrangler@4.159.0 pages dev dist --port 8788"
   },
   "dependencies": {
     "@garona/reglas-aee": "*",
@@ -14,6 +17,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261109.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

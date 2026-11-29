@@ -1,0 +1,58 @@
+import { corregirHora, marcarSesion, mesDe, registrarClaseExtra, type Sesion } from '@garona/reglas-aee';
+import { Carga } from '../carga';
+import { ejecutar, quien } from '../comun';
+import { fecha, json, noTrobat, prohibit, texto, uno, type Cuerpo } from '../http';
+import { actorDe, type Ctx } from '../tipos';
+
+/*
+ * Acciones sobre una sesión, compartidas por el monitor (actor sin permisos de administración:
+ * solo sus sesiones, mes no enviado) y la administración (cualquier sesión, mes no cerrado).
+ * Las comprobaciones finas las hacen las reglas; aquí, además, un monitor nunca llega a ver
+ * una sesión que no es suya.
+ */
+
+async function cargarSesion(ctx: Ctx, admin: boolean): Promise<[Carga, Sesion]> {
+  const u = ctx.usuario!;
+  const c = await Carga.abrir(ctx);
+  const [ses] = await c.sesionesIds([ctx.params.id]);
+  if (!ses) throw noTrobat('Session non trobada.');
+  if (!admin && ses.monitorId !== u.id && ses.titularId !== u.id) throw prohibit('Aguesta session non ei tua.');
+  await c.calendario(ses.fecha, ses.fecha);
+  await c.liquidacionesMeses([mesDe(ses.fecha)]);
+  return [c, ses];
+}
+
+export const marcar = (admin: boolean) => async (ctx: Ctx, b: Cuerpo) => {
+  const accio = uno(b, 'accio', ['normal', 'substitut', 'anullada'] as const);
+  const substitut = texto(b, 'substitutId', { opcional: true, max: 100 }) || undefined;
+  const [c, ses] = await cargarSesion(ctx, admin);
+  const u = ctx.usuario!;
+  const { r, estado } = await ejecutar(c, s => marcarSesion(s, ses.id, accio, actorDe(u, admin), substitut), { actor: quien(u), entidad: ['sessio', ses.id] });
+  return json({ ok: true, aviso: r.aviso ?? null, sesion: estado.sesiones.find(x => x.id === ses.id) });
+};
+
+export const hora = (admin: boolean) => async (ctx: Ctx, b: Cuerpo) => {
+  const inici = texto(b, 'inici', { max: 5 });
+  const fi = texto(b, 'fi', { max: 5 });
+  const [c, ses] = await cargarSesion(ctx, admin);
+  const u = ctx.usuario!;
+  const { r, estado } = await ejecutar(c, s => corregirHora(s, ses.id, inici, fi, actorDe(u, admin)), { actor: quien(u), entidad: ['sessio', ses.id] });
+  return json({ ok: true, aviso: r.aviso ?? null, sesion: estado.sesiones.find(x => x.id === ses.id) });
+};
+
+/** Clase extra o recuperación. Monitor: de sus actividades y pendiente de aprobar; administración: aprobada. */
+export const extra = (admin: boolean) => async (ctx: Ctx, b: Cuerpo) => {
+  const u = ctx.usuario!;
+  const datos = {
+    actividadId: texto(b, 'activitatId', { max: 100 }), fecha: fecha(b, 'data'), inicio: texto(b, 'inici', { max: 5 }), fin: texto(b, 'fi', { max: 5 }),
+    tipo: uno(b, 'tipus', ['Extraordinària', 'Recuperacion'] as const), monitorId: admin ? texto(b, 'monitorId', { max: 100 }) : u.id,
+    detalle: texto(b, 'detall', { opcional: true, max: 500 }),
+  };
+  const c = await Carga.abrir(ctx);
+  await c.calendario(datos.fecha, datos.fecha);
+  await c.sesionesRango(datos.fecha, datos.fecha, { actividadId: datos.actividadId });
+  await c.liquidacionesMeses([mesDe(datos.fecha)], datos.monitorId);
+  const { r, estado } = await ejecutar(c, s => registrarClaseExtra(s, datos, actorDe(u, admin), ctx.ahora), { actor: quien(u), entidad: ['sessio', null] });
+  const nueva = estado.sesiones.find(x => x.plaza === null && x.fecha === datos.fecha && x.actividadId === datos.actividadId && !c.versiones.has(`s:${x.id}`));
+  return json({ ok: true, aviso: r.aviso ?? null, sesion: nueva ?? null }, 201);
+};

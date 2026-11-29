@@ -28,8 +28,11 @@ export interface PoliticaAcceso {
 
 /** Política de la demo: bloqueo al 5.º fallo, sin pausas. */
 export const POLITICA_ACCESO: PoliticaAcceso = { maxIntentos: 5, pausa: null, horasCodigo: 72, ip: { ventanaMin: 15, maxFallos: 20 } };
-/** Política propuesta para producción (ADR 0005): pausa de 1 minuto cada 3 fallos y bloqueo al 5.º. */
-export const POLITICA_ACCESO_PRODUCCION: PoliticaAcceso = { ...POLITICA_ACCESO, pausa: { cadaFallos: 3, minutos: 1 } };
+/**
+ * Política de producción (ADR 0005, decidida al cerrar la fase 2): pausa de 1 minuto cada
+ * 3 fallos y bloqueo al 10.º hasta un código nuevo; 20 fallos por IP en 15 minutos.
+ */
+export const POLITICA_ACCESO_PRODUCCION: PoliticaAcceso = { ...POLITICA_ACCESO, maxIntentos: 10, pausa: { cadaFallos: 3, minutos: 1 } };
 
 export const RE_PIN = /^\d{4}$/;
 export const RE_CODIGO = /^\d{6}$/;

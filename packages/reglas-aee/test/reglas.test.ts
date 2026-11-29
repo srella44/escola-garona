@@ -34,6 +34,27 @@ describe('semilla y generación de sesiones', () => {
   it('generar es idempotente', () => {
     expect(generarSesiones(s, AHORA_DEMO)).toBe(s);
   });
+  it('con ventana (`desde`) solo revisa esas fechas y el resultado coincide con la temporada entera', () => {
+    const vacio = estadoInicial();
+    const sinNov = { ...vacio, sesiones: vacio.sesiones.filter(x => x.fecha < '2026-11-01' || x.plaza === null) };
+    const ventana = generarSesiones(sinNov, AHORA_DEMO, '2026-11-01');
+    const nuevas = ventana.sesiones.filter(x => !sinNov.sesiones.includes(x));
+    expect(nuevas.length).toBeGreaterThan(0);
+    expect(nuevas.every(x => x.fecha >= '2026-11-01')).toBe(true);
+    const todas = generarSesiones(sinNov, AHORA_DEMO);
+    expect(todas.sesiones.map(x => x.clave).sort()).toEqual(ventana.sesiones.map(x => x.clave).sort());
+  });
+  it('con `generarId` las reglas usan ese generador (uuid en el servidor) y no tocan el contador', () => {
+    let n = 0;
+    const s0 = { ...estadoInicial(), generarId: (p: string) => `uuid-${p}-${++n}` };
+    const s1 = ok(crearAlumno(s0, { nombre: 'Alumne Nau Exemple', clase: '3au A', nivel: '3au' }, ADMIN));
+    expect(s1.alumnos.at(-1)!.id).toBe('uuid-al-1');
+    expect(s1.secuencia).toBe(s0.secuencia);
+    const s2 = ok(inscribir(s1, { alumnoId: 'uuid-al-1', actividadId: 'a-escacs', frecuencia: 'Mensuau', inicio: '2026-11-01', fin: '2026-12-31', exento: false, motivo: '' }, ADMIN));
+    const ins = s2.inscripciones.at(-1)!;
+    expect(ins.id).toMatch(/^uuid-i-/);
+    expect(s2.conceptos.filter(c => c.inscripcionId === ins.id).every(c => c.id.startsWith('uuid-c-') && c.clave.includes(ins.id))).toBe(true);
+  });
   it('nunca genera sesiones futuras ni en días no lectivos', () => {
     expect(s.sesiones.every(x => x.fecha <= AHORA_DEMO.fecha)).toBe(true);
     expect(s.sesiones.some(x => x.fecha === '2026-10-12' || x.fecha === '2026-11-20')).toBe(false);

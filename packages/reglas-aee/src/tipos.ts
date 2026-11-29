@@ -167,6 +167,11 @@ export interface EstadoAee {
   pruebas: Prueba[];
   /** Contador para ids deterministas. */
   secuencia: number;
+  /**
+   * Generador de ids opcional. El servidor inyecta uno de uuid para que las reglas
+   * creen filas con su id definitivo (las claves de cargos y clases extra lo contienen).
+   */
+  generarId?: (prefijo: string) => string;
 }
 
 export type Resultado = { ok: true; estado: EstadoAee; aviso?: string } | { ok: false; mensaje: string };

@@ -16,8 +16,12 @@ export function sellarRegistro(s: EstadoAee, instante: string): EstadoAee {
   if (!s.registro.some(r => !r.at)) return s;
   return { ...s, registro: s.registro.map(r => (r.at ? r : { ...r, at: instante })) };
 }
-/** Id determinista a partir del contador del estado (el servidor usará uuid). */
+/**
+ * Id nuevo. Con `s.generarId` (el servidor inyecta uuid) se usa ese generador y el
+ * contador no cambia; sin él (demo y pruebas), id determinista a partir del contador.
+ */
 export function sig(s: EstadoAee, prefijo: string): [EstadoAee, string] {
+  if (s.generarId) return [s, s.generarId(prefijo)];
   const n = s.secuencia + 1;
   return [{ ...s, secuencia: n }, `${prefijo}-${n}`];
 }

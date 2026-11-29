@@ -30,7 +30,11 @@ export function planDia(s: EstadoAee, a: Actividad, f: string) {
 }
 export type SesionPrevista = ReturnType<typeof planDia>[number];
 
-export function generarSesiones(s: EstadoAee, ahora: Ahora): EstadoAee {
+/**
+ * `desde` (opcional) limita la ventana de fechas que se revisa: el servidor genera por
+ * meses y solo carga las sesiones de esa ventana. Sin `desde`, toda la temporada.
+ */
+export function generarSesiones(s: EstadoAee, ahora: Ahora, desde?: string): EstadoAee {
   const t = s.temporada;
   const porClave = new Map(s.sesiones.map(x => [x.clave, x]));
   const nuevas: Sesion[] = [];
@@ -38,7 +42,7 @@ export function generarSesiones(s: EstadoAee, ahora: Ahora): EstadoAee {
   for (const a of s.actividades) {
     if (a.estado !== 'Activa') continue;
     const hasta = minF(t.fin, ahora.fecha);
-    for (let f = maxF(t.inicio, a.inicio ?? t.inicio); f <= hasta; f = sumarDias(f, 1)) {
+    for (let f = maxF(t.inicio, a.inicio ?? t.inicio, desde ?? t.inicio); f <= hasta; f = sumarDias(f, 1)) {
       const mes = mesDe(f);
       for (const p of planDia(s, a, f)) {
         const { clave, actividadId: _a, fecha: _f, plaza: _p, ...esperado } = p;
