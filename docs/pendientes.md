@@ -34,9 +34,17 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 
 ## Seguridad (versión real)
 - AEE: PIN y códigos de activación con hash (la demo los guarda en claro).
+- AEE (ADR 0005): crear el secreto `IBAN_CLAU` y el de HMAC de IP en Pages; confirmar la política de PIN de producción (pausa de 1 min cada 3 fallos, bloqueo al 5.º, 20 fallos por IP en 15 min, código de 72 h).
+
+## AEE · producción (fases 3–8 de `docs/plan-aee.md`)
+- Ids: las reglas crean ids deterministas por contador (`sig`); el servidor necesita uuid. Decidir en la fase 3 si las reglas reciben un generador de ids o si el servidor los sustituye al guardar.
+- Inscripción «eliminada»: en D1 pasa a `estat = 'Anullada'` (sus cargos la referencian); las reglas aún la quitan de la lista.
+- Liquidaciones: la base no impide crear una fila directamente en Revisada/Pagada (útil para migrar desde Zite); el servidor solo las crea en Borrador/Enviada.
+- Los intentos fallidos con el código de activación no cuentan para el bloqueo por usuario (solo el límite por IP).
 
 ## Textos del rediseño (revisión de aranés al final)
 - Scenaris: «Auei», «Mès», «Fèt», «Sauvar e barrar», «Qui a escrit qué», «Demoren N places», «Enregistrar N pendents», «Consòla».
 - Bibliotèques: «Escaneja eth tòn carnet o un libre», «Prestat!», «Tornat!», «Desfer», «Aguest libre ja ei tòn», «Quin exemplar as ena man?», «Disponible ara», «Taulell de prèstec», «Ja ei plaçat», «Vençudi per reclamar», «Fuelha A4», nombres de los meses.
 - AEE: «Eth mèn mes», «Ath dia», «Desfèr», «Començar damb toti presents», «Barrar N», «Per resòlver», «Classa d'ara».
+- AEE, reglas y base de datos: «Massa intents. Torna-i a ensajar en quauqui minuts.» y los mensajes de los triggers de D1 («mes barrat», «supèra eth pendent», «sonque se pòden anullar», «sonque se pòt apondre», «transicion non permetuda», «se marquen coma Anullada, non s'esborren»).
 

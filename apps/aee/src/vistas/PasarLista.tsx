@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Check, Trash2, Undo2, UserPlus, X } from 'lucide-react';
-import type { EstadoAsistencia } from '../demo/datos';
-import { useDemo } from '../demo/store';
 import {
-  anadirPrueba, buscarParaPrueba, fechaTxt, guardarLista, nombreActividad, nombreMonitor, plantilla, puedePasarLista, retirarPrueba, type Actor,
-} from '../demo/logica';
+  anadirPrueba, buscarParaPrueba, fechaTxt, guardarLista, nombreActividad, nombreMonitor, plantilla, puedePasarLista, retirarPrueba,
+  type EstadoAsistencia, type Actor,
+} from '@garona/reglas-aee';
+import { useDemo } from '../demo/store';
 import { Boton, Buscador, Modal } from '../ui';
 
 const CLAVE_PREF = 'aee_lista_toti_presents';

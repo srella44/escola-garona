@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { CalendarX, Check, ChevronLeft, ChevronRight, ClipboardList, Plus, X } from 'lucide-react';
-import type { Sesion } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
 import {
   ESTADO_PAGO_TXT, anadirNoLectivo, candidatosSubstitucion, corregirHora, diaSemana, estadoLista, euros, fechaTxt, horasTxt, marcarSesion,
-  mesCerrado, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, pagoSesion, registrarClaseExtra, resolverClaseExtra, sesionEmpezada,
-  sesionesPrevistas, sumarDias, validarSubstitucion, type SesionPrevista,
-} from '../demo/logica';
+  mesCerrado, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, pagoSesion, registrarClaseExtra, resolverClaseExtra,
+  sesionEmpezada, sesionesPrevistas, sumarDias, validarSubstitucion, type Sesion, type SesionPrevista,
+} from '@garona/reglas-aee';
+import { useDemo } from '../demo/store';
+import { ADMIN } from '../demo/semilla';
 import { useNav } from '../App';
 import { Boton, Campo, Etiqueta, Modal, Pildora, Segmentado, Selector, SelectorMes, Vacio, type Tono } from '../ui';
 import { fechaCorta } from './comun';

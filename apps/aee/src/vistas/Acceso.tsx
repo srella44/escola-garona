@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, Delete, KeyRound, User, X } from 'lucide-react';
 import { useDemo } from '../demo/store';
 import { CODIGO_DEMO, PIN_DEMO } from '../demo/semilla';
-import { activarCuenta, iniciarSesion } from '../demo/logica';
+import { activarCuenta, iniciarSesion } from '@garona/reglas-aee';
 import { Boton, Campo } from '../ui';
 
 const CLAVE_RECORDADOS = 'aee_demo_usuaris';
@@ -45,7 +45,7 @@ export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
     const nuevo = pin + d;
     setPin(nuevo); setError('');
     if (nuevo.length === 4) {
-      const r = iniciarSesion(estado, usuario, nuevo);
+      const r = iniciarSesion(estado, usuario, nuevo, new Date().toISOString());
       fijar(r.estado);
       if (r.ok) { recordar(usuario.trim().toLowerCase()); entrar(r.monitorId); } else { setError(r.mensaje); setPin(''); }
     }
@@ -107,7 +107,7 @@ export function Acceso({ entrar }: { entrar: (monitorId: string) => void }) {
         {paso === 'activar' && (
           <form onSubmit={e => {
             e.preventDefault();
-            const r = activarCuenta(estado, act.usuario, act.codigo, act.pin, act.pin2);
+            const r = activarCuenta(estado, act.usuario, act.codigo, act.pin, act.pin2, new Date().toISOString());
             if (!r.ok) return setError(r.mensaje);
             fijar(r.estado); recordar(act.usuario.trim().toLowerCase()); entrar(r.monitorId);
           }}>

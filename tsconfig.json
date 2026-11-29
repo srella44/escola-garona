@@ -1,4 +1,4 @@
 {
   "files": [],
-  "references": [{ "path": "./packages/reglas-escenarios" }]
+  "references": [{ "path": "./packages/reglas-escenarios" }, { "path": "./packages/reglas-aee" }]
 }

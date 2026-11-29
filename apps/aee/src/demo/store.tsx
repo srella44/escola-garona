@@ -1,23 +1,22 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
-import { AHORA_DEMO, type EstadoDemo } from './datos';
-import { generarSesiones, type Ahora, type Resultado } from './logica';
-import { estadoInicial } from './semilla';
+import { generarSesiones, sellarRegistro, type Ahora, type EstadoAee, type Resultado } from '@garona/reglas-aee';
+import { AHORA_DEMO, estadoInicial } from './semilla';
 
 /**
  * Deshacer: se calcula sobre el estado del momento en que se pulsa (no sobre una
  * copia antigua) y pasa por las mismas reglas, así que queda en el registro.
  */
-export type Deshacer = (s: EstadoDemo) => Resultado;
+export type Deshacer = (s: EstadoAee) => Resultado;
 export interface Aviso { id: number; tipo: 'ok' | 'error'; texto: string; deshacer?: Deshacer }
 
 interface Demo {
-  estado: EstadoDemo;
+  estado: EstadoAee;
   ahora: Ahora;
   /** Aplica el resultado de una regla: si es correcto guarda el estado (y regenera sesiones, como el job diario); si no, avisa del error. */
   ejecutar: (r: Resultado, okTexto?: string, deshacer?: Deshacer) => boolean;
   reiniciar: () => void;
   /** Sustituye el estado (p. ej. tras un intento de acceso, que cuenta intentos aunque falle). */
-  fijar: (s: EstadoDemo) => void;
+  fijar: (s: EstadoAee) => void;
   aviso: Aviso | null;
   avisar: (tipo: 'ok' | 'error', texto: string, deshacer?: Deshacer) => void;
   /** Ejecuta el «Desfèr» del aviso visible. */
@@ -33,7 +32,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const ref = useRef(estado);
   ref.current = estado;
   const n = useRef(0);
-  const guardar = (s: EstadoDemo) => { ref.current = s; set(s); };
+  // Las reglas no leen el reloj: el registro de cambios se sella aquí, al guardar (en el servidor, al insertar).
+  const guardar = (s0: EstadoAee) => { const s = sellarRegistro(s0, new Date().toISOString()); ref.current = s; set(s); };
   const avisar = (tipo: 'ok' | 'error', texto: string, deshacer?: Deshacer) => {
     const id = ++n.current;
     setAviso({ id, tipo, texto, deshacer });

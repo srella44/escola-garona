@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { DIAS_CORTOS } from '../demo/datos';
+import {
+  DIAS_CORTOS, aCentimos, asignacionesVigentes, candidatosSubstitucion, eliminarSubstitucionTemporal, euros, guardarSubstitucionTemporal,
+  horarioVigente, nombreActividad, nombreMonitor,
+} from '@garona/reglas-aee';
 import { useDemo } from '../demo/store';
 import { ADMIN } from '../demo/semilla';
-import {
-  aCentimos, asignacionesVigentes, candidatosSubstitucion, eliminarSubstitucionTemporal, euros, guardarSubstitucionTemporal,
-  horarioVigente, nombreActividad, nombreMonitor,
-} from '../demo/logica';
 import { Boton, Campo, Etiqueta, Modal, Selector, Tarjeta } from '../ui';
 import { Plus } from 'lucide-react';
 

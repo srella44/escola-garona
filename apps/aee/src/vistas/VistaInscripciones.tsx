@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { AlertTriangle, Plus, Settings2 } from 'lucide-react';
-import { PACK_ID, type ConfigTemporada, type EstadoDemo, type Frecuencia } from '../demo/datos';
+import {
+  PACK_ID, aCentimos, alumno, centimosATexto, euros, frecuenciasDisponibles, guardarConfigTemporada, guardarTarifa, inscribir, minF,
+  nombreActividad, normalizar, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, type ConfigTemporada, type EstadoAee,
+  type Frecuencia, type Resultado,
+} from '@garona/reglas-aee';
 import { useDemo } from '../demo/store';
 import { ADMIN } from '../demo/semilla';
-import {
-  aCentimos, alumno, centimosATexto, euros, frecuenciasDisponibles, guardarConfigTemporada, guardarTarifa, inscribir, minF,
-  nombreActividad, normalizar, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, type Resultado,
-} from '../demo/logica';
 import { Boton, Buscador, Campo, Etiqueta, Modal, Seccion, Segmentado, Selector } from '../ui';
 
 /** Inscripciones agrupadas por actividad (filas, no tabla con scroll lateral); alta en hoja inferior. */
@@ -66,7 +66,7 @@ export function VistaInscripciones({ abrirFicha }: { abrirFicha: (alumnoId: stri
   );
 }
 
-const opcionesActividad = (estado: EstadoDemo) =>
+const opcionesActividad = (estado: EstadoAee) =>
   [{ v: PACK_ID, t: estado.temporada.config.etiquetaPack }, ...estado.actividades.filter(a => a.estado === 'Activa').map(a => ({ v: a.id, t: a.nombre }))];
 
 /** Formulario de alta (en hoja). Con `alumnoId` viene de la ficha y no pregunta el alumno. */

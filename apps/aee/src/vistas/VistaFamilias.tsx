@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { ChevronRight, Download, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
-import type { Metodo } from '../demo/datos';
-import { PACK_ID } from '../demo/datos';
+import {
+  PACK_ID, alumno, csvCrubaments, esSocio, euros, nombreActividad, normalizar, resumenCobros, anularCobros, cobrarConceptos,
+  conceptosPendientes, deudaVencida, type Metodo,
+} from '@garona/reglas-aee';
 import { useDemo } from '../demo/store';
 import { ADMIN } from '../demo/semilla';
-import { alumno, csvCrubaments, esSocio, euros, nombreActividad, normalizar, resumenCobros } from '../demo/logica';
-import { anularCobros, cobrarConceptos, conceptosPendientes, deudaVencida } from '../demo/paneles';
 import { useNav } from '../App';
 import { Avatar, Boton, Buscador, Campo, Modal, Pildora, Segmentado, Selector, Vacio } from '../ui';
 import { FichaAlumno, NuevoAlumno } from './VistaAlumnado';

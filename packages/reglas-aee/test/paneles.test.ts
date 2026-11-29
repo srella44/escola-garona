@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { AHORA_DEMO, type EstadoDemo } from '../src/demo/datos';
-import { ADMIN, estadoInicial } from '../src/demo/semilla';
-import { guardarLista, marcarSesion, pagoSesion, plantilla, resumenLiquidacion, saldoConcepto, type Actor, type Resultado } from '../src/demo/logica';
 import {
   agendaMonitor, anularCobros, avanzarLiquidaciones, cobrarConceptos, conceptosPendientes, deudaVencida, familiasConDeuda,
-  liquidacionesPorHacer, mesMonitor, tareasAdmin, validarSubstituciones,
-} from '../src/demo/paneles';
-
-const ok = (r: Resultado): EstadoDemo => {
+  guardarLista, liquidacionesPorHacer, marcarSesion, mesMonitor, pagoSesion, plantilla, resumenLiquidacion, saldoConcepto, tareasAdmin,
+  validarSubstituciones, type Actor, type EstadoAee, type Resultado,
+} from '../src/index';
+import { ADMIN, AHORA_DEMO, estadoInicial } from '../src/semilla';
+const ok = (r: Resultado): EstadoAee => {
   if (!r.ok) throw new Error(r.mensaje);
   return r.estado;
 };

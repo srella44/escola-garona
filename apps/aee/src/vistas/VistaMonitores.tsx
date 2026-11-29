@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Eye, EyeOff, KeyRound, Pencil, Plus } from 'lucide-react';
-import type { Monitor, Rol } from '../demo/datos';
+import {
+  aCentimos, accesoPendiente, centimosATexto, generarCodigoActivacion, enmascararIban, euros, formatearIban, guardarMonitor,
+  nombreActividad, normalizar, revelarIban, type Monitor, type Rol,
+} from '@garona/reglas-aee';
 import { useDemo } from '../demo/store';
 import { ADMIN } from '../demo/semilla';
-import {
-  aCentimos, accesoPendiente, centimosATexto, generarCodigoActivacion, enmascararIban, euros, formatearIban, guardarMonitor, nombreActividad, normalizar, revelarIban,
-} from '../demo/logica';
 import { Avatar, Boton, Buscador, Campo, Etiqueta, Modal, Pildora, Selector } from '../ui';
 
 /** Monitores: lista buscable (estado de acceso y tarifa a la vista); IBAN, código y edición en una hoja. */
@@ -77,7 +77,7 @@ export function VistaMonitores() {
             <Boton variante="secundario" onClick={() => setEditar(m)}><Pencil size={15} /> Editar</Boton>
             <Boton variante="secundario" onClick={() => {
               const c = String(100000 + Math.floor(Math.random() * 900000));
-              if (ejecutar(generarCodigoActivacion(estado, m.id, c, ADMIN))) setCodigo({ nombre: m.nombre, usuario: m.usuario, codigo: c });
+              if (ejecutar(generarCodigoActivacion(estado, m.id, c, ADMIN, new Date().toISOString()))) setCodigo({ nombre: m.nombre, usuario: m.usuario, codigo: c });
             }}><KeyRound size={15} /> Còdi d’accès</Boton>
           </div>
         </Modal>

@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { AlertTriangle, ClipboardCheck, Hourglass, Pencil, Plus } from 'lucide-react';
-import type { EstadoLiq, Sesion } from '../demo/datos';
-import { useDemo } from '../demo/store';
 import {
-  ESTADO_PAGO_TXT, candidatosSubstitucion, corregirHora, estadoLista, euros, fechaTxt, horasTxt, marcarSesion, mesDe, mesEnviado, mesTxt, mesesEntre,
-  minutosEntre, nombreActividad, nombreMonitor, registrarClaseExtra, sesionEmpezada, sesionesDeMonitor, type Actor, type Resultado,
-} from '../demo/logica';
-import { mesMonitor } from '../demo/paneles';
+  ESTADO_PAGO_TXT, candidatosSubstitucion, corregirHora, estadoLista, euros, fechaTxt, horasTxt, marcarSesion, mesDe, mesEnviado, mesTxt,
+  mesesEntre, minutosEntre, nombreActividad, nombreMonitor, registrarClaseExtra, sesionEmpezada, sesionesDeMonitor, mesMonitor,
+  type EstadoLiq, type Sesion, type Actor, type Resultado,
+} from '@garona/reglas-aee';
+import { useDemo } from '../demo/store';
 import { useNav } from '../App';
 import { Boton, Campo, Etiqueta, Modal, PasosLiq, Seccion, Segmentado, Selector, SelectorMes, Vacio } from '../ui';
 import { ChipFecha } from './comun';

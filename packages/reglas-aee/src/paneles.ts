@@ -1,15 +1,18 @@
-import type { Cobro, Concepto, EstadoDemo, EstadoLiq, Metodo, Prueba, Sesion } from './datos';
-import {
-  anularCobro, asignacionesVigentes, cambiarEstadoLiquidacion, estadoLista, importeSesion, mesDe, mesesEntre, monitoresDelMes,
-  pagoSesion, registrarCobro, resumenLiquidacion, revisarTarifas, saldoConcepto, sesionEmpezada, sesionesPrevistas, sumarDias,
-  validarSubstitucion, type Actor, type Ahora, type ResumenLiq, type Resultado, type SesionPrevista,
-} from './logica';
+import { estadoLista, sesionEmpezada } from './asistencia';
+import { asignacionesVigentes } from './calendario';
+import { anularCobro, registrarCobro, revisarTarifas, saldoConcepto } from './familias';
+import { mesDe, mesesEntre, sumarDias } from './formato';
+import { cambiarEstadoLiquidacion, monitoresDelMes, resumenLiquidacion, type ResumenLiq } from './liquidaciones';
+import { validarSubstitucion } from './marcado';
+import { importeSesion, pagoSesion } from './pagos';
+import { sesionesPrevistas, type SesionPrevista } from './sesiones';
+import type { Actor, Ahora, Cobro, Concepto, EstadoAee, EstadoLiq, Metodo, Prueba, Resultado, Sesion } from './tipos';
 
 /*
  * Paneles «qué toca hacer ahora»: el inicio del monitor («Ara»), las tareas de la
  * administración y las acciones en bloque (cobrar lo vencido, validar, avanzar
- * liquidaciones). Solo componen reglas de `logica.ts`: cada paso sigue pasando por
- * la regla individual, así que ninguna acción en bloque se salta una validación.
+ * liquidaciones). Solo componen reglas individuales: cada paso sigue pasando por
+ * la regla de su módulo, así que ninguna acción en bloque se salta una validación.
  */
 
 /* ---------- Monitor: «Ara» ---------- */
@@ -20,7 +23,7 @@ export interface ClaseHoy { ses: Sesion; fase: FaseClase }
 const PRIORIDAD: Record<FaseClase, number> = { 'en-curso': 0, 'lista-pendiente': 1, 'mas-tarde': 2, hecha: 3 };
 const viva = (x: Sesion) => x.tipo !== 'Cancelada' && x.aprobacion !== 'Refusada';
 
-export function faseClase(s: EstadoDemo, ses: Sesion, ahora: Ahora): FaseClase {
+export function faseClase(s: EstadoAee, ses: Sesion, ahora: Ahora): FaseClase {
   if (!sesionEmpezada(ses, ahora)) return 'mas-tarde';
   if (estadoLista(s, ses, ahora) === 'Lista passada') return 'hecha';
   return ses.fecha === ahora.fecha && ses.fin > ahora.hora ? 'en-curso' : 'lista-pendiente';
@@ -32,7 +35,7 @@ export function faseClase(s: EstadoDemo, ses: Sesion, ahora: Ahora): FaseClase {
  * - `listasPendientes`: clases suyas de las dos últimas semanas sin lista (las más antiguas siguen en «Eth mèn mes»).
  * - `proximas`: clases previstas de los próximos días (mismas reglas que el generador).
  */
-export function agendaMonitor(s: EstadoDemo, monitorId: string, ahora: Ahora, dias = 7) {
+export function agendaMonitor(s: EstadoAee, monitorId: string, ahora: Ahora, dias = 7) {
   const hoy: ClaseHoy[] = s.sesiones
     .filter(x => x.fecha === ahora.fecha && x.monitorId === monitorId && viva(x))
     .sort((a, b) => a.inicio.localeCompare(b.inicio))
@@ -48,7 +51,7 @@ export function agendaMonitor(s: EstadoDemo, monitorId: string, ahora: Ahora, di
 }
 
 /** Resumen del mes del monitor de un vistazo: lo que cobra, lo que espera validación y su importe estimado. */
-export function mesMonitor(s: EstadoDemo, monitorId: string, mes: string) {
+export function mesMonitor(s: EstadoAee, monitorId: string, mes: string) {
   const r = resumenLiquidacion(s, monitorId, mes);
   const enEspera = s.sesiones
     .filter(x => mesDe(x.fecha) === mes && x.monitorId === monitorId)
@@ -63,7 +66,7 @@ export function mesMonitor(s: EstadoDemo, monitorId: string, mes: string) {
 /** Un cargo vence en su mes (mensual) o al inscribirse (cuota y cargos por curso). */
 export const conceptoVencido = (c: Concepto, ahora: Ahora) => c.periodo === 'annual' || c.periodo <= mesDe(ahora.fecha);
 
-export function conceptosPendientes(s: EstadoDemo, alumnoId: string, ahora: Ahora, incluirFuturos = false) {
+export function conceptosPendientes(s: EstadoAee, alumnoId: string, ahora: Ahora, incluirFuturos = false) {
   return s.conceptos
     .filter(c => c.alumnoId === alumnoId && c.temporadaId === s.temporada.id && !c.anulado && (incluirFuturos || conceptoVencido(c, ahora)))
     .map(c => ({ c, pendiente: saldoConcepto(s, c).pendiente }))
@@ -71,25 +74,25 @@ export function conceptosPendientes(s: EstadoDemo, alumnoId: string, ahora: Ahor
     .sort((a, b) => (a.c.periodo === 'annual' ? '0' : a.c.periodo).localeCompare(b.c.periodo === 'annual' ? '0' : b.c.periodo) || a.c.etiqueta.localeCompare(b.c.etiqueta));
 }
 
-export const deudaVencida = (s: EstadoDemo, alumnoId: string, ahora: Ahora) =>
+export const deudaVencida = (s: EstadoAee, alumnoId: string, ahora: Ahora) =>
   conceptosPendientes(s, alumnoId, ahora).reduce((t, x) => t + x.pendiente, 0);
 
 /** Familias con deuda vencida, de mayor a menor. */
-export function familiasConDeuda(s: EstadoDemo, ahora: Ahora) {
+export function familiasConDeuda(s: EstadoAee, ahora: Ahora) {
   return s.alumnos
     .map(a => ({ alumno: a, pendiente: deudaVencida(s, a.id, ahora) }))
     .filter(x => x.pendiente > 0)
     .sort((a, b) => b.pendiente - a.pendiente || a.alumno.nombre.localeCompare(b.alumno.nombre));
 }
 
-export type ResultadoCobro = { ok: true; estado: EstadoDemo; aviso?: string; cobroIds: string[] } | { ok: false; mensaje: string };
+export type ResultadoCobro = { ok: true; estado: EstadoAee; aviso?: string; cobroIds: string[] } | { ok: false; mensaje: string };
 
 /**
  * Cobra de una vez el pendiente completo de varios cargos (botón «Crubar»).
  * Cada cobro pasa por `registrarCobro` (≤ pendiente, idempotente por petición):
  * repetir la misma petición no duplica nada. Todo o nada.
  */
-export function cobrarConceptos(s: EstadoDemo, d: { conceptoIds: string[]; fecha: string; metodo: Metodo; requestId: string }, actor: Actor): ResultadoCobro {
+export function cobrarConceptos(s: EstadoAee, d: { conceptoIds: string[]; fecha: string; metodo: Metodo; requestId: string }, actor: Actor): ResultadoCobro {
   if (!d.conceptoIds.length) return { ok: false, mensaje: 'Tria au mens un crubament.' };
   let estado = s;
   const cobroIds: string[] = [];
@@ -111,7 +114,7 @@ export function cobrarConceptos(s: EstadoDemo, d: { conceptoIds: string[]; fecha
 }
 
 /** Deshacer un cobro en bloque: anula cada pago con motivo (queda en el registro; nunca se borra). */
-export function anularCobros(s: EstadoDemo, ids: string[], motivo: string, actor: Actor): Resultado {
+export function anularCobros(s: EstadoAee, ids: string[], motivo: string, actor: Actor): Resultado {
   let estado = s;
   for (const id of ids) {
     const r = anularCobro(estado, id, motivo, actor);
@@ -126,7 +129,7 @@ export function anularCobros(s: EstadoDemo, ids: string[], motivo: string, actor
 export interface TareaMes { mes: string; porEstado: Record<EstadoLiq, string[]>; pendientesSesiones: number }
 
 /** Meses con liquidaciones que piden una acción: meses pasados no pagados y meses con algo ya enviado. */
-export function liquidacionesPorHacer(s: EstadoDemo, ahora: Ahora): TareaMes[] {
+export function liquidacionesPorHacer(s: EstadoAee, ahora: Ahora): TareaMes[] {
   const actual = mesDe(ahora.fecha);
   const out: TareaMes[] = [];
   for (const mes of mesesEntre(s.temporada.inicio, ahora.fecha)) {
@@ -140,11 +143,11 @@ export function liquidacionesPorHacer(s: EstadoDemo, ahora: Ahora): TareaMes[] {
 }
 
 /** Liquidaciones con contenido de un mes (las vacías no se listan). */
-export function resumenesMes(s: EstadoDemo, mes: string): ResumenLiq[] {
+export function resumenesMes(s: EstadoAee, mes: string): ResumenLiq[] {
   return monitoresDelMes(s, mes).map(id => resumenLiquidacion(s, id, mes)).filter(r => r.sesiones || r.ajustes || r.pendientes || r.liq);
 }
 
-export function tareasAdmin(s: EstadoDemo, ahora: Ahora) {
+export function tareasAdmin(s: EstadoAee, ahora: Ahora) {
   const substituciones = s.sesiones.filter(x => pagoSesion(s, x).estado === 'pendent-validacion');
   const extras = s.sesiones.filter(x => pagoSesion(s, x).estado === 'pendent-aprovacion');
   const pruebas: Prueba[] = s.pruebas.filter(p => p.estado === 'Pendent');
@@ -163,7 +166,7 @@ export function tareasAdmin(s: EstadoDemo, ahora: Ahora) {
 
 /* ---------- Acciones en bloque ---------- */
 
-export function validarSubstituciones(s: EstadoDemo, ids: string[], actor: Actor): Resultado {
+export function validarSubstituciones(s: EstadoAee, ids: string[], actor: Actor): Resultado {
   let estado = s;
   for (const id of ids) {
     const r = validarSubstitucion(estado, id, actor);
@@ -179,7 +182,7 @@ export function validarSubstituciones(s: EstadoDemo, ids: string[], actor: Actor
  * cumplen (pendientes, sin tarifa…) se saltan y se dice por qué.
  */
 export function avanzarLiquidaciones(
-  s: EstadoDemo, mes: string, monitorIds: string[], destino: EstadoLiq, actor: Actor, op: { fechaPago?: string; hoy?: string } = {},
+  s: EstadoAee, mes: string, monitorIds: string[], destino: EstadoLiq, actor: Actor, op: { fechaPago?: string; hoy?: string } = {},
 ): Resultado & { saltadas?: { monitorId: string; motivo: string }[] } {
   let estado = s;
   const saltadas: { monitorId: string; motivo: string }[] = [];

@@ -1,14 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle, Check, ChevronDown, Landmark, Lock, Trash2, X } from 'lucide-react';
-import type { EstadoLiq } from '../demo/datos';
+import {
+  aCentimos, anadirAjuste, cambiarEstadoLiquidacion, corregirLiquidacionPagada, eliminarAjuste, euros, fechaTxt, formatearIban,
+  guardarObservaciones, horasTxt, mesDe, mesTxt, mesesEntre, monitor, nombreActividad, nombreMonitor, pagoSesion, resolverClaseExtra,
+  revelarIban, validarSubstitucion, avanzarLiquidaciones, resumenesMes, type EstadoLiq, type ResumenLiq,
+} from '@garona/reglas-aee';
 import { useDemo } from '../demo/store';
 import { ADMIN } from '../demo/semilla';
-import {
-  aCentimos, anadirAjuste, cambiarEstadoLiquidacion, corregirLiquidacionPagada, eliminarAjuste, euros, fechaTxt, formatearIban, guardarObservaciones,
-  horasTxt, mesDe, mesTxt, mesesEntre, monitor, nombreActividad, nombreMonitor, pagoSesion, resolverClaseExtra, revelarIban, validarSubstitucion,
-  type ResumenLiq,
-} from '../demo/logica';
-import { avanzarLiquidaciones, resumenesMes } from '../demo/paneles';
 import { useNav } from '../App';
 import { Boton, Campo, Etiqueta, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
 import { ChipFecha } from './comun';

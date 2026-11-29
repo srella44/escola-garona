@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useDemo } from '../demo/store';
-import { euros, horasTxt, informeMes, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, resumenCobros, saldoConcepto } from '../demo/logica';
+import { euros, horasTxt, informeMes, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, resumenCobros, saldoConcepto } from '@garona/reglas-aee';
 import { Etiqueta, Kpi, Selector, Tabla, Tarjeta } from '../ui';
 
 /** Informes simples en pantalla (la app real genera además PDF y CSV). */

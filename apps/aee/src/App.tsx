@@ -1,9 +1,9 @@
 import { createContext, useContext, useState } from 'react';
 import { CalendarDays, Clock, Home, LogOut, Menu, Users, Wallet, type LucideIcon } from 'lucide-react';
-import { AHORA_DEMO } from './demo/datos';
+import { AHORA_DEMO } from './demo/semilla';
 import { DemoProvider, useDemo } from './demo/store';
 import { fijarAdministrador } from './demo/semilla';
-import { esAdminRol, esMonitorQueImparte, fechaTxt, monitor, type Actor } from './demo/logica';
+import { esAdminRol, esMonitorQueImparte, fechaTxt, monitor, type Actor } from '@garona/reglas-aee';
 import { Toast, iniciales } from './ui';
 import { Acceso, Marca } from './vistas/Acceso';
 import { Ara } from './vistas/Ara';

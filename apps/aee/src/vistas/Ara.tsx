@@ -1,8 +1,9 @@
 import { ChevronRight, ClipboardCheck, Clock, Users } from 'lucide-react';
-import type { Sesion } from '../demo/datos';
+import {
+  euros, fechaTxt, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, plantilla, agendaMonitor, mesMonitor, type Sesion,
+  type FaseClase,
+} from '@garona/reglas-aee';
 import { useDemo } from '../demo/store';
-import { euros, fechaTxt, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, plantilla } from '../demo/logica';
-import { agendaMonitor, mesMonitor, type FaseClase } from '../demo/paneles';
 import { useNav } from '../App';
 import { Etiqueta, Seccion, type Tono } from '../ui';
 import { ChipFecha } from './comun';

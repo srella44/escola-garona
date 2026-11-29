@@ -4,9 +4,8 @@ import { useDemo } from '../demo/store';
 import { ADMIN } from '../demo/semilla';
 import {
   euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, pagoSesion, resolverClaseExtra,
-  revisarPrueba, validarSubstitucion,
-} from '../demo/logica';
-import { resumenesMes, tareasAdmin, validarSubstituciones } from '../demo/paneles';
+  revisarPrueba, validarSubstitucion, resumenesMes, tareasAdmin, validarSubstituciones,
+} from '@garona/reglas-aee';
 import { useNav } from '../App';
 import { Avatar, Boton, Seccion, TXT_LIQ } from '../ui';
 import { BloqueAra } from './Ara';

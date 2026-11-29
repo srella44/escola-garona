@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
-import type { EstadoLiq } from './demo/datos';
+import type { EstadoLiq } from '@garona/reglas-aee';
 import type { Aviso } from './demo/store';
 
 export function Boton({ variante = 'primario', className = '', ...p }:

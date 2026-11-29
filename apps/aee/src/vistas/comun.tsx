@@ -1,5 +1,4 @@
-import { DIAS_CORTOS, MESES } from '../demo/datos';
-import { diaSemana } from '../demo/logica';
+import { DIAS_CORTOS, MESES, diaSemana } from '@garona/reglas-aee';
 
 /** «Dj 26» */
 export const diaCorto = (f: string) => `${DIAS_CORTOS[diaSemana(f)]} ${Number(f.slice(8, 10))}`;

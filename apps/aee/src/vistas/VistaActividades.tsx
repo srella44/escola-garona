@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { CalendarClock, Pencil, Plus, UserPlus } from 'lucide-react';
-import { DIAS_CORTOS, TIPO_TARIFA_TXT, type Actividad, type Franja, type TipoTarifa } from '../demo/datos';
+import {
+  DIAS_CORTOS, TIPO_TARIFA_TXT, aCentimos, asignarMonitor, cambiarHorario, candidatosSubstitucion, centimosATexto, euros,
+  finalizarAsignacion, guardarActividad, horarioVigente, horasTxt, minutosEntre, nombreMonitor, type Actividad, type Franja,
+  type TipoTarifa, type DatosActividad,
+} from '@garona/reglas-aee';
 import { useDemo } from '../demo/store';
 import { ADMIN } from '../demo/semilla';
-import {
-  aCentimos, asignarMonitor, cambiarHorario, candidatosSubstitucion, centimosATexto, euros, finalizarAsignacion, guardarActividad,
-  horarioVigente, horasTxt, minutosEntre, nombreMonitor, type DatosActividad,
-} from '../demo/logica';
 import { Boton, Campo, Etiqueta, Modal, Selector, Tarjeta } from '../ui';
 
 export function VistaActividades() {

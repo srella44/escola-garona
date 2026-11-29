@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { RotateCcw, Search } from 'lucide-react';
 import { useDemo } from '../demo/store';
-import { normalizar } from '../demo/logica';
+import { normalizar } from '@garona/reglas-aee';
 import { Boton, Tarjeta } from '../ui';
 
 /** Registro de cambios: solo se añade, no se puede «reiniciar» ni ocultar (auditoría inmutable). */

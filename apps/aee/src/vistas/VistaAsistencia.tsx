@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useDemo } from '../demo/store';
-import { estadoLista, mesDe, mesTxt, mesesEntre, nombreActividad, plantilla } from '../demo/logica';
+import { estadoLista, mesDe, mesTxt, mesesEntre, nombreActividad, plantilla } from '@garona/reglas-aee';
 import { Kpi, Selector, Tabla, Tarjeta } from '../ui';
 
 /** Informe de asistencia (solo lectura): por actividad y por alumno. */

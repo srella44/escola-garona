@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { Archive, ArrowLeft, ArchiveRestore, Plus, Trash2 } from 'lucide-react';
-import type { Concepto, Metodo } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import { ADMIN } from '../demo/semilla';
 import {
   aCentimos, ajustarConcepto, anularCobro, anularConcepto, archivarAlumno, baixaInscripcion, cambiarSocio, centimosATexto, crearAlumno,
-  eliminarAlumno, eliminarInscripcion, esSocio, euros, historiaAlumno, nombreActividad, registrarCobro,
-  resumenCobros, saldoConcepto, tieneHistoria, type EstadoCobro,
-} from '../demo/logica';
+  eliminarAlumno, eliminarInscripcion, esSocio, euros, historiaAlumno, nombreActividad, registrarCobro, resumenCobros, saldoConcepto,
+  tieneHistoria, deudaVencida, type Concepto, type Metodo, type EstadoCobro,
+} from '@garona/reglas-aee';
+import { useDemo } from '../demo/store';
+import { ADMIN } from '../demo/semilla';
 import { Boton, Campo, Etiqueta, Modal, Selector, Tarjeta } from '../ui';
-import { deudaVencida } from '../demo/paneles';
 import { HojaCrubar } from './VistaFamilias';
 import { NuevaInscripcion } from './VistaInscripciones';
 
