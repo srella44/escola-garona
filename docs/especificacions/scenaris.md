@@ -1,11 +1,11 @@
-# Escenarios · Elección y evaluación
+# Escenarios · Elección y evaluación (apps 1 y 2)
 
 Especificación funcional extraída del código de Zite (`avaloracion-scenaris-esc-la-garona` y `eleccion-de-scenaris-alumnat`), con las reglas confirmadas por el usuario el 2026-11-29. Es la base para reconstruirlas. Términos de interfaz en aranés entre «comillas».
 
 ## 1. Qué son y cómo se conectan
 
 - **App 1 · Avaloracion Scenaris** (profesorado): evaluación del alumnado en los escenarios, informes trimestrales, registro de elecciones de I3 a 3au, consola de administración.
-- ~~App 2 · Eleccion de Scenaris · Alumnat~~: **se elimina** (decisión 0005). El alumnado dice su elección al tutor y el profesorado la registra y revisa desde «+», también para quien no vino ese día.
+- **App 2 · Eleccion de Scenaris · Alumnat** (pública, alumnado de 4au a 6au): el niño entra con un código, ve los escenarios del turno abierto y elige uno.
 - **Comparten base de datos y reglas.** La elección (`Scenario Elections`) es el puente: cuando el enlace está activo, cada elección crea la ficha de evaluación (`Participation`) del escenario correspondiente.
 - El escenario es el contexto; **se evalúa al alumno**, no al escenario.
 
@@ -31,7 +31,7 @@ Especificación funcional extraída del código de Zite (`avaloracion-scenaris-e
 3. **4.ª plaza excepcional:** solo la puede conceder un docente (tutor o administración), nunca el alumno. **Una sola clase de cada nivel** (p. ej. entre 4au A y 4au B) puede usarla en ese escenario y turno. Queda registrada como excepción. *(La app actual lo limita por ciclo; cambiar a nivel.)*
 3b. **Plazas por encima de la 4.ª: solo la administración.** En caso excepcional, el administrador puede añadir una 5.ª plaza o las que hagan falta, sin tope, y también conceder una 4.ª aunque otra clase del nivel ya la tenga. Pide **motivo obligatorio**, queda en el registro de cambios y la ocupación se muestra como excepción (p. ej. «5/3 · excepcion»). El tutor no puede pasar de la 4.ª. Esta excepción afecta solo al cupo: **la regla de no repetir escenario no tiene excepción**.
 4. **Una elección por alumno y turno.** Clave única `alumno + trimestre + turno`, garantizada por la base de datos.
-5. **Quién elige:** en todos los niveles el alumno dice su elección y la registra el profesorado (tutor o dirección) desde «+»; «Registre rapid» para hacerlo alumno por alumno. Sin web del alumnado (decisión 0005).
+5. **Quién elige:** I3–3au → el tutor registra la elección. 4au–6au → el alumno en su web cuando la dirección abre el turno; el profesorado revisa y elige desde «+» para quien no vino o cualquier otro caso. Abrir y cerrar la web del alumnado es cosa de la dirección; los tutores no lo necesitan (confirmado 2026-11-29).
 6. **El alumno no puede cambiar una elección confirmada.** El tutor sí puede corregir una elección mientras la evaluación no tenga datos (sin puntuaciones, sin texto, estado «Pendent»).
 7. **Turno abierto:** `open` y (`forceOpen` o dentro de la ventana `openingAt`–`closingAt`) y trimestre no «Barrat». Las fechas solo limitan al alumnado, no al profesorado.
 8. **Niveles y catálogo del turno:** si el turno lista niveles o escenarios, solo esos. El escenario tiene que estar activo y disponible en la etapa del alumno.

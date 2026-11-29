@@ -1,16 +1,17 @@
 # Escòla Garona · Arquitectura propuesta
 
-Propuesta para reconstruir fuera de Zite las aplicaciones del centro. Las especificaciones funcionales están en `docs/especificacions/`. Este documento es una propuesta: hay que revisarla antes de programar.
+Propuesta para reconstruir fuera de Zite las 4 aplicaciones del centro. Las especificaciones funcionales están en `docs/especificacions/`. Este documento es una propuesta: hay que revisarla antes de programar.
 
-## 1. Las aplicaciones (3, decisión 0005)
+## 1. Las 4 aplicaciones
 
 | # | App | Usuarios | Acceso |
 |---|---|---|---|
 | 1 | **Scenaris · Avaloracion** | Profesorado, tutores, dirección | Usuario + contraseña |
+| 2 | **Scenaris · Eleccion** | Alumnado de 4au a 6au | Código individual aleatorio, con límite de intentos |
 | 3 | **Bibliotèques** (4au B + Generau) | Comunidad escolar, quioscos, equipo de biblioteca | Catálogo público; quiosco con token de dispositivo y carnet; consola con contraseña |
 | 4 | **AEE** | Administración de la AEE y monitores | Usuario + contraseña o PIN largo, con códigos de activación de un solo uso |
 
-Las elecciones las registra el profesorado dentro de Scenaris; no hay web del alumnado. Las reglas (cupos, no repetición, enlace con la evaluación) viven en **un único módulo** con tests.
+Las apps 1 y 2 van conectadas: comparten base de datos y **un único módulo de reglas** (cupos, no repetición, enlace con la evaluación). La app 2 es una interfaz pública muy pequeña sobre la misma API.
 
 ## 2. Stack (el mismo que Tutoria, ya conocido)
 
@@ -29,6 +30,7 @@ Las elecciones las registra el profesorado dentro de Scenaris; no hay web del al
 ```
 apps/
   scenaris/        app 1 (profesorado + consola)
+  eleccion/        app 2 (alumnado)
   biblioteca/      app 3 (catálogo, quioscos, consola)
   aee/             app 4
 packages/
@@ -62,7 +64,7 @@ docs/
 ## 6. Orden de trabajo propuesto
 
 1. Base común: repositorio, `auth`, `ui`, `i18n`, base de datos `escola` (alumnado, clases, cursos, profesorado).
-2. **Scenaris**: es la más importante y compleja. Primero el módulo de reglas con tests, luego elección, evaluación, informes y consola.
+2. **Scenaris** (apps 1 y 2): es la más importante y compleja. Primero el módulo de reglas con tests, luego elección, evaluación, informes y consola.
 3. **Biblioteca.**
 4. **AEE.**
 
