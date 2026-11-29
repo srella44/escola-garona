@@ -7,7 +7,7 @@ export type Ruta =
   | { v: 'clase'; claseId: string }
   | { v: 'tutoria' }
   | { v: 'estadisticas'; claseId: string }
-  | { v: 'ficha'; alumnoId: string; lista: string[]; trimestreId?: string; partId?: string }
+  | { v: 'ficha'; alumnoId: string; lista: string[]; trimestreId?: string; partId?: string; /** Al abrir, bajar directamente a la rúbrica. */ foco?: boolean }
   | { v: 'informe'; alumnoId: string; trimestreId: string }
   | { v: 'mesScenaris' }
   | { v: 'scenaris' }

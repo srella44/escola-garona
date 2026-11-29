@@ -24,7 +24,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
   const a = alumno(alumnoId);
   const clase = claseDe(alumnoId);
   const pos = Math.max(0, lista.indexOf(alumnoId));
-  const mover = (d: number) => reemplazar({ ...ruta, alumnoId: lista[pos + d], partId: undefined });
+  const mover = (d: number) => reemplazar({ ...ruta, alumnoId: lista[pos + d], partId: undefined, foco: false });
   const esTutor = esTutorDe(yo, clase.id) || yo.rol === 'admin';
 
   const cabecera = (
@@ -161,7 +161,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
                     )}
                   </div>
                 ) : (
-                  <button type="button" onClick={() => reemplazar({ ...ruta, partId: f.p!.id })} aria-pressed={sel}
+                  <button type="button" onClick={() => reemplazar({ ...ruta, partId: f.p!.id, foco: false })} aria-pressed={sel}
                     className={`flex min-h-16 w-full items-center gap-3 rounded-xl p-2 text-left ring-1 ${sel ? 'bg-petroli/5 ring-petroli/40' : 'ring-linha hover:bg-fons'}`}>
                     <span className="grid size-12 shrink-0 place-items-center rounded-xl text-2xl" style={{ background: esc.color }}>{esc.emoji}</span>
                     <span className="min-w-0 flex-1">
@@ -208,7 +208,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
             ? <Tarjeta><p className="text-sm text-suau">Absència mercada: aguesta avaloracion non compde ena mèdia ni en informe. Pòs desmercar-la quan volgues.</p></Tarjeta>
             : tri.modo === 'escrita'
               ? <TextoCompartido key={elegida.id} p={elegida} yo={yo} />
-              : <Rubrica key={elegida.id} p={elegida} yo={yo} />}
+              : <Rubrica key={elegida.id} p={elegida} yo={yo} foco={ruta.foco && elegida.id === ruta.partId} />}
         </>
       )}
     </div>

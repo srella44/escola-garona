@@ -114,6 +114,9 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
           </div>
           <Etiqueta tono="petroli">Torn {p.turno}</Etiqueta>
         </div>
+        <p className="mt-3 rounded-lg bg-[#f3e9f0] px-3 py-1.5 text-xs font-semibold text-[#7b3c66]" data-testid="regla-t2">
+          Tèxte conjunt des mèstres de toti es scenaris der alumne: abans de barrar eth tòn torn, cau que i escrigues o corregisques.
+        </p>
       </Tarjeta>
 
       <Tarjeta>

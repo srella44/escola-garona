@@ -1,51 +1,128 @@
-import { useState } from 'react';
-import { Check, CheckCircle2, ListChecks, Lock } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDown, Check, CheckCircle2, ChevronDown, ChevronRight, ListChecks, Lock } from 'lucide-react';
 import { INDICADORES, type Docente, type Participacion } from '../demo/datos';
 import { useDemo } from '../demo/store';
-import { cerrarParticipacion, puedeEvaluar } from '../demo/logica';
+import {
+  alumno, cerrarParticipacion, escenario, puedeEvaluar, rellenarBloque, resumenBloque, siguienteIndicadorVacio, siguientePendiente,
+} from '../demo/logica';
+import { useSesion } from '../sesion';
 import { Boton, Confirmar, Progreso, Tarjeta } from '../ui';
 
 const VALORES = [1, 2, 3, 4] as const;
+const CLAVE_AVANZAR = 'scenaris-demo-avancar-sol';
+const BLOQUES = [...new Set(INDICADORES.map(i => i.bloque))];
+const bloqueDe = (indId: string) => INDICADORES.find(i => i.id === indId)!.bloque;
 
-/** Rúbrica de los trimestres 1 y 3, agrupada por área y bloque. Cada toque se guarda. */
-export function Rubrica({ p, yo }: { p: Participacion; yo: Docente }) {
+/** «Avançar sol» se recuerda en este dispositivo (comodidad; si no hay almacenamiento, activado). */
+function leerAvanzar() {
+  try { return localStorage.getItem(CLAVE_AVANZAR) !== 'non'; } catch { return true; }
+}
+function guardarAvanzar(v: boolean) {
+  try { localStorage.setItem(CLAVE_AVANZAR, v ? 'oc' : 'non'); } catch { /* ignorar */ }
+}
+const movimientoSuave = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const coma = (n: number) => n.toFixed(1).replace('.', ',');
+
+/**
+ * Rúbrica de los trimestres 1 y 3, pensada para el móvil: barra de progreso fija,
+ * avance automático al siguiente indicador vacío, relleno rápido por bloque
+ * (solo los vacíos), bloques completos plegados y salto al siguiente alumno pendiente.
+ * Cada toque se guarda.
+ */
+export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente; foco?: boolean }) {
   const { estado, set, avisar } = useDemo();
+  const { ruta, reemplazar } = useSesion();
   const [confirmar, setConfirmar] = useState(false);
+  /** Recién cerrada aquí: el salto al siguiente alumno queda fijo abajo, donde estaba «Barrar». */
+  const [recienCerrada, setRecienCerrada] = useState(false);
+  const [avanzar, setAvanzar] = useState(leerAvanzar);
+  /** Bloque en el que se trabaja: se queda abierto aunque esté completo (para ajustar excepciones). */
+  const [bloqueFoco, setBloqueFoco] = useState<string | null>(null);
+  /** Bloques completos que el docente ha desplegado a mano. */
+  const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
+  const [salto, setSalto] = useState<{ id: string; n: number } | null>(null);
+  const ultimo = useRef<string | undefined>(undefined);
+  const raiz = useRef<HTMLDivElement>(null);
+
   const cerrada = p.estado === 'Acabada';
   const puede = puedeEvaluar(yo, p);
   const bloqueada = cerrada || !puede || p.estado === 'ABSENT';
   const valorados = INDICADORES.filter(i => p.notas[i.id] !== undefined).length;
   const puntuados = INDICADORES.filter(i => typeof p.notas[i.id] === 'number').length;
   const sinValor = INDICADORES.length - valorados;
-  const areas = [...new Set(INDICADORES.map(i => i.area))];
+  const siguiente = cerrada && puede ? siguientePendiente(estado, yo, p) : null;
+
+  useEffect(() => {
+    if (foco) raiz.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
+  }, [foco]);
+  useEffect(() => {
+    if (!salto) return;
+    document.getElementById(`ind-${p.id}-${salto.id}`)?.scrollIntoView({ block: 'center', behavior: movimientoSuave() ? 'smooth' : 'auto' });
+  }, [salto, p.id]);
+
+  const guardar = (notas: Participacion['notas']) =>
+    set({ ...estado, participaciones: estado.participaciones.map(x => x.id === p.id ? { ...x, notas, estado: 'En cors' } : x) });
+  const saltarA = (indId: string | null) => {
+    setBloqueFoco(indId ? bloqueDe(indId) : null);
+    if (indId) setSalto({ id: indId, n: Date.now() });
+  };
 
   const poner = (indId: string, v: number | 'NO') => {
+    const nuevo = p.notas[indId] === undefined;
     const notas = { ...p.notas };
     if (notas[indId] === v) delete notas[indId]; else notas[indId] = v;
-    set({ ...estado, participaciones: estado.participaciones.map(x => x.id === p.id ? { ...x, notas, estado: 'En cors' } : x) });
+    guardar(notas);
+    ultimo.current = indId;
+    // Solo avanza al responder un indicador vacío; corregir uno ya valorado no mueve la pantalla.
+    if (nuevo && avanzar) saltarA(siguienteIndicadorVacio(notas, indId));
+    else setBloqueFoco(bloqueDe(indId));
+  };
+  const rellenar = (bloque: string, v: number) => {
+    guardar(rellenarBloque(p.notas, bloque, v));
+    ultimo.current = INDICADORES.filter(i => i.bloque === bloque).at(-1)!.id;
+    setBloqueFoco(bloque);
+  };
+  const alternarBloque = (bloque: string, abierto: boolean) => {
+    if (abierto && bloque === bloqueFoco) setBloqueFoco(null);
+    setAbiertos(a => {
+      const n = new Set(a);
+      if (abierto) n.delete(bloque); else n.add(bloque);
+      return n;
+    });
   };
   const cerrar = () => {
     const r = cerrarParticipacion(estado, p.id);
     setConfirmar(false);
     if (!r.ok) return avisar('error', r.mensaje);
     set(r.estado);
-    avisar('ok', 'Avaloracion barrada.');
+    setRecienCerrada(true);
+    setBloqueFoco(null);
+    // Sin aviso flotante: la tarjeta verde fija lo confirma y no tapa «Següent alumne pendent».
+  };
+  const irSiguiente = (q: Participacion) => {
+    const lista = ruta.v === 'ficha' && ruta.lista.includes(q.alumnoId) ? ruta.lista : [q.alumnoId];
+    reemplazar({ v: 'ficha', alumnoId: q.alumnoId, lista, trimestreId: q.trimestreId, partId: q.id, foco: true });
   };
 
   return (
-    <div className="space-y-3">
-      <Tarjeta>
-        <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-petroli/10 text-petroli"><ListChecks size={20} /></span>
+    <div ref={raiz} className="scroll-mt-20 space-y-3">
+      <Tarjeta className="py-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-petroli/10 text-petroli"><ListChecks size={18} /></span>
           <div className="min-w-0 flex-1">
             <p className="font-bold">Rubrica d’avaloracion</p>
-            <p className="text-xs text-suau">Un toc entà avalorar; torna a tocar eth madeish nombre entà desmercar. Se sauve automaticament.</p>
+            <p className="text-xs text-suau">Un toc avalore; tornar a tocar desmèrque. Se sauve sol.</p>
           </div>
-          <span className="rounded-lg bg-fons px-2 py-1 text-sm font-bold">{valorados}/{INDICADORES.length}</span>
-        </div>
-        <div className="mt-3"><Progreso valor={valorados} max={INDICADORES.length} /></div>
-        <div className="mt-1.5 flex justify-between text-xs text-suau">
-          <span>{sinValor} indicadors pendents</span><span>{bloqueada ? (cerrada ? 'Acabada' : 'Sonque consulta') : 'Desament automatic'}</span>
+          {!bloqueada && (
+            <button type="button" role="switch" aria-checked={avanzar}
+              onClick={() => { setAvanzar(!avanzar); guardarAvanzar(!avanzar); }}
+              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1 text-xs font-semibold">
+              Avançar sol
+              <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition ${avanzar ? 'bg-ok' : 'bg-linha'}`}>
+                <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${avanzar ? 'left-[18px]' : 'left-0.5'}`} />
+              </span>
+            </button>
+          )}
         </div>
         {!puede && (
           <p className="mt-3 flex items-center gap-2 rounded-xl bg-fons p-3 text-sm text-suau">
@@ -54,34 +131,75 @@ export function Rubrica({ p, yo }: { p: Participacion; yo: Docente }) {
         )}
       </Tarjeta>
 
-      {areas.map(area => {
-        const delArea = INDICADORES.filter(i => i.area === area);
-        const bloques = [...new Set(delArea.map(i => i.bloque))];
-        return bloques.map(bloque => {
-          const inds = delArea.filter(i => i.bloque === bloque);
-          const hechos = inds.filter(i => p.notas[i.id] !== undefined).length;
-          return (
-            <Tarjeta key={bloque} className="p-0">
+      {/* Barra fija: progreso y salto al siguiente indicador vacío. */}
+      <div className="sticky top-[4.5rem] z-30 flex items-center gap-3 rounded-2xl bg-superficie/95 px-3 py-2 shadow-md ring-1 ring-linha backdrop-blur" data-testid="barra-rubrica">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+            <span><b className="text-base">{valorados}/{INDICADORES.length}</b></span>
+            <span className={`font-semibold ${sinValor ? 'text-avis' : 'text-ok'}`}>
+              {bloqueada ? (cerrada ? 'Acabada' : 'Sonque consulta') : sinValor ? `${sinValor} pendents` : 'Complèt'}
+            </span>
+          </div>
+          <Progreso valor={valorados} max={INDICADORES.length} />
+        </div>
+        {!bloqueada && sinValor > 0 && (
+          <Boton className="shrink-0 px-3" onClick={() => saltarA(siguienteIndicadorVacio(p.notas, ultimo.current))}>
+            <ArrowDown size={16} /> Pròxim pendent
+          </Boton>
+        )}
+      </div>
+
+      {BLOQUES.map(bloque => {
+        const inds = INDICADORES.filter(i => i.bloque === bloque);
+        const r = resumenBloque(p.notas, bloque);
+        const completo = r.hechos === r.total;
+        const abierto = !completo || bloque === bloqueFoco || abiertos.has(bloque);
+        const resumen = `${r.hechos}/${r.total}${r.media !== null ? ` · mèdia ${coma(r.media)}` : ''}`;
+        const titulo = (
+          <>
+            <span className="block text-[11px] font-bold tracking-wider text-suau uppercase">{inds[0].areaTitulo}</span>
+            <span className="block text-sm font-extrabold uppercase">{bloque} · {inds[0].bloqueTitulo}</span>
+            <span className={`mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold ${completo ? 'bg-ok-suau text-ok' : 'bg-fons text-suau'}`}>{resumen}</span>
+          </>
+        );
+        return (
+          <Tarjeta key={bloque} className="p-0">
+            {completo ? (
+              <button type="button" aria-expanded={abierto} onClick={() => alternarBloque(bloque, abierto)}
+                className={`flex w-full items-center gap-2 px-4 pt-3 pb-2.5 text-left ${abierto ? 'border-b border-linha' : ''}`}>
+                <span className="min-w-0 flex-1">{titulo}</span>
+                {abierto ? <ChevronDown size={18} className="shrink-0 text-suau" /> : <ChevronRight size={18} className="shrink-0 text-suau" />}
+              </button>
+            ) : (
               <div className="border-b border-linha px-4 pt-3 pb-2.5">
-                <p className="text-[11px] font-bold tracking-wider text-suau uppercase">{inds[0].areaTitulo}</p>
-                <p className="text-sm font-extrabold uppercase">{bloque} · {inds[0].bloqueTitulo}</p>
-                <span className={`mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold ${hechos === inds.length ? 'bg-ok-suau text-ok' : 'bg-fons text-suau'}`}>{hechos}/{inds.length}</span>
+                {titulo}
+                {!bloqueada && (
+                  <div className="mt-2 flex items-center gap-1.5" role="group" aria-label={`Tot eth blòc ${bloque}`}>
+                    <span className="mr-1 text-xs font-semibold text-suau">Tot eth blòc<span className="sr-only sm:not-sr-only"> (sonque es vuets)</span>:</span>
+                    {VALORES.map(n => (
+                      <button key={n} type="button" onClick={() => rellenar(bloque, n)} aria-label={`Tot eth blòc ${bloque}: ${n}`}
+                        className="grid h-10 w-11 place-items-center rounded-lg bg-petroli/10 text-sm font-bold text-petroli hover:bg-petroli/20">{n}</button>
+                    ))}
+                  </div>
+                )}
               </div>
+            )}
+            {abierto && (
               <ul className="divide-y divide-linha/70">
                 {inds.map(ind => {
                   const v = p.notas[ind.id];
                   return (
-                    <li key={ind.id} className="px-4 py-3">
+                    <li key={ind.id} id={`ind-${p.id}-${ind.id}`} className="px-4 py-3">
                       <p className="mb-2 text-sm font-medium"><span className="font-bold">{ind.codigo}.</span> {ind.texto}</p>
-                      <div className="flex flex-wrap gap-2" role="group" aria-label={`Indicador ${ind.codigo}`}>
+                      <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-2 sm:max-w-md" role="group" aria-label={`Indicador ${ind.codigo}`}>
                         {VALORES.map(n => (
                           <button key={n} type="button" disabled={bloqueada} aria-pressed={v === n} onClick={() => poner(ind.id, n)}
-                            className={`relative grid size-11 place-items-center rounded-xl text-base font-bold ring-1 transition disabled:cursor-default ${v === n ? 'bg-petroli text-white ring-petroli' : 'bg-superficie ring-linha enabled:hover:bg-fons'} ${bloqueada && v !== n ? 'opacity-50' : ''}`}>
-                            {n}{v === n && <Check size={11} className="absolute top-1 right-1" />}
+                            className={`relative grid h-14 place-items-center rounded-xl text-lg font-extrabold transition disabled:cursor-default ${v === n ? 'bg-petroli text-white shadow-md ring-2 ring-petroli' : 'bg-superficie ring-1 ring-linha enabled:hover:bg-fons'} ${v !== undefined && v !== n ? 'text-suau' : ''} ${bloqueada && v !== n ? 'opacity-50' : ''}`}>
+                            {n}{v === n && <Check size={13} strokeWidth={3} className="absolute top-1 right-1" />}
                           </button>
                         ))}
                         <button type="button" disabled={bloqueada} aria-pressed={v === 'NO'} onClick={() => poner(ind.id, 'NO')}
-                          className={`h-11 rounded-xl px-2.5 text-[11px] leading-tight font-bold ring-1 disabled:cursor-default ${v === 'NO' ? 'bg-suau text-white ring-suau' : 'bg-superficie text-suau ring-linha enabled:hover:bg-fons'} ${bloqueada && v !== 'NO' ? 'opacity-50' : ''}`}>
+                          className={`h-14 rounded-xl px-2 text-[11px] leading-tight font-bold disabled:cursor-default ${v === 'NO' ? 'bg-suau text-white ring-2 ring-suau' : 'bg-superficie text-suau ring-1 ring-linha enabled:hover:bg-fons'} ${bloqueada && v !== 'NO' ? 'opacity-50' : ''}`}>
                           Non<br />avalorat
                         </button>
                       </div>
@@ -89,9 +207,9 @@ export function Rubrica({ p, yo }: { p: Participacion; yo: Docente }) {
                   );
                 })}
               </ul>
-            </Tarjeta>
-          );
-        });
+            )}
+          </Tarjeta>
+        );
       })}
 
       {puede && !cerrada && p.estado !== 'ABSENT' && (
@@ -101,7 +219,16 @@ export function Rubrica({ p, yo }: { p: Participacion; yo: Docente }) {
           </Boton>
         </div>
       )}
-      {cerrada && <p className="rounded-xl bg-ok-suau p-3 text-sm text-ok">Avaloracion acabada. Sonque era direccion la pòt tornar a dubrir.</p>}
+      {cerrada && (
+        <div className={`${recienCerrada ? 'sticky bottom-3 z-10 shadow-lg' : ''} space-y-2 rounded-2xl bg-ok-suau p-3 text-sm text-ok ring-1 ring-ok/20`}>
+          <p><b>Avaloracion acabada.</b> Sonque era direccion la pòt tornar a dubrir.</p>
+          {puede && (siguiente ? (
+            <Boton className="w-full" onClick={() => irSiguiente(siguiente)}>
+              Següent alumne pendent · {alumno(siguiente.alumnoId).nombre} · {escenario(siguiente.escenarioId)?.nombre} <ChevronRight size={16} />
+            </Boton>
+          ) : <p className="font-semibold">Non te demore cap alumne pendent en aguest trimèstre.</p>)}
+        </div>
+      )}
       {confirmar && (
         <Confirmar titulo="Rubrica incompleta" textoOk="Barrar parièr" onOk={cerrar} onCerrar={() => setConfirmar(false)}>
           <p>As avalorat <b>{puntuados} de {INDICADORES.length}</b> indicadors.</p>

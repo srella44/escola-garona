@@ -4,7 +4,7 @@ import { ALUMNOS, DOCENTES, estadoInicial, HISTORICO, INDICADORES, type EstadoDe
 import {
   alternarAbsencia, atribuirAutoria, barrarTorn, cerrarParticipacion, diffPalabras, documentoDe,
   edicionSimulada, guardarTexto, guardarTextoFamilias, informe, plazasCurso, reabrirInforme, reabrirTorn,
-  registrarEleccion, suprimirEleccion, versionesDe,
+  registrarEleccion, rellenarBloque, resumenBloque, siguienteIndicadorVacio, siguientePendiente, suprimirEleccion, versionesDe,
 } from '../src/demo/logica';
 
 const yo = (id: string) => DOCENTES.find(d => d.id === id)!;
@@ -205,5 +205,66 @@ describe('texto compartido del 2.º trimestre', () => {
   it('la rúbrica no se cierra en el trimestre de texto', () => {
     const s = estadoInicial();
     expect(cerrarParticipacion(s, libre(s).id).ok).toBe(false);
+  });
+});
+
+describe('rúbrica rápida', () => {
+  it('«Tot eth blòc» rellena solo los indicadores vacíos de ese bloque', () => {
+    const notas = { 'i-1': 4, 'i-3': 'NO' as const, 'i-4': 1 };
+    const r = rellenarBloque(notas, 'A1', 2);
+    expect(r).toEqual({ 'i-1': 4, 'i-2': 2, 'i-3': 'NO', 'i-4': 1 });
+    expect(notas).toEqual({ 'i-1': 4, 'i-3': 'NO', 'i-4': 1 }); // no muta
+    expect(rellenarBloque(r, 'A1', 3)).toEqual(r); // bloque completo: sin cambios
+    expect(resumenBloque(r, 'A1')).toEqual({ hechos: 3, total: 3, media: 3 });
+  });
+  it('siguiente indicador vacío: después del último tocado y volviendo al principio', () => {
+    expect(siguienteIndicadorVacio({})).toBe('i-1');
+    expect(siguienteIndicadorVacio({ 'i-1': 3, 'i-3': 2 }, 'i-1')).toBe('i-2');
+    const casi = Object.fromEntries(INDICADORES.filter(i => i.id !== 'i-2').map(i => [i.id, 3]));
+    expect(siguienteIndicadorVacio(casi, 'i-14')).toBe('i-2');
+    expect(siguienteIndicadorVacio({ ...casi, 'i-2': 1 }, 'i-2')).toBeNull();
+  });
+  it('siguiente alumno pendiente: mío, mismo trimestre, primero el mismo escenario y turno', () => {
+    let s = estadoInicial();
+    const m1 = yo('d-m1');
+    const mias = s.participaciones.filter(p => p.trimestreId === 't1' && p.responsables.includes(m1.id));
+    const actual = mias.find(p => p.estado !== 'Acabada')!;
+    // Dejamos pendiente a otro alumno del mismo grupo y a uno de otro grupo.
+    const mismo = mias.find(p => p.id !== actual.id && p.escenarioId === actual.escenarioId && p.turno === actual.turno)!;
+    s = { ...s, participaciones: s.participaciones.map(p => p.id === mismo.id ? { ...p, estado: 'Pendent' as const, notas: {} } : p) };
+    const sig = siguientePendiente(s, m1, actual)!;
+    expect(sig.escenarioId).toBe(actual.escenarioId);
+    expect(sig.turno).toBe(actual.turno);
+    expect(sig.responsables).toContain(m1.id);
+    expect(['Pendent', 'En cors']).toContain(sig.estado);
+    expect(sig.trimestreId).toBe('t1');
+    expect(sig.id).not.toBe(actual.id);
+    const acabadas = { ...s, participaciones: s.participaciones.map(p => p.responsables.includes(m1.id) && p.id !== actual.id ? { ...p, estado: 'Acabada' as const } : p) };
+    expect(siguientePendiente(acabadas, m1, actual)).toBeNull();
+    // 2.º trimestre (texto): no aplica.
+    const t2 = s.participaciones.find(p => p.trimestreId === 't2')!;
+    expect(siguientePendiente(s, yo(t2.responsables[0]), t2)).toBeNull();
+  });
+});
+
+describe('regla del 2.º trimestre: texto conjunto, cada docente contribuye antes de barrar', () => {
+  it('no se puede barrar el turno sin escribir o corregir, aunque el documento ya tenga texto de otro turno', () => {
+    let s = estadoInicial();
+    // 2.º alumno de 4au A: el torn 1 ya escribió y cerró; el torn 2 aún no ha escrito.
+    const a = 'a-c-4a-2';
+    const t2 = s.participaciones.find(p => p.alumnoId === a && p.trimestreId === 't2' && p.turno === 2)!;
+    const autor = yo(t2.responsables[0]);
+    expect(documentoDe(s, a, 't2').texto.length).toBeGreaterThan(0);
+    const b0 = barrarTorn(s, autor, t2.id);
+    expect(b0.ok).toBe(false);
+    // Corregir una palabra basta: es una contribución del turno.
+    const doc = documentoDe(s, a, 't2');
+    const r = guardarTexto(s, autor, t2.id, doc.texto.replace(/\.$/, ', damb constància.'), doc.revision);
+    if (!r.ok) throw new Error(r.mensaje);
+    s = r.estado;
+    const b1 = barrarTorn(s, autor, t2.id);
+    expect(b1.ok).toBe(true);
+    // El documento es uno solo, con aportaciones de los dos turnos.
+    expect(new Set(versionesDe(s, a, 't2').map(v => v.turno))).toEqual(new Set([1, 2]));
   });
 });

@@ -480,3 +480,43 @@ export function avisosDe(s: EstadoDemo, yo: Docente): Aviso[] {
   }
   return out;
 }
+
+/* ---------- Rúbrica rápida ---------- */
+
+/** Rellena con `valor` solo los indicadores vacíos de un bloque; nunca pisa los ya valorados. */
+export function rellenarBloque(notas: Participacion['notas'], bloque: string, valor: number | 'NO'): Participacion['notas'] {
+  const out = { ...notas };
+  for (const i of INDICADORES) if (i.bloque === bloque && out[i.id] === undefined) out[i.id] = valor;
+  return out;
+}
+
+/** Primer indicador sin valor después de `desdeId` (en orden de la rúbrica, volviendo al principio). */
+export function siguienteIndicadorVacio(notas: Participacion['notas'], desdeId?: string): string | null {
+  const i0 = desdeId ? INDICADORES.findIndex(i => i.id === desdeId) : -1;
+  const orden = [...INDICADORES.slice(i0 + 1), ...INDICADORES.slice(0, i0 + 1)];
+  return orden.find(i => notas[i.id] === undefined)?.id ?? null;
+}
+
+/** Mèdia de un bloque (solo valores numéricos) y cuántos tienen valor. */
+export function resumenBloque(notas: Participacion['notas'], bloque: string) {
+  const inds = INDICADORES.filter(i => i.bloque === bloque);
+  const nums = inds.map(i => notas[i.id]).filter((v): v is number => typeof v === 'number');
+  return { hechos: inds.filter(i => notas[i.id] !== undefined).length, total: inds.length, media: media(nums) };
+}
+
+/**
+ * Siguiente evaluación pendiente o en curso «mía» del mismo trimestre de rúbrica:
+ * primero el mismo escenario y turno (el grupo que estoy evaluando), luego el resto.
+ * Para la administración, solo el mismo escenario y turno.
+ */
+export function siguientePendiente(s: EstadoDemo, yo: Docente, actual: Participacion): Participacion | null {
+  if (TRIMESTRES.find(t => t.id === actual.trimestreId)?.modo !== 'rubrica') return null;
+  const mismoGrupo = (p: Participacion) => p.escenarioId === actual.escenarioId && p.turno === actual.turno;
+  const orden = (p: Participacion) => ALUMNOS.findIndex(a => a.id === p.alumnoId);
+  const candidatas = s.participaciones.filter(p => p.id !== actual.id && p.trimestreId === actual.trimestreId
+    && (p.estado === 'Pendent' || p.estado === 'En cors')
+    && (p.responsables.includes(yo.id) || (yo.rol === 'admin' && mismoGrupo(p))));
+  candidatas.sort((a, b) => Number(mismoGrupo(b)) - Number(mismoGrupo(a)) || a.turno - b.turno
+    || a.escenarioId.localeCompare(b.escenarioId) || orden(a) - orden(b));
+  return candidatas[0] ?? null;
+}
