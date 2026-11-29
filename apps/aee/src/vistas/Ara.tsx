@@ -52,9 +52,11 @@ export function BloqueAra({ compacto = false }: { compacto?: boolean }) {
     <>
       {a.foco ? (
         <Foco ses={a.foco.ses} fase={a.foco.fase} abrir={() => abrirLista(a.foco!.ses.id)} />
-      ) : !compacto && (
-        <div className="rounded-3xl bg-superficie p-5 ring-1 ring-linha">
-          <p className="text-sm font-bold text-suau">Aué non as classes.</p>
+      ) : (
+        // También en el inicio de administración: si hoy no hay clase, decir cuándo es la próxima
+        // (antes el bloque compacto no mostraba nada y «Passar lista» parecía no existir).
+        <div className={`rounded-3xl bg-superficie ring-1 ring-linha ${compacto ? 'p-4' : 'p-5'}`}>
+          <p className="text-sm font-bold text-suau">Aué non as classes. «Passar lista» apareisherà aciu eth dia dera classa.</p>
           {siguiente && (
             <p className="mt-1 text-lg font-extrabold">Pròxima: {fechaTxt(siguiente.fecha)} · {siguiente.inicio}
               <span className="block text-base font-semibold text-suau">{nombreActividad(estado, siguiente.actividadId)}</span></p>

@@ -91,9 +91,10 @@ function Marco() {
   const admin = yo.admin;
   const imparte = yo.imparte;
   const items = admin ? ITEMS.admin : ITEMS.monitor;
-  const permitida = (v: Vista) => (admin ? v !== 'ara' && (v !== 'mes' || imparte) : v === 'ara' || v === 'mes');
+  // Administración + monitor: también puede abrir «Ara» (sus clases) desde «Mès»/el inicio.
+  const permitida = (v: Vista) => (admin ? (v !== 'ara' || imparte) && (v !== 'mes' || imparte) : v === 'ara' || v === 'mes');
   const actual: Vista = permitida(vista) ? vista : items[0].v;
-  const marcada = DE_MAS.includes(actual) || (admin && actual === 'mes') ? 'mas' : actual;
+  const marcada = DE_MAS.includes(actual) || (admin && (actual === 'mes' || actual === 'ara')) ? 'mas' : actual;
   const nav: Nav = {
     vista: actual, params, yo: { id: yo.id, nombre: yo.nombre, admin: false }, imparte, abrirPerfil: () => setPerfil(true),
     ir: (v, p = {}) => { setVista(v); setParams(p); setListaId(null); setVisita(n => n + 1); window.scrollTo({ top: 0 }); },
