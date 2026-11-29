@@ -7,8 +7,8 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "AEE"
 database_name = "aee"
-# Marcador: el id real se pone al crear la base en producción (fase 7). Nunca datos ni secretos aquí.
-database_id = "00000000-0000-0000-0000-000000000000"
+# Base de producción (el id no es secreto). Nunca datos ni secretos aquí.
+database_id = "fd1b870a-1803-4f65-91e4-3943c1c8fc43"
 migrations_dir = "../../migrations/aee"
 
 # Secretos (nunca en este fichero ni en el repositorio; `npx wrangler pages secret put <NOMBRE>`):
