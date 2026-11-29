@@ -22,4 +22,10 @@
 5. Scripts de migración desde la exportación de Zite.
 
 ## Aranés
-- Validar los textos de interfaz nuevos que no vengan de las apps actuales.
+- Validar los textos de interfaz nuevos que no vengan de las apps actuales. Ejemplos de las demos: «Resta presents», «Correccion de pagament», «Tornar a dubrir», «Plaça», «pendenta d'aprovar», «Recordadi en aguest dispositiu», «Còdi d'activacion», «Desbrembar», «Companh que l'a hèta», «Session anteriora», «Compde bancari», «Familhes», «Quiòsc autorizat», «Tornar a circulacion».
+
+## Identidad
+- Colores y logos definitivos de cada biblioteca (`apps/biblioteca/src/temas.ts`) y de la AEE. Las demos usan escudos genéricos: los logos actuales contienen el nombre de una persona.
+
+## Seguridad (versión real)
+- AEE: PIN y códigos de activación con hash (la demo los guarda en claro).
