@@ -7,12 +7,14 @@ export type Ruta =
   | { v: 'clase'; claseId: string }
   | { v: 'tutoria' }
   | { v: 'estadisticas'; claseId: string }
-  | { v: 'ficha'; alumnoId: string; lista: string[]; trimestreId?: string; partId?: string; /** Al abrir, bajar directamente a la rúbrica. */ foco?: boolean }
+  | { v: 'ficha'; alumnoId: string; lista: string[]; trimestreId?: string; partId?: string;
+      /** Turno que se mantiene al pasar al alumno anterior o siguiente (evaluar un grupo seguido). */ turno?: number;
+      /** Al abrir, bajar directamente a la rúbrica. */ foco?: boolean }
   | { v: 'informe'; alumnoId: string; trimestreId: string }
   | { v: 'mesScenaris' }
   | { v: 'scenaris' }
   | { v: 'seguiment'; general: boolean }
-  | { v: 'eleccions'; claseId?: string }
+  | { v: 'eleccions'; claseId?: string; turnoId?: string }
   | { v: 'resum' } | { v: 'centre' } | { v: 'adminScenaris' } | { v: 'adminAvaloracions' } | { v: 'config' };
 
 interface Sesion {

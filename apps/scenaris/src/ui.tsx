@@ -179,3 +179,68 @@ export function Progreso({ valor, max, color = 'var(--color-petroli)' }: { valor
 
 /** Colores de estado para gráficos. */
 export const COLOR_ESTADO = { Acabada: '#237479', 'En cors': '#3b7dc4', Pendent: '#d8a24a', ABSENT: '#a9b6bf' } as const;
+
+/** Control segmentado (trimestre, turno…): una fila de botones de ≥ 44 px, uno activo. */
+export function Segmentado<T extends string>({ valor, opciones, onCambio, etiqueta, className = '' }:
+  { valor: T; opciones: { v: T; t: ReactNode; disabled?: boolean; aria?: string }[]; onCambio: (v: T) => void; etiqueta: string; className?: string }) {
+  return (
+    <div role="group" aria-label={etiqueta} className={`flex gap-1 rounded-2xl bg-superficie p-1 ring-1 ring-linha ${className}`}>
+      {opciones.map(o => (
+        <button key={o.v} type="button" disabled={o.disabled} aria-pressed={valor === o.v} aria-label={o.aria} onClick={() => onCambio(o.v)}
+          className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition disabled:opacity-40 ${valor === o.v ? 'bg-petroli text-white shadow-sm' : 'text-tinta enabled:hover:bg-fons'}`}>
+          {o.t}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Puntos de estado: uno por evaluación, con el color de su estado. */
+export function Puntos({ estados, className = '' }: { estados: readonly EstadoParticipacion[]; className?: string }) {
+  if (!estados.length) return <span className={`text-xs text-suau/70 ${className}`} aria-label="sense avaloracions">–</span>;
+  const n = (e: EstadoParticipacion) => estados.filter(x => x === e).length;
+  const etiqueta = [
+    n('Acabada') && `${n('Acabada')} acabades`, n('En cors') && `${n('En cors')} en cors`,
+    n('Pendent') && `${n('Pendent')} pendentes`, n('ABSENT') && `${n('ABSENT')} absències`,
+  ].filter(Boolean).join(', ');
+  return (
+    <span role="img" aria-label={etiqueta} className={`inline-flex flex-wrap items-center gap-1 ${className}`}>
+      {estados.map((e, i) => (
+        <span key={i} className={`size-2.5 rounded-full ${e === 'Pendent' ? 'ring-2 ring-inset' : ''}`}
+          style={e === 'Pendent' ? { ['--tw-ring-color' as string]: COLOR_ESTADO.Pendent, background: '#fff' } : { background: COLOR_ESTADO[e] }} />
+      ))}
+    </span>
+  );
+}
+
+/** Leyenda de los puntos de estado. */
+export function LeyendaPuntos() {
+  return (
+    <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-suau">
+      {(['Pendent', 'En cors', 'Acabada', 'ABSENT'] as const).map(e => (
+        <span key={e} className="inline-flex items-center gap-1.5"><Puntos estados={[e]} />{e === 'ABSENT' ? 'Absència' : e}</span>
+      ))}
+    </p>
+  );
+}
+
+/** Estado vacío discreto: una línea, nunca una tarjeta grande. */
+export function Vacio({ children, accion }: { children: ReactNode; accion?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-dashed border-linha px-4 py-3 text-sm text-suau">
+      <span className="flex-1">{children}</span>{accion}
+    </div>
+  );
+}
+
+/** Interruptor con zona táctil de 44 px (la pista visible es más pequeña). */
+export function Interruptor({ activo, onCambio, etiqueta, disabled }: { activo: boolean; onCambio: () => void; etiqueta: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={activo} aria-label={etiqueta} disabled={disabled} onClick={onCambio}
+      className="grid h-11 w-16 shrink-0 place-items-center rounded-full disabled:opacity-50">
+      <span aria-hidden className={`relative h-8 w-14 rounded-full transition ${activo ? 'bg-ok' : 'bg-linha'}`}>
+        <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${activo ? 'left-7' : 'left-1'}`} />
+      </span>
+    </button>
+  );
+}

@@ -4,7 +4,8 @@ import { turnoAbiertoParaAlumnado, turnoAdmiteNivel, turnoOfreceEscenario, CUPO 
 import { ALUMNOS, ESCENARIOS, HISTORICO, TRIMESTRES, type Escenario } from '../demo/datos';
 import { useDemo } from '../demo/store';
 import { claseDe, eleccionDe, escenario, ocupadas, realizado, registrarEleccion } from '../demo/logica';
-import { Boton, Etiqueta, Modal, Ocupacion, Tarjeta } from '../ui';
+import { Boton, Etiqueta, Tarjeta } from '../ui';
+import { trimCorto } from '../componentes/comun';
 
 /** Web del alumnado de 4au a 6au: entrar con código, elegir escenario por turno. */
 export function VistaAlumno() {
@@ -70,9 +71,9 @@ function Entrada({ entrar }: { entrar: (id: string) => void }) {
         <form className="mt-5" onSubmit={e => { e.preventDefault(); enviar(usuario); }}>
           <label htmlFor="usatger" className="text-sm font-semibold">Er usatgèr</label>
           <div className="mt-1 flex gap-2">
-            <input id="usatger" value={usuario} onChange={e => { setUsuario(e.target.value); setError(''); }} placeholder="ESCRIU ER USATGÈR"
+            <input id="usatger" value={usuario} onChange={e => { setUsuario(e.target.value); setError(''); }} placeholder="p. ex. a.sèrra2017"
               autoComplete="username" autoCapitalize="none" spellCheck={false} disabled={bloqueado}
-              className="min-h-12 min-w-0 flex-1 rounded-xl px-4 text-lg ring-1 ring-linha placeholder:text-sm placeholder:font-semibold placeholder:tracking-wide disabled:bg-fons" />
+              className="min-h-12 min-w-0 flex-1 rounded-xl px-4 text-lg ring-1 ring-linha placeholder:text-base placeholder:text-suau/70 disabled:bg-fons" />
             <Boton type="submit" disabled={bloqueado || !usuario.trim()}>Entrar</Boton>
           </div>
           <p className="mt-2 text-xs text-suau">Utiliza er usatgèr deth tòn corrèu escolar (era part abans de @).</p>
@@ -89,9 +90,16 @@ function Entrada({ entrar }: { entrar: (id: string) => void }) {
   );
 }
 
+/*
+ * Tablero del alumno. En Zite: todas las tarjetas iguales con «TRIGAT» en cada una, las no
+ * disponibles mezcladas con las libres y un aviso del navegador para confirmar.
+ * Aquí, tres pasos tranquilos: 1) tocar una tarjeta (solo las disponibles, grandes);
+ * 2) confirmar en la barra de abajo, que dice exactamente qué y dónde; 3) pantalla de «fèt».
+ * Lo no disponible va plegado al final, con el motivo.
+ */
 function Tablero({ alumnoId, salir }: { alumnoId: string; salir: () => void }) {
   const { estado, set, enlace, avisar } = useDemo();
-  const [eleccion, setEleccion] = useState<{ turnoId: string; esc: Escenario } | null>(null);
+  const [seleccion, setSeleccion] = useState<{ turnoId: string; esc: Escenario } | null>(null);
   const a = ALUMNOS.find(x => x.id === alumnoId)!;
   const clase = claseDe(alumnoId);
   const turnos = estado.turnos.filter(t => {
@@ -101,128 +109,161 @@ function Tablero({ alumnoId, salir }: { alumnoId: string; salir: () => void }) {
   });
   const recorrido = [
     ...HISTORICO.filter(h => h.alumnoId === alumnoId).map(h => ({ k: h.curso + h.escenarioId, cuando: h.curso, esc: escenario(h.escenarioId) })),
-    ...estado.elecciones.filter(e => e.alumnoId === alumnoId).sort((x, y) => x.turno - y.turno)
-      .map(e => ({ k: e.id, cuando: `${TRIMESTRES.find(t => t.id === e.trimestreId)?.nombre} · Torn ${e.turno}`, esc: escenario(e.escenarioId) })),
+    ...estado.elecciones.filter(e => e.alumnoId === alumnoId).sort((x, y) => x.trimestreId.localeCompare(y.trimestreId) || x.turno - y.turno)
+      .map(e => ({ k: e.id, cuando: `${trimCorto(e.trimestreId)} · Torn ${e.turno}`, esc: escenario(e.escenarioId) })),
   ];
 
-  const [verCatalogo, setVerCatalogo] = useState(false);
   const confirmar = () => {
-    if (!eleccion) return;
-    const t = estado.turnos.find(x => x.id === eleccion.turnoId)!;
-    const r = registrarEleccion(estado, { rol: 'alumno', actor: a.nombre, alumnoId, escenarioId: eleccion.esc.id, trimestreId: t.trimestreId, turno: t.numero }, enlace);
-    setEleccion(null);
+    if (!seleccion) return;
+    const t = estado.turnos.find(x => x.id === seleccion.turnoId)!;
+    const r = registrarEleccion(estado, { rol: 'alumno', actor: a.nombre, alumnoId, escenarioId: seleccion.esc.id, trimestreId: t.trimestreId, turno: t.numero }, enlace);
+    setSeleccion(null);
     if (!r.ok) return avisar('error', r.mensaje);
     set(r.estado);
-    avisar('ok', `Eleccion confirmada: ${eleccion.esc.nombre}. Bona aventura!`);
+    window.scrollTo({ top: 0 });
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-sm text-suau">Bon dia,</p>
-          <h1 className="text-2xl font-extrabold">{a.nombre} <span className="text-base font-semibold text-suau">· {clase.nombre}</span></h1>
+    <div className={`mx-auto max-w-4xl ${seleccion ? 'pb-40' : ''}`}>
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm text-suau">{clase.nombre}</p>
+          <h1 className="truncate text-2xl font-extrabold">Òla, {a.nombre.split(' ')[0]}!</h1>
         </div>
         <Boton variante="secundario" onClick={salir}><ArrowLeft size={16} /> Gésser</Boton>
       </div>
-      <p className="mb-5 rounded-2xl bg-superficie px-4 py-3 text-sm text-suau ring-1 ring-linha">
-        Cada torn, ua naua aventura. Màxim {CUPO} alumnes per classa e scenari. Non se pòt repetir scenari.
-      </p>
 
-      {!turnos.length && <Tarjeta><p className="text-suau">Ara non i a cap de torn obèrt. Torna mès tard!</p></Tarjeta>}
+      {!turnos.length && (
+        <Tarjeta className="text-center">
+          <p className="text-4xl" aria-hidden>🌙</p>
+          <p className="mt-2 font-bold">Ara non i a cap de torn dubèrt.</p>
+          <p className="text-sm text-suau">Quan era direccion lo dubrisque, poderàs trigar eth tòn scenari.</p>
+        </Tarjeta>
+      )}
 
       {turnos.map(t => {
         const elegida = eleccionDe(estado, alumnoId, t.trimestreId, t.numero);
-        const catalogo = ESCENARIOS.filter(e => turnoOfreceEscenario({ abierto: true, forzarApertura: false, apertura: null, cierre: null, niveles: [], escenarios: t.escenarios }, e.id));
+        const tri = TRIMESTRES.find(x => x.id === t.trimestreId)!;
+        if (elegida) {
+          const esc = escenario(elegida.escenarioId);
+          return (
+            <section key={t.id} className="mb-6" aria-label={`${tri.nombre} · ${t.nombre}`}>
+              <Pasos actual={3} />
+              <div className="overflow-hidden rounded-3xl bg-superficie shadow-sm ring-2 ring-ok/40">
+                <div className="flex h-36 items-center justify-center text-7xl" style={{ background: esc?.color ?? '#a9b6bf' }} aria-hidden>{esc?.emoji ?? '—'}</div>
+                <div className="p-5 text-center">
+                  <p className="flex items-center justify-center gap-1.5 text-sm font-bold text-ok"><PartyPopper size={18} /> Fèt! · {tri.nombre} · {t.nombre}</p>
+                  <p className="mt-1 text-2xl font-extrabold">{esc?.nombre ?? 'ABSENT'}</p>
+                  {esc && <p className="text-suau">{esc.espacio}</p>}
+                  <p className="mt-3 text-sm text-suau">Se te cau cambiar, parla damb eth tòn tutor.</p>
+                </div>
+              </div>
+            </section>
+          );
+        }
+        const catalogo = ESCENARIOS.filter(e => turnoOfreceEscenario({ abierto: true, forzarApertura: false, apertura: null, cierre: null, niveles: [], escenarios: t.escenarios }, e.id))
+          .map(e => {
+            const n = ocupadas(estado, clase.id, e.id, t.trimestreId, t.numero);
+            const hecho = realizado(estado, alumnoId, e.id);
+            return { e, n, hecho, lleno: n >= CUPO };
+          });
+        const libres = catalogo.filter(x => !x.hecho && !x.lleno);
+        const no = catalogo.filter(x => x.hecho || x.lleno);
+        const sel = seleccion?.turnoId === t.id ? seleccion.esc : null;
         return (
-          <section key={t.id} className="mb-8">
-            <div className="mb-3 flex items-center gap-2">
-              <h2 className="text-lg font-bold">{t.nombre}</h2>
-              <Etiqueta tono="ok">Obèrt</Etiqueta>
-            </div>
-            {elegida && (() => {
-              const esc = escenario(elegida.escenarioId);
-              return (
-                <Tarjeta className="mb-4 overflow-hidden p-0 ring-2 ring-ok/40">
-                  {esc && <div className="flex h-28 items-center justify-center text-6xl" style={{ background: esc.color }} aria-hidden>{esc.emoji}</div>}
-                  <div className="flex items-start gap-3 p-4">
-                    <PartyPopper className="mt-0.5 shrink-0 text-ok" />
-                    <div>
-                      <p className="text-xs font-bold tracking-wide text-ok">ELECCION CONFIRMADA</p>
-                      <p className="text-xl font-extrabold">{elegida.estado === 'ABSENT' ? 'ABSENT' : esc?.nombre}</p>
-                      {esc && <p className="text-sm text-suau">{esc.espacio}</p>}
-                      <p className="mt-2 text-sm text-suau">Se te cau cambiar, parla damb eth tòn tutor.</p>
-                    </div>
-                  </div>
-                </Tarjeta>
-              );
-            })()}
-            {elegida && (
-              <button onClick={() => setVerCatalogo(v => !v)} className="mb-3 min-h-11 text-sm font-semibold text-petroli underline-offset-2 hover:underline">
-                {verCatalogo ? 'Amagar es auti scenaris' : 'Veir toti es scenaris d’aguest torn'}
-              </button>
-            )}
-            {(!elegida || verCatalogo) && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {catalogo.map(e => {
-                const n = ocupadas(estado, clase.id, e.id, t.trimestreId, t.numero);
-                const hecho = realizado(estado, alumnoId, e.id);
-                const mio = elegida?.escenarioId === e.id;
-                const lleno = n >= CUPO && !mio;
-                const bloqueado = !!elegida || hecho || lleno;
+          <section key={t.id} className="mb-8" aria-label={`${tri.nombre} · ${t.nombre}`}>
+            <Pasos actual={sel ? 2 : 1} />
+            <h2 className="mb-1 text-lg font-bold">{t.nombre} · triga ua aventura</h2>
+            <p className="mb-3 text-sm text-suau">Pòdes trigar un scenari qu’encara non ages hèt e que age places en tua classa.</p>
+            {!libres.length && <Tarjeta><p className="text-sm text-suau">Non i a places liures. Parla damb eth tòn tutor.</p></Tarjeta>}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {libres.map(({ e, n }) => {
+                const marcado = sel?.id === e.id;
                 return (
-                  <button key={e.id} disabled={bloqueado} onClick={() => setEleccion({ turnoId: t.id, esc: e })}
-                    className={`group relative flex flex-col overflow-hidden rounded-2xl bg-superficie text-left shadow-sm ring-1 ring-linha transition enabled:hover:-translate-y-0.5 enabled:hover:shadow-md ${bloqueado && !mio ? 'opacity-55' : ''} ${mio ? 'ring-2 ring-ok' : ''}`}>
-                    <div className="flex h-20 items-center justify-between px-4 text-4xl" style={{ background: e.color }}>
-                      <span aria-hidden>{e.emoji}</span>
-                      {(hecho && !mio) && <Lock className="text-white" />}
-                      {mio && <Check className="text-white" />}
-                    </div>
-                    <div className="flex flex-1 flex-col gap-2 p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-bold">{e.nombre}</h3>
-                        <Ocupacion n={n} />
-                      </div>
-                      <p className="text-sm text-suau">{e.descripcion}</p>
-                      <p className="text-xs text-suau">{Math.max(0, CUPO - n)} places liures dera tua classa en aguest torn</p>
-                      <div className="mt-auto pt-1">
-                        {/* Una sola etiqueta por tarjeta y sin ambigüedad: la app de Zite marcaba
-                            «TRIGAT» en todas las tarjetas y «JA REALIZAT» en la elegida. */}
-                        {mio ? <Etiqueta tono="ok">TRIGAT</Etiqueta>
-                          : hecho ? <Etiqueta tono="neutro">JA REALIZAT</Etiqueta>
-                          : lleno ? <Etiqueta tono="error">COMPLÈT</Etiqueta>
-                          : !elegida ? <Etiqueta tono="petroli">TRIGAR</Etiqueta> : null}
-                      </div>
-                    </div>
+                  <button key={e.id} type="button" aria-pressed={marcado} onClick={() => setSeleccion(marcado ? null : { turnoId: t.id, esc: e })}
+                    className={`relative flex flex-col overflow-hidden rounded-3xl bg-superficie text-left shadow-sm transition ${marcado ? 'ring-4 ring-petroli' : 'ring-1 ring-linha hover:-translate-y-0.5 hover:shadow-md'}`}>
+                    <span className="flex h-24 items-center justify-center text-5xl" style={{ background: e.color }} aria-hidden>{e.emoji}</span>
+                    {marcado && <span className="absolute top-2 right-2 grid size-9 place-items-center rounded-full bg-white text-petroli shadow"><Check size={20} strokeWidth={3} /></span>}
+                    <span className="flex flex-1 flex-col gap-1.5 p-4">
+                      <span className="text-lg font-extrabold">{e.nombre}</span>
+                      <span className="text-sm text-suau">{e.descripcion}</span>
+                      <span className="mt-auto flex items-center gap-2 pt-1 text-xs font-semibold text-suau">
+                        <span className="flex gap-1" aria-hidden>
+                          {Array.from({ length: CUPO }, (_, i) => <span key={i} className={`size-3 rounded-full ${i < n ? 'bg-suau/40' : 'bg-ok'}`} />)}
+                        </span>
+                        {CUPO - n === 1 ? 'Demore 1 plaça' : `Demoren ${CUPO - n} places`}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
-            </div>}
+            </div>
+            {no.length > 0 && (
+              <details className="mt-3 rounded-2xl bg-superficie px-4 ring-1 ring-linha">
+                <summary className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold text-suau"><Lock size={15} /> Non disponibles ({no.length})</summary>
+                <ul className="divide-y divide-linha pb-2">
+                  {no.map(({ e, hecho }) => (
+                    <li key={e.id} className="flex min-h-11 items-center gap-3 text-sm">
+                      <span aria-hidden className="text-xl">{e.emoji}</span><span className="flex-1 font-semibold">{e.nombre}</span>
+                      {hecho ? <Etiqueta>JA REALIZAT</Etiqueta> : <Etiqueta tono="error">COMPLÈT</Etiqueta>}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </section>
         );
       })}
 
-      <section>
-        <h2 className="mb-3 text-lg font-bold">Eth mèn recorregut</h2>
-        <Tarjeta className="divide-y divide-linha p-0">
-          {recorrido.map(r => (
-            <div key={r.k} className="flex items-center gap-3 px-4 py-3">
-              <span className="text-2xl" aria-hidden>{r.esc?.emoji ?? '—'}</span>
-              <div><p className="font-semibold">{r.esc?.nombre ?? 'ABSENT'}</p><p className="text-xs text-suau">{r.cuando}</p></div>
-            </div>
-          ))}
-        </Tarjeta>
-      </section>
+      {recorrido.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-sm font-bold text-suau">Eth mèn recorregut</h2>
+          <ul className="flex flex-wrap gap-2">
+            {recorrido.map(r => (
+              <li key={r.k} className="flex items-center gap-2 rounded-full bg-superficie py-1.5 pr-3 pl-2 text-sm ring-1 ring-linha">
+                <span aria-hidden>{r.esc?.emoji ?? '—'}</span><b>{r.esc?.nombre ?? 'ABSENT'}</b><span className="text-xs text-suau">{r.cuando}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      {eleccion && (
-        <Modal titulo={`Confirmes ${eleccion.esc.nombre}?`} onCerrar={() => setEleccion(null)}>
-          <p className="text-sm text-suau">Un còp confirmat, non lo poderàs cambiar tu solet.</p>
-          <p className="mt-2 text-sm"><b>Lòc:</b> {eleccion.esc.espacio}</p>
-          <div className="mt-5 flex justify-end gap-2">
-            <Boton variante="secundario" onClick={() => setEleccion(null)}>Tornar</Boton>
-            <Boton onClick={confirmar}><Check size={16} /> Confirmar</Boton>
+      {/* Paso 2: confirmar abajo, al alcance del pulgar; sin ventana encima. */}
+      {seleccion && (
+        <div className="fixed inset-x-0 bottom-0 z-50 border-t border-linha bg-superficie/95 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur" role="region" aria-label="Confirmar era eleccion">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-2xl" style={{ background: seleccion.esc.color }} aria-hidden>{seleccion.esc.emoji}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-extrabold">{seleccion.esc.nombre}</p>
+              <p className="truncate text-xs text-suau">{seleccion.esc.espacio} · un còp confirmat, non lo poderàs cambiar tu solet</p>
+            </div>
+            <div className="grid w-full grid-cols-[auto_1fr] gap-2 sm:w-auto">
+              <Boton variante="secundario" onClick={() => setSeleccion(null)}>Tornar</Boton>
+              <Boton onClick={confirmar}><Check size={16} /> Confirmar</Boton>
+            </div>
           </div>
-        </Modal>
+        </div>
       )}
     </div>
+  );
+}
+
+/** Indicador de pasos: triga → confirma → fèt. */
+function Pasos({ actual }: { actual: 1 | 2 | 3 }) {
+  const pasos = ['Triga', 'Confirma', 'Fèt'];
+  return (
+    <ol className="mb-3 flex items-center gap-2 text-xs font-semibold" aria-label={`Pas ${actual} de 3`}>
+      {pasos.map((p, i) => {
+        const hecho = i + 1 < actual || actual === 3;
+        return (
+        <li key={p} className={`flex items-center gap-1.5 ${i + 1 <= actual ? 'text-petroli' : 'text-suau/70'}`}>
+          <span className={`grid size-6 place-items-center rounded-full text-[11px] ${hecho ? 'bg-petroli text-white' : i + 1 === actual ? 'bg-petroli/15 ring-2 ring-petroli' : 'bg-fons'}`}>
+            {hecho ? <Check size={13} strokeWidth={3} /> : i + 1}
+          </span>
+          {p}{i < 2 && <span className="mx-1 h-px w-5 bg-linha" aria-hidden />}
+        </li>
+        );
+      })}
+    </ol>
   );
 }

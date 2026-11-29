@@ -4,7 +4,7 @@ import { ALUMNOS, trimestre } from '../demo/datos';
 import { useDemo } from '../demo/store';
 import { anotar, claseDe, escenario, esTutorDe, informe, type ModoMedia } from '../demo/logica';
 import { useSesion } from '../sesion';
-import { Boton, Etiqueta, Modal, Selector, Tarjeta, Volver } from '../ui';
+import { Boton, EstadoChip, Etiqueta, Modal, Selector, Tarjeta, Volver } from '../ui';
 
 const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(2).replace('.', ','));
 
@@ -46,6 +46,9 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
     );
   };
 
+  const areas = inf.areas.map(a => ({ ...a, bloques: inf.bloques.filter(b => inf.filas.some(f => f.ind.bloque === b.codigo && f.ind.area === a.codigo)) }));
+  const valorCelda = (v: number | 'NO' | undefined) => (v === 'NO' ? 'NO' : v ?? '·');
+
   return (
     <div className="space-y-4">
       <div>
@@ -57,26 +60,58 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
           </div>
           <Boton variante="secundario" onClick={() => avisar('ok', 'Demo: eth PDF der informe se genère en servidor ena version reau.')}><FileText size={16} /> PDF</Boton>
         </div>
+        <ul className="mt-3 flex flex-wrap gap-2 text-xs">
+          {inf.partes.map(p => {
+            const e = escenario(p.escenarioId)!;
+            return <li key={p.id} className="flex items-center gap-1.5 rounded-full bg-superficie px-2.5 py-1 ring-1 ring-linha"><span aria-hidden>{e.emoji}</span><b>{e.nombre}</b><EstadoChip estado={p.estado} /></li>;
+          })}
+        </ul>
       </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <Selector etiqueta="Mèdia de blòc e area (decision de direccion)" valor={modo} onCambio={setModo}
-          opciones={[{ v: 'celdas', t: 'Totes es cèlules (coma ara en Zite)' }, { v: 'medias', t: 'Mèdia des mèdies de cada indicador' }]} />
-      </div>
-      <Tarjeta className="flex gap-2 bg-avis-suau text-sm ring-avis/20">
-        <Info size={18} className="shrink-0 text-avis" />
-        <p>{modo === 'celdas'
-          ? 'Cada nòta compte parièr: un indicador observat en mès scenaris pese mès ena mèdia deth blòc.'
-          : 'Prumèr se hè era mèdia de cada indicador; dempús, era mèdia d’aguestes mèdies. Toti es indicadors pesen parièr.'}</p>
+
+      {/* Primero el resumen (áreas y bloques), que es lo que se mira y se ajusta. */}
+      <Tarjeta className="p-0">
+        <h2 className="px-4 pt-3 font-bold">Resum</h2>
+        <ul className="divide-y divide-linha">
+          {areas.map(a => (
+            <li key={a.codigo} className="px-4 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold">{a.titulo}</span>
+                <CeldaMedia objetivo={`area:${a.codigo}`} titulo={a.titulo} m={a.media} />
+              </div>
+              <ul>
+                {a.bloques.map(b => (
+                  <li key={b.codigo} className="flex items-center justify-between gap-2 pl-3 text-sm">
+                    <span className="min-w-0 text-suau"><b className="text-tinta">{b.codigo}</b> · {b.titulo}</span>
+                    <CeldaMedia objetivo={`block:${b.codigo}`} titulo={b.titulo} m={b.media} />
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
       </Tarjeta>
 
-      <Tarjeta className="overflow-x-auto p-0">
-        <table className="w-full min-w-[640px] text-sm">
+      <details className="rounded-2xl bg-superficie px-4 text-sm ring-1 ring-linha">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold"><Info size={16} className="text-avis" /> Com se calcula era mèdia de blòc e area</summary>
+        <div className="space-y-2 pb-3">
+          <Selector etiqueta="Decision de direccion" valor={modo} onCambio={setModo}
+            opciones={[{ v: 'celdas', t: 'Totes es cèlules (coma ara en Zite)' }, { v: 'medias', t: 'Mèdia des mèdies de cada indicador' }]} />
+          <p className="text-suau">{modo === 'celdas'
+            ? 'Cada nòta compte parièr: un indicador observat en mès scenaris pese mès ena mèdia deth blòc.'
+            : 'Prumèr se hè era mèdia de cada indicador; dempús, era mèdia d’aguestes mèdies. Toti es indicadors pesen parièr.'}</p>
+          <p className="text-suau">Sonque compten es avaloracions acabades; «Non avalorat» e absències non compten coma zèro.</p>
+        </div>
+      </details>
+
+      {/* Indicadores: tabla en pantalla ancha; en el móvil, una fila por indicador sin desplazamiento lateral. */}
+      <Tarjeta className="hidden overflow-x-auto p-0 md:block">
+        <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-linha text-left text-xs text-suau">
-              <th className="p-3">Indicador · {tri.nombre}</th>
+              <th className="p-3">Indicador</th>
               {inf.partes.map(p => {
                 const e = escenario(p.escenarioId)!;
-                return <th key={p.id} className="p-3 text-center" style={{ borderBottom: `3px solid ${e.color}` }}>{e.emoji} {e.nombre}<br /><span className="font-normal">{p.estado}</span></th>;
+                return <th key={p.id} className="p-3 text-center" style={{ borderBottom: `3px solid ${e.color}` }}>{e.emoji} {e.nombre}</th>;
               })}
               <th className="p-3 text-right">Mèdia</th>
             </tr>
@@ -86,29 +121,35 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
               <tr key={f.ind.id} className="border-b border-linha/60">
                 <td className="p-3"><span className="font-bold text-suau">{f.ind.codigo}</span> {f.ind.texto}</td>
                 {f.celdas.map((c, i) => (
-                  <td key={i} className={`p-3 text-center ${c.estado !== 'Acabada' ? 'text-suau/50' : ''}`}>{c.v ?? '·'}</td>
+                  <td key={i} className={`p-3 text-center ${c.estado !== 'Acabada' ? 'text-suau/50' : ''}`}>{valorCelda(c.v)}</td>
                 ))}
                 <td className="p-3"><CeldaMedia objetivo={`item:${f.ind.codigo}`} titulo={f.ind.codigo} m={f.media} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-        {inf.partes.some(p => p.estado !== 'Acabada') && <p className="p-3 text-xs text-suau">Es valors en gris son d’avaloracions non barrades: non compten ena mèdia.</p>}
       </Tarjeta>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {([['Blòcs', inf.bloques, 'block'], ['Arees', inf.areas, 'area']] as const).map(([t, lista, pre]) => (
-          <Tarjeta key={t}>
-            <h3 className="mb-2 font-bold">{t}</h3>
-            {lista.map(b => (
-              <div key={b.codigo} className="flex items-center justify-between border-b border-linha/60 py-1.5 last:border-0">
-                <span className="text-sm">{b.titulo}</span>
-                <CeldaMedia objetivo={`${pre}:${b.codigo}`} titulo={b.titulo} m={b.media} />
+      <Tarjeta className="p-0 md:hidden">
+        <h2 className="px-4 pt-3 font-bold">Indicadors</h2>
+        <ul className="divide-y divide-linha">
+          {inf.filas.map(f => (
+            <li key={f.ind.id} className="px-4 py-2">
+              <p className="text-sm"><b className="text-suau">{f.ind.codigo}.</b> {f.ind.texto}</p>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex flex-wrap gap-1">
+                  {f.celdas.map((c, i) => (
+                    <span key={i} className={`rounded-md bg-fons px-1.5 py-0.5 text-xs font-bold ${c.estado !== 'Acabada' ? 'opacity-50' : ''}`}>
+                      <span aria-hidden>{escenario(inf.partes[i].escenarioId)?.emoji}</span> {valorCelda(c.v)}
+                    </span>
+                  ))}
+                </span>
+                <CeldaMedia objetivo={`item:${f.ind.codigo}`} titulo={f.ind.codigo} m={f.media} />
               </div>
-            ))}
-          </Tarjeta>
-        ))}
-      </div>
+            </li>
+          ))}
+        </ul>
+      </Tarjeta>
+      {inf.partes.some(p => p.estado !== 'Acabada') && <p className="text-xs text-suau">Es valors en gris son d’avaloracions non barrades: non compten ena mèdia.</p>}
 
       {ajustando && (
         <Modal titulo={`Ajustar · ${ajustando.titulo}`} onCerrar={() => setAjustando(null)}>

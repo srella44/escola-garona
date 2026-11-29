@@ -51,7 +51,6 @@ function Logo() {
 export function BarraSuperior({ alumnat = false }: { alumnat?: boolean }) {
   const { yo, ir, ruta } = useSesion();
   const { estado } = useDemo();
-  const [menu, setMenu] = useState(false);
   const [verAvisos, setVerAvisos] = useState(false);
   const avisos = avisosDe(estado, yo);
   const puedeAsignar = yo.rol !== 'mestre';
@@ -59,12 +58,7 @@ export function BarraSuperior({ alumnat = false }: { alumnat?: boolean }) {
     <>
       <header className="sticky top-0 z-40 bg-petroli text-white shadow">
         <div className="flex h-16 items-center gap-1 px-2 sm:px-4">
-          {!alumnat && (
-            <button type="button" aria-label="Menú" onClick={() => setMenu(true)} className="grid size-11 place-items-center rounded-xl hover:bg-white/10 lg:hidden">
-              <Menu size={22} />
-            </button>
-          )}
-          <Logo />
+          <span className="pl-2 lg:pl-0"><Logo /></span>
           {!alumnat && (
             <div className="ml-auto flex items-center gap-1">
               {puedeAsignar && (
@@ -83,18 +77,6 @@ export function BarraSuperior({ alumnat = false }: { alumnat?: boolean }) {
           )}
         </div>
       </header>
-      {menu && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-tinta/50" onClick={() => setMenu(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col bg-petroli-fosc text-white shadow-2xl">
-            <div className="flex h-16 items-center justify-between px-3">
-              <Logo />
-              <button type="button" aria-label="Barrar eth menú" onClick={() => setMenu(false)} className="grid size-11 place-items-center rounded-xl hover:bg-white/10"><X size={22} /></button>
-            </div>
-            <MenuLateral alNavegar={() => setMenu(false)} />
-          </div>
-        </div>
-      )}
       {verAvisos && (
         <Modal titulo="Avisos" onCerrar={() => setVerAvisos(false)}>
           {!avisos.length && <p className="text-sm text-suau">Non i a avisos naui.</p>}
@@ -120,6 +102,58 @@ export function BarraSuperior({ alumnat = false }: { alumnat?: boolean }) {
 }
 
 type Entrada = { t: string; icono: typeof House; ruta: Ruta; activa: (r: Ruta) => boolean };
+
+/**
+ * Barra inferior en el móvil: lo que se usa cada día a un toque del pulgar
+ * (en Zite todo pasaba por el menú lateral: dos toques y un cajón).
+ */
+export function NavInferior() {
+  const { yo, ruta, raiz } = useSesion();
+  const [menu, setMenu] = useState(false);
+  const esTutor = CLASES.some(c => c.tutorId === yo.id);
+  const items: { t: string; icono: typeof House; r: Ruta; activa: (x: Ruta) => boolean }[] = [
+    { t: 'Auei', icono: House, r: { v: 'inici' }, activa: x => x.v === 'inici' || x.v === 'clase' || x.v === 'estadisticas' },
+    yo.rol === 'admin'
+      ? { t: 'Consòla', icono: Shield, r: { v: 'resum' }, activa: x => ['resum', 'centre', 'adminScenaris', 'adminAvaloracions', 'config'].includes(x.v) }
+      : esTutor
+        ? { t: 'Tutoria', icono: GraduationCap, r: { v: 'tutoria' }, activa: x => x.v === 'tutoria' }
+        : { t: 'Scenaris', icono: BookOpen, r: { v: 'mesScenaris' }, activa: x => x.v === 'mesScenaris' || x.v === 'scenaris' },
+    ...(yo.rol !== 'mestre' ? [{ t: 'Eleccions', icono: ListChecks, r: { v: 'eleccions' } as Ruta, activa: (x: Ruta) => x.v === 'eleccions' }] : []),
+    { t: 'Seguiment', icono: ClipboardCheck, r: { v: 'seguiment', general: false }, activa: x => x.v === 'seguiment' },
+  ];
+  return (
+    <>
+      <nav aria-label="Navegacion rapida" className="fixed inset-x-0 bottom-0 z-40 border-t border-linha bg-superficie/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-lg">
+          {items.map(it => {
+            const act = it.activa(ruta);
+            return (
+              <button key={it.t} type="button" onClick={() => raiz(it.r)} aria-current={act ? 'page' : undefined}
+                className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${act ? 'text-petroli' : 'text-suau'}`}>
+                <span className={`grid h-7 w-12 place-items-center rounded-full ${act ? 'bg-petroli/10' : ''}`}><it.icono size={20} /></span>{it.t}
+              </button>
+            );
+          })}
+          <button type="button" onClick={() => setMenu(true)} className="flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-suau">
+            <span className="grid h-7 w-12 place-items-center"><Menu size={20} /></span>Mès
+          </button>
+        </div>
+      </nav>
+      {menu && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-tinta/50" onClick={() => setMenu(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col bg-petroli-fosc text-white shadow-2xl">
+            <div className="flex h-16 items-center justify-between px-3">
+              <Logo />
+              <button type="button" aria-label="Barrar eth menú" onClick={() => setMenu(false)} className="grid size-11 place-items-center rounded-xl hover:bg-white/10"><X size={22} /></button>
+            </div>
+            <MenuLateral alNavegar={() => setMenu(false)} />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 /** Menú del profesorado: cajón en móvil, barra lateral fija en escritorio. */
 export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
@@ -154,7 +188,7 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
   return (
     <nav className="flex flex-1 flex-col overflow-y-auto px-3 pb-4" aria-label="Menú principal">
       <div className="space-y-0.5">
-        <Item e={e('Inici', House, { v: 'inici' }, x => x.v === 'inici' || x.v === 'clase' || x.v === 'estadisticas')} />
+        <Item e={e('Auei', House, { v: 'inici' }, x => x.v === 'inici' || x.v === 'clase' || x.v === 'estadisticas')} />
         <Grupo id="classes" t="Es mies classes" icono={Users}>
           <Item sub e={e('Es mèns scenaris', BookOpen, { v: 'mesScenaris' })} />
           {esTutor && <Item sub e={e('Tutoria', GraduationCap, { v: 'tutoria' })} />}

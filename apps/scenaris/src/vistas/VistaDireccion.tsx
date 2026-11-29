@@ -4,7 +4,8 @@ import { useDemo } from '../demo/store';
 import { anotar, enlazar } from '../demo/logica';
 import { useSesion } from '../sesion';
 import { nombresResponsables } from '../componentes/comun';
-import { Boton, Cabecera, Etiqueta, Tarjeta } from '../ui';
+import { Boton, Cabecera, Etiqueta, Interruptor, Tarjeta, Vacio } from '../ui';
+import { SeccionesConsola } from './VistaAdmin';
 
 /** Consola · Scenaris: catálogo con responsables, turnos de elección y enlace con la evaluación. */
 export function VistaDireccion() {
@@ -15,6 +16,7 @@ export function VistaDireccion() {
   return (
     <div className="space-y-4">
       <Cabecera titulo="Scenaris" icono={<BookOpen />} subtitulo="Consòla · catalòg, torns d’eleccion e enlaç damb era avaloracion." />
+      <SeccionesConsola />
       <div className="grid gap-4 lg:grid-cols-2">
         <Tarjeta>
           <h2 className="mb-3 font-bold">Torns d’eleccion</h2>
@@ -24,24 +26,24 @@ export function VistaDireccion() {
               <div key={tri.id} className="mb-4 last:mb-0">
                 <div className="mb-1.5 flex items-center justify-between">
                   <p className="text-xs font-bold tracking-wider text-suau uppercase">{tri.nombre}</p>
-                  <Boton variante="suave" onClick={() => {
+                  <Boton variante="suave" aria-label={`Naut torn en ${tri.nombre}`} onClick={() => {
                     const n = Math.max(0, ...turnos.map(t => t.numero)) + 1;
                     set(anotar({ ...estado, turnos: [...estado.turnos, { id: `r-${tri.id}-${n}`, trimestreId: tri.id, numero: n, nombre: `Torn ${n}`, abierto: false, niveles: ['4au', '5au'], escenarios: [] }] },
                       yo.nombre, 'Torn creat', `${tri.nombre} · Torn ${n}`));
                   }}>+ Naut torn</Boton>
                 </div>
-                {!turnos.length && <p className="text-sm text-suau italic">Sense torns.</p>}
+                {!turnos.length && <Vacio>Sense torns en aguest trimèstre.</Vacio>}
                 <ul className="space-y-2">
                   {turnos.map(t => (
                     <li key={t.id} className="flex items-center justify-between gap-3 rounded-xl bg-fons px-3 py-2">
                       <div className="min-w-0">
-                        <p className="flex items-center gap-2 font-semibold">{t.nombre} {t.abierto && <Etiqueta tono="ok">Obèrt</Etiqueta>}</p>
+                        <p className="flex items-center gap-2 font-semibold">{t.nombre} {t.abierto && <Etiqueta tono="ok">Dubèrt entar alumnat</Etiqueta>}</p>
                         <p className="text-xs text-suau">Nivèus: {t.niveles.join(', ') || 'toti'} · Scenaris: {t.escenarios.length || 'catalòg complèt'}</p>
                       </div>
-                      <Boton variante={t.abierto ? 'secundario' : 'primario'} onClick={() => {
+                      <Interruptor activo={t.abierto} etiqueta={`${tri.nombre} · ${t.nombre}: web der alumnat`} onCambio={() => {
                         set(anotar({ ...estado, turnos: estado.turnos.map(x => x.id === t.id ? { ...x, abierto: !x.abierto } : x) },
                           yo.nombre, t.abierto ? 'Torn barrat' : 'Torn obèrt', `${tri.nombre} · ${t.nombre}`));
-                      }}>{t.abierto ? 'Barrar' : 'Dubrir'}</Boton>
+                      }} />
                     </li>
                   ))}
                 </ul>

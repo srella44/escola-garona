@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Award, Blocks, BookOpen, Lightbulb, Puzzle, Rocket, Shapes, Sparkles, Star } from 'lucide-react';
+import { Award, Blocks, BookOpen, ChevronDown, ChevronRight, Lightbulb, Puzzle, Rocket, Shapes, Sparkles, Star } from 'lucide-react';
 import type { Nivel } from '@garona/reglas-escenarios';
-import { ALUMNOS, CLASES, docente, type EstadoDemo, type Participacion } from '../demo/datos';
-import { alumno, claseDe, contarEstados } from '../demo/logica';
-import { useSesion } from '../sesion';
-import { Buscador } from '../ui';
+import { ALUMNOS, CLASES, docente, type Docente, type EstadoDemo, type Participacion } from '../demo/datos';
+import { alumno, claseDe, contarEstados, escenario, puedeEvaluar } from '../demo/logica';
+import { useSesion, type Ruta } from '../sesion';
+import { Buscador, EstadoChip, Puntos } from '../ui';
 
 /** «Mèstra Aura e Mèstre Dàrius» */
 export function nombresResponsables(ids: readonly string[]) {
@@ -74,4 +74,82 @@ export const trimCorto = (id: string) => ({ t1: '1èr trim.', t2: '2au trim.', t
 
 export const nombreAlumno = (id: string) => alumno(id).nombre;
 export const claseTutor = (docenteId: string) => CLASES.find(c => c.tutorId === docenteId);
-export const ordenEstado: Record<Participacion['estado'], number> = { 'En cors': 0, Pendent: 1, Acabada: 2, ABSENT: 3 };
+
+/* ---------- Grupos de evaluación (escenario · trimestre · turno) ---------- */
+
+export { abierta, agrupar, ordenAlumno, ordenEstado, ordenTrabajo, trimestrePorDefecto, type Grupo } from '../demo/grupos';
+import { abierta, ordenTrabajo, type Grupo } from '../demo/grupos';
+
+/** Ruta a la ficha de una evaluación, bajando directo a la rúbrica o al texto. */
+export function rutaEvaluar(p: Participacion, lista?: string[]): Ruta {
+  return { v: 'ficha', alumnoId: p.alumnoId, lista: lista ?? alumnosDeClase(claseDe(p.alumnoId).id).map(a => a.id),
+    trimestreId: p.trimestreId, partId: p.id, turno: p.turno, foco: true };
+}
+
+/**
+ * Una fila por grupo: escenario, turno, un punto por alumno y botón para evaluar
+ * el siguiente pendiente. Al tocar la fila se despliegan los alumnos.
+ */
+export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false, abiertoInicial = false }:
+  { g: Grupo; yo: Docente; conTrimestre?: boolean; conResponsables?: boolean; abiertoInicial?: boolean }) {
+  const { ir } = useSesion();
+  const [abiertoG, setAbierto] = useState(abiertoInicial);
+  const e = escenario(g.escenarioId)!;
+  const lista = g.parts.map(p => p.alumnoId);
+  const pendientes = g.parts.filter(abierta);
+  const siguiente = [...pendientes].sort(ordenTrabajo).find(p => puedeEvaluar(yo, p));
+  const clases = [...new Set(g.parts.map(p => claseDe(p.alumnoId).nombre))].join(', ');
+  return (
+    <li className="bg-superficie">
+      <div className="flex items-center gap-2 pr-2">
+        <button type="button" onClick={() => setAbierto(!abiertoG)} aria-expanded={abiertoG}
+          className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left hover:bg-fons/60">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl text-xl" style={{ background: e.color + '22' }} aria-hidden>{e.emoji}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">{e.nombre} <span className="font-normal text-suau">· Torn {g.turno}</span></span>
+            <span className="block truncate text-xs text-suau">
+              {conTrimestre ? `${trimCorto(g.trimestreId)} · ` : ''}{clases}{conResponsables ? ` · ${nombresResponsables(g.parts[0].responsables)}` : ''}
+            </span>
+            <Puntos className="mt-1" estados={g.parts.map(p => p.estado)} />
+          </span>
+          <ChevronDown size={16} className={`shrink-0 text-suau transition ${abiertoG ? 'rotate-180' : ''}`} />
+        </button>
+        {siguiente ? (
+          <button type="button" onClick={() => ir(rutaEvaluar(siguiente, lista))}
+            className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-petroli px-3 text-sm font-semibold text-white hover:bg-petroli-fosc"
+            aria-label={`Avalorar ${e.nombre}, torn ${g.turno}: ${pendientes.length} pendents`}>
+            {pendientes.length} <ChevronRight size={16} />
+          </button>
+        ) : pendientes.length ? (
+          <span className="shrink-0 rounded-full bg-avis-suau px-2 py-0.5 text-xs font-bold text-avis">{pendientes.length} pend.</span>
+        ) : (
+          <span className="shrink-0 rounded-full bg-ok-suau px-2 py-0.5 text-xs font-bold text-ok">Fèt</span>
+        )}
+      </div>
+      {abiertoG && (
+        <ul className="grid gap-1 border-t border-linha bg-fons/50 p-2 sm:grid-cols-2">
+          {g.parts.map(p => (
+            <li key={p.id}>
+              <button type="button" onClick={() => ir(rutaEvaluar(p, lista))}
+                className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-superficie px-3 text-left text-sm ring-1 ring-linha hover:ring-petroli/40">
+                <span className="min-w-0 flex-1 truncate font-semibold">{alumno(p.alumnoId).nombre} <span className="font-normal text-suau">· {claseDe(p.alumnoId).nombre}</span></span>
+                <EstadoChip estado={p.estado} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/** Lista de grupos en una tarjeta, con estado vacío discreto. */
+export function ListaGrupos({ grupos, yo, vacio, conTrimestre, conResponsables }:
+  { grupos: Grupo[]; yo: Docente; vacio: string; conTrimestre?: boolean; conResponsables?: boolean }) {
+  if (!grupos.length) return <p className="rounded-2xl border border-dashed border-linha px-4 py-3 text-sm text-suau">{vacio}</p>;
+  return (
+    <ul className="divide-y divide-linha overflow-hidden rounded-2xl shadow-sm ring-1 ring-linha">
+      {grupos.map(g => <FilaGrupo key={g.clave} g={g} yo={yo} conTrimestre={conTrimestre} conResponsables={conResponsables} />)}
+    </ul>
+  );
+}

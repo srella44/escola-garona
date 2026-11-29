@@ -6,6 +6,7 @@ import {
   edicionSimulada, guardarTexto, guardarTextoFamilias, informe, plazasCurso, reabrirInforme, reabrirTorn,
   registrarEleccion, rellenarBloque, resumenBloque, siguienteIndicadorVacio, siguientePendiente, suprimirEleccion, versionesDe,
 } from '../src/demo/logica';
+import { abierta, agrupar, ordenTrabajo, trimestrePorDefecto } from '../src/demo/grupos';
 
 const yo = (id: string) => DOCENTES.find(d => d.id === id)!;
 const admin = yo('d-admin');
@@ -266,5 +267,36 @@ describe('regla del 2.º trimestre: texto conjunto, cada docente contribuye ante
     expect(b1.ok).toBe(true);
     // El documento es uno solo, con aportaciones de los dos turnos.
     expect(new Set(versionesDe(s, a, 't2').map(v => v.turno))).toEqual(new Set([1, 2]));
+  });
+});
+
+describe('pantalla «Auei»: grupos y orden de trabajo', () => {
+  it('agrupa por trimestre, escenario y turno sin perder evaluaciones', () => {
+    const s = estadoInicial();
+    const grupos = agrupar(s.participaciones);
+    expect(grupos.reduce((n, g) => n + g.parts.length, 0)).toBe(s.participaciones.length);
+    for (const g of grupos) {
+      for (const p of g.parts) expect([p.trimestreId, p.escenarioId, p.turno]).toEqual([g.trimestreId, g.escenarioId, g.turno]);
+    }
+    // Ordenados por trimestre y turno.
+    const claves = grupos.map(g => `${g.trimestreId}|${g.turno}`);
+    expect(claves).toEqual([...claves].sort());
+  });
+  it('lo empezado va antes que lo pendiente, y lo acabado al final', () => {
+    const s = estadoInicial();
+    const orden = [...s.participaciones].sort(ordenTrabajo).map(p => p.estado);
+    const primeraPendiente = orden.indexOf('Pendent');
+    expect(orden.lastIndexOf('En cors')).toBeLessThan(primeraPendiente);
+    expect(orden.indexOf('Acabada')).toBeGreaterThan(orden.lastIndexOf('Pendent'));
+  });
+  it('la ficha se abre en el trimestre con trabajo mío pendiente; si no, en el último con evaluaciones', () => {
+    const s = estadoInicial();
+    // 1.er alumno de 4au A: 1.er trimestre acabado; el 2.º tiene texto pendiente de un docente.
+    const a = 'a-c-4a-5';
+    const t2 = s.participaciones.find(p => p.alumnoId === a && p.trimestreId === 't2' && abierta(p))!;
+    expect(trimestrePorDefecto(s, a, yo(t2.responsables[0]))).toBe('t2');
+    const sinNada = { ...s, participaciones: s.participaciones.map(p => p.alumnoId === a ? { ...p, estado: 'Acabada' as const } : p) };
+    expect(trimestrePorDefecto(sinNada, a, yo('d-t4a'))).toBe('t2');
+    expect(trimestrePorDefecto({ ...s, participaciones: [] }, a, admin)).toBe('t1');
   });
 });

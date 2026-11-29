@@ -6,7 +6,7 @@ import {
   atribuirAutoria, barrarTorn, documentoDe, edicionSimulada, escenario, guardarTexto, participacionDe,
   puedeBarrarTorn, puedeEvaluar, reabrirTorn, versionesDe,
 } from '../demo/logica';
-import { Boton, Confirmar, Etiqueta, Tarjeta } from '../ui';
+import { Boton, Segmentado, Tarjeta } from '../ui';
 
 /** Color de cada turno en el documento compartido. */
 export const COLOR_TURNO = [
@@ -56,6 +56,9 @@ export function DocumentoColoreado({ s, alumnoId, trimestreId }: { s: EstadoDemo
 /**
  * 2.º trimestre: un único texto compartido por alumno y trimestre, que los
  * responsables de cada escenario escriben por turnos en cualquier orden.
+ * Respecto a Zite: una sola tarjeta (editar | ver autoría por colores) en lugar de
+ * tres con el texto repetido, barra fija con «Sauvar» y «Sauvar e barrar» (un toque),
+ * y barrar sin confirmación porque se deshace con «Tornar a dubrir».
  */
 export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
   const { estado, set, avisar } = useDemo();
@@ -63,7 +66,7 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
   const [borrador, setBorrador] = useState(doc.texto);
   const [base, setBase] = useState(doc.revision);
   const [conflicto, setConflicto] = useState<{ texto: string; revision: number } | null>(null);
-  const [confirmarBarrar, setConfirmarBarrar] = useState(false);
+  const [pestana, setPestana] = useState<'editar' | 'autoria'>('editar');
   const esc = escenario(p.escenarioId)!;
   const puede = puedeEvaluar(yo, p);
   const validado = doc.estado === 'Validat';
@@ -71,17 +74,21 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
   const sucio = borrador !== versionBase(estado, p, base);
   const cambiadoFuera = doc.revision !== base;
   const cierre = puedeBarrarTorn(estado, p);
+  const versiones = versionesDe(estado, p.alumnoId, p.trimestreId);
 
-  const sauvar = () => {
+  const sauvar = (yBarrar = false) => {
     const r = guardarTexto(estado, yo, p.id, borrador, base);
     if (!r.ok) {
       if (r.conflicto) setConflicto(r.conflicto);
       return avisar('error', r.mensaje);
     }
-    set(r.estado);
     setBase(r.revision);
     setConflicto(null);
-    avisar('ok', `Tèxte sauvat · version ${r.revision}.`);
+    if (!yBarrar) { set(r.estado); return avisar('ok', `Tèxte sauvat · version ${r.revision}.`); }
+    const b = barrarTorn(r.estado, yo, p.id);
+    if (!b.ok) { set(r.estado); return avisar('error', b.mensaje); }
+    set(b.estado);
+    avisar('ok', 'Tèxte sauvat e torn barrat. Gràcies!');
   };
   const cargarActual = () => {
     setBorrador(doc.texto);
@@ -89,7 +96,6 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
     setConflicto(null);
   };
   const barrar = () => {
-    setConfirmarBarrar(false);
     const r = barrarTorn(estado, yo, p.id);
     if (!r.ok) return avisar('error', r.mensaje);
     set(r.estado);
@@ -102,98 +108,98 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
     setBorrador(documentoDe(r.estado, p.alumnoId, p.trimestreId).texto);
     setBase(documentoDe(r.estado, p.alumnoId, p.trimestreId).revision);
   };
+  const palabras = borrador.trim() ? borrador.trim().split(/\s+/).length : 0;
 
   return (
     <div className="space-y-3">
-      <Tarjeta>
-        <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f3e9f0] text-[#7b3c66]"><NotebookPen size={20} /></span>
+      <Tarjeta className="p-0">
+        <div className="flex items-start gap-3 px-4 pt-3">
+          <NotebookPen size={18} className="mt-0.5 shrink-0 text-[#7b3c66]" />
           <div className="min-w-0 flex-1">
-            <p className="font-bold">Un unic tèxte compartit</p>
-            <p className="text-xs text-suau">Scenari {p.turno} · {esc.nombre}. Toti es responsables escriuen en madeish document, en quinsevolh orde. Edites era sua version mès recenta.</p>
+            <p className="font-bold">Tèxte compartit <span className="font-normal text-suau">· version {doc.revision} · {doc.estado}</span></p>
+            <p className="text-xs text-[#7b3c66]" data-testid="regla-t2">
+              Un sol tèxte des mèstres de toti es scenaris der alumne. Abans de barrar eth tòn torn, cau que i escrigues o corregisques.
+            </p>
           </div>
-          <Etiqueta tono="petroli">Torn {p.turno}</Etiqueta>
         </div>
-        <p className="mt-3 rounded-lg bg-[#f3e9f0] px-3 py-1.5 text-xs font-semibold text-[#7b3c66]" data-testid="regla-t2">
-          Tèxte conjunt des mèstres de toti es scenaris der alumne: abans de barrar eth tòn torn, cau que i escrigues o corregisques.
-        </p>
-      </Tarjeta>
-
-      <Tarjeta>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-bold tracking-wider text-suau uppercase">Document compartit · cambis en colors</p>
-          <span className="text-xs text-suau">Version {doc.revision} · {doc.estado}</span>
+        {editable && (
+          <div className="mx-4 mt-3"><Segmentado etiqueta="Vista deth tèxte" valor={pestana} onCambio={setPestana}
+            opciones={[{ v: 'editar', t: 'Editar' }, { v: 'autoria', t: 'Qui a escrit qué' }]} /></div>
+        )}
+        <div className="p-4 pt-3">
+          {(!editable || pestana === 'autoria') ? (
+            <DocumentoColoreado s={estado} alumnoId={p.alumnoId} trimestreId={p.trimestreId} />
+          ) : (
+            <>
+              {cambiadoFuera && !conflicto && (
+                <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-avis-suau p-3 text-sm text-avis">
+                  <AlertTriangle size={16} className="shrink-0" />
+                  <span className="flex-1">Un aute mèstre a sauvat eth document (version {doc.revision}) dempús que l’aubrisses.</span>
+                  <Boton variante="secundario" onClick={cargarActual}>Cargar era version actuau</Boton>
+                </div>
+              )}
+              {conflicto && (
+                <div className="mb-3 rounded-xl bg-error-suau p-3 text-sm text-error">
+                  <p className="flex items-center gap-2 font-bold"><AlertTriangle size={16} /> Conflicte: non s’a sauvat arren</p>
+                  <p className="mt-1 text-tinta">Eth document a cambiat (version {conflicto.revision}). Aguest ei eth tèxte actuau deth servidor; eth tòn tèxte demore en editor entà que lo pogues copiar.</p>
+                  <p className="mt-2 rounded-lg bg-white p-2 whitespace-pre-wrap text-tinta">{conflicto.texto || '—'}</p>
+                  <Boton variante="secundario" className="mt-2" onClick={cargarActual}>Partir deth tèxte actuau</Boton>
+                </div>
+              )}
+              <label htmlFor={`txt-${p.id}`} className="sr-only">Tèxte compartit</label>
+              <textarea id={`txt-${p.id}`} value={borrador} onChange={e => setBorrador(e.target.value)} rows={9}
+                placeholder={`Escriu çò qu’as observat en ${esc.nombre}…`}
+                className="w-full rounded-xl p-3 text-[15px] leading-6 ring-1 ring-linha focus:ring-2 focus:ring-petroli/50 focus:outline-none" />
+            </>
+          )}
         </div>
-        <DocumentoColoreado s={estado} alumnoId={p.alumnoId} trimestreId={p.trimestreId} />
       </Tarjeta>
 
       {editable && (
-        <Tarjeta>
-          <label htmlFor={`txt-${p.id}`} className="mb-2 block font-bold">Editar eth madeish tèxte</label>
-          {cambiadoFuera && !conflicto && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-avis-suau p-3 text-sm text-avis">
-              <AlertTriangle size={16} className="shrink-0" />
-              <span className="flex-1">Un aute mèstre a sauvat eth document (version {doc.revision}) dempús que l’aubrisses.</span>
-              <Boton variante="secundario" onClick={cargarActual}>Cargar era version actuau</Boton>
-            </div>
-          )}
-          {conflicto && (
-            <div className="mb-3 rounded-xl bg-error-suau p-3 text-sm text-error">
-              <p className="flex items-center gap-2 font-bold"><AlertTriangle size={16} /> Conflicte: non s’a sauvat arren</p>
-              <p className="mt-1 text-tinta">Eth document a cambiat (version {conflicto.revision}). Aguest ei eth tèxte actuau deth servidor; eth tòn tèxte demore en editor entà que lo pogues copiar.</p>
-              <p className="mt-2 rounded-lg bg-white p-2 whitespace-pre-wrap text-tinta">{conflicto.texto || '—'}</p>
-              <Boton variante="secundario" className="mt-2" onClick={cargarActual}>Partir deth tèxte actuau</Boton>
-            </div>
-          )}
-          <textarea id={`txt-${p.id}`} value={borrador} onChange={e => setBorrador(e.target.value)} rows={8}
-            placeholder={`Escriu çò qu’as observat en ${esc.nombre}…`}
-            className="w-full rounded-xl p-3 text-[15px] leading-6 ring-1 ring-linha focus:ring-2 focus:ring-petroli/50 focus:outline-none" />
-          <div className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-suau">
-            <span>{sucio ? 'Cambis sense sauvar' : 'Sauvat'} · basat ena version {base}</span>
-            <span>{borrador.trim() ? borrador.trim().split(/\s+/).length : 0} paraules</span>
+        <div className="sticky bottom-[5.25rem] z-10 rounded-2xl bg-superficie/95 p-2 shadow-lg ring-1 ring-linha backdrop-blur lg:bottom-3">
+          <p className="px-1 pb-1.5 text-xs text-suau">
+            {sucio ? <b className="text-avis">Cambis sense sauvar</b> : 'Sauvat'} · {palabras} paraules
+            {!sucio && !cierre.ok ? ` · ${cierre.mensaje}` : ''}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <Boton variante="secundario" onClick={() => sauvar()} disabled={!sucio || !borrador.trim()}><Save size={16} /> Sauvar</Boton>
+            {sucio ? (
+              <Boton onClick={() => sauvar(true)} disabled={!borrador.trim() || cambiadoFuera}><Lock size={16} /> Sauvar e barrar</Boton>
+            ) : (
+              <Boton onClick={barrar} disabled={!cierre.ok || cambiadoFuera}><Lock size={16} /> Barrar eth torn</Boton>
+            )}
           </div>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Boton onClick={sauvar} disabled={!sucio || !borrador.trim()}><Save size={16} /> Sauvar</Boton>
-            <Boton variante="secundario" disabled={sucio || !cierre.ok || cambiadoFuera} onClick={() => setConfirmarBarrar(true)}>Barrar eth mèn torn</Boton>
-          </div>
-          {!sucio && !cierre.ok && <p className="mt-2 text-xs text-suau">{cierre.mensaje}</p>}
-          {sucio && <p className="mt-2 text-xs text-suau">Sauva abans de barrar eth torn.</p>}
-          <button type="button" onClick={() => { set(edicionSimulada(estado, p.id)); avisar('ok', 'Demo: un aute mèstre a sauvat eth document.'); }}
-            className="mt-3 min-h-11 text-xs font-semibold text-suau underline underline-offset-2">
-            Demo · simular qu’un aute mèstre sauve ara
-          </button>
-        </Tarjeta>
+        </div>
       )}
 
       {!editable && (
-        <Tarjeta className="flex flex-wrap items-center gap-3 text-sm">
-          <Lock size={16} className="shrink-0 text-suau" />
-          <span className="flex-1 text-suau">
+        <div className={`flex flex-wrap items-center gap-3 rounded-2xl p-3 text-sm ring-1 ${p.estado === 'Acabada' && puede ? 'bg-ok-suau text-ok ring-ok/20' : 'bg-superficie text-suau ring-linha'}`}>
+          <Lock size={16} className="shrink-0" />
+          <span className="flex-1">
             {validado ? 'Er informe ja ei validat peth tutor.'
-              : !puede ? 'Sonque consulta: escriuen es responsables d’aguest scenari.'
+              : !puede ? 'Consulta e avaloracions: escriuen es responsables d’aguest scenari.'
               : p.estado === 'ABSENT' ? 'Absència mercada: aguest torn non s’escriu.'
-              : 'Eth tòn torn ei barrat.'}
+              : 'Eth tòn torn ei barrat. Gràcies!'}
           </span>
-          {puede && p.estado === 'Acabada' && !validado && <Boton variante="secundario" onClick={reabrir}><RotateCcw size={15} /> Tornar a dubrir eth torn</Boton>}
-        </Tarjeta>
+          {puede && p.estado === 'Acabada' && !validado && <Boton variante="secundario" onClick={reabrir}><RotateCcw size={15} /> Tornar a dubrir</Boton>}
+        </div>
       )}
 
-      <details className="rounded-2xl bg-superficie p-4 text-sm ring-1 ring-linha">
-        <summary className="min-h-8 cursor-pointer font-semibold">Istoric de versions ({versionesDe(estado, p.alumnoId, p.trimestreId).length})</summary>
-        <ul className="mt-2 space-y-1.5">
-          {versionesDe(estado, p.alumnoId, p.trimestreId).reverse().map(v => (
+      <details className="rounded-2xl bg-superficie px-4 text-sm ring-1 ring-linha">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Istoric de versions ({versiones.length})</summary>
+        <ul className="space-y-1.5 pb-3">
+          {[...versiones].reverse().map(v => (
             <li key={v.id} className="flex flex-wrap gap-x-2 border-l-4 pl-2 text-xs" style={{ borderColor: colorTurno(v.turno).borde }}>
               <b>Version {v.revision}</b><span>Torn {v.turno}</span><span className="text-suau">{docente(v.autorId)?.nombre} · {fechaCorta(v.at)}</span>
             </li>
           ))}
         </ul>
       </details>
-
-      {confirmarBarrar && (
-        <Confirmar titulo="Barrar eth tòn torn?" textoOk="Barrar eth torn" onOk={barrar} onCerrar={() => setConfirmarBarrar(false)}>
-          <p>Eth document sauvat ei era tua darrèra revision (version {doc.revision}).</p>
-          <p className="mt-2 text-suau">Quan toti es torns sigen barradi, er informe passarà a «Entà revisar» peth tutor. Pòs tornar a dubrir eth torn mentre er informe non sigue validat.</p>
-        </Confirmar>
+      {editable && (
+        <button type="button" onClick={() => { set(edicionSimulada(estado, p.id)); avisar('ok', 'Demo: un aute mèstre a sauvat eth document.'); }}
+          className="min-h-11 px-1 text-xs font-semibold text-suau underline underline-offset-2">
+          Demo · simular qu’un aute mèstre sauve ara
+        </button>
       )}
     </div>
   );

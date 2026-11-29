@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, Check, CheckCircle2, ChevronDown, ChevronRight, ListChecks, Lock } from 'lucide-react';
+import { ArrowDown, Check, CheckCircle2, ChevronDown, ChevronRight, Lock } from 'lucide-react';
 import { INDICADORES, type Docente, type Participacion } from '../demo/datos';
 import { useDemo } from '../demo/store';
 import {
@@ -53,7 +53,10 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
   const siguiente = cerrada && puede ? siguientePendiente(estado, yo, p) : null;
 
   useEffect(() => {
-    if (foco) raiz.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    // Después del «volver arriba» de la navegación (efecto del proveedor, que corre después de este).
+    if (!foco) return;
+    const t = window.setTimeout(() => raiz.current?.scrollIntoView({ block: 'start', behavior: 'auto' }), 0);
+    return () => window.clearTimeout(t);
   }, [foco]);
   useEffect(() => {
     if (!salto) return;
@@ -101,53 +104,48 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
   };
   const irSiguiente = (q: Participacion) => {
     const lista = ruta.v === 'ficha' && ruta.lista.includes(q.alumnoId) ? ruta.lista : [q.alumnoId];
-    reemplazar({ v: 'ficha', alumnoId: q.alumnoId, lista, trimestreId: q.trimestreId, partId: q.id, foco: true });
+    reemplazar({ v: 'ficha', alumnoId: q.alumnoId, lista, trimestreId: q.trimestreId, partId: q.id, turno: q.turno, foco: true });
   };
 
   return (
-    <div ref={raiz} className="scroll-mt-20 space-y-3">
-      <Tarjeta className="py-3">
+    <div ref={raiz} className="scroll-mt-32 space-y-3">
+      {/* Barra fija bajo la cabecera del alumno: progreso, salto al siguiente vacío y avance automático. */}
+      <div className="sticky top-[7.5rem] z-20 rounded-2xl bg-superficie/95 px-3 py-2 shadow-md ring-1 ring-linha backdrop-blur" data-testid="barra-rubrica">
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-petroli/10 text-petroli"><ListChecks size={18} /></span>
           <div className="min-w-0 flex-1">
-            <p className="font-bold">Rubrica d’avaloracion</p>
-            <p className="text-xs text-suau">Un toc avalore; tornar a tocar desmèrque. Se sauve sol.</p>
-          </div>
-          {!bloqueada && (
-            <button type="button" role="switch" aria-checked={avanzar}
-              onClick={() => { setAvanzar(!avanzar); guardarAvanzar(!avanzar); }}
-              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1 text-xs font-semibold">
-              Avançar sol
-              <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition ${avanzar ? 'bg-ok' : 'bg-linha'}`}>
-                <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${avanzar ? 'left-[18px]' : 'left-0.5'}`} />
+            <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+              <span><b className="text-base">{valorados}/{INDICADORES.length}</b> <span className="text-suau">indicadors</span></span>
+              <span className={`font-semibold ${bloqueada ? 'text-suau' : sinValor ? 'text-avis' : 'text-ok'}`}>
+                {bloqueada ? (cerrada ? 'Acabada' : 'Consulta e avaloracions') : sinValor ? `${sinValor} pendents` : 'Complèt'}
               </span>
-            </button>
+            </div>
+            <Progreso valor={valorados} max={INDICADORES.length} />
+          </div>
+          {!bloqueada && sinValor > 0 && (
+            <Boton className="shrink-0 px-3" aria-label="Pròxim indicador pendent" onClick={() => saltarA(siguienteIndicadorVacio(p.notas, ultimo.current))}>
+              <ArrowDown size={16} /> <span className="hidden sm:inline">Pròxim pendent</span><span className="sm:hidden">Pròxim</span>
+            </Boton>
           )}
         </div>
-        {!puede && (
-          <p className="mt-3 flex items-center gap-2 rounded-xl bg-fons p-3 text-sm text-suau">
-            <Lock size={16} className="shrink-0" /> Sonque consulta: avaloren es responsables d’aguest scenari.
-          </p>
-        )}
-      </Tarjeta>
-
-      {/* Barra fija: progreso y salto al siguiente indicador vacío. */}
-      <div className="sticky top-[4.5rem] z-30 flex items-center gap-3 rounded-2xl bg-superficie/95 px-3 py-2 shadow-md ring-1 ring-linha backdrop-blur" data-testid="barra-rubrica">
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-            <span><b className="text-base">{valorados}/{INDICADORES.length}</b></span>
-            <span className={`font-semibold ${sinValor ? 'text-avis' : 'text-ok'}`}>
-              {bloqueada ? (cerrada ? 'Acabada' : 'Sonque consulta') : sinValor ? `${sinValor} pendents` : 'Complèt'}
-            </span>
-          </div>
-          <Progreso valor={valorados} max={INDICADORES.length} />
-        </div>
-        {!bloqueada && sinValor > 0 && (
-          <Boton className="shrink-0 px-3" onClick={() => saltarA(siguienteIndicadorVacio(p.notas, ultimo.current))}>
-            <ArrowDown size={16} /> Pròxim pendent
-          </Boton>
-        )}
       </div>
+      {!bloqueada && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 px-1 text-xs text-suau">
+          <span>Un toc avalore, un aute desmèrque. Se sauve sol.</span>
+          <button type="button" role="switch" aria-checked={avanzar}
+            onClick={() => { setAvanzar(!avanzar); guardarAvanzar(!avanzar); }}
+            className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1 font-semibold text-tinta">
+            Avançar sol
+            <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition ${avanzar ? 'bg-ok' : 'bg-linha'}`}>
+              <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${avanzar ? 'left-[18px]' : 'left-0.5'}`} />
+            </span>
+          </button>
+        </div>
+      )}
+      {!puede && (
+        <p className="flex items-center gap-2 rounded-xl bg-superficie p-3 text-sm text-suau ring-1 ring-linha">
+          <Lock size={16} className="shrink-0" /> Consulta e avaloracions: avaloren es responsables d’aguest scenari.
+        </p>
+      )}
 
       {BLOQUES.map(bloque => {
         const inds = INDICADORES.filter(i => i.bloque === bloque);
@@ -178,7 +176,7 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
                     <span className="mr-1 text-xs font-semibold text-suau">Tot eth blòc<span className="sr-only sm:not-sr-only"> (sonque es vuets)</span>:</span>
                     {VALORES.map(n => (
                       <button key={n} type="button" onClick={() => rellenar(bloque, n)} aria-label={`Tot eth blòc ${bloque}: ${n}`}
-                        className="grid h-10 w-11 place-items-center rounded-lg bg-petroli/10 text-sm font-bold text-petroli hover:bg-petroli/20">{n}</button>
+                        className="grid h-11 w-11 place-items-center rounded-lg bg-petroli/10 text-sm font-bold text-petroli hover:bg-petroli/20">{n}</button>
                     ))}
                   </div>
                 )}
@@ -213,14 +211,14 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
       })}
 
       {puede && !cerrada && p.estado !== 'ABSENT' && (
-        <div className="sticky bottom-3 z-10 flex justify-end">
+        <div className="sticky bottom-[5.25rem] z-10 flex justify-end lg:bottom-3">
           <Boton className="shadow-lg" disabled={!puntuados} onClick={() => (sinValor ? setConfirmar(true) : cerrar())}>
             <CheckCircle2 size={16} /> Barrar avaloracion
           </Boton>
         </div>
       )}
       {cerrada && (
-        <div className={`${recienCerrada ? 'sticky bottom-3 z-10 shadow-lg' : ''} space-y-2 rounded-2xl bg-ok-suau p-3 text-sm text-ok ring-1 ring-ok/20`}>
+        <div className={`${recienCerrada ? 'sticky bottom-[5.25rem] z-10 shadow-lg lg:bottom-3' : ''} space-y-2 rounded-2xl bg-ok-suau p-3 text-sm text-ok ring-1 ring-ok/20`}>
           <p><b>Avaloracion acabada.</b> Sonque era direccion la pòt tornar a dubrir.</p>
           {puede && (siguiente ? (
             <Boton className="w-full" onClick={() => irSiguiente(siguiente)}>

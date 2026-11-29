@@ -1,6 +1,6 @@
 import { DemoProvider, useDemo } from './demo/store';
 import { SesionProvider, useSesion } from './sesion';
-import { BarraSuperior, FranjaDemo, MenuLateral } from './componentes/Marco';
+import { BarraSuperior, FranjaDemo, MenuLateral, NavInferior } from './componentes/Marco';
 import { VistaAlumno } from './vistas/VistaAlumno';
 import { VistaInici } from './vistas/VistaInici';
 import { VistaClase } from './vistas/VistaClase';
@@ -33,11 +33,12 @@ function Marco() {
           <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-72 shrink-0 flex-col bg-petroli-fosc pt-3 text-white lg:flex">
             <MenuLateral />
           </aside>
-          <main className="mx-auto w-full max-w-5xl min-w-0 px-4 pt-4 pb-24 lg:px-8 lg:pt-6"><Pantalla /></main>
+          <main className="mx-auto w-full max-w-5xl min-w-0 px-4 pt-4 pb-28 lg:px-8 lg:pt-6 lg:pb-16"><Pantalla /></main>
+          <NavInferior />
         </div>
       )}
       {aviso && (
-        <div role="status" className={`fixed inset-x-4 bottom-4 z-[70] mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg ${aviso.tipo === 'ok' ? 'bg-petroli text-white' : 'bg-error text-white'}`}>
+        <div role="status" className={`fixed inset-x-4 z-[70] lg:bottom-4 ${modo === 'alumnat' ? 'top-24' : 'bottom-[5.5rem]'} mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg ${aviso.tipo === 'ok' ? 'bg-petroli text-white' : 'bg-error text-white'}`}>
           {aviso.texto}
         </div>
       )}
@@ -61,7 +62,7 @@ function Pantalla() {
     case 'mesScenaris': return <VistaScenaris key={k} mios />;
     case 'scenaris': return <VistaScenaris key={k} />;
     case 'seguiment': return <VistaSeguimiento key={k + ruta.general} general={ruta.general} />;
-    case 'eleccions': return <VistaElecciones key={k} claseInicial={ruta.claseId} />;
+    case 'eleccions': return <VistaElecciones key={k + (ruta.claseId ?? '') + (ruta.turnoId ?? '')} claseInicial={ruta.claseId} turnoInicial={ruta.turnoId} />;
     case 'resum': return <VistaResum key={k} />;
     case 'centre': return <VistaCentre key={k} />;
     case 'adminScenaris': return <VistaDireccion key={k} />;
