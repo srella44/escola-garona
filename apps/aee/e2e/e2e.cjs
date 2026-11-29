@@ -134,7 +134,7 @@ async function monitor(browser, ancho) {
     await captura('ara');
   });
   await paso(`${ancho} monitor · pasar lista y sauvar`, async () => {
-    await page.getByRole('button', { name: /Passar/ }).first().click();
+    await page.getByRole('main').getByRole('button', { name: /Passar/ }).first().click();
     await page.getByTestId('lista').waitFor();
     await captura('lista');
     await page.getByRole('button', { name: /^Absent · / }).first().click();
@@ -146,7 +146,7 @@ async function monitor(browser, ancho) {
     await captura('lista-sauvada');
   });
   await paso(`${ancho} monitor · marcar una sustitución`, async () => {
-    await irA(page, ancho, 'Eth mèn mes');
+    await irA(page, ancho, 'Es mies classes');
     await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
     await captura('mes');
     const filas = page.locator('section', { has: page.locator('h2', { hasText: /^Sessions/ }) }).locator('li > button');
@@ -423,7 +423,7 @@ async function conflicto(browser, ancho) {
       await entrar(w.page, 'marta.sola', PIN);
       await w.page.getByRole('heading', { name: /Hola, Marta/ }).waitFor();
       const resp = w.page.waitForResponse(r => /\/api\/lista\/[^/]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'GET');
-      await w.page.getByRole('button', { name: /Passar/ }).first().click();
+      await w.page.getByRole('main').getByRole('button', { name: /Passar/ }).first().click();
       rutaLista = (await resp).url();
       await w.page.getByTestId('lista').waitFor();
     }

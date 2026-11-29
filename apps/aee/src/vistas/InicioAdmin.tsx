@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, CalendarRange, Check, ChevronRight, CircleCheck, Settings2, X } from 'lucide-react';
+import { ArrowRight, CalendarRange, Check, ChevronRight, CircleCheck, Settings2, X, ClipboardCheck, CalendarDays } from 'lucide-react';
 import { ConPantalla, useDatos } from '../datos';
 import {
   euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, pagoSesion, resumenesMes, tareasAdmin,
@@ -34,6 +34,18 @@ function InicioAdminIn() {
         <p className="text-sm font-semibold text-suau">{fechaTxt(ahora.fecha)} · {ahora.hora}</p>
         <h2 className="text-2xl font-extrabold">{total ? `${total} causes pendentes` : 'Tot en orde'}</h2>
       </div>
+
+      {imparte && (
+        <div className="grid grid-cols-2 gap-3">
+          {/* Accesos directos como en la app anterior: quien administra y también da clases los usa cada día. */}
+          <button type="button" onClick={() => ir('ara')} className="flex min-h-16 items-center gap-3 rounded-2xl bg-marca p-4 text-left font-extrabold text-white shadow-sm">
+            <ClipboardCheck size={22} aria-hidden /> Passar lista
+          </button>
+          <button type="button" onClick={() => ir('mes')} className="flex min-h-16 items-center gap-3 rounded-2xl bg-superficie p-4 text-left font-extrabold ring-1 ring-linha">
+            <CalendarDays size={22} aria-hidden /> Es mies classes
+          </button>
+        </div>
+      )}
 
       {imparte && (
         <div className="space-y-3">

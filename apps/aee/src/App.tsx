@@ -49,14 +49,14 @@ export default function App() {
 }
 
 const ITEMS: Record<'monitor' | 'admin', { v: Vista; t: string; icono: LucideIcon }[]> = {
-  monitor: [{ v: 'ara', t: 'Ara', icono: Clock }, { v: 'mes', t: 'Eth mèn mes', icono: Wallet }],
+  monitor: [{ v: 'ara', t: 'Passar lista', icono: Clock }, { v: 'mes', t: 'Es mies classes', icono: Wallet }],
   admin: [
     { v: 'inici', t: 'Inici', icono: Home }, { v: 'familhes', t: 'Familhes', icono: Users },
     { v: 'sessions', t: 'Sessions', icono: CalendarDays }, { v: 'pagaments', t: 'Pagaments', icono: Wallet }, { v: 'mas', t: 'Mès', icono: Menu },
   ],
 };
 const TITULOS: Record<Vista, string> = {
-  ara: 'Ara', mes: 'Eth mèn mes', inici: 'Inici', familhes: 'Familhes', sessions: 'Sessions', pagaments: 'Pagaments', mas: 'Mès',
+  ara: 'Passar lista', mes: 'Es mies classes', inici: 'Inici', familhes: 'Familhes', sessions: 'Sessions', pagaments: 'Pagaments', mas: 'Mès',
   monitors: 'Monitors', activitats: 'Activitats', substitucions: 'Substitucions temporaus', informes: 'Informes', assistencia: 'Assisténcia', registre: 'Registre de cambis', calendari: 'Calendari escolar',
 };
 /** Pantallas de «Mès» que marcan «Mès» en la navegación. */

@@ -18,7 +18,7 @@ function VistaMasIn() {
   const entradas: { v?: Vista; t: string; sub: string; icono: typeof Shapes; accion?: () => void }[] = [
     ...(imparte ? [
       { v: 'ara' as const, t: 'Passar lista', sub: 'Es mies classes d’aué e es listes pendentes', icono: ClipboardCheck },
-      { v: 'mes' as const, t: 'Eth mèn mes', sub: 'Es mies sessions e eth mèn pagament', icono: Wallet },
+      { v: 'mes' as const, t: 'Es mies classes', sub: 'Sessions, substitucions e totau deth mes', icono: Wallet },
     ] : []),
     { v: 'monitors', t: 'Monitors', sub: `${estado.monitores.filter(m => m.activo).length} actius · tarifes, accès e IBAN`, icono: UserCog },
     { v: 'activitats', t: 'Activitats', sub: `${estado.actividades.filter(a => a.estado === 'Activa').length} actives · orari e monitors`, icono: Shapes },
