@@ -22,5 +22,5 @@ Primera app que se termina (orden: AEE → Scenaris → Bibliotèques). Objetivo
 7. **Despliegue:** proyecto de Pages, D1 de producción, dominio, copias de seguridad diarias de D1.
 8. **Diciembre:** uso en paralelo y ajustes; **enero:** Zite en solo lectura.
 
-## Pendiente
-- ¿`escolagarona.com` está en una cuenta de Cloudflare a la que tengas acceso? Hace falta para el subdominio `aee.` y el despliegue (token de API de Cloudflare cuando lleguemos a la fase 7).
+## Notas de despliegue
+- **Dominio:** `escolagarona.com` está en GoDaddy. Plan: el dominio y su DNS se quedan en GoDaddy (no se toca el correo ni la web actual); en la fase 7 se añade un único registro CNAME `aee` → `<proyecto>.pages.dev` y se asocia el dominio personalizado en Cloudflare Pages (cuenta de Cloudflare del usuario, la de Tutoria). Hará falta un token de API de Cloudflare en ese momento.
