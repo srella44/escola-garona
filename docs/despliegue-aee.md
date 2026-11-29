@@ -21,6 +21,8 @@ La AEE se publica en **Cloudflare Pages** (interfaz `apps/aee/dist` + API `apps/
 - `wrangler pages deploy` (subida directa) no funciona desde las sesiones de Claude (el proxy reescribe la cabecera de autorización del token de subida); por eso se usa la integración con GitHub.
 - El token de API de Cloudflare guardado en el entorno de Claude caduca el 2026-12-29.
 
+- **2026-11-30:** migración 0003 aplicada; datos de Zite cargados (sin sesiones: eran pruebas); 25 días no lectivos del calendario 2026/27; temporada 2026-10-05 → 2027-06-04; `aee.generar_des_de = 2026-12-01`; códigos de activación de los dos administradores emitidos con la ruta de arranque y secreto `ARRENCADA_CLAU` **ya borrado** (la ruta responde 404).
+
 ## Primer despliegue (fase 7, pasos de referencia)
 1. Crear la base: `npx wrangler d1 create aee` → poner el `database_id` en `apps/aee/wrangler.toml` (en la rama de despliegue o con `--config` local; el repositorio lleva un marcador).
 2. `npx wrangler d1 migrations apply aee --remote` (desde `apps/aee`).
