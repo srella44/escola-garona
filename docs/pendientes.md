@@ -15,12 +15,11 @@
 - Biblioteca: quioscos públicos y carnets secuenciales; limitar el acceso a las URL de quiosco.
 - AEE: que todos los monitores tengan PIN; borrar cuentas sin uso.
 
-## Construcción (orden)
-1. Base común: `auth`, `ui`, `i18n`, base de datos `escola` (alumnado, clases, cursos, profesorado).
-2. Scenaris (apps 1 y 2).
-3. Biblioteca.
-4. AEE.
-5. Scripts de migración desde la exportación de Zite.
+## Construcción (orden decidido por el usuario, 2026-11-29)
+Una app cada vez y **hasta producción** (demo aprobada → versión real → migración desde Zite → en marcha) antes de empezar la siguiente:
+1. **AEE**
+2. **Scenaris** (con la web del alumnado)
+3. **Bibliotèques**
 
 ## Aranés
 - Validar los textos de interfaz nuevos que no vengan de las apps actuales. Ejemplos de las demos: «Resta presents», «Correccion de pagament», «Tornar a dubrir», «Plaça», «pendenta d'aprovar», «Recordadi en aguest dispositiu», «Còdi d'activacion», «Desbrembar», «Companh que l'a hèta», «Session anteriora», «Compde bancari», «Familhes», «Quiòsc autorizat», «Tornar a circulacion».

@@ -13,12 +13,14 @@ export default function App() {
 }
 
 /**
- * `#quiosc/4au` o `#quiosc/generau`: el quiosco a pantalla completa, sin el marco de la demo,
- * tal como lo ve la Raspberry Pi en Chromium `--kiosk` (ruta propia del quiosco, decisión 0003).
+ * `#quiosc/4au` o `#quiosc/generau`: el quiosco SIEMPRE a pantalla completa y sin el marco de la demo,
+ * tal como lo ve la Raspberry Pi en Chromium `--kiosk` (ruta propia, decisión 0003). Desde ahí no hay
+ * ningún enlace a la consola: los niños no pueden llegar a ella. Solo «Sortir» del menú de personal
+ * (pulsación larga + PIN) vuelve al marco de la demo.
  */
-const leerHash = (): { modo: Modo; bib: BibliotecaId; completa: boolean } => {
+const leerHash = (): { modo: Modo; bib: BibliotecaId } => {
   const m = /^#(catalog|quiosc|consola)(?:\/(4au|generau))?/.exec(window.location.hash);
-  return { modo: (m?.[1] as Modo) ?? 'catalog', bib: (m?.[2] as BibliotecaId) ?? '4au', completa: m?.[1] === 'quiosc' && !!m?.[2] };
+  return { modo: (m?.[1] as Modo) ?? 'catalog', bib: (m?.[2] as BibliotecaId) ?? '4au' };
 };
 
 function Marco() {
@@ -29,24 +31,23 @@ function Marco() {
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
   }, []);
-  const ir = (modo: Modo, bib: BibliotecaId = ruta.bib, completa = false) => {
-    window.location.hash = modo === 'quiosc' && completa ? `quiosc/${bib}` : modo;
-    setRuta({ modo, bib, completa });
+  const ir = (modo: Modo, bib: BibliotecaId = ruta.bib) => {
+    window.location.hash = modo === 'quiosc' ? `quiosc/${bib}` : modo;
+    setRuta({ modo, bib });
     window.scrollTo(0, 0);
   };
-  const { modo, bib, completa } = ruta;
+  const { modo, bib } = ruta;
   const modos: { id: Modo; t: string; icono: typeof BookOpen }[] = [
     { id: 'catalog', t: 'Catalòg', icono: BookOpen },
     { id: 'quiosc', t: 'Quiòsc', icono: MonitorSmartphone },
     { id: 'consola', t: 'Consòla', icono: Settings2 },
   ];
-  const quiosco = <VistaQuiosco key={bib} bibliotecaId={bib} cambiarBiblioteca={b => ir('quiosc', b, completa)}
-    pantallaCompleta={completa} alternarPantallaCompleta={() => ir('quiosc', bib, !completa)} />;
-
-  if (modo === 'quiosc' && completa) return <div className="h-dvh overflow-hidden">{quiosco}</div>;
+  if (modo === 'quiosc') {
+    return <div className="h-dvh overflow-hidden"><VistaQuiosco key={bib} bibliotecaId={bib} cambiarBiblioteca={b => ir('quiosc', b)} onSortir={() => ir('catalog')} /></div>;
+  }
 
   return (
-    <div className={modo === 'quiosc' ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-dvh overflow-x-clip'}>
+    <div className="min-h-dvh overflow-x-clip">
       <div className="bg-corau/90 px-4 py-1 text-center text-xs font-semibold text-petroli-fosc">
         DEMO · donades ficticies en memòria · es cambis se pèrden en recargar
       </div>
@@ -59,7 +60,8 @@ function Marco() {
               <p className="text-xs text-white/75">Escòla Garona</p>
             </div>
           </div>
-          <nav className="ml-auto flex rounded-xl bg-white/10 p-1" aria-label="Mòdes dera demo">
+          <span className="ml-auto hidden rounded-md border border-dashed border-white/50 px-1.5 py-0.5 text-[11px] font-bold tracking-wider uppercase sm:inline">Sonque demo</span>
+          <nav className="flex rounded-xl bg-white/10 p-1" aria-label="Mòdes dera demo (sonque entara demo)">
             {modos.map(m => (
               <button key={m.id} onClick={() => ir(m.id)} aria-pressed={modo === m.id}
                 className={`flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold sm:px-3 ${modo === m.id ? 'bg-white text-petroli' : 'text-white/85'}`}>
@@ -70,13 +72,9 @@ function Marco() {
         </div>
       </header>
 
-      {modo === 'quiosc' ? (
-        <main className="min-h-0 flex-1">{quiosco}</main>
-      ) : (
-        <main className="mx-auto max-w-6xl px-4 py-5">
-          {modo === 'catalog' ? <VistaCatalogo /> : <VistaConsola />}
-        </main>
-      )}
+      <main className="mx-auto max-w-6xl px-4 py-5">
+        {modo === 'catalog' ? <VistaCatalogo /> : <VistaConsola />}
+      </main>
 
       {aviso && (
         <div role="status" className={`fixed inset-x-4 bottom-4 z-[60] mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg ${aviso.tipo === 'ok' ? 'bg-petroli text-white' : 'bg-error text-white'}`}>
