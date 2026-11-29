@@ -1,4 +1,4 @@
-# Despliegue · AEE (borrador, fase 3)
+# Despliegue · AEE
 
 La AEE se publica en **Cloudflare Pages** (interfaz `apps/aee/dist` + API `apps/aee/functions/api/`) con una base **D1** propia (`aee`, ADR 0005). Todo cabe en el plan gratuito. Este documento es un borrador: la fase 7 de `docs/plan-aee.md` lo completa con los ids reales (que no van al repositorio).
 
@@ -11,7 +11,16 @@ La AEE se publica en **Cloudflare Pages** (interfaz `apps/aee/dist` + API `apps/
   - `IP_CLAU`: secreto del HMAC de las IP en `intents_ip`.
 - Variable opcional `ORIGENS`: orígenes extra aceptados en peticiones que cambian datos (además del propio).
 
-## Primer despliegue (fase 7)
+## Estado de producción (2026-11-29)
+- **D1 `aee`** creada en Europa occidental (id en `apps/aee/wrangler.toml`), migraciones 0001–0002 aplicadas.
+- **Proyecto de Pages `aee-escolagarona`** conectado a GitHub (como Tutoria): cada `push` a la rama de producción publica. Raíz `apps/aee`, build `cd ../.. && npm ci && npm run build -w @garona/aee`, salida `dist`, `NODE_VERSION=22`, enlace D1 `AEE`. Rama de producción provisional: `claude/escola-garona-workspace-wzcvfw` (pasar a `main` cuando exista).
+- **Secretos** `IBAN_CLAU`, `PIN_PEBRE`, `IP_CLAU` generados aleatoriamente y guardados solo en Cloudflare (nadie los ha visto). Si se pierde `IBAN_CLAU`, los IBAN se vuelven a introducir.
+- **Publicado y comprobado** en `https://aee-escolagarona.pages.dev` (página, API, sesión, CSRF, PIN).
+- **Dominio** `aee.escolagarona.com` añadido en Pages; falta el CNAME en GoDaddy: `aee` → `aee-escolagarona.pages.dev`.
+- `wrangler pages deploy` (subida directa) no funciona desde las sesiones de Claude (el proxy reescribe la cabecera de autorización del token de subida); por eso se usa la integración con GitHub.
+- El token de API de Cloudflare guardado en el entorno de Claude caduca el 2026-12-29.
+
+## Primer despliegue (fase 7, pasos de referencia)
 1. Crear la base: `npx wrangler d1 create aee` → poner el `database_id` en `apps/aee/wrangler.toml` (en la rama de despliegue o con `--config` local; el repositorio lleva un marcador).
 2. `npx wrangler d1 migrations apply aee --remote` (desde `apps/aee`).
 3. Crear el proyecto de Pages (Git o `wrangler pages deploy dist`), enlazar D1 `AEE` y los tres secretos.
