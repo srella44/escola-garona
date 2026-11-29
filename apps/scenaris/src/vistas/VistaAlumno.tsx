@@ -58,6 +58,7 @@ function Tablero({ alumnoId, salir }: { alumnoId: string; salir: () => void }) {
       .map(e => ({ k: e.id, cuando: `${TRIMESTRES.find(t => t.id === e.trimestreId)?.nombre} · Torn ${e.turno}`, esc: escenario(e.escenarioId) })),
   ];
 
+  const [verCatalogo, setVerCatalogo] = useState(false);
   const confirmar = () => {
     if (!eleccion) return;
     const t = estado.turnos.find(x => x.id === eleccion.turnoId)!;
@@ -77,6 +78,9 @@ function Tablero({ alumnoId, salir }: { alumnoId: string; salir: () => void }) {
         </div>
         <Boton variante="secundario" onClick={salir}><ArrowLeft size={16} /> Gésser</Boton>
       </div>
+      <p className="mb-5 rounded-2xl bg-superficie px-4 py-3 text-sm text-suau ring-1 ring-linha">
+        Cada torn, ua naua aventura. Màxim {CUPO} alumnes per classa e scenari. Non se pòt repetir scenari.
+      </p>
 
       {!turnos.length && <Tarjeta><p className="text-suau">Ara non i a cap de torn obèrt. Torna mès tard!</p></Tarjeta>}
 
@@ -89,13 +93,29 @@ function Tablero({ alumnoId, salir }: { alumnoId: string; salir: () => void }) {
               <h2 className="text-lg font-bold">{t.nombre}</h2>
               <Etiqueta tono="ok">Obèrt</Etiqueta>
             </div>
+            {elegida && (() => {
+              const esc = escenario(elegida.escenarioId);
+              return (
+                <Tarjeta className="mb-4 overflow-hidden p-0 ring-2 ring-ok/40">
+                  {esc && <div className="flex h-28 items-center justify-center text-6xl" style={{ background: esc.color }} aria-hidden>{esc.emoji}</div>}
+                  <div className="flex items-start gap-3 p-4">
+                    <PartyPopper className="mt-0.5 shrink-0 text-ok" />
+                    <div>
+                      <p className="text-xs font-bold tracking-wide text-ok">ELECCION CONFIRMADA</p>
+                      <p className="text-xl font-extrabold">{elegida.estado === 'ABSENT' ? 'ABSENT' : esc?.nombre}</p>
+                      {esc && <p className="text-sm text-suau">{esc.espacio}</p>}
+                      <p className="mt-2 text-sm text-suau">Se te cau cambiar, parla damb eth tòn tutor.</p>
+                    </div>
+                  </div>
+                </Tarjeta>
+              );
+            })()}
             {elegida && (
-              <Tarjeta className="mb-4 flex items-center gap-3 bg-ok-suau ring-ok/30">
-                <PartyPopper className="text-ok" />
-                <p className="font-semibold">JA AS TRIGAT: {elegida.estado === 'ABSENT' ? 'ABSENT' : escenario(elegida.escenarioId)?.nombre}. Se te cau cambiar, parla damb eth tòn tutor.</p>
-              </Tarjeta>
+              <button onClick={() => setVerCatalogo(v => !v)} className="mb-3 min-h-11 text-sm font-semibold text-petroli underline-offset-2 hover:underline">
+                {verCatalogo ? 'Amagar es auti scenaris' : 'Veir toti es scenaris d’aguest torn'}
+              </button>
             )}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(!elegida || verCatalogo) && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {catalogo.map(e => {
                 const n = ocupadas(estado, clase.id, e.id, t.trimestreId, t.numero);
                 const hecho = realizado(estado, alumnoId, e.id);
@@ -116,8 +136,11 @@ function Tablero({ alumnoId, salir }: { alumnoId: string; salir: () => void }) {
                         <Ocupacion n={n} />
                       </div>
                       <p className="text-sm text-suau">{e.descripcion}</p>
+                      <p className="text-xs text-suau">{Math.max(0, CUPO - n)} places liures dera tua classa en aguest torn</p>
                       <div className="mt-auto pt-1">
-                        {mio ? <Etiqueta tono="ok">JA AS TRIGAT</Etiqueta>
+                        {/* Una sola etiqueta por tarjeta y sin ambigüedad: la app de Zite marcaba
+                            «TRIGAT» en todas las tarjetas y «JA REALIZAT» en la elegida. */}
+                        {mio ? <Etiqueta tono="ok">TRIGAT</Etiqueta>
                           : hecho ? <Etiqueta tono="neutro">JA REALIZAT</Etiqueta>
                           : lleno ? <Etiqueta tono="error">COMPLÈT</Etiqueta>
                           : !elegida ? <Etiqueta tono="petroli">TRIGAR</Etiqueta> : null}
@@ -126,7 +149,7 @@ function Tablero({ alumnoId, salir }: { alumnoId: string; salir: () => void }) {
                   </button>
                 );
               })}
-            </div>
+            </div>}
           </section>
         );
       })}
