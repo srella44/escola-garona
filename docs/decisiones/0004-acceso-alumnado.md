@@ -1,6 +1,6 @@
 # 0004 · Acceso del alumnado a la web de elección
 
-Fecha: 2026-11-29 · Estado: aceptada por el usuario, con riesgo conocido
+Fecha: 2026-11-29 · Estado: **sustituida por la 0005** (no hay web del alumnado)
 
 ## Contexto
 El alumnado de 4au a 6au entra en la web de elección con el usuario de su correo escolar (la parte antes de @), sin contraseña, como en la app de Zite. Se propusieron dos alternativas (código aleatorio impreso; usuario + contraseña) y el usuario eligió mantener el acceso actual.

@@ -1,11 +1,11 @@
-# Escenarios · Elección y evaluación (apps 1 y 2)
+# Escenarios · Elección y evaluación
 
 Especificación funcional extraída del código de Zite (`avaloracion-scenaris-esc-la-garona` y `eleccion-de-scenaris-alumnat`), con las reglas confirmadas por el usuario el 2026-11-29. Es la base para reconstruirlas. Términos de interfaz en aranés entre «comillas».
 
 ## 1. Qué son y cómo se conectan
 
 - **App 1 · Avaloracion Scenaris** (profesorado): evaluación del alumnado en los escenarios, informes trimestrales, registro de elecciones de I3 a 3au, consola de administración.
-- **App 2 · Eleccion de Scenaris · Alumnat** (pública, alumnado de 4au a 6au): el niño entra con un código, ve los escenarios del turno abierto y elige uno.
+- ~~App 2 · Eleccion de Scenaris · Alumnat~~: **se elimina** (decisión 0005). El alumnado dice su elección al tutor y el profesorado la registra y revisa desde «+», también para quien no vino ese día.
 - **Comparten base de datos y reglas.** La elección (`Scenario Elections`) es el puente: cuando el enlace está activo, cada elección crea la ficha de evaluación (`Participation`) del escenario correspondiente.
 - El escenario es el contexto; **se evalúa al alumno**, no al escenario.
 
@@ -31,7 +31,7 @@ Especificación funcional extraída del código de Zite (`avaloracion-scenaris-e
 3. **4.ª plaza excepcional:** solo la puede conceder un docente (tutor o administración), nunca el alumno. **Una sola clase de cada nivel** (p. ej. entre 4au A y 4au B) puede usarla en ese escenario y turno. Queda registrada como excepción. *(La app actual lo limita por ciclo; cambiar a nivel.)*
 3b. **Plazas por encima de la 4.ª: solo la administración.** En caso excepcional, el administrador puede añadir una 5.ª plaza o las que hagan falta, sin tope, y también conceder una 4.ª aunque otra clase del nivel ya la tenga. Pide **motivo obligatorio**, queda en el registro de cambios y la ocupación se muestra como excepción (p. ej. «5/3 · excepcion»). El tutor no puede pasar de la 4.ª. Esta excepción afecta solo al cupo: **la regla de no repetir escenario no tiene excepción**.
 4. **Una elección por alumno y turno.** Clave única `alumno + trimestre + turno`, garantizada por la base de datos.
-5. **Quién elige:** I3–3au → el tutor registra la elección desde la lista de clase. 4au–6au → el alumno con su código; el tutor puede corregir.
+5. **Quién elige:** en todos los niveles el alumno dice su elección y la registra el profesorado (tutor o dirección) desde «+»; «Registre rapid» para hacerlo alumno por alumno. Sin web del alumnado (decisión 0005).
 6. **El alumno no puede cambiar una elección confirmada.** El tutor sí puede corregir una elección mientras la evaluación no tenga datos (sin puntuaciones, sin texto, estado «Pendent»).
 7. **Turno abierto:** `open` y (`forceOpen` o dentro de la ventana `openingAt`–`closingAt`) y trimestre no «Barrat». Las fechas solo limitan al alumnado, no al profesorado.
 8. **Niveles y catálogo del turno:** si el turno lista niveles o escenarios, solo esos. El escenario tiene que estar activo y disponible en la etapa del alumno.
@@ -57,6 +57,7 @@ Especificación funcional extraída del código de Zite (`avaloracion-scenaris-e
 - Ciclos de un docente = tutoría ∪ escenarios que imparte (configuración, rotaciones, participaciones). Determina qué ve en «Scenari» y «Seguiment».
 
 ### 5.2 Trimestres 1 y 3 · rúbrica
+- **Tiene que ser rápida** (pantalla más usada; ~26 indicadores): progreso fijo arriba, avance automático al siguiente pendiente, relleno rápido de un bloque (solo los vacíos), bloques completos plegados, «Següent alumne pendent» al cerrar.
 - Cada indicador: 1, 2, 3, 4 o «Non observat». Se puede desmarcar.
 - Solo indicadores de la versión de rúbrica de la participación.
 - Rúbrica por ciclo: Infantil → la de Infantil (puede no existir aún); Cicle iniciau → la suya; Cicle superior → la suya; en el 1.er trimestre, si Superior no tiene, se usa la de Iniciau (compatibilidad); en el 3.º, no.
@@ -67,7 +68,7 @@ Especificación funcional extraída del código de Zite (`avaloracion-scenaris-e
 - **Un único documento por alumno y trimestre** (`Term Reports.familyText`), que escriben por turnos los responsables de cada escenario, en cualquier orden.
 - Cada guardado crea una versión (`Fragment Versions`) con autor y turno; la interfaz colorea qué parte escribió cada turno (diff por palabras).
 - Control de concurrencia optimista: si el documento del servidor cambió desde que lo abrí → conflicto, se muestra el texto del servidor, no se pisa.
-- Para cerrar mi turno, el documento guardado tiene que ser mi última revisión.
+- Para cerrar mi turno, el documento guardado tiene que ser mi última revisión: **cada responsable aporta siempre algo (escribe o corrige)**. Es un comentario cualitativo colaborativo entre los docentes de los escenarios por los que ha pasado el alumno (confirmado 2026-11-29).
 - Cuando todos los turnos están «Acabada» o «ABSENT» → informe «Entà revisar».
 - Un turno cerrado se puede reabrir (responsable o administración) mientras el informe no esté validado.
 
