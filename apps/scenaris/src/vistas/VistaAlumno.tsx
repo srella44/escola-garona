@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, KeyRound, Lock, PartyPopper } from 'lucide-react';
 import { turnoAbiertoParaAlumnado, turnoAdmiteNivel, turnoOfreceEscenario, CUPO } from '@garona/reglas-escenarios';
 import { ALUMNOS, ESCENARIOS, HISTORICO, TRIMESTRES, type Escenario } from '../demo/datos';
@@ -12,31 +12,78 @@ export function VistaAlumno() {
   return alumnoId ? <Tablero alumnoId={alumnoId} salir={() => setAlumnoId(null)} /> : <Entrada entrar={setAlumnoId} />;
 }
 
+const MAX_INTENTOS = 5;
+const BLOQUEO_MS = 60_000;
+const CLAVE_INTENTOS = 'scenaris-demo-intents';
+
+/** Intentos fallidos en este dispositivo. En la app real el límite lo aplica el servidor (por IP y por usuario). */
+function leerIntentos(): { fallos: number; hasta: number } {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_INTENTOS) ?? '');
+    if (typeof v?.fallos === 'number' && typeof v?.hasta === 'number') return v;
+  } catch { /* sin almacenamiento: solo en memoria */ }
+  return { fallos: 0, hasta: 0 };
+}
+function guardarIntentos(v: { fallos: number; hasta: number }) {
+  try { localStorage.setItem(CLAVE_INTENTOS, JSON.stringify(v)); } catch { /* ignorar */ }
+}
+
+/** «n.sèrra2016», «N.Serra2016@escola…» → «n.serra2016» (sin mayúsculas, acentos ni dominio). */
+const normalizarUsuario = (t: string) =>
+  t.trim().split('@')[0].normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
 function Entrada({ entrar }: { entrar: (id: string) => void }) {
-  const [codigo, setCodigo] = useState('');
+  const [usuario, setUsuario] = useState('');
   const [error, setError] = useState('');
-  const enviar = (c: string) => {
-    const a = ALUMNOS.find(x => x.codigo === c.trim().toUpperCase());
-    if (!a) return setError('Còdi incorrècte o desactivat.');
+  const [intentos, setIntentos] = useState(leerIntentos);
+  const [ahora, setAhora] = useState(() => Date.now());
+  const bloqueado = intentos.hasta > ahora;
+  useEffect(() => {
+    if (!bloqueado) return;
+    const t = window.setTimeout(() => setAhora(Date.now()), intentos.hasta - ahora + 50);
+    return () => window.clearTimeout(t);
+  }, [bloqueado, intentos.hasta, ahora]);
+
+  const enviar = (u: string) => {
+    const t = Date.now();
+    setAhora(t);
+    if (intentos.hasta > t) return;
+    const a = ALUMNOS.find(x => normalizarUsuario(x.usuario) === normalizarUsuario(u));
+    if (!a) {
+      const fallos = intentos.fallos + 1;
+      const nuevo = fallos >= MAX_INTENTOS ? { fallos: 0, hasta: t + BLOQUEO_MS } : { fallos, hasta: 0 };
+      setIntentos(nuevo);
+      guardarIntentos(nuevo);
+      return setError(fallos >= MAX_INTENTOS ? '' : 'Er usatgèr non ei corrècte. Revisa-lo e torna-i.');
+    }
+    const limpio = { fallos: 0, hasta: 0 };
+    setIntentos(limpio);
+    guardarIntentos(limpio);
     entrar(a.id);
   };
   return (
     <div className="mx-auto max-w-md pt-6">
       <Tarjeta className="p-6">
         <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-petroli text-white"><KeyRound /></div>
-        <h1 className="text-2xl font-extrabold">Tria eth tòn scenari</h1>
-        <p className="mt-1 text-sm text-suau">Escriu eth tòn còdi personau.</p>
-        <form className="mt-5 flex gap-2" onSubmit={e => { e.preventDefault(); enviar(codigo); }}>
-          <input value={codigo} onChange={e => { setCodigo(e.target.value); setError(''); }} placeholder="Còdi"
-            autoComplete="off" className="min-h-12 min-w-0 flex-1 rounded-xl px-4 font-mono text-lg uppercase ring-1 ring-linha" />
-          <Boton type="submit">Entrar</Boton>
+        <h1 className="text-2xl font-extrabold">Benvengudi!</h1>
+        <p className="mt-1 text-sm text-suau">Escriu er usatgèr escolar entà descobrir es scenaris.</p>
+        <form className="mt-5" onSubmit={e => { e.preventDefault(); enviar(usuario); }}>
+          <label htmlFor="usatger" className="text-sm font-semibold">Er usatgèr</label>
+          <div className="mt-1 flex gap-2">
+            <input id="usatger" value={usuario} onChange={e => { setUsuario(e.target.value); setError(''); }} placeholder="ESCRIU ER USATGÈR"
+              autoComplete="username" autoCapitalize="none" spellCheck={false} disabled={bloqueado}
+              className="min-h-12 min-w-0 flex-1 rounded-xl px-4 text-lg ring-1 ring-linha placeholder:text-sm placeholder:font-semibold placeholder:tracking-wide disabled:bg-fons" />
+            <Boton type="submit" disabled={bloqueado || !usuario.trim()}>Entrar</Boton>
+          </div>
+          <p className="mt-2 text-xs text-suau">Utiliza er usatgèr deth tòn corrèu escolar (era part abans de @).</p>
         </form>
-        {error && <p className="mt-2 text-sm font-semibold text-error">{error}</p>}
+        {bloqueado && <p role="alert" className="mt-3 rounded-xl bg-error-suau p-3 text-sm font-semibold text-error">Massa intents. Demana ajuda ath tòn tutor.</p>}
+        {!bloqueado && error && <p role="alert" className="mt-2 text-sm font-semibold text-error">{error}</p>}
       </Tarjeta>
-      <p className="mt-6 mb-2 text-xs font-semibold text-suau">Demo · còdis d’exemple (alumnat ficticí)</p>
+      <p className="mt-6 mb-2 text-xs font-semibold text-suau">Demo · usatgèrs d’exemple (alumnat ficticí)</p>
       <div className="flex flex-wrap gap-2">
-        {['4AUA-01', '4AUA-03', '4AUB-02', '4AUB-08', '5AUA-02'].map(c =>
-          <button key={c} onClick={() => enviar(c)} className="min-h-11 rounded-xl bg-superficie px-3 font-mono text-sm ring-1 ring-linha hover:bg-petroli/5">{c}</button>)}
+        {['a-c-4a-1', 'a-c-4a-3', 'a-c-4b-2', 'a-c-4b-8', 'a-c-5a-2'].map(id => ALUMNOS.find(a => a.id === id)!.usuario).map(u =>
+          <button key={u} type="button" disabled={bloqueado} onClick={() => enviar(u)} className="min-h-11 rounded-xl bg-superficie px-3 font-mono text-sm ring-1 ring-linha hover:bg-petroli/5 disabled:opacity-45">{u}</button>)}
       </div>
     </div>
   );

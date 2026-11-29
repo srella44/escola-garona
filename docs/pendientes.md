@@ -25,6 +25,9 @@
 ## Aranés
 - Validar los textos de interfaz nuevos que no vengan de las apps actuales. Ejemplos de las demos: «Resta presents», «Correccion de pagament», «Tornar a dubrir», «Plaça», «pendenta d'aprovar», «Recordadi en aguest dispositiu», «Còdi d'activacion», «Desbrembar», «Companh que l'a hèta», «Session anteriora», «Compde bancari», «Familhes», «Quiòsc autorizat», «Tornar a circulacion».
 
+- Scenaris (demo profesorado, 2026-11-29): «Contunhar avalorant», «Veir totes», «Es nòsti alumnes», «Sonque pendents», «Eleccions enregistrades», «Progression per trimèstre», «Scenaris mès trigadi», «Comparacion de cicle», «Trigar un aute trimèstre», «Tocar entà consultar», «Ara avalorant», «Avaloracion independenta: pòs passar a quinsevolh aute scenari quan volgues», «Non avalorat», «Desament automatic», «Un unic tèxte compartit», «Editar eth madeish tèxte», «Barrar eth mèn torn», «Conflicte: non s’a sauvat arren», «Partir deth tèxte actuau», «Cargar era version actuau», «Cambis sense sauvar», «Istoric de versions», «Versions d’escritura per scenari (intèrnes)», «Version unificada entàs families», «Sauvar borrador», «Copiar comentari», «Torn dubèrt entar alumnat», «Registre rapid», «Sautar», «ENLAÇ PENDENT», «Trigat per er alumne», «Avaloracion protegida», «Suprimir definitivament?», «Òc, suprimir», «Benvengudi!», «Er usatgèr», «Massa intents. Demana ajuda ath tòn tutor.», los 15 indicadores y títulos de bloque de la rúbrica ficticia (`apps/scenaris/src/demo/datos.ts`) y las frases de ejemplo del 2.º trimestre.
+- Scenaris: confirmar si abrir/cerrar un turno al alumnado es solo de la dirección (la demo lo limita a la dirección) y el límite real de intentos de acceso del alumnado (por IP y por usuario en el servidor).
+
 ## Identidad
 - Colores y logos definitivos de cada biblioteca (`apps/biblioteca/src/temas.ts`) y de la AEE. Las demos usan escudos genéricos: los logos actuales contienen el nombre de una persona.
 

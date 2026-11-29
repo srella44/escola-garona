@@ -1,34 +1,33 @@
 import { useState } from 'react';
-import { Info, PencilLine } from 'lucide-react';
-import { ALUMNOS, CLASES, TRIMESTRES, type Docente } from '../demo/datos';
+import { FileText, Info, PencilLine } from 'lucide-react';
+import { ALUMNOS, trimestre } from '../demo/datos';
 import { useDemo } from '../demo/store';
-import { anotar, escenario, informe, type ModoMedia } from '../demo/logica';
-import { Boton, Etiqueta, Modal, Selector, Tarjeta } from '../ui';
+import { anotar, claseDe, escenario, esTutorDe, informe, type ModoMedia } from '../demo/logica';
+import { useSesion } from '../sesion';
+import { Boton, Etiqueta, Modal, Selector, Tarjeta, Volver } from '../ui';
 
 const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(2).replace('.', ','));
 
-/** Informe trimestral con medias y ajustes finales (tutor o dirección). */
-export function VistaInforme({ yo }: { yo: Docente }) {
+/** Informe trimestral con rúbrica: medias y ajustes finales (tutor o dirección). */
+export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trimestreId: string }) {
   const { estado, set, avisar } = useDemo();
-  const clases = yo.rol === 'admin' ? CLASES : CLASES.filter(c => c.tutorId === yo.id);
-  const alumnos = ALUMNOS.filter(a => clases.some(c => c.id === a.claseId));
-  const [alumnoId, setAlumnoId] = useState(alumnos[0]?.id ?? '');
+  const { yo, tornar } = useSesion();
+  const puedeAjustar = yo.rol === 'admin' || esTutorDe(yo, claseDe(alumnoId).id);
   const [modo, setModo] = useState<ModoMedia>('celdas');
   const [ajustando, setAjustando] = useState<{ objetivo: string; titulo: string; calculada: number | null } | null>(null);
   const [valor, setValor] = useState('');
   const [motivo, setMotivo] = useState('');
-  if (!alumnos.length) return <Tarjeta><p className="text-suau">Er informe lo revise eth tutor dera classa o era direccion.</p></Tarjeta>;
-
-  const inf = informe(estado, alumnoId, 't1', modo);
-  const ajuste = (objetivo: string) => estado.ajustes.find(a => a.alumnoId === alumnoId && a.trimestreId === 't1' && a.objetivo === objetivo);
+  const tri = trimestre(trimestreId);
+  const inf = informe(estado, alumnoId, trimestreId, modo);
+  const ajuste = (objetivo: string) => estado.ajustes.find(a => a.alumnoId === alumnoId && a.trimestreId === trimestreId && a.objetivo === objetivo);
 
   const guardarAjuste = () => {
     if (!ajustando) return;
     const v = Number(valor.replace(',', '.'));
     if (!Number.isFinite(v) || v < 1 || v > 4) return avisar('error', 'Era nòta finau a d’èster entre 1 e 4.');
     if (!motivo.trim()) return avisar('error', 'Cau indicar eth motiu pedagogic.');
-    const nuevo = { alumnoId, trimestreId: 't1', objetivo: ajustando.objetivo, valor: Math.round(v * 100) / 100, motivo, autor: yo.nombre, calculada: ajustando.calculada };
-    set(anotar({ ...estado, ajustes: [...estado.ajustes.filter(a => !(a.alumnoId === alumnoId && a.objetivo === ajustando.objetivo)), nuevo] },
+    const nuevo = { alumnoId, trimestreId, objetivo: ajustando.objetivo, valor: Math.round(v * 100) / 100, motivo, autor: yo.nombre, calculada: ajustando.calculada };
+    set(anotar({ ...estado, ajustes: [...estado.ajustes.filter(a => !(a.alumnoId === alumnoId && a.trimestreId === trimestreId && a.objetivo === ajustando.objetivo)), nuevo] },
       yo.nombre, 'Ajustament finau', `${ALUMNOS.find(a => a.id === alumnoId)?.nombre} · ${ajustando.titulo}: ${fmt(ajustando.calculada)} → ${fmt(nuevo.valor)} · ${motivo}`));
     setAjustando(null);
     avisar('ok', 'Ajustament enregistrat.');
@@ -39,19 +38,27 @@ export function VistaInforme({ yo }: { yo: Docente }) {
     return (
       <div className="flex items-center justify-end gap-2">
         {a ? <span title={`${a.motivo} · ${a.autor}`}><s className="text-suau">{fmt(m)}</s> <b className="text-avis">{fmt(a.valor)}</b></span> : <b>{fmt(m)}</b>}
-        <button aria-label={`Ajustar ${titulo}`} className="grid size-9 place-items-center rounded-lg text-suau hover:bg-fons"
+        {puedeAjustar && <button aria-label={`Ajustar ${titulo}`} className="grid size-11 place-items-center rounded-lg text-suau hover:bg-fons"
           onClick={() => { setAjustando({ objetivo, titulo, calculada: m }); setValor(a ? String(a.valor) : m ? String(m) : ''); setMotivo(a?.motivo ?? ''); }}>
           <PencilLine size={15} />
-        </button>
+        </button>}
       </div>
     );
   };
 
   return (
     <div className="space-y-4">
+      <div>
+        <Volver onClick={tornar}>Tornar ara ficha</Volver>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold">{ALUMNOS.find(a => a.id === alumnoId)?.nombre}</h1>
+            <p className="text-sm text-suau">{claseDe(alumnoId).nombre} · {tri.nombre} · Informe de rubrica</p>
+          </div>
+          <Boton variante="secundario" onClick={() => avisar('ok', 'Demo: eth PDF der informe se genère en servidor ena version reau.')}><FileText size={16} /> PDF</Boton>
+        </div>
+      </div>
       <div className="flex flex-wrap items-end gap-3">
-        <Selector etiqueta="Alumne" valor={alumnoId} onCambio={setAlumnoId}
-          opciones={alumnos.map(a => ({ v: a.id, t: `${a.nombre} · ${CLASES.find(c => c.id === a.claseId)?.nombre}` }))} />
         <Selector etiqueta="Mèdia de blòc e area (decision de direccion)" valor={modo} onCambio={setModo}
           opciones={[{ v: 'celdas', t: 'Totes es cèlules (coma ara en Zite)' }, { v: 'medias', t: 'Mèdia des mèdies de cada indicador' }]} />
       </div>
@@ -66,7 +73,7 @@ export function VistaInforme({ yo }: { yo: Docente }) {
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="border-b border-linha text-left text-xs text-suau">
-              <th className="p-3">Indicador · {TRIMESTRES[0].nombre}</th>
+              <th className="p-3">Indicador · {tri.nombre}</th>
               {inf.partes.map(p => {
                 const e = escenario(p.escenarioId)!;
                 return <th key={p.id} className="p-3 text-center" style={{ borderBottom: `3px solid ${e.color}` }}>{e.emoji} {e.nombre}<br /><span className="font-normal">{p.estado}</span></th>;
