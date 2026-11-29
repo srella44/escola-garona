@@ -16,5 +16,11 @@ El usuario escolar es fácil de adivinar (inicial, apellido, año). Cualquiera q
 5. **Trazabilidad:** cada elección guarda hora y dispositivo; el tutor ve «trigat peth alumne a les 10:42» y puede corregir.
 6. **Opcional, recomendado:** aceptar elecciones solo desde la red de la escuela (IP del centro). Cero fricción dentro del centro; impide elegir desde casa en nombre de otro. Pendiente de confirmar con el usuario.
 
+## Uso actual (confirmado 2026-11-29)
+Hoy el alumnado dice su elección de viva voz al tutor y es el tutor quien la registra. Por eso:
+- El registro por el tutor es el camino principal para todos los niveles.
+- La web del alumnado queda preparada pero **cerrada por defecto**: se abre turno a turno («Torn dubèrt entar alumnat») solo si el centro quiere usarla.
+- Mientras no se use, el riesgo de este acceso es nulo.
+
 ## Revisión
 Si hay un incidente, cambiar a código aleatorio impreso por alumno (la app lo soporta sin cambios de modelo).

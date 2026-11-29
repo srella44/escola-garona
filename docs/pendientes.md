@@ -4,7 +4,7 @@
 - Dar acceso a la app de Claude en GitHub a este repositorio para poder subir cambios.
 
 ## Decisiones de la dirección
-- ¿La web de elección solo desde la red de la escuela? (decisión 0004, mitigación 6).
+- Web de elección del alumnado: hoy no se usa (eligen de viva voz y registra el tutor). Si se activa, decidir si solo desde la red de la escuela (decisión 0004).
 - Regla de media de bloque y área en los informes (media de celdas o media de medias por indicador).
 - Mínimo de indicadores puntuados para cerrar una rúbrica.
 - Rúbricas de Infantil (trimestres 1 y 3).
