@@ -28,6 +28,16 @@ La AEE se publica en **Cloudflare Pages** (interfaz `apps/aee/dist` + API `apps/
 5. Dominio `aee.escolagarona.com`: CNAME en GoDaddy → `<proyecto>.pages.dev` y dominio personalizado en Pages.
 6. Copias de seguridad diarias de D1 (Time Travel de D1 + exportación periódica `wrangler d1 export`).
 
+## Migración desde Zite (fase 6)
+Los datos reales nunca entran en el repositorio: volcado, SQL, informe e IBAN viven en una carpeta de trabajo fuera de él (el script se niega a leer o escribir dentro). Desde `apps/aee`:
+1. **Volcado** de Zite (un JSON por tabla, nombre del fichero = nombre de la tabla en Zite; sin hashes de PIN ni de códigos).
+2. **Informe y SQL:** `npx vite-node scripts/migrar-zite-cli.js -- --volcado <volcado> --salida <salida> [--decisiones <salida>/decisiones.json] --hoy AAAA-MM-DD --hasta AAAA-MM-DD`. Escribe `informe-datos.md`, `decisiones.json` (lo propuesto para no migrar), `mapa-ids.json`, `carga.sql` (solo si no hay bloqueos), `prueba.json` (prueba en seco en una D1 en memoria) e `ibanes.json` (solo si hay IBAN; permisos 600).
+3. **Decisiones:** el usuario mueve ids entre `noMigrar` y `migrar` en `decisiones.json` y se repite el paso 2 con `--decisiones`.
+4. **Antes de cargar:** copia de seguridad (`npx wrangler d1 time-travel info aee` y `npx wrangler d1 export aee --remote --output <salida>/antes.sql`) y comprobar que la base está vacía (`carga.sql` empieza con una guarda que aborta si hay temporadas, monitores o alumnos).
+5. **Carga:** `npx wrangler d1 execute aee --remote --file=<salida>/carga.sql`; comprobar recuentos con `--command "SELECT …"`.
+6. **Después:** dar de alta los días no lectivos (antes de que la app genere esas fechas), crear las cuentas de administración con código de activación, y, si hay `ibanes.json`, `AEE_USUARI=<admin> AEE_PIN=<pin> node scripts/cargar-iban.js <salida>/ibanes.json https://aee.escolagarona.com` (el servidor cifra cada IBAN con `IBAN_CLAU` y lo anota en el registro); borrar `ibanes.json`.
+- No se migran: hashes de PIN ni códigos de activación (cada cuenta se activa con un código nuevo), sesiones de navegador de Zite, ni el historial de Zite (el registro nuevo es solo de añadir: se deja una entrada «Importacion de Zite» con los recuentos; Zite queda en solo lectura como archivo).
+
 ## Desarrollo local
 ```
 cd apps/aee

@@ -18,7 +18,7 @@ Primera app que se termina (orden: AEE → Scenaris → Bibliotèques). Objetivo
 3. **API** (Cloudflare Pages Functions): inicio de sesión con PIN (PBKDF2), sesiones, permisos monitor/administración, endpoints por pantalla con consultas filtradas, registro de cambios solo de añadir, tarea programada diaria de generación de sesiones.
 4. **App conectada:** la interfaz rediseñada pasa de los datos en memoria a la API; se conserva el modo demo para enseñar.
 5. **Pruebas de extremo a extremo** en local con D1 de desarrollo (Playwright).
-6. **Migración desde Zite:** script de lectura → informe de inconsistencias → carga.
+6. **Migración desde Zite:** script de lectura → informe de inconsistencias → carga. Herramienta e informe hechos el 2026-11-29 (`apps/aee/scripts/migrar-zite.ts`, pasos de carga en `docs/despliegue-aee.md`); la carga espera a que el usuario apruebe el informe.
 7. **Despliegue:** ✅ hecho el 2026-11-29 (ver `docs/despliegue-aee.md`); falta el CNAME en GoDaddy. proyecto de Pages, D1 de producción, dominio, copias de seguridad diarias de D1.
 8. **Diciembre:** uso en paralelo y ajustes; **enero:** Zite en solo lectura.
 

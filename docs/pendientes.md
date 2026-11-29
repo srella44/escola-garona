@@ -45,6 +45,9 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 - Endpoints que faltan respecto a Zite: importación de alumnado, editar nombre/grupo de un alumno, PDF, CSV de asistencia y de registros, eliminar día no lectivo (la interfaz rediseñada tampoco ofrece estas acciones; no hay nada oculto en modo API).
 - `intents_usuari` crece con cada usuario inexistente probado (limitado por el tope por IP); decidir si se purga y cómo sin delatar cuentas.
 - Eliminar una sustitución temporal ya usada en meses cerrados o en sesiones tocadas a mano se rechaza (la clave foránea lo impediría); confirmar que es lo deseado.
+- Migración desde Zite (fase 6): herramienta hecha (`apps/aee/scripts/migrar-zite*.js|ts`); informe previo entregado al usuario fuera del repositorio. Falta: que el usuario decida los registros marcados como prueba, dar de alta los días no lectivos de la temporada (en Zite no hay ninguno: sin ellos se generan y pagan clases en festivos), poner la tarifa por hora de los monitores que no la tienen, y cargar en producción (pasos en `docs/despliegue-aee.md`).
+- Alta de la primera cuenta de administración en producción: `PIN_PEBRE` solo existe en Cloudflare, así que el «script de un solo uso» que inserta un código con hash no puede calcularlo fuera; decidir el mecanismo (p. ej. ruta de arranque protegida por un secreto de un solo uso que se borra después).
+- La migración guarda en `parametres` con prefijo `zite.` lo que no tiene sitio en el esquema (textos de portada, avisos, descripciones y precio público de las actividades); decidir si la app nueva los usa.
 - Opcional: Worker con Cron Trigger diario para adelantar la generación de sesiones (`docs/despliegue-aee.md`).
 
 ## Textos del rediseño (revisión de aranés al final)
