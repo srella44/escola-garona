@@ -60,14 +60,30 @@ export function Campo({ etiqueta, className = '', ...p }: InputHTMLAttributes<HT
   );
 }
 
-/** Marcador de portada: bloque de color con las iniciales (no se cargan imágenes externas). */
-export function Portada({ titulo, color, className = '', compacta = false }: { titulo: string; color: string; className?: string; compacta?: boolean }) {
-  const iniciales = titulo.split(/\s+/).filter(p => p.length > 2).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+/**
+ * Marcador de portada: una cubierta de color con el título impreso, como un libro de verdad
+ * (no se cargan imágenes externas). El tamaño de letra sigue al ancho de la portada.
+ * `compacta`: solo las iniciales, para miniaturas de 48 px.
+ */
+export function Portada({ titulo, autor, color, className = '', compacta = false }:
+  { titulo: string; autor?: string; color: string; className?: string; compacta?: boolean }) {
+  if (compacta) {
+    const iniciales = titulo.split(/\s+/).filter(p => p.length > 2).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+    return (
+      <div aria-hidden className={`relative grid aspect-[3/4] place-items-center overflow-hidden rounded-md font-serif text-lg font-bold text-white ${className}`} style={{ background: color }}>
+        <span className="absolute inset-y-0 left-0 w-1.5 bg-black/20" />{iniciales}
+      </div>
+    );
+  }
   return (
-    <div aria-hidden className={`relative flex aspect-[3/4] flex-col justify-between overflow-hidden rounded-xl p-2.5 text-white ${className}`} style={{ background: color }}>
-      <span className="absolute inset-y-0 left-2 w-px bg-white/25" />
-      {!compacta && <span className="pl-2 text-[10px] font-bold uppercase tracking-widest text-white/70">Escòla Garona</span>}
-      <span className={`pl-2 font-extrabold leading-none ${compacta ? 'mt-auto text-lg' : 'text-3xl'}`}>{iniciales}</span>
+    <div aria-hidden className={`@container relative aspect-[3/4] overflow-hidden rounded-lg text-white shadow-sm ${className}`} style={{ background: color }}>
+      <span className="absolute inset-y-0 left-0 w-[7%] bg-black/20" />
+      <span className="absolute inset-y-0 left-[7%] w-px bg-white/30" />
+      <div className="flex h-full flex-col py-[11%] pr-[8%] pl-[15%]">
+        <p lang="oc" className="line-clamp-5 font-serif text-[12cqw] leading-[1.1] font-bold break-words hyphens-auto">{titulo}</p>
+        <span className="mt-[8%] h-px w-1/3 bg-white/50" />
+        {autor && <p className="mt-auto truncate text-[8cqw] font-semibold text-white/85">{autor}</p>}
+      </div>
     </div>
   );
 }

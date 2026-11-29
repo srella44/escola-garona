@@ -30,6 +30,12 @@ export function sumarDias(f: string, dias: number) {
 }
 export const diasEntre = (desde: string, hasta: string) => Math.round((aFecha(hasta).getTime() - aFecha(desde).getTime()) / 86_400_000);
 export const fechaCorta = (f: string) => { const [a, m, d] = f.slice(0, 10).split('-'); return `${d}/${m}/${a}`; };
+const MESES = ['gèr', 'heruèr', 'març', 'abriu', 'mai', 'junh', 'junhsèga', 'agost', 'seteme', 'octobre', 'noveme', 'deseme'];
+/** «7 de deseme» (sin año si es el de `hoy`). */
+export const fechaLarga = (f: string, hoy?: string) => {
+  const [a, m, d] = f.slice(0, 10).split('-').map(Number);
+  return `${d} de ${MESES[m - 1]}${hoy && hoy.startsWith(String(a)) ? '' : ` ${a}`}`;
+};
 
 /* ---------------- Consultas ---------------- */
 
@@ -101,12 +107,29 @@ export function nuevaReferencia(prefijo: string, s: EstadoDemo) {
   return `${prefijo}-${n.toString(16).toUpperCase().padStart(8, '0').slice(-8)}`;
 }
 
-/* ---------------- Quiosco autenticado ---------------- */
+/* ---------------- Origen de la operación: quiosco autorizado o mostrador de la consola ---------------- */
+
+/**
+ * Toda operación de préstamo sale de un quiosco autorizado (dispositivo con token) o del mostrador
+ * de la consola (persona con permiso de préstamos en esa biblioteca). Las reglas son las mismas;
+ * solo cambian la biblioteca y el actor que queda en la auditoría.
+ */
+export type Origen = { quioscoId: string } | { consola: string; bibliotecaId: BibliotecaId };
+interface OrigenResuelto { b: Biblioteca; actor: string; quioscoId: string }
 
 function quioscoValido(s: EstadoDemo, quioscoId: string): Quiosco | null {
   const q = s.quioscos.find(x => x.id === quioscoId);
   return q && q.autorizado ? q : null;
 }
+
+function resolverOrigen(s: EstadoDemo, o: Origen): OrigenResuelto | null {
+  if ('quioscoId' in o) {
+    const q = quioscoValido(s, o.quioscoId);
+    return q ? { b: biblioteca(s, q.bibliotecaId), actor: q.nombre, quioscoId: q.id } : null;
+  }
+  return { b: biblioteca(s, o.bibliotecaId), actor: o.consola, quioscoId: 'consola' };
+}
+const SIN_QUIOSC = () => error('QUIOSC_NON_AUTORIZAT', 'Aguest dispositiu non ei autorizat coma quiòsc. Avisa ath responsable dera bibliotèca.');
 
 /* ---------------- Permisos por perfil y curso ---------------- */
 
@@ -123,19 +146,30 @@ export function puedePrestarEn(b: Biblioteca, l: Lector) {
   return b.permiteAlumnado && b.permisosCurso[c.id] === true;
 }
 
-/* ---------------- Identificación en el quiosco ---------------- */
+/** Comprobaciones del EJEMPLAR para prestarlo en `b` (las del lector van aparte). null = se puede. */
+export function motivoNoPrestable(s: EstadoDemo, b: Biblioteca, e: Ejemplar): { codigo: CodigoError; mensaje: string } | null {
+  if (incidenciasAbiertas(s, e.id).length) return { codigo: 'INCIDENCIA_DUBERTA', mensaje: 'Aguest exemplar a ua incidéncia dubèrta e non se pòt prestar.' };
+  // Un préstamo activo por ejemplar: en la app real lo garantiza un índice único parcial.
+  if (prestamoActivoDe(s, e.id)) return { codigo: 'JA_PRESTAT', mensaje: 'Aguest exemplar ja ei prestat.' };
+  if (e.estado !== 'disponible') return { codigo: 'NON_DISPONIBLE', mensaje: e.estado === 'pendienteColocar'
+    ? 'Aguest exemplar encara non s’a tornat a plaçar ena prestatgèra.' : 'Aguest exemplar non ei disponible.' };
+  if (e.bibliotecaId !== b.id) return { codigo: 'AUTA_BIBLIOTECA', mensaje: `Aguest exemplar ei dera ${biblioteca(s, e.bibliotecaId).nombre}. Prèste-lo en sòn quiòsc.` };
+  return null;
+}
+
+/* ---------------- Identificación ---------------- */
 
 export type Identificacion =
   | { ok: true; lector: Lector; activosAqui: Prestamo[]; activosTotal: number; vencidos: Prestamo[]; puedePrestar: boolean; motivo: string | null }
   | { ok: false; codigo: CodigoError; mensaje: string };
 
-export function identificar(s: EstadoDemo, quioscoId: string, carnet: string, hoy: string): Identificacion {
-  const q = quioscoValido(s, quioscoId);
-  if (!q) return error('QUIOSC_NON_AUTORIZAT', 'Aguest dispositiu non ei autorizat coma quiòsc. Avisa ath responsable dera bibliotèca.');
+export function identificarEn(s: EstadoDemo, o: Origen, carnet: string, hoy: string): Identificacion {
+  const r = resolverOrigen(s, o);
+  if (!r) return SIN_QUIOSC();
   const l = buscarLector(s, carnet);
   if (!l) return error('CARNET_DESCONEGUT', 'Non coneishem aguest carnet.');
   if (!l.activo) return error('CARNET_INACTIU', 'Carnet inactiu o non autorizat entà prèstes.');
-  const b = biblioteca(s, q.bibliotecaId);
+  const { b } = r;
   const tots = activos(s, l.id);
   const venc = vencidos(s, l.id, hoy);
   let motivo: string | null = null;
@@ -143,7 +177,59 @@ export function identificar(s: EstadoDemo, quioscoId: string, carnet: string, ho
   else if (venc.length) motivo = 'Non pòs manlevar cap libre nau enquia regularizar toti es prèstes vençudi.';
   else if (!puedePrestarEn(b, l)) motivo = 'Eth tòn cors o perfil non a permís entà prestar ena bibliotèca assignada.';
   else if (tots.length >= Math.max(1, b.maxActivos)) motivo = `As arribat ath limit de ${b.maxActivos} libres prestadi (comptant es dues bibliotèques).`;
-  return { ok: true, lector: l, activosAqui: tots.filter(p => p.bibliotecaId === q.bibliotecaId), activosTotal: tots.length, vencidos: venc, puedePrestar: !motivo, motivo };
+  return { ok: true, lector: l, activosAqui: tots.filter(p => p.bibliotecaId === b.id), activosTotal: tots.length, vencidos: venc, puedePrestar: !motivo, motivo };
+}
+export const identificar = (s: EstadoDemo, quioscoId: string, carnet: string, hoy: string) => identificarEn(s, { quioscoId }, carnet, hoy);
+
+/* ---------------- «Escaneja quinsevolh causa»: qué hacer con lo que se lee ---------------- */
+
+/**
+ * Decide la acción a partir de lo leído, sin elegir modo antes:
+ * carnet → identificar; ejemplar prestado → devolver (sin carnet); ejemplar disponible → prestar
+ * (si ya hay carnet) o pedir el carnet; ISBN → lo mismo con los ejemplares candidatos de esta biblioteca.
+ * El servidor vuelve a validar todo al ejecutar la acción: esto solo orienta la interfaz.
+ */
+export type Decision =
+  | { tipo: 'carnet'; carnet: string }
+  | { tipo: 'tornar'; ejemplar: Ejemplar }
+  /** El lector de la sesión acaba de prestar este ejemplar hoy (p. ej. doble lectura del escáner): no se devuelve solo. */
+  | { tipo: 'jaTieu'; ejemplar: Ejemplar; prestamo: Prestamo }
+  | { tipo: 'prestar'; ejemplar: Ejemplar }
+  | { tipo: 'pedirCarnet'; ejemplar: Ejemplar }
+  | { tipo: 'triar'; candidatos: Ejemplar[]; para: 'prestec' | 'retorn' }
+  | { tipo: 'error'; mensaje: string };
+
+export function decidirLectura(s: EstadoDemo, bibliotecaId: BibliotecaId, leido: string, carnetSesion: string | null, hoy: string): Decision {
+  const l = buscarLector(s, leido);
+  if (l) return { tipo: 'carnet', carnet: l.carnet };
+  const sesion = carnetSesion ? buscarLector(s, carnetSesion) ?? null : null;
+  const b = biblioteca(s, bibliotecaId);
+  const e = buscarEjemplar(s, leido);
+  if (e) {
+    const pr = prestamoActivoDe(s, e.id);
+    if (pr) {
+      if (sesion && pr.lectorId === sesion.id && pr.fecha === hoy && pr.prorrogas === 0) return { tipo: 'jaTieu', ejemplar: e, prestamo: pr };
+      return { tipo: 'tornar', ejemplar: e };
+    }
+    const motivo = motivoNoPrestable(s, b, e);
+    if (motivo) return { tipo: 'error', mensaje: motivo.mensaje };
+    return sesion ? { tipo: 'prestar', ejemplar: e } : { tipo: 'pedirCarnet', ejemplar: e };
+  }
+  const isbn = normalizarIsbn(leido);
+  if (!/^(\d{9}[\dX]|\d{13})$/.test(isbn)) return { tipo: 'error', mensaje: 'Non coneishem aguest còdi. Escaneja eth carnet o era etiqueta deth libre.' };
+  const titulos = new Set(s.titulos.filter(t => t.isbn && normalizarIsbn(t.isbn) === isbn).map(t => t.id));
+  if (!titulos.size) return { tipo: 'error', mensaje: 'Aguest ISBN non ei en catalòg. Escaneja era etiqueta deth libre.' };
+  const aqui = s.ejemplares.filter(x => x.bibliotecaId === bibliotecaId && titulos.has(x.tituloId));
+  const prestados = aqui.filter(x => prestamoActivoDe(s, x.id));
+  const mios = sesion ? prestados.filter(x => prestamoActivoDe(s, x.id)!.lectorId === sesion.id) : [];
+  const prestables = aqui.filter(x => !motivoNoPrestable(s, b, x));
+  const uno = (x: Ejemplar) => decidirLectura(s, bibliotecaId, x.codigo, carnetSesion, hoy);
+  const elegir = (lista: Ejemplar[], para: 'prestec' | 'retorn'): Decision => lista.length === 1 ? uno(lista[0]) : { tipo: 'triar', candidatos: lista, para };
+  if (mios.length) return elegir(mios, 'retorn');
+  if (sesion && prestables.length) return elegir(prestables, 'prestec');
+  if (prestados.length) return elegir(prestados, 'retorn');
+  if (prestables.length) return elegir(prestables, 'prestec');
+  return { tipo: 'error', mensaje: 'Non i a cap exemplar disponible d’aguest libre en aguesta bibliotèca.' };
 }
 
 /* ---------------- Préstamo ---------------- */
@@ -155,10 +241,10 @@ export interface PeticionPrestamo { quioscoId: string; carnet: string; codigoEje
  * los libros sin ISBN también se prestan y no hay que elegir entre ejemplares.
  * Orden de comprobaciones como en la app actual (spec 4.2).
  */
-export function prestar(s: EstadoDemo, p: PeticionPrestamo): Resultado<{ prestamo: Prestamo }> {
-  const q = quioscoValido(s, p.quioscoId);
-  if (!q) return error('QUIOSC_NON_AUTORIZAT', 'Aguest dispositiu non ei autorizat coma quiòsc.');
-  const b = biblioteca(s, q.bibliotecaId);
+export function prestarEn(s: EstadoDemo, o: Origen, p: { carnet: string; codigoEjemplar: string; hoy: string }): Resultado<{ prestamo: Prestamo }> {
+  const r = resolverOrigen(s, o);
+  if (!r) return SIN_QUIOSC();
+  const { b } = r;
   const l = buscarLector(s, p.carnet);
   if (!l) return error('CARNET_DESCONEGUT', 'Non coneishem aguest carnet.');
   if (!l.activo || !l.puedePrestar) return error('CARNET_INACTIU', 'Carnet inactiu o non autorizat entà prèstes.');
@@ -168,43 +254,67 @@ export function prestar(s: EstadoDemo, p: PeticionPrestamo): Resultado<{ prestam
   }
   const e = buscarEjemplar(s, p.codigoEjemplar);
   if (!e) return error('EXEMPLAR_DESCONEGUT', 'Non trobam cap exemplar damb aguest còdi.');
-  if (incidenciasAbiertas(s, e.id).length) return error('INCIDENCIA_DUBERTA', 'Aguest exemplar a ua incidéncia dubèrta e non se pòt prestar.');
-  // Un préstamo activo por ejemplar: en la app real lo garantiza un índice único parcial.
-  if (prestamoActivoDe(s, e.id)) return error('JA_PRESTAT', 'Aguest exemplar ja ei prestat.');
-  if (e.estado !== 'disponible') return error('NON_DISPONIBLE', e.estado === 'pendienteColocar'
-    ? 'Aguest exemplar encara non s’a tornat a plaçar ena prestatgèra.' : 'Aguest exemplar non ei disponible.');
-  if (e.bibliotecaId !== b.id) return error('AUTA_BIBLIOTECA', `Aguest exemplar ei dera ${biblioteca(s, e.bibliotecaId).nombre}. Prèste-lo en sòn quiòsc.`);
+  const motivo = motivoNoPrestable(s, b, e);
+  if (motivo) return error(motivo.codigo, motivo.mensaje);
   if (!puedePrestarEn(b, l)) return error('SENSE_PERMIS', 'Eth tòn cors o perfil non a permís entà prestar ena bibliotèca assignada.');
   const n = activos(s, l.id).length; // en las dos bibliotecas
   if (n >= Math.max(1, b.maxActivos)) return error('LIMIT', `As arribat ath limit de ${b.maxActivos} libres prestadi (comptant es dues bibliotèques).`);
 
   const prestamo: Prestamo = {
-    id: nuevaReferencia('PR', s), lectorId: l.id, ejemplarId: e.id, bibliotecaId: b.id, quioscoId: q.id,
+    id: nuevaReferencia('PR', s), lectorId: l.id, ejemplarId: e.id, bibliotecaId: b.id, quioscoId: r.quioscoId,
     fecha: p.hoy, vence: sumarDias(p.hoy, Math.max(1, b.duracionDias)), devuelto: null, estado: 'activo', prorrogas: 0,
   };
   let estado = conEjemplar({ ...s, prestamos: [...s.prestamos, prestamo] }, e.id, 'prestado');
-  estado = anotar(estado, q.nombre, 'Prèstec creat', `${prestamo.id} · ${e.codigo}`, b.id);
+  estado = anotar(estado, r.actor, 'Prèstec creat', `${prestamo.id} · ${e.codigo}`, b.id);
   return { ok: true, estado, prestamo };
+}
+export const prestar = (s: EstadoDemo, p: PeticionPrestamo) => prestarEn(s, { quioscoId: p.quioscoId }, p);
+
+/**
+ * «Desfer»: anula un préstamo recién hecho (mismo día, mismo lector, mismo quiosco o mostrador,
+ * sin prórrogas). Deshacer en lugar de confirmar: el préstamo se registra al escanear y se puede
+ * deshacer al momento. El préstamo queda como «anulado» en el registro, no se borra.
+ */
+export function anularPrestamoEn(s: EstadoDemo, o: Origen, p: { carnet: string; prestamoId: string; hoy: string }): Resultado {
+  const r = resolverOrigen(s, o);
+  if (!r) return SIN_QUIOSC();
+  const l = buscarLector(s, p.carnet);
+  const pr = s.prestamos.find(x => x.id === p.prestamoId);
+  if (!l || !pr || pr.lectorId !== l.id || pr.estado !== 'activo' || pr.fecha !== p.hoy || pr.prorrogas > 0 || pr.quioscoId !== r.quioscoId) {
+    return error('PRESTEC_DESCONEGUT', 'Aguest prèstec ja non se pòt desfer.');
+  }
+  const e = ejemplar(s, pr.ejemplarId);
+  let estado = conEjemplar({ ...s, prestamos: s.prestamos.map(x => x.id === pr.id ? { ...x, estado: 'anulado' as const } : x) }, e.id, 'disponible');
+  estado = anotar(estado, r.actor, 'Prèstec anullat', `${pr.id} · ${e.codigo}`, pr.bibliotecaId);
+  return { ok: true, estado };
 }
 
 /* ---------------- Prórroga ---------------- */
 
-export function renovar(s: EstadoDemo, p: { quioscoId: string; carnet: string; prestamoId: string; hoy: string }): Resultado<{ prestamo: Prestamo }> {
-  const q = quioscoValido(s, p.quioscoId);
-  if (!q) return error('QUIOSC_NON_AUTORIZAT', 'Aguest dispositiu non ei autorizat coma quiòsc.');
+export function renovarEn(s: EstadoDemo, o: Origen, p: { carnet: string; prestamoId: string; hoy: string }): Resultado<{ prestamo: Prestamo }> {
+  const r = resolverOrigen(s, o);
+  if (!r) return SIN_QUIOSC();
   const l = buscarLector(s, p.carnet);
   if (!l) return error('CARNET_DESCONEGUT', 'Non coneishem aguest carnet.');
   if (!l.activo) return error('CARNET_INACTIU', 'Carnet inactiu.');
   const pr = s.prestamos.find(x => x.id === p.prestamoId);
   if (!pr || pr.lectorId !== l.id || pr.estado !== 'activo') return error('PRESTEC_DESCONEGUT', 'Non trobam aguest prèstec actiu.');
-  if (pr.bibliotecaId !== q.bibliotecaId) return error('AUTA_BIBLIOTECA', 'Ges-te ath quiòsc dera bibliotèca que a prestat eth libre.');
+  if (pr.bibliotecaId !== r.b.id) return error('AUTA_BIBLIOTECA', 'Ges-te ath quiòsc dera bibliotèca que a prestat eth libre.');
   const b = biblioteca(s, pr.bibliotecaId);
-  if (pr.prorrogas >= b.maxProrrogas) return error('MAXIM_PRORROGUES', `Ja as prorrogat aguest libre ${b.maxProrrogas === 1 ? 'ua vegada' : `${b.maxProrrogas} vegades`}.`);
-  if (pr.vence < p.hoy) return error('VENCUT', 'Un prèstec vençut non se pòt prorrogar. Torna eth libre.');
+  const motivo = motivoNoProrroga(b, pr, p.hoy);
+  if (motivo) return error(motivo.codigo, motivo.mensaje);
   const nuevo: Prestamo = { ...pr, vence: sumarDias(pr.vence, Math.max(1, b.diasProrroga)), prorrogas: pr.prorrogas + 1 };
   let estado: EstadoDemo = { ...s, prestamos: s.prestamos.map(x => x.id === pr.id ? nuevo : x) };
-  estado = anotar(estado, q.nombre, 'Prèstec prorrogat', `${pr.id} · nau vençiment ${fechaCorta(nuevo.vence)}`, b.id);
+  estado = anotar(estado, r.actor, 'Prèstec prorrogat', `${pr.id} · nau vençiment ${fechaCorta(nuevo.vence)}`, b.id);
   return { ok: true, estado, prestamo: nuevo };
+}
+export const renovar = (s: EstadoDemo, p: { quioscoId: string; carnet: string; prestamoId: string; hoy: string }) => renovarEn(s, { quioscoId: p.quioscoId }, p);
+
+/** Por qué no se puede prorrogar (para explicarlo junto al botón en vez de solo deshabilitarlo). */
+export function motivoNoProrroga(b: Biblioteca, pr: Prestamo, hoy: string): { codigo: CodigoError; mensaje: string } | null {
+  if (pr.prorrogas >= b.maxProrrogas) return { codigo: 'MAXIM_PRORROGUES', mensaje: `Ja as prorrogat aguest libre ${b.maxProrrogas === 1 ? 'ua vegada' : `${b.maxProrrogas} vegades`}.` };
+  if (pr.vence < hoy) return { codigo: 'VENCUT', mensaje: 'Un prèstec vençut non se pòt prorrogar. Torna eth libre.' };
+  return null;
 }
 
 /* ---------------- Devolución ---------------- */
@@ -219,31 +329,33 @@ export function estadoTrasDevolucion(s: EstadoDemo, e: Ejemplar): EstadoEjemplar
   return biblioteca(s, e.bibliotecaId).modoRetorno === 'punto' ? 'pendienteColocar' : 'disponible';
 }
 
-export function devolver(s: EstadoDemo, p: { quioscoId: string; codigoEjemplar: string; hoy: string }):
+/** Devolución SIN carnet: basta con el ejemplar en la mano en el quiosco de su biblioteca. */
+export function devolverEn(s: EstadoDemo, o: Origen, p: { codigoEjemplar: string; hoy: string }):
   Resultado<{ prestamo: Prestamo; ejemplar: Ejemplar; destino: string }> {
-  const q = quioscoValido(s, p.quioscoId);
-  if (!q) return error('QUIOSC_NON_AUTORIZAT', 'Aguest dispositiu non ei autorizat coma quiòsc.');
+  const r = resolverOrigen(s, o);
+  if (!r) return SIN_QUIOSC();
   const e = buscarEjemplar(s, p.codigoEjemplar);
   if (!e) return error('EXEMPLAR_DESCONEGUT', 'Non trobam cap exemplar damb aguest còdi.');
   const pr = prestamoActivoDe(s, e.id);
   if (!pr) return error('NON_PRESTAT', 'Aguest exemplar non a cap prèstec actiu.');
-  if (e.bibliotecaId !== q.bibliotecaId) return error('AUTA_BIBLIOTECA', 'Torna aguest libre en sòn quiòsc de bibliotèca.');
+  if (e.bibliotecaId !== r.b.id) return error('AUTA_BIBLIOTECA', 'Torna aguest libre en sòn quiòsc de bibliotèca.');
   const nuevoEstado = estadoTrasDevolucion(s, e);
   const prestamo: Prestamo = { ...pr, estado: 'devuelto', devuelto: p.hoy };
   let estado = conEjemplar({ ...s, prestamos: s.prestamos.map(x => x.id === pr.id ? prestamo : x) }, e.id, nuevoEstado);
-  estado = anotar(estado, q.nombre, 'Retorn enregistrat', `${pr.id} · ${e.codigo}`, e.bibliotecaId);
+  estado = anotar(estado, r.actor, 'Retorn enregistrat', `${pr.id} · ${e.codigo}`, e.bibliotecaId);
   const b = biblioteca(s, e.bibliotecaId);
   const destino = nuevoEstado === 'perdido' || nuevoEstado === 'deteriorado'
     ? 'Retorn enregistrat; exemplar dehòra de circulacion. Da-lo ath responsable.'
     : nuevoEstado === 'pendienteColocar' ? `Deisha-lo en: ${b.puntoRetorno}` : `Deisha-lo en: ${textoUbicacion(e.ubicacionId)}`;
   return { ok: true, estado, prestamo, ejemplar: { ...e, estado: nuevoEstado }, destino };
 }
+export const devolver = (s: EstadoDemo, p: { quioscoId: string; codigoEjemplar: string; hoy: string }) => devolverEn(s, { quioscoId: p.quioscoId }, p);
 
 /* ---------------- Valoración ---------------- */
 
 export function valorar(s: EstadoDemo, p: { quioscoId: string; carnet: string; tituloId: string; estrellas: number }): Resultado {
   const q = quioscoValido(s, p.quioscoId);
-  if (!q) return error('QUIOSC_NON_AUTORIZAT', 'Aguest dispositiu non ei autorizat coma quiòsc.');
+  if (!q) return SIN_QUIOSC();
   if (!Number.isInteger(p.estrellas) || p.estrellas < 1 || p.estrellas > 5) return error('ESTELES', 'Tria de 1 a 5 estèles.');
   const l = buscarLector(s, p.carnet);
   if (!l || !l.activo) return error('CARNET_DESCONEGUT', 'Non coneishem aguest carnet.');
@@ -284,6 +396,14 @@ export function disponibilidad(s: EstadoDemo, tituloId: string) {
     });
     return { bibliotecaId: bid, total: deBib.length, disponibles: deBib.filter(e => estadoPublico(s, e) === 'Disponible').length, lugares };
   }).filter(d => d.total > 0);
+}
+
+/** Primera fecha en que vuelve un ejemplar prestado del título (para «Prestat · torne eth …»). */
+export function properaTornada(s: EstadoDemo, tituloId: string, bibliotecaId?: BibliotecaId): string | null {
+  const fechas = s.prestamos
+    .filter(p => p.estado === 'activo' && (!bibliotecaId || p.bibliotecaId === bibliotecaId) && ejemplar(s, p.ejemplarId).tituloId === tituloId)
+    .map(p => p.vence).sort();
+  return fechas[0] ?? null;
 }
 
 export const DIAS_NAUETAT = 30;
@@ -440,13 +560,14 @@ export function resumenInventario(s: EstadoDemo, sesionId: string) {
 
 /* ---------------- Consola: préstamos ---------------- */
 
-export type FiltroEstadoPrestamo = 'toti' | 'actius' | 'vencudi' | 'tornadi';
+export type FiltroEstadoPrestamo = 'toti' | 'actius' | 'vencudi' | 'tornadi' | 'anullats';
 export function listaPrestamos(s: EstadoDemo, f: { estado: FiltroEstadoPrestamo; biblioteca: BibliotecaId | ''; texto: string }, hoy: string) {
   const q = sinAcentos(f.texto.trim());
   return s.prestamos.filter(p => {
     if (f.biblioteca && p.bibliotecaId !== f.biblioteca) return false;
     if (f.estado === 'actius' && p.estado !== 'activo') return false;
     if (f.estado === 'tornadi' && p.estado !== 'devuelto') return false;
+    if (f.estado === 'anullats' && p.estado !== 'anulado') return false;
     if (f.estado === 'vencudi' && !(p.estado === 'activo' && p.vence < hoy)) return false;
     if (q) {
       const t = tituloDeEjemplar(s, p.ejemplarId);
@@ -455,6 +576,17 @@ export function listaPrestamos(s: EstadoDemo, f: { estado: FiltroEstadoPrestamo;
     }
     return true;
   }).sort((a, b) => Number(b.estado === 'activo') - Number(a.estado === 'activo') || a.vence.localeCompare(b.vence));
+}
+
+/** Préstamos vencidos para reclamar, agrupados por grupo (el tutor los reclama en clase). */
+export function vencidosPorGrupo(s: EstadoDemo, hoy: string, bibliotecaId?: BibliotecaId) {
+  const filas = s.prestamos
+    .filter(p => p.estado === 'activo' && p.vence < hoy && (!bibliotecaId || p.bibliotecaId === bibliotecaId))
+    .map(p => ({ prestamo: p, lector: lector(s, p.lectorId), titulo: tituloDeEjemplar(s, p.ejemplarId), dias: diasEntre(p.vence, hoy) }))
+    .sort((a, b) => a.lector.grupo.localeCompare(b.lector.grupo, 'oc') || b.dias - a.dias);
+  const grupos = new Map<string, typeof filas>();
+  for (const f of filas) grupos.set(f.lector.grupo, [...(grupos.get(f.lector.grupo) ?? []), f]);
+  return [...grupos.entries()].map(([grupo, lista]) => ({ grupo, lista }));
 }
 
 export const ETIQUETA_ESTADO: Record<EstadoEjemplar, string> = {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { HOY, estadoInicial, type EstadoDemo } from '../src/demo/datos';
+import { PATRONES, anchosCode128, valoresCode128B } from '../src/code128';
 import {
-  FILTROS_VACIOS, activos, catalogo, crearIncidencia, devolver, disponibilidad, ejemplar, identificar, prestamoActivoDe,
+  FILTROS_VACIOS, activos, anularPrestamoEn, catalogo, decidirLectura, devolverEn, identificarEn, prestarEn, properaTornada, renovarEn,
+  vencidosPorGrupo, crearIncidencia, devolver, disponibilidad, ejemplar, identificar, prestamoActivoDe,
   leerCodigoQuiosco, prestar, reactivarEjemplar, registrarLectura, renovar, resolverIncidencia, resumenInventario, sinopsisPublica, sumarDias,
   valorar, verificarSinopsis,
 } from '../src/demo/logica';
@@ -245,5 +247,107 @@ describe('lectura en el quiosco', () => {
     const g = leerCodigoQuiosco(s, 'generau', isbnT04, 'prestec');
     expect(g.tipo === 'isbn' && g.candidatos.map(x => x.codigo)).toEqual(['GEN-000004']);
     expect(leerCodigoQuiosco(s, '4au', 'hola', 'prestec').tipo).toBe('nada');
+  });
+});
+
+describe('«escaneja quinsevolh causa»: decidir sin elegir modo', () => {
+  const s = estadoInicial();
+  const d = (leido: string, sesion: string | null = null, bib: 'generau' | '4au' = '4au') => decidirLectura(s, bib, leido, sesion, HOY);
+  it('un carnet identifica, en cualquier formato', () => {
+    expect(d(' eg-000101 ')).toEqual({ tipo: 'carnet', carnet: 'EG-000101' });
+  });
+  it('libro prestado → retorno sin carnet; libro disponible → pide carnet o presta si ya hay uno', () => {
+    expect(d('4AU-000001').tipo).toBe('tornar');
+    expect(d('4AU-000002').tipo).toBe('pedirCarnet');
+    expect(d('4AU-000002', 'EG-000108').tipo).toBe('prestar');
+    // con sesión, un libro prestado a otra persona también se devuelve (el retorno no exige carnet)
+    expect(d('4AU-000001', 'EG-000108').tipo).toBe('tornar');
+  });
+  it('el libro que el lector acaba de prestar hoy no se devuelve por una doble lectura', () => {
+    const r = ok(prestarEn(s, { quioscoId: Q4 }, { carnet: 'EG-000108', codigoEjemplar: '4AU-000002', hoy: HOY }));
+    expect(decidirLectura(r.estado, '4au', '4AU-000002', 'EG-000108', HOY).tipo).toBe('jaTieu');
+    expect(decidirLectura(r.estado, '4au', '4AU-000002', null, HOY).tipo).toBe('tornar');
+  });
+  it('ejemplar no prestable: error inmediato, antes de pedir el carnet', () => {
+    expect(d('GEN-000012', null, 'generau')).toMatchObject({ tipo: 'error' }); // pendiente de colocar
+    expect(d('GEN-000008', null, 'generau')).toMatchObject({ tipo: 'error' }); // incidencia abierta
+    expect(d('GEN-000002', null, '4au')).toMatchObject({ tipo: 'error' }); // otra biblioteca
+    expect(d('hola')).toMatchObject({ tipo: 'error' });
+  });
+  it('ISBN como alternativa: devuelve si hay uno prestado, elige si hay varios disponibles', () => {
+    const isbnT01 = s.titulos.find(t => t.id === 't01')!.isbn!;
+    // sin sesión: el prestado (4AU-000001) → retorno directo
+    expect(d(isbnT01)).toMatchObject({ tipo: 'tornar', ejemplar: { codigo: '4AU-000001' } });
+    // con sesión de otro lector: hay dos disponibles → elegir para préstamo
+    const c = d(isbnT01, 'EG-000108');
+    expect(c.tipo === 'triar' && c.para === 'prestec' && c.candidatos.map(x => x.codigo)).toEqual(['4AU-000002', '4AU-000011']);
+    // con la sesión del lector que lo tiene: devolverlo
+    expect(d(isbnT01, 'EG-000101')).toMatchObject({ tipo: 'tornar' });
+    const isbnT04 = s.titulos.find(t => t.id === 't04')!.isbn!;
+    expect(d(isbnT04, 'EG-000104', 'generau')).toMatchObject({ tipo: 'prestar', ejemplar: { codigo: 'GEN-000004' } });
+    expect(d('9780000000002')).toMatchObject({ tipo: 'error' });
+  });
+});
+
+describe('desfer un préstamo y mostrador de la consola', () => {
+  it('el préstamo recién hecho se anula: el ejemplar vuelve a estar disponible y queda en el registro', () => {
+    const s = estadoInicial();
+    const r = ok(prestarEn(s, { quioscoId: QG }, { carnet: 'EG-000104', codigoEjemplar: 'GEN-000002', hoy: HOY }));
+    const a = ok(anularPrestamoEn(r.estado, { quioscoId: QG }, { carnet: 'EG-000104', prestamoId: r.prestamo.id, hoy: HOY }));
+    expect(ejemplar(a.estado, 'e-generau-2').estado).toBe('disponible');
+    expect(a.estado.prestamos.find(p => p.id === r.prestamo.id)!.estado).toBe('anulado');
+    expect(activos(a.estado, 'l04')).toHaveLength(0);
+    expect(a.estado.auditoria[0].accion).toBe('Prèstec anullat');
+    // no se puede deshacer dos veces, ni otro día, ni desde otro quiosco, ni con otro carnet
+    ko(anularPrestamoEn(a.estado, { quioscoId: QG }, { carnet: 'EG-000104', prestamoId: r.prestamo.id, hoy: HOY }), 'PRESTEC_DESCONEGUT');
+    ko(anularPrestamoEn(r.estado, { quioscoId: QG }, { carnet: 'EG-000104', prestamoId: r.prestamo.id, hoy: '2026-11-28' }), 'PRESTEC_DESCONEGUT');
+    ko(anularPrestamoEn(r.estado, { quioscoId: Q4 }, { carnet: 'EG-000104', prestamoId: r.prestamo.id, hoy: HOY }), 'PRESTEC_DESCONEGUT');
+    ko(anularPrestamoEn(r.estado, { quioscoId: QG }, { carnet: 'EG-000202', prestamoId: r.prestamo.id, hoy: HOY }), 'PRESTEC_DESCONEGUT');
+  });
+  it('la consola presta, prorroga y devuelve con las mismas reglas, y la auditoría guarda a la persona', () => {
+    const s = estadoInicial();
+    const mostrador = { consola: 'Responsable (demo)', bibliotecaId: 'generau' as const };
+    ko(prestarEn(s, mostrador, { carnet: 'EG-000102', codigoEjemplar: 'GEN-000002', hoy: HOY }), 'PRESTECS_VENCUDI');
+    ko(prestarEn(s, mostrador, { carnet: 'EG-000108', codigoEjemplar: 'GEN-000002', hoy: HOY }), 'SENSE_PERMIS');
+    const r = ok(prestarEn(s, mostrador, { carnet: 'EG-000104', codigoEjemplar: 'GEN-000006', hoy: HOY }));
+    expect(r.prestamo.quioscoId).toBe('consola');
+    expect(r.estado.auditoria[0]).toMatchObject({ actor: 'Responsable (demo)', accion: 'Prèstec creat' });
+    ok(renovarEn(r.estado, mostrador, { carnet: 'EG-000104', prestamoId: r.prestamo.id, hoy: HOY }));
+    ok(devolverEn(r.estado, mostrador, { codigoEjemplar: 'GEN-000006', hoy: HOY }));
+    // un quiosco revocado no puede, la consola sí
+    const revocado: EstadoDemo = { ...s, quioscos: s.quioscos.map(q => ({ ...q, autorizado: false })) };
+    ko(identificarEn(revocado, { quioscoId: QG }, 'EG-000104', HOY) as { ok: boolean; codigo?: string }, 'QUIOSC_NON_AUTORIZAT');
+    expect(identificarEn(revocado, mostrador, 'EG-000104', HOY).ok).toBe(true);
+  });
+});
+
+describe('catálogo y tareas de la consola', () => {
+  it('próxima devolución de un título prestado', () => {
+    const s = estadoInicial();
+    expect(properaTornada(s, 't05')).toBe('2026-11-27');
+    expect(properaTornada(s, 't04', 'generau')).toBe('2026-12-09');
+    expect(properaTornada(s, 't03')).toBeNull();
+  });
+  it('vencidos agrupados por grupo para reclamarlos', () => {
+    const s = estadoInicial();
+    const g = vencidosPorGrupo(s, HOY);
+    expect(g.map(x => x.grupo)).toEqual(['4au B']);
+    expect(g[0].lista[0]).toMatchObject({ dias: 10, lector: { carnet: 'EG-000102' } });
+    expect(vencidosPorGrupo(s, HOY, 'generau')).toEqual([]);
+  });
+});
+
+describe('Code 128 de los carnets', () => {
+  it('tabla de 107 patrones únicos con los módulos correctos', () => {
+    expect(PATRONES).toHaveLength(107);
+    expect(new Set(PATRONES).size).toBe(107);
+    PATRONES.forEach((p, i) => expect([...p].reduce((a, c) => a + Number(c), 0), String(i)).toBe(i === 106 ? 13 : 11));
+  });
+  it('inicio B, datos, dígito de control y parada', () => {
+    // «EG-000101»: E=37 G=39 -=13 0=16 1=17 → (104 + 37 + 78 + 39 + 64 + 80 + 96 + 119 + 128 + 153) % 103 = 898 % 103 = 74
+    expect(valoresCode128B('EG-000101')).toEqual([104, 37, 39, 13, 16, 16, 16, 17, 16, 17, 74, 106]);
+    const anchos = anchosCode128('EG-000101');
+    expect(anchos.reduce((a, b) => a + b, 0)).toBe(11 * 11 + 13);
+    expect(() => valoresCode128B('ñ')).toThrow();
   });
 });

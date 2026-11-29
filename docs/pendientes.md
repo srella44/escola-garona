@@ -35,3 +35,9 @@
 
 ## Seguridad (versión real)
 - AEE: PIN y códigos de activación con hash (la demo los guarda en claro).
+
+## Textos del rediseño (revisión de aranés al final)
+- Scenaris: «Auei», «Mès», «Fèt», «Sauvar e barrar», «Qui a escrit qué», «Demoren N places», «Enregistrar N pendents», «Consòla».
+- Bibliotèques: «Escaneja eth tòn carnet o un libre», «Prestat!», «Tornat!», «Desfer», «Aguest libre ja ei tòn», «Quin exemplar as ena man?», «Disponible ara», «Taulell de prèstec», «Ja ei plaçat», «Vençudi per reclamar», «Fuelha A4», nombres de los meses.
+- AEE: «Eth mèn mes», «Ath dia», «Desfèr», «Començar damb toti presents», «Barrar N», «Per resòlver», «Classa d'ara».
+

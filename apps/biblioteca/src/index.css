@@ -32,9 +32,27 @@ body {
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 
-/* Impresión de carnets: solo se imprime la tarjeta. */
+/* Impresión de carnets: solo se imprime la zona de impresión (portal en <body>), en milímetros reales. */
+.zona-impresion { display: none; }
 @media print {
-  body * { visibility: hidden; }
-  .imprimible, .imprimible * { visibility: visible; }
-  .imprimible { position: fixed; top: 0; left: 0; width: 85.6mm; max-width: none; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body > *:not(.zona-impresion) { display: none !important; }
+  .zona-impresion { display: block; }
+  .zona-impresion * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page cr80 { size: 85.6mm 53.98mm; margin: 0; }
+  @page a4 { size: A4; margin: 0; }
+  .pagina-cr80 { page: cr80; }
+  .pagina-a4 { page: a4; box-shadow: none !important; }
+}
+
+/* Quiosco: sin selección, sin zoom por doble toque, sin resaltado de toque. */
+.quiosc { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.quiosc input { user-select: text; }
+
+/* Barra de tiempo de las pantallas de respuesta: una sola animación de transform (barata en una Pi). */
+@keyframes vaciar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.barra-tiempo { animation: vaciar linear forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  .barra-tiempo { animation: none; transform: scaleX(0.5); }
 }

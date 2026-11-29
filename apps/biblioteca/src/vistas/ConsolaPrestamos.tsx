@@ -5,9 +5,9 @@ import { useDemo } from '../demo/store';
 import { biblioteca, diasEntre, ejemplar, fechaCorta, lector, listaPrestamos, tituloDeEjemplar, type FiltroEstadoPrestamo } from '../demo/logica';
 import { Etiqueta, Pestanas, Selector, Tarjeta } from '../ui';
 
-export function ConsolaPrestamos() {
+export function ConsolaPrestamos({ inicial = 'actius' }: { inicial?: FiltroEstadoPrestamo }) {
   const { estado } = useDemo();
-  const [f, setF] = useState<{ estado: FiltroEstadoPrestamo; biblioteca: BibliotecaId | ''; texto: string }>({ estado: 'actius', biblioteca: '', texto: '' });
+  const [f, setF] = useState<{ estado: FiltroEstadoPrestamo; biblioteca: BibliotecaId | ''; texto: string }>({ estado: inicial, biblioteca: '', texto: '' });
   const lista = listaPrestamos(estado, f, HOY);
   const cuenta = (e: FiltroEstadoPrestamo) => listaPrestamos(estado, { ...f, estado: e, texto: '' }, HOY).length;
 
@@ -16,7 +16,7 @@ export function ConsolaPrestamos() {
       <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-end">
         <Pestanas valor={f.estado} onCambio={v => setF({ ...f, estado: v })} opciones={[
           { v: 'actius', t: 'Actius', n: cuenta('actius') }, { v: 'vencudi', t: 'Vençudi', n: cuenta('vencudi') },
-          { v: 'tornadi', t: 'Tornadi', n: cuenta('tornadi') }, { v: 'toti', t: 'Toti', n: cuenta('toti') },
+          { v: 'tornadi', t: 'Tornadi', n: cuenta('tornadi') }, { v: 'anullats', t: 'Desfèti', n: cuenta('anullats') }, { v: 'toti', t: 'Toti', n: cuenta('toti') },
         ]} />
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-[12rem_1fr]">
           <Selector etiqueta="Bibliotèca" valor={f.biblioteca} onCambio={v => setF({ ...f, biblioteca: v })}
@@ -43,13 +43,14 @@ export function ConsolaPrestamos() {
                   <div className="min-w-0">
                     <p className="font-semibold">{t.titulo}</p>
                     <p className="text-xs text-suau">
-                      <span className="font-mono">{ejemplar(estado, p.ejemplarId).codigo}</span> · {biblioteca(estado, p.bibliotecaId).nombre} · <span className="font-mono">{p.id}</span>
+                      <span className="font-mono">{ejemplar(estado, p.ejemplarId).codigo}</span> · {biblioteca(estado, p.bibliotecaId).nombre} · <span className="font-mono">{p.id}</span>{p.quioscoId === 'consola' ? ' · taulell' : ''}
                     </p>
                     <p className="text-sm">{l.nombre} <span className="text-suau">· {l.grupo} · {l.carnet}</span></p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                     <span className="text-xs text-suau">{fechaCorta(p.fecha)} → {fechaCorta(p.vence)}{p.prorrogas ? ' · prorrogat' : ''}</span>
-                    {p.estado === 'devuelto' ? <Etiqueta>Tornat {fechaCorta(p.devuelto!)}</Etiqueta>
+                    {p.estado === 'anulado' ? <Etiqueta>Desfèt</Etiqueta>
+                      : p.estado === 'devuelto' ? <Etiqueta>Tornat {fechaCorta(p.devuelto!)}</Etiqueta>
                       : retraso > 0 ? <Etiqueta tono="error">Vençut · {retraso} dies</Etiqueta>
                         : <Etiqueta tono="ok">Actiu</Etiqueta>}
                   </div>

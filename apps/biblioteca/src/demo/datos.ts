@@ -75,7 +75,8 @@ export interface Lector {
 export interface Prestamo {
   id: string; lectorId: string; ejemplarId: string; bibliotecaId: BibliotecaId; quioscoId: string;
   fecha: string; vence: string; devuelto: string | null;
-  estado: 'activo' | 'devuelto'; prorrogas: number;
+  /** «anulado»: préstamo deshecho al momento desde el quiosco o la consola (Cancelled en la app actual). */
+  estado: 'activo' | 'devuelto' | 'anulado'; prorrogas: number;
 }
 
 export interface Valoracion { lectorId: string; tituloId: string; bibliotecaId: BibliotecaId; estrellas: number }

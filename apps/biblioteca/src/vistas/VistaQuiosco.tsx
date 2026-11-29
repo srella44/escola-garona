@@ -1,25 +1,57 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  AlertTriangle, ArrowRight, BookOpen, CalendarClock, Check, CheckCircle2, Clock, Library, MapPin, RefreshCw, Search, ShieldAlert,
-  ShieldCheck, Star, Undo2, UserRound, X,
+  AlertTriangle, BookCheck, BookDown, BookUp, CalendarPlus, Check, ChevronDown, Expand, IdCard, Keyboard, LogOut, MapPin, ScanLine, Search,
+  ShieldAlert, ShieldCheck, Shrink, Star, Undo2, WifiOff, X,
 } from 'lucide-react';
-import { HOY, type BibliotecaId, type Ejemplar, type Lector } from '../demo/datos';
+import { HOY, type BibliotecaId, type EstadoDemo } from '../demo/datos';
 import { useDemo } from '../demo/store';
 import {
-  biblioteca, devolver, diasEntre, ejemplar, fechaCorta, identificar, leerCodigoQuiosco, nombrePublico, prestamoActivoDe, prestar,
-  renovar, sumarDias, textoUbicacion, tituloDeEjemplar, valorar,
+  anularPrestamoEn, biblioteca, buscarEjemplar, decidirLectura, devolverEn, diasEntre, ejemplar, fechaLarga, identificarEn, motivoNoProrroga,
+  nombrePublico, prestamoActivoDe, prestarEn, renovarEn, textoUbicacion, titulo, tituloDeEjemplar, valorar, type CodigoError,
 } from '../demo/logica';
-import { TEMAS, acento, variablesTema, type Accion, type TemaQuiosco } from '../temas';
+import { TEMAS, acento, variablesTema } from '../temas';
 import {
-  AvisoK, BotonK, CabeceraPaso, EscanerK, EtiquetaK, FondoQuiosco, Insignia, InsigniaMini, PanelK, TINTE, BORDE_ACC,
+  AvisoK, BORDE_ACC, BotonK, BotonRespuesta, EntradaManual, EtiquetaK, FondoQuiosco, Insignia, PantallaRespuesta, TINTE, useLectorCodigos,
 } from './QuioscUi';
-import { QuioscCatalogo } from './QuioscCatalogo';
+import { Catalogo } from './Catalogo';
 import { Portada } from '../ui';
 
-type Pantalla = 'inici' | Accion;
 const INACTIVIDAD_MS = 90_000;
+const ESPERA_CARNET_MS = 30_000;
 
-/** Carnets ficticios de ejemplo y lo que demuestra cada uno. */
+type Vista =
+  | { v: 'inici' }
+  | { v: 'lector' }
+  /** Libro primero: espera el carnet para prestarlo. */
+  | { v: 'pendent'; ejemplarId: string }
+  /** ISBN con varios ejemplares: elegir el que se tiene en la mano. */
+  | { v: 'triar'; ids: string[]; para: 'prestec' | 'retorn' }
+  | { v: 'catalog' };
+
+type Respuesta =
+  | { r: 'prestec'; prestamoId: string; tituloId: string; vence: string; carnet: string }
+  | { r: 'retorn'; tituloId: string; destino: string; fuera: boolean; estrellas?: number; guardada?: boolean }
+  | { r: 'jaTieu'; tituloId: string; vence: string; codigo: string }
+  | { r: 'ok'; titulo: string; mensaje: ReactNode }
+  | { r: 'error'; titulo: string; mensaje: string; ayuda?: string };
+
+const TITULO_ERROR: Partial<Record<CodigoError, string>> = {
+  CARNET_DESCONEGUT: 'Carnet desconegut', CARNET_INACTIU: 'Carnet inactiu', PRESTECS_VENCUDI: 'As un libre vençut',
+  LIMIT: 'Ja as eth maxim de libres', SENSE_PERMIS: 'Sense permís en aguesta bibliotèca', AUTA_BIBLIOTECA: 'Libre d’auta bibliotèca',
+  INCIDENCIA_DUBERTA: 'Libre en revision', NON_DISPONIBLE: 'Libre non disponible', JA_PRESTAT: 'Libre ja prestat',
+  QUIOSC_NON_AUTORIZAT: 'Quiòsc non autorizat', MAXIM_PRORROGUES: 'Ja l’as prorrogat', VENCUT: 'Prèstec vençut', NON_LEGIT: 'Non se pòt valorar',
+};
+const AYUDA_ERROR: Partial<Record<CodigoError, string>> = {
+  CARNET_DESCONEGUT: 'Demana ajuda ath responsable dera bibliotèca.',
+  CARNET_INACTIU: 'Demana ajuda ath responsable dera bibliotèca.',
+  SENSE_PERMIS: 'Demana ajuda ath responsable dera bibliotèca.',
+  PRESTECS_VENCUDI: 'Torna-lo e dempús poderàs manlevar.',
+  LIMIT: 'Torna un libre entà poder-ne manlevar un aute.',
+  AUTA_BIBLIOTECA: 'Hè-lo en quiòsc dera sua bibliotèca.',
+  INCIDENCIA_DUBERTA: 'Da-lo ath responsable dera bibliotèca.',
+};
+
+/** Carnets y libros ficticios de ejemplo para la demo (simulan el lector USB). */
 const CARNETS_DEMO: { c: string; nota: string; bib?: BibliotecaId }[] = [
   { c: 'EG-000108', nota: '4au · sense prèstes', bib: '4au' },
   { c: 'EG-000101', nota: '4au · 1 prèstec', bib: '4au' },
@@ -30,542 +62,553 @@ const CARNETS_DEMO: { c: string; nota: string; bib?: BibliotecaId }[] = [
   { c: 'EG-000105', nota: '3au · sense permís', bib: 'generau' },
   { c: 'EG-000106', nota: 'carnet inactiu' },
 ];
-const fechaLarga = (f: string) => {
-  const meses = ['gèr', 'heruèr', 'març', 'abriu', 'mai', 'junh', 'junhsèga', 'agost', 'seteme', 'octobre', 'noveme', 'deseme'];
-  const [a, m, d] = f.split('-').map(Number);
-  return `${d} de ${meses[m - 1]} ${a}`;
-};
 
-export function VistaQuiosco({ bibliotecaId, cambiarBiblioteca }: { bibliotecaId: BibliotecaId; cambiarBiblioteca: (b: BibliotecaId) => void }) {
-  const { estado } = useDemo();
+function useEnLinea(simularCaida: boolean) {
+  const [en, setEn] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  useEffect(() => {
+    const a = () => setEn(true), b = () => setEn(false);
+    window.addEventListener('online', a); window.addEventListener('offline', b);
+    return () => { window.removeEventListener('online', a); window.removeEventListener('offline', b); };
+  }, []);
+  return en && !simularCaida;
+}
+
+/**
+ * Quiosco de préstamo (Raspberry Pi + Chromium en modo quiosco + lector USB).
+ * «Escaneja quinsevolh causa»: no hay que elegir modo. Un carnet abre los préstamos de la persona;
+ * un libro prestado se devuelve (sin carnet); un libro de la estantería se presta (pide el carnet si
+ * aún no se ha leído). Cada resultado se muestra en una pantalla de color a pantalla completa.
+ */
+export function VistaQuiosco({ bibliotecaId, cambiarBiblioteca, pantallaCompleta, alternarPantallaCompleta }: {
+  bibliotecaId: BibliotecaId; cambiarBiblioteca: (b: BibliotecaId) => void; pantallaCompleta: boolean; alternarPantallaCompleta: () => void;
+}) {
+  const { estado, set } = useDemo();
   const tema = TEMAS[bibliotecaId];
   const q = estado.quioscos.find(x => x.bibliotecaId === bibliotecaId)!;
-  const [pantalla, setPantalla] = useState<Pantalla>('inici');
+  const origen = { quioscoId: q.id };
+  const b = biblioteca(estado, bibliotecaId);
+  const [carnet, setCarnet] = useState<string | null>(null);
+  const [vista, setVista] = useState<Vista>({ v: 'inici' });
+  const [resp, setResp] = useState<Respuesta | null>(null);
+  const [manual, setManual] = useState(false);
+  const [demo, setDemo] = useState(false);
+  const [caida, setCaida] = useState(false);
   const [aviso, setAviso] = useState('');
-  const [retornPrevio, setRetornPrevio] = useState('');
-  const [sensible, setSensible] = useState(false);
-  const temporizador = useRef<number | undefined>(undefined);
+  const enLinea = useEnLinea(caida);
+  const scroll = useRef<HTMLDivElement>(null);
 
-  // Sesión sensible: 90 s sin interacción tras identificar un carnet → vuelve a la portada.
+  const alInicio = () => { setCarnet(null); setVista({ v: 'inici' }); setResp(null); };
+
+  // Privacidad: 90 s sin tocar nada → se borran los datos del lector y vuelve a la portada.
+  const ocupado = carnet !== null || vista.v !== 'inici';
+  const conCarnet = useRef(false);
+  useEffect(() => { conCarnet.current = carnet !== null; }, [carnet]);
   useEffect(() => {
-    if (!sensible) return;
+    if (!ocupado) return;
+    let t: number | undefined;
     const reiniciar = () => {
-      window.clearTimeout(temporizador.current);
-      temporizador.current = window.setTimeout(() => {
-        setPantalla('inici'); setSensible(false); setAviso('Era session s’a barrat per inactivitat.');
+      window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        if (conCarnet.current) setAviso('Era session s’a barrat per inactivitat.');
+        alInicio();
       }, INACTIVIDAD_MS);
     };
     reiniciar();
     window.addEventListener('pointerdown', reiniciar);
     window.addEventListener('keydown', reiniciar);
-    return () => {
-      window.clearTimeout(temporizador.current);
-      window.removeEventListener('pointerdown', reiniciar);
-      window.removeEventListener('keydown', reiniciar);
-    };
-  }, [sensible]);
+    return () => { window.clearTimeout(t); window.removeEventListener('pointerdown', reiniciar); window.removeEventListener('keydown', reiniciar); };
+  }, [ocupado]);
 
-  const ir = (p: Pantalla) => { setAviso(''); setSensible(false); setPantalla(p); window.scrollTo(0, 0); };
-  const inicio = () => ir('inici');
+  useEffect(() => {
+    if (!aviso) return;
+    const t = window.setTimeout(() => setAviso(''), 8000);
+    return () => window.clearTimeout(t);
+  }, [aviso]);
+
+  useEffect(() => { scroll.current?.scrollTo(0, 0); }, [vista.v]);
+
+  const fallo = (titulo: string, mensaje: string, ayuda?: string) => setResp({ r: 'error', titulo, mensaje, ayuda });
+
+  const hacerPrestamo = (base: EstadoDemo, c: string, ejemplarId: string) => {
+    const e = ejemplar(base, ejemplarId);
+    const r = prestarEn(base, origen, { carnet: c, codigoEjemplar: e.codigo, hoy: HOY });
+    setCarnet(c); setVista({ v: 'lector' });
+    if (!r.ok) return fallo(TITULO_ERROR[r.codigo] ?? 'Non se pòt manlevar', r.mensaje, AYUDA_ERROR[r.codigo]);
+    set(r.estado);
+    setResp({ r: 'prestec', prestamoId: r.prestamo.id, tituloId: e.tituloId, vence: r.prestamo.vence, carnet: c });
+  };
+
+  const hacerRetorno = (ejemplarId: string) => {
+    const e = ejemplar(estado, ejemplarId);
+    const r = devolverEn(estado, origen, { codigoEjemplar: e.codigo, hoy: HOY });
+    setVista({ v: carnet ? 'lector' : 'inici' });
+    if (!r.ok) return fallo(TITULO_ERROR[r.codigo] ?? 'Non se pòt tornar', r.mensaje, AYUDA_ERROR[r.codigo]);
+    set(r.estado);
+    setResp({ r: 'retorn', tituloId: e.tituloId, destino: r.destino, fuera: r.ejemplar.estado === 'perdido' || r.ejemplar.estado === 'deteriorado' });
+  };
+
+  const alCarnet = (c: string) => {
+    let base = estado;
+    let valorada = false;
+    // Valoración pendiente tras un retorno sin carnet: el carnet que se escanea la guarda.
+    if (resp?.r === 'retorn' && resp.estrellas && !resp.guardada) {
+      const v = valorar(base, { quioscoId: q.id, carnet: c, tituloId: resp.tituloId, estrellas: resp.estrellas });
+      if (!v.ok) return fallo(TITULO_ERROR[v.codigo] ?? 'Non se pòt valorar', v.mensaje);
+      base = v.estado; set(base); valorada = true;
+    }
+    const id = identificarEn(base, origen, c, HOY);
+    if (!id.ok) return fallo(TITULO_ERROR[id.codigo] ?? 'Carnet non valid', id.mensaje, AYUDA_ERROR[id.codigo]);
+    if (vista.v === 'pendent') return hacerPrestamo(base, c, vista.ejemplarId);
+    setCarnet(c); setVista({ v: 'lector' });
+    setResp(valorada ? { r: 'ok', titulo: 'Mercés!', mensaje: 'Era tua valoracion ja ei guardada.' } : null);
+  };
+
+  const procesar = (codigo: string) => {
+    setManual(false); setDemo(false); setAviso('');
+    if (!q.autorizado) return;
+    if (!enLinea) return fallo('Sense connexion', 'Es prèstes e es retorns son blocadi enquia que torne era connexion.', 'Torna a provar d’aciu a un moment.');
+    const d = decidirLectura(estado, bibliotecaId, codigo, carnet, HOY);
+    switch (d.tipo) {
+      case 'carnet': return alCarnet(d.carnet);
+      case 'tornar': return hacerRetorno(d.ejemplar.id);
+      case 'prestar': return hacerPrestamo(estado, carnet!, d.ejemplar.id);
+      case 'jaTieu': return setResp({ r: 'jaTieu', tituloId: d.ejemplar.tituloId, vence: d.prestamo.vence, codigo: d.ejemplar.codigo });
+      case 'pedirCarnet': setResp(null); return setVista({ v: 'pendent', ejemplarId: d.ejemplar.id });
+      case 'triar': setResp(null); return setVista({ v: 'triar', ids: d.candidatos.map(x => x.id), para: d.para });
+      case 'error': return fallo(buscarEjemplar(estado, codigo) ? 'Non se pòt manlevar' : 'Còdi desconegut', d.mensaje);
+    }
+  };
+
+  useLectorCodigos(procesar, !manual);
+
+  const renovarLibro = (prestamoId: string) => {
+    const r = renovarEn(estado, origen, { carnet: carnet!, prestamoId, hoy: HOY });
+    if (!r.ok) return fallo(TITULO_ERROR[r.codigo] ?? 'Non se pòt prorrogar', r.mensaje, AYUDA_ERROR[r.codigo]);
+    set(r.estado);
+    setResp({ r: 'ok', titulo: 'Prorrogat!', mensaje: <>Ara torna-lo abans deth <b className="block text-4xl">{fechaLarga(r.prestamo.vence, HOY)}</b></> });
+  };
+
+  const cuerpo = !q.autorizado ? <NoAutorizado /> : vista.v === 'catalog' ? (
+    <div style={acento('catalog')} className="mx-auto max-w-6xl p-3 sm:p-4"><Catalogo variante="quiosc" bibliotecaId={bibliotecaId} onAtras={alInicio} onCodigo={procesar} /></div>
+  ) : vista.v === 'lector' && carnet ? (
+    <PanelLector carnet={carnet} bibliotecaId={bibliotecaId} origen={origen} onAcabar={alInicio} onRenovar={renovarLibro} />
+  ) : vista.v === 'pendent' ? (
+    <EsperaCarnet ejemplarId={vista.ejemplarId} onCancelar={() => setVista({ v: carnet ? 'lector' : 'inici' })} />
+  ) : vista.v === 'triar' ? (
+    <TriarEjemplar ids={vista.ids} para={vista.para} onCancelar={() => setVista({ v: carnet ? 'lector' : 'inici' })}
+      onElegir={id => vista.para === 'retorn' ? hacerRetorno(id) : carnet ? hacerPrestamo(estado, carnet, id) : setVista({ v: 'pendent', ejemplarId: id })} />
+  ) : (
+    <Inicio bibliotecaId={bibliotecaId} aviso={aviso} onCatalogo={() => setVista({ v: 'catalog' })} onEscriuer={() => setManual(true)} />
+  );
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-center gap-2 bg-fons px-4 py-2 text-xs font-semibold text-suau">
-        Demo · tria eth quiòsc:
-        <div role="group" aria-label="Quiòsc" className="flex rounded-xl bg-superficie p-1 ring-1 ring-linha">
-          {(['4au', 'generau'] as const).map(id => (
-            <button key={id} onClick={() => cambiarBiblioteca(id)} aria-pressed={id === bibliotecaId}
-              className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${id === bibliotecaId ? 'bg-petroli text-white' : 'text-suau'}`}>
-              {id === '4au' ? 'Quiòsc 4au' : 'Quiòsc generau'}
-            </button>
-          ))}
-        </div>
+    <section style={variablesTema(tema)} aria-label={`Quiòsc · ${b.nombre}`} onContextMenu={e => e.preventDefault()}
+      className="quiosc relative flex h-full flex-col overflow-hidden text-[var(--k-texto)] select-none">
+      <FondoQuiosco tema={tema} />
+      <header className="relative z-10 flex h-12 shrink-0 items-center gap-3 border-b border-[var(--k-borde)] bg-[var(--k-fondo-a)] px-4">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--k-ins-fondo)]"><Insignia tema={tema} size={34} /></span>
+        <p className="min-w-0 flex-1 truncate font-bold">{b.nombre}</p>
+        {!enLinea ? (
+          <span className="flex items-center gap-1.5 rounded-full bg-[var(--k-err-f)] px-3 py-1 text-sm font-bold text-[var(--k-err-t)]"><WifiOff size={16} /> Sense connexion</span>
+        ) : (
+          <span title={q.autorizado ? `Quiòsc autorizat: ${q.hardware}` : 'Dispositiu non autorizat'}
+            className={`flex items-center gap-1.5 text-xs font-semibold ${q.autorizado ? 'text-[var(--k-suave)]' : 'text-[var(--k-err-t)]'}`}>
+            {q.autorizado ? <ShieldCheck size={16} className="text-[var(--k-prestec)]" /> : <ShieldAlert size={16} />}
+            <span className="hidden sm:inline">{q.autorizado ? `Quiòsc autorizat · ${q.hardware}` : 'Non autorizat'}</span>
+          </span>
+        )}
+        <span className="hidden text-sm font-semibold text-[var(--k-suave)] md:inline">{fechaLarga(HOY)}</span>
+      </header>
+
+      <div className="relative min-h-0 flex-1">
+        <div ref={scroll} className="h-full overflow-y-auto">{cuerpo}</div>
+        {resp && <Respuestas resp={resp} carnet={carnet} quioscoId={q.id} onCerrar={() => setResp(null)} setResp={setResp}
+          onDesfer={(prestamoId, c) => {
+            const r = anularPrestamoEn(estado, origen, { carnet: c, prestamoId, hoy: HOY });
+            if (!r.ok) return fallo('Non se pòt desfer', r.mensaje);
+            set(r.estado);
+            setResp({ r: 'ok', titulo: 'Prèstec desfèt', mensaje: 'Pòs tornar a deishar eth libre ena prestatgèra.' });
+          }}
+          onTornarAra={codigo => { const e = buscarEjemplar(estado, codigo); if (e) hacerRetorno(e.id); }} />}
+        {manual && <EntradaManual onCodigo={procesar} onCerrar={() => setManual(false)} />}
       </div>
 
-      <section style={variablesTema(tema)} aria-label={`Quiòsc · ${biblioteca(estado, bibliotecaId).nombre}`}
-        className="relative flex min-h-[calc(100dvh-7rem)] flex-col text-[var(--k-texto)]">
-        <FondoQuiosco tema={tema} />
-        <header className="relative border-b border-[var(--k-borde)] bg-[color-mix(in_srgb,var(--k-fondo-a)_85%,transparent)] backdrop-blur">
-          <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-2.5">
-            {pantalla === 'inici'
-              ? <span className="grid size-10 place-items-center rounded-xl ring-1 ring-[var(--k-borde)]"><BookOpen size={20} /></span>
-              : <InsigniaMini tema={tema} />}
-            <p className="min-w-0 flex-1 truncate text-sm font-bold">
-              {pantalla === 'inici' ? 'Bibliotèques dera Escòla Garona' : biblioteca(estado, bibliotecaId).nombre}
-            </p>
-            <span title={q.autorizado ? `Quiòsc autorizat: ${q.hardware} · ${biblioteca(estado, bibliotecaId).nombre}` : 'Dispositiu non autorizat'}
-              className={`flex items-center gap-1 text-[11px] font-semibold ${q.autorizado ? 'text-[var(--k-suave)]' : 'text-[#ffaaa0]'}`}>
-              {q.autorizado ? <ShieldCheck size={15} className="text-[var(--k-prestec)]" /> : <ShieldAlert size={15} />}
-              <span className="hidden sm:inline">{q.autorizado ? `Quiòsc autorizat: ${q.hardware}` : 'Non autorizat'}</span>
-            </span>
-            {pantalla === 'inici' && (
-              <button aria-label="Actualizar eth catalòg" onClick={() => setAviso('')}
-                className="grid size-11 place-items-center rounded-xl ring-1 ring-[var(--k-borde)] hover:bg-white/5"><RefreshCw size={18} /></button>
-            )}
-          </div>
-        </header>
+      <button data-demo onClick={() => setDemo(v => !v)} aria-expanded={demo}
+        className="absolute right-3 bottom-3 z-40 min-h-12 rounded-full border-2 border-dashed border-[var(--k-borde)] bg-[var(--k-sup2)] px-4 text-sm font-bold text-[var(--k-suave)] shadow-lg">
+        {demo ? 'Barrar demo' : 'Demo: escanejar'}
+      </button>
+      {demo && (
+        <PanelDemo bibliotecaId={bibliotecaId} cambiarBiblioteca={id => { setDemo(false); alInicio(); cambiarBiblioteca(id); }} onCodigo={procesar}
+          pantallaCompleta={pantallaCompleta} alternarPantallaCompleta={() => { setDemo(false); alternarPantallaCompleta(); }}
+          caida={caida} alternarCaida={() => setCaida(v => !v)} />
+      )}
+    </section>
+  );
+}
 
-        <div className="relative mx-auto w-full max-w-xl flex-1 px-4 pt-5 pb-36">
-          {aviso && <div className="mb-4"><AvisoK tono="avis">{aviso}</AvisoK></div>}
-          {!q.autorizado ? (
-            <PanelK className="mt-10 text-center">
-              <ShieldAlert className="mx-auto text-[#ffaaa0]" size={40} />
-              <p className="mt-2 text-lg font-bold">Aguest dispositiu non ei autorizat coma quiòsc.</p>
-              <p className="text-sm text-[var(--k-suave)]">Era consòla dera bibliotèca lo pòt tornar a autorizar en «Quiòsques e normes».</p>
-            </PanelK>
-          ) : pantalla === 'inici' ? (
-            <Inici tema={tema} ir={p => { if (p === 'retorn') setRetornPrevio(''); ir(p); }} q={q} />
-          ) : pantalla === 'prestec' ? (
-            <div style={acento('prestec')}><Prestec quioscoId={q.id} bibliotecaId={bibliotecaId} alIdentificar={() => setSensible(true)} onAtras={inicio} /></div>
-          ) : pantalla === 'retorn' ? (
-            <div style={acento('retorn')}><Retorn quioscoId={q.id} bibliotecaId={bibliotecaId} codigoInicial={retornPrevio} onAtras={inicio} /></div>
-          ) : pantalla === 'estat' ? (
-            <div style={acento('estat')}><Estat quioscoId={q.id} bibliotecaId={bibliotecaId} alIdentificar={() => setSensible(true)} onAtras={inicio}
-              tornar={c => { setRetornPrevio(c); ir('retorn'); }} /></div>
-          ) : (
-            <div style={acento('catalog')}><QuioscCatalogo bibliotecaId={bibliotecaId} onAtras={inicio} /></div>
-          )}
+/* ---------------- Portada: «escaneja quinsevolh causa» ---------------- */
+
+function Inicio({ bibliotecaId, aviso, onCatalogo, onEscriuer }: { bibliotecaId: BibliotecaId; aviso: string; onCatalogo: () => void; onEscriuer: () => void }) {
+  const tema = TEMAS[bibliotecaId];
+  const pista = (icono: ReactNode, color: 'estat' | 'prestec' | 'retorn', fuerte: string, resto: string) => (
+    <li style={acento(color)} className="flex items-center gap-3">
+      <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${TINTE} text-[var(--k-acc)] ring-1 ${BORDE_ACC}`}>{icono}</span>
+      <p className="text-lg leading-snug"><b>{fuerte}</b> <span className="text-[var(--k-suave)]">{resto}</span></p>
+    </li>
+  );
+  return (
+    <div className="relative mx-auto grid min-h-full max-w-5xl content-center gap-5 px-4 py-4 pb-16 md:grid-cols-[1.45fr_1fr] md:items-center md:gap-8 md:px-6">
+      <section>
+        {aviso && <div className="mb-3"><AvisoK tono="avis">{aviso}</AvisoK></div>}
+        <div className="flex items-center gap-4">
+          <span className="shrink-0 [&_svg]:size-16 md:[&_svg]:size-20"><Insignia tema={tema} size={80} /></span>
+          <h1 className="font-serif leading-none">
+            <span className="block text-xl font-semibold text-[var(--k-suave)]">{tema.nombre[0]}</span>
+            <span className="block text-4xl font-bold">{tema.nombre[1]}</span>
+          </h1>
         </div>
-        <p className="relative px-4 pb-4 text-center text-xs text-[var(--k-suave)]">
-          Es dades des prèstes se borren deth quiòsc après 90 segontes d’inactivitat.
+        <p className="mt-4 flex items-center gap-3 text-3xl leading-tight font-extrabold md:text-4xl">
+          <ScanLine size={40} className="shrink-0 text-[var(--k-prestec)]" /> Escaneja eth tòn carnet o un libre
+        </p>
+        <ul className="mt-4 space-y-2.5">
+          {pista(<IdCard size={24} />, 'estat', 'Carnet:', 'es tòns libres e prorrogar-les')}
+          {pista(<BookUp size={24} />, 'prestec', 'Libre dera prestatgèra:', 'manlevar-lo')}
+          {pista(<BookDown size={24} />, 'retorn', 'Libre que tornes:', 'ja ei tornat, sense carnet')}
+        </ul>
+      </section>
+      <section className="flex flex-col gap-3">
+        <button onClick={onCatalogo} style={acento('catalog')}
+          className={`flex min-h-24 items-center gap-4 rounded-3xl px-5 text-left ${TINTE} ring-2 ${BORDE_ACC} hover:brightness-125`}>
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--k-acc)] text-[var(--k-sobre)]"><Search size={30} /></span>
+          <span className="min-w-0">
+            <span className="block text-2xl font-extrabold">Cercar un libre</span>
+            <span className="block text-[var(--k-suave)]">Mira se ei disponible e a on ei</span>
+          </span>
+        </button>
+        <BotonK variante="contorno" onClick={onEscriuer} className="w-full"><Keyboard size={22} /> Escriuer eth còdi</BotonK>
+        <p className="flex items-center justify-center gap-2 text-sm text-[var(--k-suave)]">
+          <span className="size-2.5 rounded-full bg-[var(--k-prestec)]" /> Lector de còdis a punt
         </p>
       </section>
     </div>
   );
 }
 
-function Inici({ tema, ir, q }: { tema: TemaQuiosco; ir: (p: Pantalla) => void; q: { hardware: string } }) {
-  const grande = (a: Accion, t: string, icono: ReactNode) => (
-    <button style={acento(a)} onClick={() => ir(a)}
-      className={`flex min-h-16 w-full items-center gap-3 rounded-2xl px-4 text-left ${TINTE} ring-1 ${BORDE_ACC} transition hover:brightness-125`}>
-      <span className="grid size-10 place-items-center rounded-xl text-[var(--k-acc)] ring-1 ring-[color-mix(in_srgb,var(--k-acc)_50%,transparent)]">{icono}</span>
-      <span className="flex-1 text-2xl font-bold text-[var(--k-texto)]">{t}</span>
-      <ArrowRight className="text-[var(--k-texto)]" />
-    </button>
-  );
-  const pequeno = (a: Accion, t: string, icono: ReactNode) => (
-    <button style={acento(a)} onClick={() => ir(a)}
-      className="flex min-h-14 items-center gap-2 rounded-2xl bg-[color-mix(in_srgb,var(--k-acc)_14%,white)] px-3 text-left text-[#1d2430] transition hover:brightness-105">
-      <span className="grid size-8 place-items-center rounded-full bg-[color-mix(in_srgb,var(--k-acc)_30%,white)] text-[color-mix(in_srgb,var(--k-acc)_60%,black)]">{icono}</span>
-      <span className="flex-1 text-base font-bold">{t}</span>
-      <ArrowRight size={18} />
-    </button>
-  );
+function NoAutorizado() {
   return (
-    <div className="flex flex-col items-center pt-4">
-      <Insignia tema={tema} />
-      <h1 className="mt-4 text-center font-serif leading-none">
-        <span className="block text-2xl font-semibold">{tema.nombre[0]}</span>
-        <span className="block text-5xl font-bold">{tema.nombre[1]}</span>
-      </h1>
-      <PanelK className="mt-8 w-full space-y-3 bg-[color-mix(in_srgb,var(--k-sup)_75%,transparent)] backdrop-blur-sm">
-        {grande('prestec', 'Prèstec', <BookOpen size={22} />)}
-        {grande('retorn', 'Retorn', <Undo2 size={22} />)}
-        <div className="grid grid-cols-2 gap-3">
-          {pequeno('catalog', 'Catalòg', <Search size={16} />)}
-          {pequeno('estat', 'Estat', <Clock size={16} />)}
-        </div>
-      </PanelK>
-      <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[var(--k-suave)] sm:hidden"><ShieldCheck size={13} /> Quiòsc autorizat: {q.hardware}</p>
+    <div className="grid min-h-full place-items-center p-6 text-center">
+      <div className="max-w-lg rounded-3xl bg-[var(--k-sup)] p-6 ring-1 ring-[var(--k-borde)]">
+        <ShieldAlert className="mx-auto text-[var(--k-err-t)]" size={56} />
+        <p className="mt-3 text-2xl font-bold">Aguest dispositiu non ei autorizat coma quiòsc.</p>
+        <p className="mt-2 text-[var(--k-suave)]">Era consòla dera bibliotèca lo pòt tornar a autorizar en «Quiòsques e normes». Sense autorizacion non se mòstren dades.</p>
+      </div>
     </div>
   );
 }
 
-/* ---------------- Paso de carnet (común a Prèstec y Estat) ---------------- */
+/* ---------------- Lector identificado: estado, prórrogas y préstamo continuo ---------------- */
 
-function PasoCarnet({ titulo, subtitulo, icono, boton, onCarnet, error, bibliotecaId }:
-  { titulo: string; subtitulo: string; icono: ReactNode; boton: string; onCarnet: (c: string) => void; error: string; bibliotecaId: BibliotecaId }) {
-  const ejemplos = CARNETS_DEMO.filter(x => !x.bib || x.bib === bibliotecaId).map(({ c, nota }) => ({ c, nota }));
-  return (
-    <PanelK>
-      <div className="mb-4 flex items-start gap-3">
-        <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${TINTE} text-[var(--k-acc)]`}>{icono}</span>
-        <div>
-          <p className="text-lg font-bold text-[var(--k-acc)]">{titulo}</p>
-          <p className="text-xs text-[var(--k-suave)]">{subtitulo}</p>
-        </div>
-      </div>
-      <EscanerK etiqueta="Còdi deth carnet" boton={boton} onLeer={onCarnet} ejemplos={ejemplos} />
-      {error && <div className="mt-3"><AvisoK>{error}</AvisoK></div>}
-    </PanelK>
-  );
-}
-
-function CarnetValido({ l, activosTotal, extra }: { l: Lector; activosTotal: number; extra?: ReactNode }) {
-  return (
-    <div className="mb-4 flex items-start gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--k-acc)] text-[var(--k-sobre)]"><Check size={22} /></span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-bold tracking-widest text-[var(--k-acc)] uppercase">Carnet valid</p>
-        <p className="font-serif text-2xl font-bold">Adiu, {nombrePublico(l)}</p>
-        <p className="text-sm text-[var(--k-suave)]">Tens {activosTotal} prèstec{activosTotal === 1 ? '' : 's'} actiu{activosTotal === 1 ? '' : 's'}{activosTotal ? ' (es dues bibliotèques)' : ''}.</p>
-      </div>
-      {extra}
-    </div>
-  );
-}
-
-/* ---------------- Selección de ejemplar: código o ISBN con selector ---------------- */
-
-function ElegirEjemplar({ candidatos, onElegir }: { candidatos: Ejemplar[]; onElegir: (e: Ejemplar) => void }) {
+function PanelLector({ carnet, bibliotecaId, origen, onAcabar, onRenovar }: {
+  carnet: string; bibliotecaId: BibliotecaId; origen: { quioscoId: string }; onAcabar: () => void; onRenovar: (prestamoId: string) => void;
+}) {
   const { estado } = useDemo();
-  return (
-    <div className="mt-3">
-      <p className="mb-2 text-sm font-semibold">I a {candidatos.length} exemplars de «{tituloDeEjemplar(estado, candidatos[0].id).titulo}». Tria eth que as ena man:</p>
-      <ul className="space-y-2">
-        {candidatos.map(e => (
-          <li key={e.id}>
-            <button onClick={() => onElegir(e)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-[var(--k-sup2)] p-3 text-left ring-1 ring-[var(--k-borde)] hover:ring-[var(--k-acc)]">
-              <span className="font-mono text-sm font-bold">{e.codigo}</span>
-              <span className="min-w-0 flex-1 text-xs text-[var(--k-suave)]">{textoUbicacion(e.ubicacionId, false)} · {e.fondo}</span>
-              <ArrowRight size={18} />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/* ---------------- Préstamo ---------------- */
-
-function Prestec({ quioscoId, bibliotecaId, alIdentificar, onAtras }:
-  { quioscoId: string; bibliotecaId: BibliotecaId; alIdentificar: () => void; onAtras: () => void }) {
-  const { estado, set, avisar } = useDemo();
-  const [carnet, setCarnet] = useState<string | null>(null);
-  const [errorCarnet, setErrorCarnet] = useState('');
-  const [elegido, setElegido] = useState<Ejemplar | null>(null);
-  const [candidatos, setCandidatos] = useState<Ejemplar[] | null>(null);
-  const [error, setError] = useState('');
-  const [hecho, setHecho] = useState<{ titulo: string; autor: string; vence: string } | null>(null);
+  const [historia, setHistoria] = useState(false);
+  const id = identificarEn(estado, origen, carnet, HOY);
+  if (!id.ok) return null;
   const b = biblioteca(estado, bibliotecaId);
-
-  if (!carnet) {
-    return (
-      <>
-        <CabeceraPaso paso={1} total={2} titulo="Prèstec" subtitulo="Escaneja eth carnet e, dempús, era etiqueta deth libre." onAtras={onAtras} />
-        <PasoCarnet titulo="Identifica-te damb eth carnet" subtitulo="Escaneja damb eth lector o introdusís eth còdi." icono={<UserRound size={22} />}
-          boton="Identificar" error={errorCarnet} bibliotecaId={bibliotecaId} onCarnet={c => {
-            const r = identificar(estado, quioscoId, c, HOY);
-            if (!r.ok) return setErrorCarnet(r.mensaje);
-            setErrorCarnet(''); setCarnet(c); alIdentificar();
-          }} />
-      </>
-    );
-  }
-  const id = identificar(estado, quioscoId, carnet, HOY);
-  if (!id.ok) return <AvisoK>{id.mensaje}</AvisoK>;
-  const cambiarCarnet = () => { setCarnet(null); setElegido(null); setCandidatos(null); setHecho(null); setError(''); };
-  const cabecera = <CabeceraPaso paso={2} total={2} titulo="Prèstec" subtitulo="Escaneja era etiqueta der exemplar (o er ISBN)." onAtras={cambiarCarnet} />;
-
-  if (hecho) {
-    return (
-      <>
-        {cabecera}
-        <PanelK className="text-center">
-          <CheckCircle2 size={48} className="mx-auto text-[var(--k-acc)]" />
-          <p className="mt-2 font-serif text-2xl font-bold">Prèstec enregistrat!</p>
-          <p className="mt-1 font-semibold">{hecho.titulo}</p>
-          <p className="text-sm text-[var(--k-suave)]">{hecho.autor}</p>
-          <p className={`mt-4 rounded-2xl ${TINTE} px-3 py-2 font-semibold text-[var(--k-acc)]`}>Deu tornar-lo abans deth {fechaLarga(hecho.vence)}</p>
-          <div className="mt-4 flex flex-col gap-2">
-            <BotonK onClick={() => { setHecho(null); setElegido(null); setCandidatos(null); }}>Prestar un aute libre</BotonK>
-            <BotonK variante="tinte" onClick={cambiarCarnet}>Càmbia de carnet</BotonK>
-          </div>
-        </PanelK>
-      </>
-    );
-  }
-
-  const listaActivos = (
-    <ul className="mb-4 space-y-2">
-      {estado.prestamos.filter(p => p.lectorId === id.lector.id && p.estado === 'activo').map(p => (
-        <li key={p.id} className="flex items-center gap-2 rounded-xl bg-[var(--k-sup2)] px-3 py-2 text-sm">
-          <BookOpen size={15} className="shrink-0 text-[var(--k-suave)]" />
-          <span className="min-w-0 flex-1 truncate font-semibold">{tituloDeEjemplar(estado, p.ejemplarId).titulo}</span>
-          <span className={`shrink-0 text-xs ${p.vence < HOY ? 'font-bold text-[#ffaaa0]' : 'text-[var(--k-suave)]'}`}>
-            {p.bibliotecaId !== bibliotecaId ? `${biblioteca(estado, p.bibliotecaId).nombre.replace('Bibliotèca ', '')} · ` : ''}Fins ath {fechaCorta(p.vence)}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-
-  if (id.vencidos.length || !id.puedePrestar) {
-    return (
-      <>
-        {cabecera}
-        <PanelK>
-          <CarnetValido l={id.lector} activosTotal={id.activosTotal} />
-          {listaActivos}
-          {id.vencidos.length ? (
-            <AvisoK>
-              <p className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Prèst vençut</p>
-              <ul className="mt-1 font-normal">
-                {id.vencidos.map(p => <li key={p.id}><b>{tituloDeEjemplar(estado, p.ejemplarId).titulo}</b> · {diasEntre(p.vence, HOY)} dies de retard</li>)}
-              </ul>
-              <p className="mt-1 font-normal">Non pòs manlevar cap libre nau enquia regularizar toti es prèstes vençudi, en quinsevolh bibliotèca.</p>
-            </AvisoK>
-          ) : <AvisoK tono="avis">{id.motivo}</AvisoK>}
-          <BotonK variante="enlace" className="mt-3" onClick={cambiarCarnet}>Càmbia de carnet</BotonK>
-        </PanelK>
-      </>
-    );
-  }
-
-  const disponiblesAqui = estado.ejemplares.filter(e => e.bibliotecaId === bibliotecaId && e.estado === 'disponible' && !prestamoActivoDe(estado, e.id))
-    .slice(0, 4).map(e => ({ c: e.codigo, nota: tituloDeEjemplar(estado, e.id).titulo.slice(0, 20) }));
-  const conIsbn = estado.titulos.find(t => t.isbn && estado.ejemplares.filter(e => e.tituloId === t.id && e.bibliotecaId === bibliotecaId && e.estado === 'disponible').length > 0);
-  const otro = estado.ejemplares.find(e => e.bibliotecaId !== bibliotecaId && e.estado === 'disponible');
-  const ejemplos = [
-    ...disponiblesAqui,
-    ...(conIsbn ? [{ c: conIsbn.isbn!, nota: 'ISBN (alternativa)' }] : []),
-    ...(otro ? [{ c: otro.codigo, nota: 'auta bibliotèca' }] : []),
-  ];
-
-  const confirmar = (e: Ejemplar) => {
-    const r = prestar(estado, { quioscoId, carnet, codigoEjemplar: e.codigo, hoy: HOY });
-    if (!r.ok) { setError(r.mensaje); return; }
-    set(r.estado); setError('');
-    const t = tituloDeEjemplar(r.estado, e.id);
-    setHecho({ titulo: t.titulo, autor: t.autor, vence: r.prestamo.vence });
-    avisar('ok', 'Prèstec enregistrat.');
-  };
-
-  return (
-    <>
-      {cabecera}
-      <PanelK>
-        <CarnetValido l={id.lector} activosTotal={id.activosTotal}
-          extra={<span className="shrink-0"><EtiquetaK tono="neutro">{id.activosTotal}/{b.maxActivos}</EtiquetaK></span>} />
-        {listaActivos}
-        {!elegido ? (
-          <>
-            <EscanerK key={candidatos ? 'c' : 'e'} etiqueta="Còdi der exemplar o ISBN" boton="Cercar exemplar" ejemplos={candidatos ? [] : ejemplos} onLeer={c => {
-              const l = leerCodigoQuiosco(estado, bibliotecaId, c, 'prestec');
-              setError(''); setCandidatos(null);
-              if (l.tipo === 'ejemplar') return setElegido(l.ejemplar);
-              if (l.tipo === 'isbn') {
-                if (l.candidatos.length === 0) return setError('Non i a cap exemplar disponible d’aguest ISBN en aguesta bibliotèca.');
-                if (l.candidatos.length === 1) return setElegido(l.candidatos[0]);
-                return setCandidatos(l.candidatos);
-              }
-              setError('Non trobam cap exemplar damb aguest còdi.');
-            }} />
-            {candidatos && <ElegirEjemplar candidatos={candidatos} onElegir={e => { setElegido(e); setCandidatos(null); }} />}
-          </>
-        ) : (
-          <div className="flex gap-4 rounded-2xl bg-[var(--k-sup2)] p-3 ring-1 ring-[var(--k-borde)]">
-            <Portada titulo={tituloDeEjemplar(estado, elegido.id).titulo} color={tituloDeEjemplar(estado, elegido.id).color} className="w-20 shrink-0 self-start" />
-            <div className="min-w-0 flex-1">
-              <p className="font-bold">{tituloDeEjemplar(estado, elegido.id).titulo}</p>
-              <p className="text-sm text-[var(--k-suave)]">{tituloDeEjemplar(estado, elegido.id).autor}</p>
-              <p className="mt-1 font-mono text-xs text-[var(--k-suave)]">{elegido.codigo} · {biblioteca(estado, elegido.bibliotecaId).nombre}</p>
-              <p className="mt-1 text-xs text-[var(--k-suave)]">Tornar abans deth {fechaLarga(sumarDias(HOY, b.duracionDias))}</p>
-            </div>
-          </div>
-        )}
-        {elegido && (
-          <div className="mt-3 flex flex-col gap-2">
-            <BotonK onClick={() => confirmar(elegido)}><Check size={18} /> Prestar aguest exemplar</BotonK>
-            <BotonK variante="tinte" onClick={() => { setElegido(null); setError(''); }}>Un aute libre</BotonK>
-          </div>
-        )}
-        {error && <div className="mt-3"><AvisoK>{error}</AvisoK></div>}
-        <BotonK variante="enlace" className="mt-2" onClick={cambiarCarnet}>Càmbia de carnet</BotonK>
-      </PanelK>
-    </>
-  );
-}
-
-/* ---------------- Devolución: un paso, sin carnet ---------------- */
-
-function Retorn({ quioscoId, bibliotecaId, codigoInicial, onAtras }: { quioscoId: string; bibliotecaId: BibliotecaId; codigoInicial: string; onAtras: () => void }) {
-  const { estado, set, avisar } = useDemo();
-  const [resultado, setResultado] = useState<{ destino: string; tituloId: string; fuera: boolean } | null>(null);
-  const [candidatos, setCandidatos] = useState<Ejemplar[] | null>(null);
-  const [error, setError] = useState('');
-  const [valorando, setValorando] = useState<'no' | 'si' | 'hecho'>('no');
-  const [carnet, setCarnet] = useState('');
-  const [errorVal, setErrorVal] = useState('');
-  const auto = useRef(false);
-
-  const registrar = (codigo: string) => {
-    const r = devolver(estado, { quioscoId, codigoEjemplar: codigo, hoy: HOY });
-    if (!r.ok) return setError(r.mensaje);
-    set(r.estado); setError(''); setCandidatos(null);
-    setResultado({ destino: r.destino, tituloId: r.ejemplar.tituloId, fuera: r.ejemplar.estado === 'perdido' || r.ejemplar.estado === 'deteriorado' });
-    avisar('ok', 'Retorn enregistrat.');
-  };
-  const leer = (c: string) => {
-    const l = leerCodigoQuiosco(estado, bibliotecaId, c, 'retorn');
-    setError(''); setCandidatos(null);
-    if (l.tipo === 'ejemplar') return registrar(l.ejemplar.codigo);
-    if (l.tipo === 'isbn') {
-      if (l.candidatos.length === 0) return setError('Non i a cap prèstec actiu d’aguest ISBN en aguesta bibliotèca.');
-      if (l.candidatos.length === 1) return registrar(l.candidatos[0].codigo);
-      return setCandidatos(l.candidatos);
-    }
-    setError('Non trobam cap exemplar damb aguest còdi.');
-  };
-  // Desde «Estat» llega con el código del ejemplar y se registra directamente.
-  useEffect(() => {
-    if (codigoInicial && !auto.current) { auto.current = true; leer(codigoInicial); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [codigoInicial]);
-
-  const otraVez = () => { setResultado(null); setValorando('no'); setCarnet(''); setErrorVal(''); };
-
-  if (resultado) {
-    const t = estado.titulos.find(x => x.id === resultado.tituloId)!;
-    return (
-      <>
-        <CabeceraPaso paso={2} total={2} titulo="Retorn" subtitulo="Retorn enregistrat." onAtras={otraVez} />
-        <PanelK>
-          <div className="text-center">
-            <CheckCircle2 size={48} className={`mx-auto ${resultado.fuera ? 'text-[var(--k-estat)]' : 'text-[var(--k-acc)]'}`} />
-            <p className="mt-2 font-serif text-2xl font-bold">Retorn enregistrat</p>
-            <p className="font-semibold">{t.titulo}</p>
-            <p className={`mt-3 flex items-start justify-center gap-2 rounded-2xl px-3 py-2 text-sm font-semibold ${resultado.fuera ? 'bg-[#efb04a]/15 text-[#f7d08a]' : `${TINTE} text-[var(--k-texto)]`}`}>
-              <MapPin size={16} className="mt-0.5 shrink-0" /> {resultado.destino}
-            </p>
-          </div>
-          {valorando !== 'hecho' && (
-            <div className="mt-5 rounded-2xl bg-[var(--k-sup2)] p-4">
-              <p className="font-bold">Qué t’a semblat aguest libre?</p>
-              {valorando === 'no' ? (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <BotonK variante="tinte" onClick={() => setValorando('si')}><Star size={16} /> Valorar</BotonK>
-                  <BotonK variante="enlace" onClick={otraVez}>Sautar</BotonK>
-                </div>
-              ) : (
-                <div className="mt-2">
-                  <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--k-suave)]">Còdi deth carnet
-                    <input value={carnet} onChange={e => setCarnet(e.target.value)} placeholder="EG-000000"
-                      className="min-h-11 rounded-xl bg-[var(--k-sup)] px-3 font-mono text-base text-[var(--k-texto)] uppercase ring-1 ring-[var(--k-borde)]" />
-                  </label>
-                  <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Estèles">
-                    {[1, 2, 3, 4, 5].map(n => (
-                      <button key={n} aria-label={`${n} estèles`} onClick={() => {
-                        const r = valorar(estado, { quioscoId, carnet, tituloId: resultado.tituloId, estrellas: n });
-                        if (!r.ok) return setErrorVal(r.mensaje);
-                        set(r.estado); setValorando('hecho'); avisar('ok', 'Mercés pera tua valoracion!');
-                      }} className="grid size-12 place-items-center rounded-xl bg-[var(--k-sup)] text-[var(--k-estat)] ring-1 ring-[var(--k-borde)] hover:bg-white/5">
-                        <span className="text-xs font-bold">{n}</span><Star size={16} fill="currentColor" />
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-xs text-[var(--k-suave)]">Demo: EG-000101 o EG-000108 an tornat libres en 4au.</p>
-                  {errorVal && <div className="mt-2"><AvisoK>{errorVal}</AvisoK></div>}
-                </div>
-              )}
-            </div>
-          )}
-          <BotonK className="mt-4 w-full" onClick={otraVez}>Tornar un aute libre</BotonK>
-        </PanelK>
-      </>
-    );
-  }
-
-  const prestadosAqui = estado.ejemplares.filter(e => e.bibliotecaId === bibliotecaId && prestamoActivoDe(estado, e.id))
-    .slice(0, 5).map(e => ({ c: e.codigo, nota: tituloDeEjemplar(estado, e.id).titulo.slice(0, 20) }));
-  return (
-    <>
-      <CabeceraPaso paso={1} total={2} titulo="Retorn" subtitulo="Escaneja era etiqueta der exemplar. Non cau eth carnet." onAtras={onAtras} />
-      <PanelK>
-        <div className="mb-4 flex items-start gap-3">
-          <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${TINTE} text-[var(--k-acc)]`}><Undo2 size={22} /></span>
-          <div>
-            <p className="text-lg font-bold text-[var(--k-acc)]">Torna eth libre</p>
-            <p className="text-xs text-[var(--k-suave)]">Cada exemplar a eth sòn còdi: se registre en un solet pas. Er ISBN tanben se pòt escanejar.</p>
-          </div>
-        </div>
-        <EscanerK etiqueta="Còdi der exemplar o ISBN" boton="Enregistrar eth retorn" ejemplos={candidatos ? [] : prestadosAqui} onLeer={leer} />
-        {candidatos && <ElegirEjemplar candidatos={candidatos} onElegir={e => registrar(e.codigo)} />}
-        {error && <div className="mt-3"><AvisoK>{error}</AvisoK></div>}
-      </PanelK>
-    </>
-  );
-}
-
-/* ---------------- Estado del lector ---------------- */
-
-function Estat({ quioscoId, bibliotecaId, alIdentificar, tornar, onAtras }:
-  { quioscoId: string; bibliotecaId: BibliotecaId; alIdentificar: () => void; tornar: (codigo: string) => void; onAtras: () => void }) {
-  const { estado, set, avisar } = useDemo();
-  const [carnet, setCarnet] = useState<string | null>(null);
-  const [error, setError] = useState('');
-  if (!carnet) {
-    return (
-      <>
-        <CabeceraPaso paso={1} total={2} titulo="Estat" subtitulo="Escaneja eth carnet entà consultar es tòns prèstes." onAtras={onAtras} />
-        <PasoCarnet titulo="Consulta es tòns prèstes" subtitulo="Escaneja damb eth lector o introdusís eth còdi." icono={<CalendarClock size={22} />}
-          boton="Consultar estat" error={error} bibliotecaId={bibliotecaId} onCarnet={c => {
-            const r = identificar(estado, quioscoId, c, HOY);
-            if (!r.ok) return setError(r.mensaje);
-            setError(''); setCarnet(c); alIdentificar();
-          }} />
-      </>
-    );
-  }
-  const id = identificar(estado, quioscoId, carnet, HOY);
-  if (!id.ok) return <AvisoK>{id.mensaje}</AvisoK>;
-  const b = biblioteca(estado, bibliotecaId);
-  const historial = estado.prestamos.filter(p => p.lectorId === id.lector.id && p.bibliotecaId === bibliotecaId && p.estado === 'devuelto')
-    .sort((a, c) => c.fecha.localeCompare(a.fecha)).slice(0, 50);
   const enOtra = id.activosTotal - id.activosAqui.length;
+  const historial = estado.prestamos.filter(p => p.lectorId === id.lector.id && p.bibliotecaId === bibliotecaId && p.estado === 'devuelto')
+    .sort((a, c) => (c.devuelto ?? '').localeCompare(a.devuelto ?? '')).slice(0, 50);
 
   return (
-    <>
-      <CabeceraPaso paso={2} total={2} titulo="Estat" subtitulo="Escaneja eth carnet entà consultar es tòns prèstes." onAtras={() => setCarnet(null)} />
-      <PanelK>
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold tracking-widest text-[var(--k-acc)] uppercase">Eth tòn estat</p>
-            <p className="font-serif text-2xl font-bold">Adiu, {nombrePublico(id.lector)}</p>
-          </div>
-          <BotonK variante="enlace" onClick={() => setCarnet(null)}><X size={16} /> Tancar</BotonK>
+    <div className="mx-auto max-w-5xl space-y-3 px-4 py-3 pb-20 md:px-5">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold tracking-wider text-[var(--k-suave)] uppercase">Carnet {id.lector.carnet}</p>
+          <p className="truncate font-serif text-3xl font-bold">Adiu, {nombrePublico(id.lector)}</p>
         </div>
-        <h3 className="mb-2 flex items-center gap-2 font-serif text-xl font-bold">Prèstes actius <EtiquetaK>{id.activosAqui.length}</EtiquetaK></h3>
-        {id.activosAqui.length === 0 && <p className="text-sm text-[var(--k-suave)]">Cap prèstec actiu en aguesta bibliotèca.</p>}
-        <ul className="space-y-2">
-          {id.activosAqui.map(p => {
-            const t = tituloDeEjemplar(estado, p.ejemplarId);
-            const dias = diasEntre(HOY, p.vence);
-            const puede = dias >= 0 && p.prorrogas < b.maxProrrogas;
-            return (
-              <li key={p.id} className="rounded-2xl bg-[var(--k-sup2)] p-4 ring-1 ring-[var(--k-borde)]">
-                <p className="font-bold">{t.titulo}</p>
-                <p className="text-sm text-[var(--k-suave)]">Prestat eth {fechaLarga(p.fecha)} · Vencís eth {fechaLarga(p.vence)}{p.prorrogas ? ' · ja prorrogat' : ''}</p>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  {dias < 0 ? <EtiquetaK tono="error">{-dias} dies de retard</EtiquetaK>
-                    : <span className={`text-sm font-semibold ${dias <= 2 ? 'text-[#f7cf85]' : 'text-[#7fe0b0]'}`}>{dias} dies restants</span>}
-                  <div className="flex gap-2">
-                    <BotonK disabled={!puede} title={!puede ? (dias < 0 ? 'Vençut' : 'Ja prorrogat') : undefined} className="min-h-11 px-4" onClick={() => {
-                      const r = renovar(estado, { quioscoId, carnet, prestamoId: p.id, hoy: HOY });
-                      if (!r.ok) return avisar('error', r.mensaje);
-                      set(r.estado); avisar('ok', `Prorrogat enquia eth ${fechaLarga(r.prestamo.vence)}.`);
-                    }}>Prorrogar</BotonK>
-                    <BotonK variante="tinte" onClick={() => tornar(ejemplar(estado, p.ejemplarId).codigo)}>Tornar</BotonK>
+        <div className="shrink-0 rounded-2xl bg-[var(--k-sup)] px-3 py-1.5 text-center ring-1 ring-[var(--k-borde)]" aria-label={`${id.activosTotal} de ${b.maxActivos} libres`}>
+          <p className="text-2xl leading-none font-extrabold">{id.activosTotal}<span className="text-base text-[var(--k-suave)]">/{b.maxActivos}</span></p>
+          <p className="text-xs text-[var(--k-suave)]">libres</p>
+        </div>
+        <BotonK variante="contorno" onClick={onAcabar} aria-label="Ja è acabat" className="shrink-0 px-4"><LogOut size={22} /> <span className="hidden sm:inline">Ja è acabat</span></BotonK>
+      </div>
+
+      {id.puedePrestar ? (
+        <div style={acento('prestec')} className={`flex min-h-16 items-center gap-3 rounded-2xl px-4 py-2 ring-2 ${TINTE} ${BORDE_ACC}`}>
+          <ScanLine size={30} className="shrink-0 text-[var(--k-acc)]" />
+          <p className="text-xl font-extrabold">Escaneja un libre entà manlevar-lo</p>
+          <p className="ml-auto hidden text-[var(--k-suave)] lg:block">Entà tornar-ne un, escaneja-lo tanben.</p>
+        </div>
+      ) : (
+        <AvisoK>
+          <p className="text-xl font-extrabold">{id.vencidos.length ? 'As un libre vençut: ara non pòs manlevar' : 'Ara non pòs manlevar'}</p>
+          {id.vencidos.length ? (
+            <ul className="mt-1 font-normal">
+              {id.vencidos.map(p => (
+                <li key={p.id}><b>{tituloDeEjemplar(estado, p.ejemplarId).titulo}</b> · {diasEntre(p.vence, HOY)} dies de retard
+                  {p.bibliotecaId !== bibliotecaId ? ` · ${biblioteca(estado, p.bibliotecaId).nombre}` : ''}</li>
+              ))}
+            </ul>
+          ) : <p className="font-normal">{id.motivo}</p>}
+          <p className="mt-1 font-normal">Entà tornar un libre, escaneja-lo.</p>
+        </AvisoK>
+      )}
+
+      <h2 className="pt-1 font-serif text-xl font-bold">Es tòns libres d’aguesta bibliotèca</h2>
+      {id.activosAqui.length === 0
+        ? <p className="text-[var(--k-suave)]">Encara non n’as cap.</p>
+        : (
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {id.activosAqui.map(p => {
+              const t = tituloDeEjemplar(estado, p.ejemplarId);
+              const dias = diasEntre(HOY, p.vence);
+              const motivo = motivoNoProrroga(b, p, HOY);
+              const tono = dias < 0 ? 'text-[var(--k-err-t)]' : dias <= 2 ? 'text-[var(--k-avis-t)]' : 'text-[var(--k-ok-t)]';
+              return (
+                <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--k-sup)] p-3 ring-1 ring-[var(--k-borde)]">
+                  <Portada titulo={t.titulo} color={t.color} compacta className="w-12 shrink-0" />
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="line-clamp-2 text-lg leading-tight font-bold">{t.titulo}</p>
+                    <p className={`font-semibold ${tono}`}>
+                      {dias < 0 ? `Vençut fa ${-dias} dies` : dias === 0 ? 'Torna-lo avui' : `Enquia eth ${fechaLarga(p.vence, HOY)} · ${dias} dies`}
+                    </p>
+                    {motivo && <p className="text-sm text-[var(--k-suave)]">{motivo.codigo === 'VENCUT' ? 'Non se pòt prorrogar: torna-lo.' : 'Ja l’as prorrogat.'}</p>}
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        {enOtra > 0 && <p className="mt-2 flex items-center gap-1.5 text-sm text-[var(--k-suave)]"><Library size={15} /> {enOtra} prèstec{enOtra > 1 ? 's' : ''} actiu{enOtra > 1 ? 's' : ''} ena auta bibliotèca (compten entath limit).</p>}
-        <h3 className="mt-6 mb-2 font-serif text-xl font-bold">Istòria personau</h3>
-        {historial.length === 0 ? <p className="text-sm text-[var(--k-suave)]">Encara non i a libres tornadi.</p> : (
-          <ul className="divide-y divide-[var(--k-borde)]">
-            {historial.map(p => (
-              <li key={p.id} className="py-2">
-                <p className="font-semibold">{tituloDeEjemplar(estado, p.ejemplarId).titulo}</p>
-                <p className="text-xs text-[var(--k-suave)]">Retornat eth {fechaLarga(p.devuelto!)}</p>
-              </li>
-            ))}
+                  {!motivo && (
+                    <span style={acento('estat')} className="w-full shrink-0 sm:w-auto">
+                      <BotonK variante="tinte" onClick={() => onRenovar(p.id)} className="w-full flex-col gap-0 px-3 leading-tight">
+                        <span className="flex items-center gap-1.5"><CalendarPlus size={20} /> Prorrogar</span>
+                        <span className="text-xs font-semibold text-[var(--k-suave)]">+{b.diasProrroga} dies</span>
+                      </BotonK>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
-      </PanelK>
-    </>
+      {enOtra > 0 && <p className="text-[var(--k-suave)]">E {enOtra} libre{enOtra > 1 ? 's' : ''} ena auta bibliotèca (compten entath limit).</p>}
+
+      {historial.length > 0 && (
+        <div>
+          <button onClick={() => setHistoria(v => !v)} aria-expanded={historia}
+            className="flex min-h-16 w-full items-center gap-2 rounded-2xl bg-[var(--k-sup)] px-4 text-left text-lg font-bold ring-1 ring-[var(--k-borde)]">
+            <BookCheck size={22} /> <span className="flex-1">Libres que as tornat ({historial.length})</span>
+            <ChevronDown className={historia ? 'rotate-180' : ''} />
+          </button>
+          {historia && (
+            <ul className="mt-2 divide-y divide-[var(--k-borde)] rounded-2xl bg-[var(--k-sup)] px-4 ring-1 ring-[var(--k-borde)]">
+              {historial.map(p => (
+                <li key={p.id} className="flex items-baseline justify-between gap-3 py-2.5">
+                  <span className="font-semibold">{tituloDeEjemplar(estado, p.ejemplarId).titulo}</span>
+                  <span className="shrink-0 text-sm text-[var(--k-suave)]">tornat eth {fechaLarga(p.devuelto!, HOY)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <p className="text-center text-sm text-[var(--k-suave)]">Es tues dades se borren deth quiòsc en acabar o après 90 segontes sense tocar arren.</p>
+    </div>
+  );
+}
+
+/* ---------------- Libro primero: falta el carnet ---------------- */
+
+function EsperaCarnet({ ejemplarId, onCancelar }: { ejemplarId: string; onCancelar: () => void }) {
+  const { estado } = useDemo();
+  const cancelar = useRef(onCancelar);
+  useEffect(() => { cancelar.current = onCancelar; });
+  useEffect(() => { const t = window.setTimeout(() => cancelar.current(), ESPERA_CARNET_MS); return () => window.clearTimeout(t); }, [ejemplarId]);
+  const t = tituloDeEjemplar(estado, ejemplarId);
+  return (
+    <div className="mx-auto grid min-h-full max-w-4xl content-center items-center gap-5 px-4 py-4 pb-16 sm:grid-cols-[auto_1fr] md:gap-8">
+      <Portada titulo={t.titulo} autor={t.autor} color={t.color} className="mx-auto w-28 sm:w-36 md:w-44" />
+      <div>
+        <p className="text-lg font-bold text-[var(--k-suave)]">Vòs manlevar</p>
+        <p className="font-serif text-3xl leading-tight font-bold">{t.titulo}</p>
+        <div style={acento('prestec')} className={`mt-4 flex items-center gap-4 rounded-3xl p-4 ring-2 ${TINTE} ${BORDE_ACC}`}>
+          <IdCard size={52} className="shrink-0 text-[var(--k-acc)]" />
+          <p className="text-3xl leading-tight font-extrabold">Ara escaneja eth tòn carnet</p>
+        </div>
+        <BotonK variante="contorno" onClick={onCancelar} className="mt-4"><X size={22} /> Anullar</BotonK>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- ISBN con varios ejemplares ---------------- */
+
+function TriarEjemplar({ ids, para, onElegir, onCancelar }: { ids: string[]; para: 'prestec' | 'retorn'; onElegir: (id: string) => void; onCancelar: () => void }) {
+  const { estado } = useDemo();
+  const t = tituloDeEjemplar(estado, ids[0]);
+  return (
+    <div className="mx-auto max-w-4xl space-y-3 px-4 py-4 pb-20">
+      <p className="font-serif text-3xl font-bold">Quin exemplar as ena man?</p>
+      <p className="text-lg text-[var(--k-suave)]">I a {ids.length} exemplars de «{t.titulo}». Escaneja era etiqueta deth darrèr o tria’l:</p>
+      <ul className="grid gap-3 md:grid-cols-2">
+        {ids.map(id => {
+          const e = ejemplar(estado, id);
+          const pr = prestamoActivoDe(estado, id);
+          return (
+            <li key={id}>
+              <button onClick={() => onElegir(id)} style={acento(para === 'retorn' ? 'retorn' : 'prestec')}
+                className={`flex min-h-20 w-full items-center gap-3 rounded-2xl bg-[var(--k-sup)] p-3 text-left ring-2 ring-[var(--k-borde)] hover:ring-[var(--k-acc)]`}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-mono text-xl font-bold">{e.codigo}</span>
+                  <span className="flex items-start gap-1 text-sm text-[var(--k-suave)]"><MapPin size={14} className="mt-0.5 shrink-0" />{textoUbicacion(e.ubicacionId, false)} · {e.fondo}</span>
+                  {pr && <span className="block text-sm text-[var(--k-suave)]">Enquia eth {fechaLarga(pr.vence, HOY)}</span>}
+                </span>
+                <EtiquetaK tono={para === 'retorn' ? 'acc' : 'ok'} className="text-sm">{para === 'retorn' ? 'Tornar' : 'Manlevar'}</EtiquetaK>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <BotonK variante="contorno" onClick={onCancelar}><X size={22} /> Anullar</BotonK>
+    </div>
+  );
+}
+
+/* ---------------- Pantallas de respuesta ---------------- */
+
+function Respuestas({ resp, carnet, quioscoId, onCerrar, setResp, onDesfer, onTornarAra }: {
+  resp: Respuesta; carnet: string | null; quioscoId: string; onCerrar: () => void; setResp: (r: Respuesta) => void;
+  onDesfer: (prestamoId: string, carnet: string) => void; onTornarAra: (codigo: string) => void;
+}) {
+  const { estado, set } = useDemo();
+  if (resp.r === 'prestec') {
+    const t = titulo(estado, resp.tituloId);
+    return (
+      <PantallaRespuesta tono="ok" segundos={7} onCerrar={onCerrar} icono={<Check size={56} strokeWidth={3} />} titulo="Prestat!"
+        acciones={<>
+          <BotonRespuesta tono="ok" onClick={() => onDesfer(resp.prestamoId, resp.carnet)}><Undo2 size={22} /> Desfer</BotonRespuesta>
+          <BotonRespuesta tono="ok" principal onClick={onCerrar}>D’acòrd</BotonRespuesta>
+        </>}>
+        <p className="text-2xl font-bold">{t.titulo}</p>
+        <p className="text-xl">Torna-lo abans deth <b className="block text-4xl font-extrabold [@media(min-height:561px)]:text-5xl">{fechaLarga(resp.vence, HOY)}</b></p>
+        <p className="text-lg opacity-90">Pòs escanejar un aute libre.</p>
+      </PantallaRespuesta>
+    );
+  }
+  if (resp.r === 'retorn') {
+    const t = titulo(estado, resp.tituloId);
+    // En el quiosco ya se sabe la biblioteca: solo el espacio, la zona, la estantería y la balda.
+    const [etiqueta, lugar] = resp.destino.startsWith('Deisha-lo en: ')
+      ? ['Deisha-lo en', resp.destino.slice(14).replace(/^Bibliotèca (de 4au|generau) · /, '')] : ['', resp.destino];
+    const tono = resp.fuera ? 'avis' : 'ok';
+    const puntuar = (n: number) => {
+      if (carnet) {
+        const r = valorar(estado, { quioscoId, carnet, tituloId: resp.tituloId, estrellas: n });
+        if (!r.ok) return setResp({ r: 'error', titulo: 'Non se pòt valorar', mensaje: r.mensaje });
+        set(r.estado);
+        return setResp({ ...resp, estrellas: n, guardada: true });
+      }
+      setResp({ ...resp, estrellas: n });
+    };
+    return (
+      <PantallaRespuesta tono={tono} segundos={resp.estrellas && !resp.guardada ? 20 : 12} onCerrar={onCerrar}
+        icono={resp.fuera ? <AlertTriangle size={52} strokeWidth={2.5} /> : <Check size={56} strokeWidth={3} />} titulo="Tornat!"
+        acciones={<BotonRespuesta tono={tono} principal onClick={onCerrar}>D’acòrd</BotonRespuesta>}>
+        <p className="text-2xl font-bold">{t.titulo}</p>
+        <p className="text-xl">{etiqueta && <>{etiqueta}:</>}<b className="block text-2xl leading-tight font-extrabold [@media(min-height:561px)]:text-4xl">{lugar}</b></p>
+        {!resp.fuera && (
+          <div className="mt-1">
+            <p className="text-lg font-semibold">{resp.guardada ? 'Mercés pera tua valoracion!' : resp.estrellas ? 'Ara escaneja eth tòn carnet entà guardar-la.' : 'Qué t’a semblat?'}</p>
+            <div role="group" aria-label="Valoracion" className="mt-1 flex justify-center gap-2">
+              {[1, 2, 3, 4, 5].map(n => (
+                <button key={n} aria-label={`${n} estèles`} aria-pressed={(resp.estrellas ?? 0) >= n} disabled={resp.guardada} onClick={() => puntuar(n)}
+                  className="grid size-16 place-items-center rounded-2xl" style={{ boxShadow: 'inset 0 0 0 2px currentColor' }}>
+                  <Star size={34} fill={(resp.estrellas ?? 0) >= n ? 'currentColor' : 'none'} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </PantallaRespuesta>
+    );
+  }
+  if (resp.r === 'jaTieu') {
+    const t = titulo(estado, resp.tituloId);
+    return (
+      <PantallaRespuesta tono="avis" segundos={10} onCerrar={onCerrar} icono={<BookCheck size={52} />} titulo="Aguest libre ja ei tòn"
+        acciones={<>
+          <BotonRespuesta tono="avis" onClick={() => onTornarAra(resp.codigo)}><BookDown size={22} /> Tornar-lo ara</BotonRespuesta>
+          <BotonRespuesta tono="avis" principal onClick={onCerrar}>D’acòrd</BotonRespuesta>
+        </>}>
+        <p className="text-2xl font-bold">{t.titulo}</p>
+        <p className="text-xl">L’as manlevat avui. Torna-lo abans deth {fechaLarga(resp.vence, HOY)}.</p>
+      </PantallaRespuesta>
+    );
+  }
+  if (resp.r === 'ok') {
+    return (
+      <PantallaRespuesta tono="ok" segundos={5} onCerrar={onCerrar} icono={<Check size={56} strokeWidth={3} />} titulo={resp.titulo}
+        acciones={<BotonRespuesta tono="ok" principal onClick={onCerrar}>D’acòrd</BotonRespuesta>}>
+        <div className="text-2xl">{resp.mensaje}</div>
+      </PantallaRespuesta>
+    );
+  }
+  return (
+    <PantallaRespuesta tono="error" segundos={10} onCerrar={onCerrar} icono={<X size={60} strokeWidth={3} />} titulo={resp.titulo}
+      acciones={<BotonRespuesta tono="error" principal onClick={onCerrar}>D’acòrd</BotonRespuesta>}>
+      <p className="max-w-3xl text-2xl font-semibold">{resp.mensaje}</p>
+      {resp.ayuda && <p className="text-xl">{resp.ayuda}</p>}
+    </PantallaRespuesta>
+  );
+}
+
+/* ---------------- Demo: simula el lector USB ---------------- */
+
+function PanelDemo({ bibliotecaId, cambiarBiblioteca, onCodigo, pantallaCompleta, alternarPantallaCompleta, caida, alternarCaida }: {
+  bibliotecaId: BibliotecaId; cambiarBiblioteca: (b: BibliotecaId) => void; onCodigo: (c: string) => void;
+  pantallaCompleta: boolean; alternarPantallaCompleta: () => void; caida: boolean; alternarCaida: () => void;
+}) {
+  const { estado } = useDemo();
+  const aqui = estado.ejemplares.filter(e => e.bibliotecaId === bibliotecaId);
+  const nombre = (id: string) => tituloDeEjemplar(estado, id).titulo.slice(0, 22);
+  const grupos: [string, { c: string; nota: string }[]][] = [
+    ['Carnets', CARNETS_DEMO.filter(x => !x.bib || x.bib === bibliotecaId)],
+    ['Libres dera prestatgèra', aqui.filter(e => e.estado === 'disponible' && !prestamoActivoDe(estado, e.id)).slice(0, 4).map(e => ({ c: e.codigo, nota: nombre(e.id) }))],
+    ['Libres prestadi (entà tornar)', aqui.filter(e => prestamoActivoDe(estado, e.id)).slice(0, 4).map(e => ({ c: e.codigo, nota: nombre(e.id) }))],
+    ['Auti casi', [
+      ...(() => { const t = estado.titulos.find(x => x.isbn && aqui.filter(e => e.tituloId === x.id).length > 1); return t ? [{ c: t.isbn!, nota: `ISBN · ${t.titulo.slice(0, 16)}` }] : []; })(),
+      ...aqui.filter(e => e.estado === 'pendienteColocar' || e.estado === 'perdido').slice(0, 1).map(e => ({ c: e.codigo, nota: 'non disponible' })),
+      ...estado.ejemplares.filter(e => e.bibliotecaId !== bibliotecaId && e.estado === 'disponible').slice(0, 1).map(e => ({ c: e.codigo, nota: 'auta bibliotèca' })),
+    ]],
+  ];
+  return (
+    <div data-demo className="absolute inset-x-2 bottom-16 z-40 max-h-[75%] overflow-y-auto rounded-2xl border-2 border-dashed border-[var(--k-borde)] bg-[var(--k-sup2)] p-3 text-[var(--k-texto)] shadow-2xl">
+      <p className="text-xs font-bold tracking-wider text-[var(--k-suave)] uppercase">Demo · simula eth lector de còdis</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {(['4au', 'generau'] as const).map(id => (
+          <button key={id} onClick={() => cambiarBiblioteca(id)} aria-pressed={id === bibliotecaId}
+            className={`min-h-12 rounded-xl px-3 text-sm font-bold ring-1 ring-[var(--k-borde)] ${id === bibliotecaId ? 'bg-[var(--k-texto)] text-[var(--k-fondo-a)]' : ''}`}>
+            Quiòsc {id}
+          </button>
+        ))}
+        <button onClick={alternarPantallaCompleta} className="inline-flex min-h-12 items-center gap-1.5 rounded-xl px-3 text-sm font-bold ring-1 ring-[var(--k-borde)]">
+          {pantallaCompleta ? <><Shrink size={16} /> Gésser dera pantalla completa</> : <><Expand size={16} /> Pantalla completa (coma ena Raspberry)</>}
+        </button>
+        <button onClick={alternarCaida} aria-pressed={caida} className="inline-flex min-h-12 items-center gap-1.5 rounded-xl px-3 text-sm font-bold ring-1 ring-[var(--k-borde)]">
+          <WifiOff size={16} /> {caida ? 'Tornar era connexion' : 'Simular sense connexion'}
+        </button>
+      </div>
+      {grupos.filter(([, l]) => l.length).map(([t, lista]) => (
+        <div key={t} className="mt-3">
+          <p className="mb-1 text-xs font-bold text-[var(--k-suave)]">{t}</p>
+          <div className="flex flex-wrap gap-2">
+            {lista.map(x => (
+              <button key={x.c} onClick={() => onCodigo(x.c)}
+                className="flex min-h-12 flex-col items-start justify-center rounded-xl bg-[var(--k-sup)] px-3 py-1 text-left ring-1 ring-[var(--k-borde)] hover:ring-[var(--k-acc)]">
+                <span className="font-mono text-sm font-bold">{x.c}</span>
+                <span className="text-[11px] text-[var(--k-suave)]">{x.nota}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

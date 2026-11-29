@@ -7,12 +7,12 @@ import {
 } from '../demo/logica';
 import { Boton, Etiqueta, Pestanas, Portada, Tarjeta } from '../ui';
 
-type Filtro = 'toti' | 'revision' | 'senseIsbn';
+export type FiltroTitulos = 'toti' | 'revision' | 'senseIsbn';
 
-export function ConsolaTitulos() {
+export function ConsolaTitulos({ inicial = 'toti' }: { inicial?: FiltroTitulos }) {
   const { estado } = useDemo();
   const [texto, setTexto] = useState('');
-  const [filtro, setFiltro] = useState<Filtro>('toti');
+  const [filtro, setFiltro] = useState<FiltroTitulos>(inicial);
   const [abierto, setAbierto] = useState<string | null>(null);
   const q = texto.trim().toLowerCase();
   const lista = estado.titulos
@@ -26,7 +26,7 @@ export function ConsolaTitulos() {
       <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center">
         <Pestanas valor={filtro} onCambio={setFiltro} opciones={[
           { v: 'toti', t: 'Toti', n: estado.titulos.length },
-          { v: 'revision', t: 'Sinòpsi pendenta', n: estado.titulos.filter(t => t.sinopsis?.revision === 'Pendent de revision').length },
+          { v: 'revision', t: 'Sinòpsi d’IA per revisar', n: estado.titulos.filter(t => t.sinopsis?.revision === 'Pendent de revision').length },
           { v: 'senseIsbn', t: 'Sense ISBN', n: estado.titulos.filter(t => !t.isbn).length },
         ]} />
         <label className="relative min-w-0 flex-1">
