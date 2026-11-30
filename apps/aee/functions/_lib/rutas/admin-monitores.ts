@@ -3,6 +3,7 @@ import {
   revelarIban, type DatosMonitor, type EstadoLiq, type Rol,
 } from '@garona/reglas-aee';
 import { generarCodigo } from '../acceso';
+import { generarPendientes } from '../generacion';
 import { Carga, fila, filas } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { descifrarIban, ibanValido } from '../cripto';
@@ -88,6 +89,9 @@ async function cargarMes(ctx: Ctx, mes: string) {
 /** GET /api/admin/liquidacions?mes= */
 async function ver(ctx: Ctx) {
   const mes = validarMes(ctx.url.searchParams.get('mes'));
+  // Las clases del calendario cuentan para el pago sin que nadie las marque: antes de calcular,
+  // se crean las sesiones que falten hasta hoy (idempotente; no toca meses cerrados).
+  await generarPendientes(ctx);
   const c = await cargarMes(ctx, mes);
   const s = c.estado();
   const rs = resumenesMes(s, mes);
