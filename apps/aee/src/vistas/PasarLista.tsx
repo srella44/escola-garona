@@ -3,7 +3,7 @@ import { ArrowLeft, Check, CheckCheck, Circle, Clock, Trash2, Undo2, UserCheck, 
 import { fechaTxt, nombreActividad, nombreMonitor, plantilla, puedePasarLista, type EstadoAsistencia, type Actor } from '@garona/reglas-aee';
 import { useDatos, useRetardado } from '../datos';
 import { fuente } from '../fuente';
-import { BarraApilada, Boton, Buscador, ChipFosc, Etiqueta, Modal, Tarjeta, TarjetaFosca, Xip } from '../ui';
+import { BarraApilada, Boton, Buscador, ChipFosc, Etiqueta, Modal, Tarjeta, TarjetaFosca } from '../ui';
 
 const CLAVE_PREF = 'aee_lista_toti_presents';
 function leerPref(): boolean {
@@ -47,7 +47,7 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
   if (!ses) {
     return (
       <div className="mx-auto max-w-xl p-4">
-        <button onClick={volver} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-marca"><ArrowLeft size={18} /> Tornar</button>
+        <button onClick={volver} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-bosc"><ArrowLeft size={18} /> Tornar</button>
         <p className="mt-4 text-sm text-suau">Session non trobada.</p>
       </div>
     );
@@ -113,16 +113,23 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
       {/* Resumen que también filtra: barra con el reparto y chips con las cifras. */}
       <Tarjeta className="space-y-3 p-3">
         <BarraApilada total={filas.length} partes={[{ n: nP, color: 'bg-ok' }, { n: nA, color: 'bg-error' }, { n: pendientes, color: 'bg-linha' }]} />
-        <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">
-          <Xip activo={filtro === 'toti'} onClick={() => setFiltro('toti')} n={filas.length}>Toti</Xip>
-          <Xip activo={filtro === 'PRESENT'} onClick={() => setFiltro(filtro === 'PRESENT' ? 'toti' : 'PRESENT')} punto="bg-ok" n={nP}>Presents</Xip>
-          <Xip activo={filtro === 'ABSENT'} onClick={() => setFiltro(filtro === 'ABSENT' ? 'toti' : 'ABSENT')} punto="bg-error" n={nA}>Absents</Xip>
-          <Xip activo={filtro === 'Pendent'} onClick={() => setFiltro(filtro === 'Pendent' ? 'toti' : 'Pendent')} punto="bg-linha" n={pendientes}>Pendents</Xip>
+        {/* Cuatro filtros que caben siempre a lo ancho (cifra grande, nombre debajo): nada cortado en el móvil. */}
+        <div className="grid grid-cols-4 gap-1.5">
+          {([['toti', 'Toti', filas.length, ''], ['PRESENT', 'Presents', nP, 'bg-ok'], ['ABSENT', 'Absents', nA, 'bg-error'], ['Pendent', 'Pendents', pendientes, 'bg-linha']] as const).map(([v, t, num, punto]) => {
+            const on = filtro === v;
+            return (
+              <button key={v} type="button" aria-pressed={on} onClick={() => setFiltro(on || v === 'toti' ? 'toti' : v)}
+                className={`flex min-h-13 min-w-0 flex-col items-center justify-center rounded-xl border px-1 leading-tight transition ${on ? 'border-bosc bg-bosc text-white' : 'border-linha bg-superficie text-tinta hover:bg-fons'}`}>
+                <b className="text-lg">{num}</b>
+                <span className={`flex items-center gap-1 text-[11px] font-semibold ${on ? 'text-white/85' : 'text-suau'}`}>{punto && <i aria-hidden className={`size-2 rounded-full ${punto}`} />}{t}</span>
+              </button>
+            );
+          })}
         </div>
         {acceso.ok && pendientes > 1 && !totiPresents && (
           <div className="flex items-center justify-between gap-2 rounded-xl bg-fons p-2.5">
             <span className="text-xs font-semibold text-suau">{pendientes} pendents de marcar</span>
-            <Boton variante="oscuro" className="min-h-10 px-3" aria-label={`Marcar es ${pendientes} pendents coma presents`} onClick={marcarPendientes}><CheckCheck size={16} /> Toti presents</Boton>
+            <Boton variante="secundario" className="min-h-10 px-3" aria-label={`Marcar es ${pendientes} pendents coma presents`} onClick={marcarPendientes}><CheckCheck size={16} /> Toti presents</Boton>
           </div>
         )}
         {acceso.ok && (

@@ -4,13 +4,14 @@ import { pinDebil } from '@garona/reglas-aee';
 import { useApp } from '../datos';
 import { fuente } from '../fuente';
 import { ErrorFuente, type Perfil } from '../fuente/tipos';
-import { Boton, Campo, Modal } from '../ui';
+import { Boton, Campo, Modal, iniciales } from '../ui';
 
 /**
  * «Eth mèn perfil»: quién ha entrado, cambiar el propio PIN (actual + nuevo dos veces, mismas
  * reglas que al activar; en la API un PIN actual erróneo cuenta como intento fallido) y salir.
+ * `rol` y `curso` solo se ven aquí (y al pie de la barra lateral): la cabecera del móvil no los repite.
  */
-export function HojaPerfil({ perfil, cerrar, salir }: { perfil: Perfil; cerrar: () => void; salir: () => void }) {
+export function HojaPerfil({ perfil, rol, curso, cerrar, salir }: { perfil: Perfil; rol: string; curso: string; cerrar: () => void; salir: () => void }) {
   const { avisar, fallo } = useApp();
   const [f, setF] = useState({ actual: '', pin: '', pin2: '' });
   const [error, setError] = useState('');
@@ -34,8 +35,14 @@ export function HojaPerfil({ perfil, cerrar, salir }: { perfil: Perfil; cerrar: 
   const digitos = (v: string) => v.replace(/\D/g, '').slice(0, 4);
   return (
     <Modal titulo="Eth mèn perfil" onCerrar={cerrar}>
-      <p className="font-bold">{perfil.nombre}</p>
-      <p className="text-sm text-suau">{perfil.usuario} · {perfil.rol}</p>
+      <div className="flex items-center gap-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-bosc text-sm font-bold text-white" aria-hidden>{iniciales(perfil.nombre)}</span>
+        <div className="min-w-0">
+          <p className="font-bold">{perfil.nombre}</p>
+          <p className="text-sm text-suau">{rol} · {curso}</p>
+          <p className="text-xs text-suau">{perfil.usuario}</p>
+        </div>
+      </div>
       <form className="mt-4 grid gap-3 rounded-2xl bg-fons p-3" onSubmit={e => { e.preventDefault(); void cambiar(); }}>
         <h3 className="flex items-center gap-2 text-sm font-bold"><KeyRound size={16} aria-hidden /> Cambiar eth PIN</h3>
         <Campo etiqueta="PIN actuau" type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} value={f.actual} onChange={e => setF({ ...f, actual: digitos(e.target.value) })} />

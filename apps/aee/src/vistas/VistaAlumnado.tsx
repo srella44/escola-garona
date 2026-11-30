@@ -52,7 +52,7 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
   const cobros = estado.cobros.filter(c => c.alumnoId === alumnoId).sort((x, y) => y.fecha.localeCompare(x.fecha));
   const [crubar, setCrubar] = useState(false);
   const [inscriuer, setInscriuer] = useState(false);
-  if (!a) return <div className="space-y-4"><button onClick={volver} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-marca"><ArrowLeft size={18} /> Familhes</button><p className="text-sm text-suau">Alumne non trobat.</p></div>;
+  if (!a) return <div className="space-y-4"><button onClick={volver} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-bosc"><ArrowLeft size={18} /> Familhes</button><p className="text-sm text-suau">Alumne non trobat.</p></div>;
   const r = resumenCobros(estado, a.id);
   // API: la historia se cuenta en toda la base (todas las temporadas); demo: en el estado.
   const h = (extra.historia as ReturnType<typeof historiaAlumno> | undefined) ?? historiaAlumno(estado, a.id);
@@ -62,7 +62,7 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
 
   return (
     <div className="space-y-4">
-      <button onClick={volver} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-marca"><ArrowLeft size={18} /> Familhes</button>
+      <button onClick={volver} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-bosc"><ArrowLeft size={18} /> Familhes</button>
       <div>
         <h2 className="text-2xl font-extrabold">{a.nombre}</h2>
         <p className="flex flex-wrap items-center gap-2 text-sm text-suau">{a.clase} · {a.nivel}{socio && <Etiqueta tono="marca">Sòci</Etiqueta>}{a.archivado && <Etiqueta>Archivat en AEE</Etiqueta>}</p>

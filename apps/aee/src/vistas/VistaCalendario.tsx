@@ -150,7 +150,7 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
         {/* Documento: encima y plegable en el móvil; al lado y fijo en escritorio. */}
         <section aria-label="Calendari dera escòla" className="overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha lg:sticky lg:top-20">
           <button type="button" className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left lg:pointer-events-none" aria-expanded={verDoc} onClick={() => setVerDoc(v => !v)}>
-            <FileText size={18} className="shrink-0 text-marca" aria-hidden />
+            <FileText size={18} className="shrink-0 text-bosc" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold">Calendari dera escòla</span>
               <span className="block truncate text-xs text-suau">{documento ? `${documento.nom} · ${kb(documento.mida)} · ${documento.pujatPer}` : 'Encara non pujat'}</span>
@@ -201,7 +201,7 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
                 <li key={g.desde} className="flex min-h-11 items-center gap-2 px-4 py-1">
                   <span className="min-w-0 flex-1">
                     <b>{g.desde === g.hasta ? fechaTxt(g.desde) : `${fechaCorta(g.desde)} – ${fechaCorta(g.hasta)}`}</b> · {g.motivo}
-                    {g.fechas.some(f => pend.has(f)) && <span className="ml-1 text-xs font-bold text-marca">(sense sauvar)</span>}
+                    {g.fechas.some(f => pend.has(f)) && <span className="ml-1 text-xs font-bold text-bosc">(sense sauvar)</span>}
                   </span>
                   {g.desde === g.hasta && !pend.has(g.desde) && base.has(g.desde) && (
                     <button aria-label={`Tirar ${fechaTxt(g.desde)}`} className="grid size-11 shrink-0 place-items-center rounded-full text-suau hover:bg-fons" onClick={() => void quitar({ fecha: g.desde, motivo: g.motivo })}><X size={16} /></button>
@@ -463,7 +463,7 @@ function Documento({ temporadaId, documento, anteriores, temporada, onLectura, o
         <>
           <Vista documento={documento} temporada={temporada} onLectura={onLectura} />
           <div className="flex flex-wrap gap-2">
-            <a href={fuente.urlDocumento(documento.id)} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-marca ring-1 ring-linha hover:bg-fons">
+            <a href={fuente.urlDocumento(documento.id)} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-bosc ring-1 ring-linha hover:bg-fons">
               <ExternalLink size={16} aria-hidden /> Daurir
             </a>
             <Boton variante="secundario" disabled={subiendo} onClick={() => input.current?.click()}><Upload size={16} /> {subiendo ? 'Pujant…' : 'Cambiar'}</Boton>
@@ -473,8 +473,8 @@ function Documento({ temporadaId, documento, anteriores, temporada, onLectura, o
       ) : (
         <button type="button" disabled={subiendo} onClick={() => input.current?.click()}
           className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-linha px-4 py-6 text-center hover:bg-fons">
-          <Upload size={22} className="text-marca" aria-hidden />
-          <span className="text-sm font-bold text-marca">{subiendo ? 'Pujant…' : 'Pujar eth calendari escolar'}</span>
+          <Upload size={22} className="text-bosc" aria-hidden />
+          <span className="text-sm font-bold text-bosc">{subiendo ? 'Pujant…' : 'Pujar eth calendari escolar'}</span>
           <span className="text-xs text-suau">PDF o imatge · màxim 1,9 MB · {temporada.nombre}</span>
         </button>
       )}

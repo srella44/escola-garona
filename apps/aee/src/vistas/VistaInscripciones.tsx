@@ -100,7 +100,7 @@ export function NuevaInscripcion({ alumnoId, hecho }: { alumnoId?: string; hecho
         <Campo etiqueta="Baisha (opcionau)" type="date" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} />
       </div>
       {!adaptar
-        ? <button type="button" className="min-h-11 justify-self-start text-sm font-semibold text-marca" onClick={() => setAdaptar(true)}>Tarifa adaptada o exempcion…</button>
+        ? <button type="button" className="min-h-11 justify-self-start text-sm font-semibold text-bosc" onClick={() => setAdaptar(true)}>Tarifa adaptada o exempcion…</button>
         : <>
           <Campo etiqueta="Tarifa adaptada (€, opcionau)" inputMode="decimal" placeholder={centimosATexto(estandar)} value={f.importe} disabled={f.exento} onChange={e => setF({ ...f, importe: e.target.value })} />
           <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={f.exento} onChange={e => setF({ ...f, exento: e.target.checked })} /> Exempta</label>

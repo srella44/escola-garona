@@ -68,7 +68,7 @@ function VistaMonitoresIn() {
             <div className="mt-3 flex items-center gap-2 rounded-xl bg-fons px-3 py-1">
               <span className="min-w-0 flex-1 truncate font-mono text-sm" data-testid={`iban-${m.id}`}>{verIban ? formatearIban(verIban) : enmascararIban(m.iban)}</span>
               {m.iban && (
-                <button className="grid size-11 shrink-0 place-items-center rounded-full text-marca hover:bg-superficie" aria-label={verIban ? 'Amagar er IBAN' : 'Mostrar er IBAN'}
+                <button className="grid size-11 shrink-0 place-items-center rounded-full text-bosc hover:bg-superficie" aria-label={verIban ? 'Amagar er IBAN' : 'Mostrar er IBAN'}
                   onClick={() => {
                     if (verIban) return setVerIban(null);
                     fuente.revelarIban(m.id).then(v => { setVerIban(v); avisar('ok', 'IBAN consultat: queda en registre de cambis.'); }).catch(fallo);
@@ -90,7 +90,7 @@ function VistaMonitoresIn() {
       {codigo && (
         <Modal titulo={`Còdi d’accès · ${codigo.nombre}`} onCerrar={() => setCodigo(null)}>
           <p className="text-sm text-suau">Balha aguest còdi d’un sol usatge a {codigo.nombre} (usuari <b>{codigo.usuario}</b>). Damb eth, triarà un PIN naut. Eth PIN anterior ja non vau. Non se tornarà a mostrar.</p>
-          <p className="my-4 text-center font-mono text-4xl font-extrabold tracking-[0.3em] text-marca">{codigo.codigo}</p>
+          <p className="my-4 text-center font-mono text-4xl font-extrabold tracking-[0.3em] text-bosc">{codigo.codigo}</p>
         </Modal>
       )}
       {editar && <EditarMonitor m={editar === 'nau' ? null : editar} cerrar={() => setEditar(null)} />}

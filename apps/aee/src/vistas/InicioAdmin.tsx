@@ -1,250 +1,269 @@
-import { useState } from 'react';
-import { AlarmClock, ArrowRight, CalendarRange, Check, ChevronRight, CircleCheck, HandCoins, Home, Settings2, Users, Wallet, X, CalendarDays } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import {
+  CalendarRange, Check, ChevronDown, ChevronRight, ClipboardList, HandCoins, Settings2, UserPlus, UserRoundCog, Wallet, X, CalendarPlus, type LucideIcon,
+} from 'lucide-react';
 import { ConPantalla, useDatos } from '../datos';
 import {
-  MESES, euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, pagoSesion, resumenesMes, tareasAdmin,
+  MESES, euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, resumenesMes, tareasAdmin,
 } from '@garona/reglas-aee';
 import { useNav } from '../App';
-import { Avatar, Boton, BotonGrande, Estadistica, Rotulo, Saludo, Seccion, TarjetaFosca, TXT_LIQ } from '../ui';
-import { BloqueAra } from './Ara';
+import { Avatar, Boton, Saludo, TXT_LIQ } from '../ui';
+import { MiClaseAdmin } from './Ara';
 import { ChipFecha } from './comun';
 import { HojaCrubar } from './VistaFamilias';
 
 /**
- * Inicio de la administración: solo lo que pide una acción, con la acción en la
- * misma fila (validar, aprobar, cobrar, abrir el pago del mes). Lo que está en
- * orden no se pinta. Sustituye al tablero de indicadores y a «Avisi».
+ * Inicio de la administración: «Per hèr», una fila por tipo de tarea (cada una UNA vez, con su
+ * cifra). Tocar la fila abre su lista con las acciones rápidas (validar, aprobar, cobrar…) o lleva
+ * a su pantalla. Debajo, una sola línea con las cifras del mes (a «Informes»). Nada se repite.
+ * Quien además da clases ve primero su clase de hoy (si la tiene) y, otros días, la próxima.
  */
 export function InicioAdmin() {
   return <ConPantalla p={{ p: 'inici' }}><InicioAdminIn /></ConPantalla>;
 }
 
-/** Lleva a un bloque de tareas de esta misma pantalla. */
-const irABloque = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+interface Tarea {
+  id: string; icono: LucideIcon; titulo: string; detalle?: string;
+  /** Lista con acciones rápidas (se despliega bajo la fila) o, si no hay, a dónde lleva la fila. */
+  panel?: ReactNode; etiqueta?: string; ir?: () => void;
+}
+
+const pl = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 function InicioAdminIn() {
   const { estado, ahora, hacer, extra } = useDatos();
   const { ir, imparte, abrirLista, yo } = useNav();
   const t = tareasAdmin(estado, ahora);
+  const [abierta, setAbierta] = useState<string | null>(null);
   const [crubar, setCrubar] = useState<string | null>(null);
-  const total = t.substituciones.length + t.extras.length + t.pruebas.length + t.liquidaciones.length + t.familias.length + t.configuracion.length;
   const mes = mesDe(ahora.fecha);
   const rs = resumenesMes(estado, mes);
   const deuda = t.familias.reduce((n, f) => n + f.pendiente, 0);
-  const porPagar = t.liquidaciones.reduce((n, l) => n + l.porEstado.Enviada.length + l.porEstado.Revisada.length, 0);
-  const anulladas = estado.sesiones.filter(x => mesDe(x.fecha) === mes && pagoSesion(estado, x).estado === 'anullada').length;
+  // Quien da clases ve su propia lista en su tarjeta: aquí, solo las de los demás.
+  const listasHoy = imparte ? t.listasHoy.filter(x => x.monitorId !== yo.id) : t.listasHoy;
+  const liqPend = (l: (typeof t.liquidaciones)[number]) => l.porEstado.Enviada.length + l.porEstado.Revisada.length + (l.mes < mes ? l.porEstado.Borrador.length : 0);
+  const nPagos = t.liquidaciones.reduce((n, l) => n + liqPend(l), 0);
+  const alumno = (id: string) => estado.alumnos.find(a => a.id === id);
 
-  // Lo más urgente va en la tarjeta oscura; el resto de bloques con tareas, como chips que llevan a su bloque.
-  const bloques = [
-    { id: 't-subs', n: t.substituciones.length, corto: 'substitucions', titulo: (n: number) => n === 1 ? '1 substitucion per validar' : `${n} substitucions per validar`,
-      detalle: t.substituciones[0] && `${nombreMonitor(estado, t.substituciones[0].monitorId)} per ${nombreMonitor(estado, t.substituciones[0].titularId)} · ${nombreActividad(estado, t.substituciones[0].actividadId)}` },
-    { id: 't-proves', n: t.pruebas.length, corto: 'a pròva', titulo: (n: number) => n === 1 ? '1 alumne a pròva espère resposta' : `${n} alumnes a pròva esperen resposta`,
-      detalle: t.pruebas[0] && `${estado.alumnos.find(a => a.id === t.pruebas[0].alumnoId)?.nombre ?? ''} · ${nombreActividad(estado, t.pruebas[0].actividadId)}` },
-    { id: 't-extres', n: t.extras.length, corto: 'extra', titulo: (n: number) => n === 1 ? '1 classa extra per aprovar' : `${n} classes extra per aprovar`,
-      detalle: t.extras[0] && `${nombreMonitor(estado, t.extras[0].monitorId)} · ${nombreActividad(estado, t.extras[0].actividadId)} · ${t.extras[0].tipo}` },
-    { id: 't-listes', n: t.listasHoy.length, corto: 'listes d’aué', titulo: (n: number) => `Listes d’aué sense passar: ${n}`,
-      detalle: t.listasHoy[0] && `${nombreActividad(estado, t.listasHoy[0].actividadId)} · ${nombreMonitor(estado, t.listasHoy[0].monitorId)}` },
-    { id: 't-pagaments', n: t.liquidaciones.length, corto: 'pagaments', titulo: () => 'Pagaments des monitors', detalle: t.liquidaciones.map(l => mesTxt(l.mes)).join(' · ') },
-    { id: 't-deute', n: t.familias.length, corto: 'familhes damb deute', titulo: (n: number) => `Familhes damb deute: ${n}`, detalle: `${euros(deuda)} pendents` },
-    { id: 't-config', n: t.configuracion.length, corto: 'configuracion', titulo: () => 'Configuracion de revisar', detalle: t.configuracion[0] },
-  ].filter(b => b.n > 0);
-  const [urgente, ...otros] = bloques;
-
-  return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <Saludo icono={Home} titulo={`Bon dia, ${yo.nombre.split(' ')[0]}`}
-        sub={`${fechaTxt(ahora.fecha)} · ${ahora.hora} · ${total ? `${total} causes pendentes` : 'Tot en orde'}`}
-        accion={imparte && <BotonGrande icono={HandCoins} className="sm:w-auto sm:px-5" onClick={() => ir('familhes', { filtro: 'deute' })}>Crubar a ua familha</BotonGrande>} />
-
-      {/* Lo más urgente, en la tarjeta oscura. */}
-      <TarjetaFosca etiqueta="Çò mès urgent">
-        <Rotulo claro icono={urgente ? AlarmClock : CircleCheck}>{urgente ? 'Çò mès urgent' : 'Tot en orde'}</Rotulo>
-        {urgente ? <>
-          <h3 className="mt-1 text-lg font-bold leading-tight tracking-tight sm:text-xl">{urgente.titulo(urgente.n)}</h3>
-          {urgente.detalle && <p className="mt-0.5 truncate text-[13px] text-white/80">{urgente.detalle}{urgente.n > 1 ? ` · e ${urgente.n - 1} mès` : ''}</p>}
-          <div className="mt-2.5 flex items-center justify-between gap-2">
-            {/* Una sola fila deslizable: el cuadro verde no crece aunque haya muchas cosas pendientes. */}
-            <p className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]">
-              {otros.map(b => (
-                <button key={b.id} type="button" onClick={() => irABloque(b.id)} className="inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/15 px-2.5 text-xs font-semibold hover:bg-white/25">
-                  <b>{b.n}</b> {b.corto}
-                </button>
-              ))}
-            </p>
-            <button type="button" onClick={() => irABloque(urgente.id)} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-marca px-3.5 text-sm font-bold text-white hover:bg-marca-fosc">
-              Revisar ara <ChevronRight size={16} aria-hidden />
-            </button>
-          </div>
-        </> : <p className="mt-1 text-base font-bold">Non i a arren pendent de validar, aprovar ne crubar.</p>}
-      </TarjetaFosca>
-
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Estadistica icono={Users} titulo="Deute" valor={t.familias.length} nota="familhes" pie={t.familias.length ? euros(deuda) : 'Tot crubat'}
-          tono={t.familias.length ? 'error' : 'ok'} onClick={() => ir('familhes', { filtro: 'deute' })} />
-        <Estadistica icono={CalendarDays} titulo={MESES[Number(mes.slice(5, 7)) - 1]} valor={rs.reduce((n, r) => n + r.sesiones, 0)}
-          nota={<>sessions<span className="hidden sm:inline"> · {horasTxt(rs.reduce((n, r) => n + r.minutos, 0))}{anulladas ? ` · ${anulladas} anullades` : ''}</span></>}
-          pie={euros(rs.reduce((n, r) => n + r.total, 0))} onClick={() => ir('informes')} />
-        <Estadistica icono={Wallet} titulo="Pagaments" valor={porPagar} nota={<>per revisar<span className="hidden sm:inline"> o pagar</span></>}
-          pie={porPagar ? 'Obrir' : 'Tot pagat'} tono={porPagar ? 'avis' : 'ok'} onClick={() => ir('pagaments')} />
-      </div>
-
-      {imparte && (
-        <div className="space-y-3">
-          {/* «Passar lista» ya es el botón central de la barra (o el grande de la lateral): aquí no se repite. */}
-          <div className="flex items-center justify-between gap-2 px-1">
-            <h3 className="text-[13px] font-semibold uppercase tracking-wide text-suau">Es mies classes d’aué · {yo.nombre.split(' ')[0]}</h3>
-            <button type="button" onClick={() => ir('mes')} className="-mr-1 inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-xl px-2 text-sm font-semibold text-bosc hover:bg-bosc-suau">Es mies classes<ChevronRight size={16} aria-hidden /></button>
-          </div>
-          <ConPantalla p={{ p: 'ara' }} compacto><BloqueAra compacto /></ConPantalla>
-        </div>
-      )}
-
-      {t.substituciones.length > 0 && (
-        <Seccion id="t-subs" titulo="Substitucions per validar" n={t.substituciones.length}
-          accion={t.substituciones.length > 1 && <Boton variante="secundario" className="px-3" onClick={() => hacer({ t: 'validar', ids: t.substituciones.map(x => x.id) })}><Check size={16} /> Validar totes</Boton>}>
+  const tareas: (Tarea | false)[] = [
+    t.substituciones.length > 0 && {
+      id: 'subs', icono: UserRoundCog, etiqueta: 'Substitucions per validar',
+      titulo: `Validar ${pl(t.substituciones.length, 'substitucion', 'substitucions')}`,
+      detalle: `${nombreMonitor(estado, t.substituciones[0].monitorId)} per ${nombreMonitor(estado, t.substituciones[0].titularId)} · ${nombreActividad(estado, t.substituciones[0].actividadId)}${t.substituciones.length > 1 ? ` · e ${t.substituciones.length - 1} mès` : ''}`,
+      panel: (
+        <>
           <ul className="divide-y divide-linha">
             {t.substituciones.map(x => (
               <li key={x.id} className="flex min-h-14 items-center gap-3 px-4 py-2">
                 <ChipFecha fecha={x.fecha} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{nombreActividad(estado, x.actividadId)}</span>
-                  <span className="block truncate text-xs text-suau"><b className="text-tinta">{nombreMonitor(estado, x.monitorId)}</b> per {nombreMonitor(estado, x.titularId)} · {x.inicio}–{x.fin}</span>
+                  <span className="block font-semibold">{nombreActividad(estado, x.actividadId)}</span>
+                  <span className="block text-xs text-suau"><b className="text-tinta">{nombreMonitor(estado, x.monitorId)}</b> per {nombreMonitor(estado, x.titularId)} · {x.inicio}–{x.fin}</span>
                 </span>
                 <Boton className="shrink-0 px-3" onClick={() => hacer({ t: 'validar', ids: [x.id] }, { texto: 'Substitucion validada: ara se pague ath substitut.' })}>Validar</Boton>
               </li>
             ))}
           </ul>
-        </Seccion>
-      )}
-
-      {t.extras.length > 0 && (
-        <Seccion id="t-extres" titulo="Classes extra per aprovar" n={t.extras.length}>
-          <ul className="divide-y divide-linha">
-            {t.extras.map(x => (
-              <li key={x.id} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-2 sm:grid-cols-[auto_1fr_auto]">
-                <ChipFecha fecha={x.fecha} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{nombreActividad(estado, x.actividadId)} · {x.tipo}</span>
-                  <span className="block text-xs text-suau"><b className="text-tinta">{nombreMonitor(estado, x.monitorId)}</b> · {x.inicio}–{x.fin} · {horasTxt(x.minutos)}{x.detalle ? ` · «${x.detalle}»` : ''}</span>
+          {t.substituciones.length > 1 && (
+            <div className="border-t border-linha px-4 py-2.5">
+              <Boton variante="secundario" className="w-full" onClick={() => hacer({ t: 'validar', ids: t.substituciones.map(x => x.id) })}><Check size={16} /> Validar totes</Boton>
+            </div>
+          )}
+        </>
+      ),
+    },
+    t.pruebas.length > 0 && {
+      id: 'proves', icono: UserPlus, etiqueta: 'Alumnes a pròva',
+      titulo: `Respondre ${pl(t.pruebas.length, 'alumne', 'alumnes')} a pròva`,
+      detalle: `${alumno(t.pruebas[0].alumnoId)?.nombre ?? ''} · ${nombreActividad(estado, t.pruebas[0].actividadId)}${t.pruebas.length > 1 ? ` · e ${t.pruebas.length - 1} mès` : ''}`,
+      panel: (
+        <ul className="divide-y divide-linha">
+          {t.pruebas.map(p => {
+            const a = alumno(p.alumnoId);
+            const frec = frecuenciasDisponibles(estado, p.actividadId)[0];
+            const inicio = `${p.fecha.slice(0, 7)}-01` < estado.temporada.inicio ? estado.temporada.inicio : `${p.fecha.slice(0, 7)}-01`;
+            return (
+              <li key={p.id} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:grid-cols-[auto_1fr_auto]">
+                <Avatar nombre={a?.nombre ?? '?'} tono="marca" />
+                <span className="min-w-0">
+                  <span className="block font-semibold">{a?.nombre} <span className="font-normal text-suau">· {a?.clase}</span></span>
+                  <span className="block text-xs text-suau">{nombreActividad(estado, p.actividadId)} · {fechaTxt(p.fecha)} · avís de {nombreMonitor(estado, p.monitorId)}</span>
                 </span>
                 <span className="col-start-2 flex gap-1.5 sm:col-start-3">
-                  <Boton variante="secundario" className="px-3" aria-label={`Refusar ${nombreActividad(estado, x.actividadId)} ${x.fecha}`} onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: false }, { texto: 'Classa extra refusada: non se pague.' })}><X size={16} /> Refusar</Boton>
-                  <Boton className="px-3" onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: true }, { texto: 'Classa extra aprovada.' })}><Check size={16} /> Aprovar</Boton>
+                  <Boton variante="secundario" className="px-3" onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Descartat' }, { texto: 'Pròva descartada.' })}>Descartar</Boton>
+                  <Boton className="px-3" disabled={!frec} onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Inscrit', inscripcio: { alumnoId: p.alumnoId, actividadId: p.actividadId, frecuencia: frec, inicio, exento: false, motivo: '' } }, { texto: 'Inscrit definitivament.' })}>Inscriuer</Boton>
                 </span>
               </li>
-            ))}
-          </ul>
-        </Seccion>
-      )}
-
-      {t.liquidaciones.length > 0 && (
-        <Seccion id="t-pagaments" titulo="Pagaments des monitors" n={t.liquidaciones.length}>
-          <ul className="divide-y divide-linha">
-            {t.liquidaciones.map(l => {
-              const partes = (['Enviada', 'Revisada', 'Borrador'] as const).filter(e => l.porEstado[e].length)
-                .map(e => `${l.porEstado[e].length} ${e === 'Enviada' ? 'per revisar' : e === 'Revisada' ? 'per pagar' : TXT_LIQ[e].toLowerCase()}`);
-              return (
-                <li key={l.mes}>
-                  <button onClick={() => ir('pagaments', { mes: l.mes })} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold capitalize">{mesTxt(l.mes)}</span>
-                      <span className="block text-xs text-suau">{partes.join(' · ')}{l.pendientesSesiones ? ` · ${l.pendientesSesiones} session(s) per resòlver` : ''}</span>
-                    </span>
-                    <span className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-bosc-suau px-3 text-sm font-bold text-bosc">Obrir <ChevronRight size={15} aria-hidden /></span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </Seccion>
-      )}
-
-      {t.familias.length > 0 && (
-        <Seccion id="t-deute" titulo="Familhes damb deute" n={t.familias.length}
-          accion={<button className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-bold text-marca hover:bg-fons" onClick={() => ir('familhes', { filtro: 'deute' })}>Veir totes <ArrowRight size={15} aria-hidden /></button>}>
+            );
+          })}
+        </ul>
+      ),
+    },
+    t.extras.length > 0 && {
+      id: 'extres', icono: CalendarPlus, etiqueta: 'Classes extra per aprovar',
+      titulo: `Aprovar ${pl(t.extras.length, 'classa extra', 'classes extra')}`,
+      detalle: `${nombreMonitor(estado, t.extras[0].monitorId)} · ${nombreActividad(estado, t.extras[0].actividadId)} · ${t.extras[0].tipo}${t.extras.length > 1 ? ` · e ${t.extras.length - 1} mès` : ''}`,
+      panel: (
+        <ul className="divide-y divide-linha">
+          {t.extras.map(x => (
+            <li key={x.id} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:grid-cols-[auto_1fr_auto]">
+              <ChipFecha fecha={x.fecha} />
+              <span className="min-w-0">
+                <span className="block font-semibold">{nombreActividad(estado, x.actividadId)} · {x.tipo}</span>
+                <span className="block text-xs text-suau"><b className="text-tinta">{nombreMonitor(estado, x.monitorId)}</b> · {x.inicio}–{x.fin} · {horasTxt(x.minutos)}{x.detalle ? ` · «${x.detalle}»` : ''}</span>
+              </span>
+              <span className="col-start-2 flex gap-1.5 sm:col-start-3">
+                <Boton variante="secundario" className="px-3" aria-label={`Refusar ${nombreActividad(estado, x.actividadId)} ${x.fecha}`} onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: false }, { texto: 'Classa extra refusada: non se pague.' })}><X size={16} /> Refusar</Boton>
+                <Boton className="px-3" onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: true }, { texto: 'Classa extra aprovada.' })}><Check size={16} /> Aprovar</Boton>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+    nPagos > 0 && {
+      id: 'pagaments', icono: Wallet, etiqueta: 'Pagaments des monitors',
+      titulo: `Revisar ${pl(nPagos, 'pagament', 'pagaments')}`,
+      detalle: `Monitors · ${t.liquidaciones.map(l => mesTxt(l.mes)).join(' · ')}`,
+      ...(t.liquidaciones.length === 1
+        ? { ir: () => ir('pagaments', { mes: t.liquidaciones[0].mes }) }
+        : {
+          panel: (
+            <ul className="divide-y divide-linha">
+              {t.liquidaciones.map(l => {
+                const partes = (['Enviada', 'Revisada', 'Borrador'] as const).filter(e => l.porEstado[e].length)
+                  .map(e => `${l.porEstado[e].length} ${e === 'Enviada' ? 'per revisar' : e === 'Revisada' ? 'per pagar' : TXT_LIQ[e].toLowerCase()}`);
+                return (
+                  <li key={l.mes}>
+                    <button onClick={() => ir('pagaments', { mes: l.mes })} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold capitalize">{mesTxt(l.mes)}</span>
+                        <span className="block text-xs text-suau">{partes.join(' · ')}{l.pendientesSesiones ? ` · ${l.pendientesSesiones} session(s) per resòlver` : ''}</span>
+                      </span>
+                      <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ),
+        }),
+    },
+    t.familias.length > 0 && {
+      id: 'deute', icono: HandCoins, etiqueta: 'Familhes damb deute',
+      titulo: `Crubar ${pl(t.familias.length, 'familha', 'familhes')} · ${euros(deuda)}`,
+      detalle: t.familias.slice(0, 2).map(f => f.alumno.nombre).join(', ') + (t.familias.length > 2 ? ` e ${t.familias.length - 2} mès` : ''),
+      panel: (
+        <>
           <ul className="divide-y divide-linha">
             {t.familias.slice(0, 5).map(({ alumno: a, pendiente }) => (
               <li key={a.id} className="flex min-h-14 items-center gap-3 px-4 py-2">
-                <Avatar nombre={a.nombre} tono="marca" />
                 <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => ir('familhes', { alumnoId: a.id })}>
-                  <span className="block truncate font-semibold">{a.nombre}</span>
-                  <span className="block text-xs text-suau">{a.clase}</span>
+                  <span className="block font-semibold">{a.nombre}</span>
+                  <span className="block text-xs text-suau">{a.clase} · <b className="text-error">{euros(pendiente)}</b></span>
                 </button>
-                <span className="shrink-0 text-sm font-bold text-error">{euros(pendiente)}</span>
                 <Boton className="shrink-0 px-3" onClick={() => setCrubar(a.id)}>Crubar</Boton>
               </li>
             ))}
           </ul>
-        </Seccion>
-      )}
+          <button className="flex min-h-12 w-full items-center justify-center gap-1 border-t border-linha text-sm font-semibold text-bosc hover:bg-fons" onClick={() => ir('familhes', { filtro: 'deute' })}>
+            Veir totes es familhes damb deute <ChevronRight size={15} aria-hidden />
+          </button>
+        </>
+      ),
+    },
+    listasHoy.length > 0 && {
+      id: 'listes', icono: ClipboardList, etiqueta: 'Listes d’aué sense passar',
+      titulo: listasHoy.length === 1 ? '1 lista d’aué sense passar' : `${listasHoy.length} listes d’aué sense passar`,
+      detalle: listasHoy.slice(0, 2).map(x => `${nombreActividad(estado, x.actividadId)} (${nombreMonitor(estado, x.monitorId).split(' ')[0]})`).join(', ') + (listasHoy.length > 2 ? ` e ${listasHoy.length - 2} mès` : ''),
+      panel: (
+        <ul className="divide-y divide-linha">
+          {listasHoy.map(x => (
+            <li key={x.id}>
+              <button onClick={() => abrirLista(x.id)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-fons text-sm font-bold ring-1 ring-linha">{x.inicio}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{nombreActividad(estado, x.actividadId)}</span>
+                  <span className="block text-xs text-suau">{nombreMonitor(estado, x.monitorId)}{x.fin > ahora.hora ? ' · en cors' : ' · acabada'}</span>
+                </span>
+                <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+    t.configuracion.length > 0 && {
+      id: 'config', icono: Settings2, etiqueta: 'Configuracion per acabar',
+      titulo: `${pl(t.configuracion.length, 'configuracion', 'configuracions')} per acabar`,
+      detalle: t.configuracion[0] + (t.configuracion.length > 1 ? ` E ${t.configuracion.length - 1} mès.` : ''),
+      panel: (
+        <ul className="divide-y divide-linha text-sm">
+          {t.configuracion.map(c => (
+            <li key={c}>
+              <button onClick={() => ir(c.includes('tarifa per ora') ? 'monitors' : 'activitats')} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
+                <span className="min-w-0 flex-1">{c}</span>
+                <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+    extra.calendariPendent === true && {
+      id: 'calendari', icono: CalendarRange, titulo: 'Pujar eth calendari escolar',
+      detalle: 'Entà marcar es dies non lectius dera temporada.', ir: () => ir('calendari'),
+    },
+  ];
+  const lista = tareas.filter((x): x is Tarea => !!x);
+  const sesiones = rs.reduce((n, r) => n + r.sesiones, 0);
 
-      {t.pruebas.length > 0 && (
-        <Seccion id="t-proves" titulo="Alumnes a pròva" n={t.pruebas.length}>
-          <ul className="divide-y divide-linha">
-            {t.pruebas.map(p => {
-              const a = estado.alumnos.find(x => x.id === p.alumnoId);
-              const frec = frecuenciasDisponibles(estado, p.actividadId)[0];
-              const inicio = `${p.fecha.slice(0, 7)}-01` < estado.temporada.inicio ? estado.temporada.inicio : `${p.fecha.slice(0, 7)}-01`;
-              return (
-                <li key={p.id} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-2 sm:grid-cols-[auto_1fr_auto]">
-                  <Avatar nombre={a?.nombre ?? '?'} tono="marca" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{a?.nombre} <span className="font-normal text-suau">· {a?.clase}</span></span>
-                    <span className="block text-xs text-suau">{nombreActividad(estado, p.actividadId)} · {fechaTxt(p.fecha)} · avís de {nombreMonitor(estado, p.monitorId)}</span>
-                  </span>
-                  <span className="col-start-2 flex gap-1.5 sm:col-start-3">
-                    <Boton variante="secundario" className="px-3" onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Descartat' }, { texto: 'Pròva descartada.' })}>Descartar</Boton>
-                    <Boton className="px-3" disabled={!frec} onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Inscrit', inscripcio: { alumnoId: p.alumnoId, actividadId: p.actividadId, frecuencia: frec, inicio, exento: false, motivo: '' } }, { texto: 'Inscrit definitivament.' })}>Inscriuer</Boton>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </Seccion>
-      )}
+  return (
+    <div className="mx-auto max-w-2xl space-y-3">
+      <Saludo titulo={`Bon dia, ${yo.nombre.split(' ')[0]}`} sub={`${fechaTxt(ahora.fecha)} · ${ahora.hora}`} />
 
-      {t.listasHoy.length > 0 && (
-        <Seccion id="t-listes" titulo="Listes d’aué sense passar" n={t.listasHoy.length}>
-          <ul className="divide-y divide-linha">
-            {t.listasHoy.map(x => (
+      {/* Quien también da clases: los días con clase, su clase va primero. */}
+      {imparte && <ConPantalla p={{ p: 'ara' }} compacto><MiClaseAdmin cuando="clase" /></ConPantalla>}
+
+      <section aria-labelledby="per-her" className="space-y-1">
+        <h2 id="per-her" className="rotul-seccio flex min-h-10 items-center px-1">Per hèr</h2>
+        <ul className="divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-superficie" data-testid="per-her">
+          {lista.map(x => {
+            const abierto = abierta === x.id;
+            return (
               <li key={x.id}>
-                <button onClick={() => abrirLista(x.id)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-fons text-sm font-bold ring-1 ring-linha">{x.inicio}</span>
+                <button type="button" onClick={() => (x.panel ? setAbierta(abierto ? null : x.id) : x.ir?.())}
+                  aria-expanded={x.panel ? abierto : undefined} aria-controls={x.panel ? `tarea-${x.id}` : undefined}
+                  className={`flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-fons ${abierto ? 'bg-fons' : ''}`}>
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-bosc-suau text-bosc"><x.icono size={19} aria-hidden /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{nombreActividad(estado, x.actividadId)}</span>
-                    <span className="block truncate text-xs text-suau">{nombreMonitor(estado, x.monitorId)}{x.fin > ahora.hora ? ' · en cors' : ' · acabada'}</span>
+                    <b className="block text-[15px] leading-snug">{x.titulo}</b>
+                    {x.detalle && <span className="mt-0.5 block text-xs leading-snug text-suau">{x.detalle}</span>}
                   </span>
-                  <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
+                  {x.panel
+                    ? <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`} />
+                    : <ChevronRight size={18} aria-hidden className="shrink-0 text-suau" />}
                 </button>
+                {abierto && x.panel && (
+                  <div id={`tarea-${x.id}`} role="region" aria-label={x.etiqueta} className="border-t border-linha bg-fons/50">{x.panel}</div>
+                )}
               </li>
-            ))}
-          </ul>
-        </Seccion>
-      )}
+            );
+          })}
+          {!lista.length && (
+            <li className="flex min-h-14 items-center px-4 py-3 font-bold text-ok">Tot en orde ✓</li>
+          )}
+        </ul>
+      </section>
 
-      {t.configuracion.length > 0 && (
-        <Seccion id="t-config" titulo="Configuracion de revisar" n={t.configuracion.length}>
-          <ul className="divide-y divide-linha text-sm">
-            {t.configuracion.map(c => (
-              <li key={c}>
-                <button onClick={() => ir(c.includes('tarifa per ora') ? 'monitors' : 'activitats')} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
-                  <Settings2 size={16} className="shrink-0 text-avis" aria-hidden />
-                  <span className="min-w-0 flex-1">{c}</span>
-                  <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Seccion>
-      )}
+      {/* Quien también da clases, los días sin clase: la próxima, en una línea. */}
+      {imparte && <ConPantalla p={{ p: 'ara' }} compacto><MiClaseAdmin cuando="sin-clase" /></ConPantalla>}
 
-      {extra.calendariPendent === true && (
-        <button onClick={() => ir('calendari')} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-linha bg-superficie px-4 py-2 text-left text-sm hover:bg-fons">
-          <CalendarRange size={18} className="shrink-0 text-avis" aria-hidden />
-          <span className="min-w-0 flex-1"><b>Calendari escolar de {estado.temporada.nombre}</b>: puja-lo e marca es dies non lectius.</span>
-          <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
-        </button>
-      )}
+      {/* Las cifras del mes en una sola línea (el detalle, en «Informes»). */}
+      <button type="button" onClick={() => ir('informes')} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-linha bg-superficie px-4 py-2.5 text-left text-sm hover:bg-fons">
+        <span className="min-w-0 flex-1"><b className="capitalize">{MESES[Number(mes.slice(5, 7)) - 1]}</b><span className="text-suau"> · {pl(sesiones, 'session', 'sessions')} · {euros(rs.reduce((n, r) => n + r.total, 0))}</span></span>
+        <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-bosc">Informes <ChevronRight size={15} aria-hidden /></span>
+      </button>
 
       {crubar && <HojaCrubar alumnoId={crubar} cerrar={() => setCrubar(null)} />}
     </div>

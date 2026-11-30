@@ -32,6 +32,7 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 ## Identidad
 - Colores y logos definitivos de cada biblioteca (`apps/biblioteca/src/temas.ts`) y de la AEE. Las demos usan escudos genéricos: los logos actuales contienen el nombre de una persona.
 - AEE (2026-11-30): elegida la paleta «Web de l'AEE» y el menú con botón central; logo real sin nombres en `apps/aee/public/logo-aee.png`. Pendiente: aprobar el paso 1 (4 pantallas) y extender el pulido al resto; en móvil «Mès» de la administración pasa a la cabecera (la barra inferior deja sitio al botón central); el selector de temporada es solo un rótulo («Curs 2026/27», calculado por la fecha) porque la app no cambia de temporada; Lato se carga de Google Fonts (sin conexión, letra del sistema); icono PWA: no hay manifiesto, solo favicon.
+- AEE (2026-11-30, paso 2): textos aranenses nuevos por validar: «Per hèr», «Respondre N alumne(s) a pròva», «Revisar N pagament(s)», «N configuracion(s) per acabar», «Pujar eth calendari escolar», «Entà marcar es dies non lectius dera temporada», «Tot en orde ✓», «Pròxima classa: … / cap enes pròplèus dies», «N listes pendentes des mies classes», «Veir totes es familhes damb deute», «Liquidacions des monitors, mes a mes», «Aué tanben». «Mès» de la administración vuelve a la barra inferior (sustituye a la nota anterior).
 
 ## Seguridad (versión real)
 - AEE: PIN y códigos de activación con hash (la demo los guarda en claro).

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { CalendarClock, CalendarDays, ChevronRight, Clock, Home, Users, Wallet } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronRight, Clock, Users, Wallet } from 'lucide-react';
 import {
-  DIAS, DIAS_CORTOS, MESES, diaSemana, euros, fechaTxt, horasTxt, mesDe, nombreActividad, nombreMonitor, plantilla, agendaMonitor, mesMonitor,
+  DIAS, MESES, diaSemana, euros, fechaTxt, horasTxt, mesDe, nombreActividad, nombreMonitor, plantilla, agendaMonitor, mesMonitor,
   type Sesion, type FaseClase,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
@@ -37,8 +37,8 @@ function AraIn() {
   const { yo } = useNav();
   const { ahora } = useDatos();
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <Saludo icono={Home} titulo={`Bon dia, ${yo.nombre.split(' ')[0]}`} sub={`${fechaTxt(ahora.fecha)} · ${ahora.hora}`} />
+    <div className="mx-auto max-w-4xl space-y-3">
+      <Saludo titulo={`Bon dia, ${yo.nombre.split(' ')[0]}`} sub={`${fechaTxt(ahora.fecha)} · ${ahora.hora}`} />
       <BloqueAra lateral={<ResumenMesCorto />} />
       <Proximas />
     </div>
@@ -88,6 +88,42 @@ export function BloqueAra({ compacto = false, lateral }: { compacto?: boolean; l
   );
 }
 
+/**
+ * Inicio de quien es administrador y monitor (dentro de la pantalla «ara»). Con `cuando="clase"`
+ * (días con clase): su clase de hoy como tarjeta verde informativa, sin botón («Passar lista» es
+ * el botón central). Con `cuando="sin-clase"`: una línea con la próxima clase. En los dos, si le
+ * quedan listas de días anteriores, una línea que lleva a «Es mies classes d’aué».
+ */
+export function MiClaseAdmin({ cuando }: { cuando: 'clase' | 'sin-clase' }) {
+  const { yo, ir } = useNav();
+  const { estado, ahora } = useDatos();
+  const a = agendaMonitor(estado, yo.id, ahora);
+  if (!!a.foco !== (cuando === 'clase')) return null;
+  const resto = a.hoy.filter(x => x.ses.id !== a.foco?.ses.id);
+  const p = a.proximas[0];
+  const n = a.listasPendientes.length;
+  return (
+    <div className="space-y-2">
+      {a.foco
+        ? <Foco ses={a.foco.ses} fase={a.foco.fase}
+            pie={resto.length > 0 && <>Aué tanben: {resto.map(x => `${nombreActividad(estado, x.ses.actividadId)} ${x.ses.inicio}`).join(' · ')}</>} />
+        : (
+          <p className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-linha bg-superficie px-4 py-2.5 text-sm" data-testid="proxima-classa">
+            <CalendarClock size={17} className="shrink-0 text-bosc" aria-hidden />
+            <span className="min-w-0"><span className="text-suau">Pròxima classa: </span>
+              {p ? <b>{nombreActividad(estado, p.actividadId)} · {diaYFecha(p.fecha)} · {p.inicio}</b> : <b>cap enes pròplèus dies</b>}</span>
+          </p>
+        )}
+      {n > 0 && (
+        <button type="button" onClick={() => ir('ara')} className="flex min-h-12 w-full items-center gap-2.5 rounded-2xl border border-linha bg-superficie px-4 py-2.5 text-left text-sm hover:bg-fons">
+          <span className="min-w-0 flex-1"><b>{n === 1 ? '1 lista pendenta' : `${n} listes pendentes`}</b><span className="text-suau"> des mies classes</span></span>
+          <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Sin clase hoy: la tarjeta oscura dice cuándo es la próxima (y que «Passar lista» saldrá ese día). */
 function SinClase() {
   const { yo } = useNav();
@@ -108,7 +144,7 @@ function SinClase() {
   );
 }
 
-function Foco({ ses, fase }: { ses: Sesion; fase: FaseClase }) {
+function Foco({ ses, fase, pie }: { ses: Sesion; fase: FaseClase; pie?: ReactNode }) {
   const { estado, ahora } = useDatos();
   const act = estado.actividades.find(x => x.id === ses.actividadId);
   const filas = plantilla(estado, ses);
@@ -141,6 +177,7 @@ function Foco({ ses, fase }: { ses: Sesion; fase: FaseClase }) {
         {fase === 'hecha' && <ChipFosc tono="ok">{presentes} de {filas.length} presents</ChipFosc>}
       </p>
       {!abierta && <p className="mt-2 rounded-xl bg-white/10 px-3 py-2 text-[13px] text-white/85">Era lista se dubrís a {ses.inicio}.</p>}
+      {pie && <p className="mt-2 text-[13px] text-white/85">{pie}</p>}
     </TarjetaFosca>
   );
 }
@@ -163,41 +200,41 @@ export function FilaClase({ ses, detalle, tono, accion, onClick, fecha = false }
   );
 }
 
-/** Tarjeta del mes (como «Plantilha» en Mister): el importe grande; al tocar, «Es mies classes». */
+/** Tarjeta del mes (como «Plantilha» en Mister): solo informa; «Es mies classes» ya está en la barra. */
 function ResumenMesCorto() {
-  const { yo, ir } = useNav();
+  const { yo } = useNav();
   const { estado, ahora } = useDatos();
   const mes = mesDe(ahora.fecha);
   const { r, estimadoEspera } = mesMonitor(estado, yo.id, mes);
   return (
     <Estadistica icono={Wallet} titulo={`Aguest mes · ${MESES[Number(mes.slice(5, 7)) - 1]}`} valor={euros(r.total)}
       nota={`${r.sesiones} sessions · ${horasTxt(r.minutos)}`}
-      pie={<span className="inline-flex items-center gap-0.5">{estimadoEspera ? `+${euros(estimadoEspera)} per validar` : 'Veir es mies classes'}<ChevronRight size={14} aria-hidden /></span>}
-      tono={estimadoEspera ? 'avis' : 'ok'} onClick={() => ir('mes')} />
+      pie={estimadoEspera ? `+${euros(estimadoEspera)} per validar` : undefined} tono="avis" />
   );
 }
 
-/** Próximas clases: tarjetas en fila con desplazamiento horizontal (como los partidos de Mister). */
+/** Próximas clases: lista corta (fecha, actividad y hora), sin tarjetas cortadas por el borde. */
 function Proximas() {
   const { yo } = useNav();
   const { estado, ahora } = useDatos();
   const { proximas } = agendaMonitor(estado, yo.id, ahora);
   if (!proximas.length) return null;
+  const max = 5;
   return (
-    <Seccion titulo="Pròximes classes" n={proximas.length} sinTarjeta>
-      <ul className="no-scrollbar -mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0">
-        {proximas.map(p => (
-          <li key={p.clave} className="flex w-44 shrink-0 snap-start flex-col rounded-2xl border border-linha bg-superficie p-3">
-            <span className="flex items-center justify-between gap-2">
-              <b className="text-sm">{Number(p.fecha.slice(8, 10))}/{Number(p.fecha.slice(5, 7))}</b>
-              <span className="rounded-full bg-fons px-2 py-0.5 text-[11px] font-bold text-suau">{DIAS_CORTOS[diaSemana(p.fecha)]} · {p.inicio}</span>
+    <Seccion titulo="Pròximes classes" n={proximas.length}>
+      <ul className="divide-y divide-linha">
+        {proximas.slice(0, max).map(p => (
+          <li key={p.clave} className="flex min-h-14 items-center gap-3 px-3 py-2">
+            <ChipFecha fecha={p.fecha} />
+            <span className="min-w-0 flex-1">
+              <b className="block text-[15px] leading-tight">{nombreActividad(estado, p.actividadId)}</b>
+              <span className="mt-0.5 block text-xs text-suau">{DIAS[diaSemana(p.fecha)]} · {p.inicio}–{p.fin}</span>
             </span>
-            <b className="mt-1.5 block truncate text-[15px]">{nombreActividad(estado, p.actividadId)}</b>
-            <span className="mt-0.5 block truncate text-xs text-suau">{p.inicio}–{p.fin}</span>
-            {p.substitucion && <span className="mt-2"><Etiqueta tono="lila">Substituïs a {nombreMonitor(estado, p.titularId).split(' ')[0]}</Etiqueta></span>}
+            {p.substitucion && <Etiqueta tono="lila">Substituïs a {nombreMonitor(estado, p.titularId).split(' ')[0]}</Etiqueta>}
           </li>
         ))}
       </ul>
+      {proximas.length > max && <p className="border-t border-linha px-4 py-2.5 text-xs text-suau">E {proximas.length - max} mès en «Es mies classes».</p>}
     </Seccion>
   );
 }

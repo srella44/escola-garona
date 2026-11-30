@@ -107,11 +107,29 @@ async function entrar(page, usuari, pin) {
   for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
 }
 async function salir(page) {
-  await page.getByRole('button', { name: 'Barrar session' }).first().click();
+  // «Barrar session» solo está en el perfil (avatar de la cabecera / pie de la barra lateral).
+  await page.getByRole('button', { name: /^Eth mèn perfil · / }).filter({ visible: true }).first().click();
+  await page.getByRole('dialog', { name: 'Eth mèn perfil' }).getByRole('button', { name: 'Barrar session' }).click();
   await page.getByRole('button', { name: 'Continuar' }).waitFor();
 }
 async function irA(page, ancho, seccion) {
   await page.getByRole('navigation', { name: 'Seccions' }).getByRole('button', { name: seccion, exact: true }).click();
+}
+
+/** El naranja es SOLO para la acción del día (botón central / lateral, `data-accion-dia`): ningún otro botón visible. */
+async function soloUnNaranja(page) {
+  const otros = await page.evaluate(() => [...document.querySelectorAll('button')]
+    .filter(b => b.offsetParent && !b.closest('[data-accion-dia]'))
+    .filter(b => [b, ...b.querySelectorAll('*')].some(el => ['rgb(238, 102, 51)', 'rgb(201, 78, 31)', 'rgb(227, 93, 42)'].includes(getComputedStyle(el).backgroundColor)))
+    .map(b => b.textContent.trim()));
+  if (otros.length) throw new Error(`botones naranjas fuera del central: ${otros.join(' | ')}`);
+  const dia = await page.locator('[data-accion-dia]').filter({ visible: true }).count();
+  if (dia !== 1) throw new Error(`acción del día visible: ${dia}`);
+}
+/** Abre una fila de «Per hèr» y devuelve su lista desplegada. */
+async function tarea(page, fila, region) {
+  await page.getByTestId('per-her').getByRole('button', { name: fila }).click();
+  return page.getByRole('region', { name: region });
 }
 
 async function paso(nombre, fn) {
@@ -138,6 +156,9 @@ async function monitor(browser, ancho) {
     await entrar(page, 'aina.portet', PIN);
     await page.getByRole('heading', { name: /Bon dia, Aina/ }).waitFor();
     await page.getByText('Listes pendentes').waitFor();
+    await soloUnNaranja(page);
+    // La tarjeta del mes solo informa: «Es mies classes» está una sola vez (en la navegación).
+    if (await page.getByRole('main').getByRole('button', { name: /mies classes/ }).count()) throw new Error('«Es mies classes» repetido en el inicio');
     await captura('ara');
   });
   await paso(`${ancho} monitor · pasar lista y sauvar`, async () => {
@@ -227,24 +248,34 @@ async function administracion(browser, ancho) {
   await paso(`${ancho} admin · entrar e «Inici»`, async () => {
     await entrar(page, 'admin.demo', PIN);
     await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
+    // «Per hèr»: una fila por tipo de tarea, cada una una sola vez; las cifras del mes, en una línea.
+    const filas = await page.getByTestId('per-her').locator(':scope > li > button').allInnerTexts();
+    const tipos = filas.map(f => f.split('\n')[0].replace(/\d+([,.]\d+)?/g, '#'));
+    if (new Set(tipos).size !== tipos.length) throw new Error(`tareas repetidas: ${tipos.join(' | ')}`);
+    if (!filas.some(f => /^Validar \d+ substitucion/.test(f))) throw new Error(`sin «Validar»: ${tipos.join(' | ')}`);
+    await page.getByRole('main').getByRole('button', { name: /sessions · .*€.*Informes/ }).waitFor();
+    await soloUnNaranja(page);
     await captura('inici');
   });
   await paso(`${ancho} admin · validar sustituciones en bloque`, async () => {
-    const sec = page.locator('section', { has: page.locator('h2', { hasText: /^Substitucions per validar/ }) });
-    await sec.getByRole('button', { name: 'Validar totes' }).click();
+    const sec = await tarea(page, /^Validar \d+ substitucions?/, 'Substitucions per validar');
+    const todas = sec.getByRole('button', { name: 'Validar totes' });
+    await (await todas.isVisible().catch(() => false) ? todas : sec.getByRole('button', { name: 'Validar' })).click();
     await aviso(page, /validad|Fèt|substituc/i);
     await sec.waitFor({ state: 'detached' });
+    if (await page.getByTestId('per-her').getByRole('button', { name: /^Validar \d+ substitucion/ }).count()) throw new Error('la fila sigue');
   });
   await paso(`${ancho} admin · aprobar la clase extra del monitor`, async () => {
-    const fila = page.locator('li', { hasText: 'Recuperacion (e2e, ficticia)' });
+    const sec = await tarea(page, /^Aprovar \d+ class/, 'Classes extra per aprovar');
+    const fila = sec.locator('li', { hasText: 'Recuperacion (e2e, ficticia)' });
     await fila.getByRole('button', { name: 'Aprovar' }).click();
     await aviso(page, /Classa extra aprovada/);
     await fila.waitFor({ state: 'detached' });
     await captura('inici-resolt');
   });
   await paso(`${ancho} admin · cobrar a una familia (doble clic → un solo cobro)`, async () => {
-    const sec = page.locator('section', { has: page.locator('h2', { hasText: /^Familhes damb deute/ }) });
-    await sec.getByRole('button', { name: 'Crubar' }).first().click();
+    const sec = await tarea(page, /^Crubar \d+ famil/, 'Familhes damb deute');
+    await sec.getByRole('button', { name: 'Crubar', exact: true }).first().click();
     const d = page.getByRole('dialog');
     const boton = d.getByRole('button', { name: /^Crubar \d/ });
     await boton.waitFor();
@@ -269,7 +300,9 @@ async function administracion(browser, ancho) {
     console.log(`    (${respuestas.length} petición(es) desde la interfaz + 1 reenvío con la misma «peticio» → ${cuerpos[0].cobraments.length} cobro(s), sin duplicar)`);
   });
   await paso(`${ancho} admin · pasos de la liquidación del mes`, async () => {
-    await irA(page, ancho, 'Pagaments');
+    // «Pagaments» va dentro de «Mès».
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('main').getByRole('button', { name: /^Pagaments/ }).click();
     await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
     await captura('pagaments');
     const pasos = [/^Enviar \d+$/, /^Barrar \d+$/, /^Marcar \d+ coma pagades$/];
@@ -421,7 +454,7 @@ async function administracion(browser, ancho) {
   await w.ctx.close();
 }
 
-/** Administración que también da clases: «Passar lista» solo en el botón central/lateral, «Crubar» a un toque, sus clases como tarjeta. */
+/** Administración que también da clases: «Passar lista» solo en el botón central/lateral; su clase de hoy antes de «Per hèr». */
 async function adminMonitor(browser, ancho) {
   const w = await abrir(browser, ancho, 'admin-monitor');
   const { page, captura } = w;
@@ -436,11 +469,24 @@ async function adminMonitor(browser, ancho) {
       : page.getByRole('button', { name: 'Passar lista', exact: true });
     if (await central.count() !== 1) throw new Error(`«Passar lista» central: ${await central.count()}`);
     if (await main.getByRole('button', { name: 'Passar lista', exact: true }).count()) throw new Error('«Passar lista» duplicado en el inicio');
-    // «Crubar» a un toque (para este perfil el botón central no es «Crubar»).
-    await main.getByRole('button', { name: 'Crubar a ua familha' }).waitFor();
-    await main.getByRole('button', { name: /^Es mies classes/ }).waitFor();
+    if (await main.getByText('Passar lista', { exact: true }).count()) throw new Error('«Passar lista» duplicado en el inicio');
+    // Sin el botón grande de «Crubar»: se cobra desde su fila de «Per hèr» (o desde Familhes).
+    if (await main.getByRole('button', { name: 'Crubar a ua familha' }).count()) throw new Error('«Crubar a ua familha» sigue');
     // La tarjeta de la clase es solo informativa: no abre la lista (eso es el botón central).
     if (await main.getByRole('button', { name: /^(Passar|Revisar) lista: / }).count()) throw new Error('La tarjeta de la clase duplica «Passar lista»');
+    await soloUnNaranja(page);
+    // Orden: los días con clase, su clase va antes de «Per hèr»; los otros días, «Per hèr» y luego la próxima clase.
+    const orden = await page.evaluate(() => {
+      const per = document.getElementById('per-her');
+      const clase = document.querySelector('main [aria-label="Classa d’ara"]');
+      const prox = document.querySelector('main [data-testid="proxima-classa"]');
+      const antes = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return { clase: clase ? antes(clase, per) : null, prox: prox ? antes(per, prox) : null };
+    });
+    if (orden.clase === null && orden.prox === null) throw new Error('ni clase de hoy ni próxima clase');
+    if (orden.clase === false) throw new Error('la clase de hoy no va antes de «Per hèr»');
+    if (orden.prox === false) throw new Error('la próxima clase va antes de «Per hèr»');
+    console.log(`    (${orden.clase ? 'día con clase: la clase primero' : 'día sin clase: «Per hèr» y la próxima clase'})`);
     await central.click();
     await page.getByRole('heading', { name: /Bon dia, Pau/ }).or(page.getByTestId('lista')).first().waitFor();
   });

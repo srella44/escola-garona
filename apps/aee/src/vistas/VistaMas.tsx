@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BarChart3, CalendarRange, ChevronRight, ClipboardList, History, RotateCcw, Settings2, Shapes, UserCog, UserRoundCog, Wallet, ClipboardCheck } from 'lucide-react';
+import { BarChart3, CalendarRange, ChevronRight, ClipboardList, History, RotateCcw, Settings2, Shapes, UserCog, UserRoundCog, Wallet, Banknote } from 'lucide-react';
 import { ConPantalla, useApp, useDatos } from '../datos';
 import { fuente } from '../fuente';
 import { useNav, type Vista } from '../App';
@@ -16,10 +16,9 @@ function VistaMasIn() {
   const { avisar } = useApp();
   const [tarifas, setTarifas] = useState(false);
   const entradas: { v?: Vista; t: string; sub: string; icono: typeof Shapes; accion?: () => void }[] = [
-    ...(imparte ? [
-      { v: 'ara' as const, t: 'Passar lista', sub: 'Es mies classes d’aué e es listes pendentes', icono: ClipboardCheck },
-      { v: 'mes' as const, t: 'Es mies classes', sub: 'Sessions, substitucions e totau deth mes', icono: Wallet },
-    ] : []),
+    // «Passar lista» no se repite aquí: es el botón central de la barra (o el grande de la lateral).
+    { v: 'pagaments', t: 'Pagaments', sub: 'Liquidacions des monitors, mes a mes', icono: Banknote },
+    ...(imparte ? [{ v: 'mes' as const, t: 'Es mies classes', sub: 'Sessions, substitucions e totau deth mes', icono: Wallet }] : []),
     { v: 'monitors', t: 'Monitors', sub: `${estado.monitores.filter(m => m.activo).length} actius · tarifes, accès e IBAN`, icono: UserCog },
     { v: 'activitats', t: 'Activitats', sub: `${estado.actividades.filter(a => a.estado === 'Activa').length} actives · orari e monitors`, icono: Shapes },
     { v: 'calendari', t: 'Calendari escolar', sub: `Calendari dera escòla e ${estado.noLectivos.length} dies non lectius`, icono: CalendarRange },

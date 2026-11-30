@@ -5,18 +5,18 @@ import type { Aviso } from './datos';
 
 /*
  * Primitivas con el lenguaje de «Mister»: fondo gris claro, tarjetas blancas con borde fino,
- * una tarjeta oscura para lo más importante, negro para lo seleccionado y el verde de la AEE
- * solo para la acción principal.
+ * una tarjeta verde para lo más importante y botones verdes (o neutros con borde). El naranja
+ * queda SOLO para la acción del día (botón central de la barra / el grande de la lateral).
  */
 
 export function Boton({ variante = 'primario', className = '', ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variante?: 'primario' | 'secundario' | 'peligro' | 'suave' | 'oscuro' }) {
   const estilos = {
-    primario: 'bg-marca text-white hover:bg-marca-fosc',
+    primario: 'bg-bosc text-white hover:bg-bosc-fosc',
     secundario: 'border border-linha bg-superficie text-tinta hover:bg-fons',
     peligro: 'bg-error text-white hover:opacity-90',
-    suave: 'bg-transparent text-marca hover:bg-bosc-suau',
-    oscuro: 'bg-bosc text-white hover:bg-black',
+    suave: 'bg-transparent text-bosc hover:bg-bosc-suau',
+    oscuro: 'bg-bosc text-white hover:bg-bosc-fosc',
   }[variante];
   return <button {...p} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:opacity-40 ${estilos} ${className}`} />;
 }
@@ -63,18 +63,12 @@ export function ChipFosc({ children, tono = 'neutro' }: { children: ReactNode; t
   return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${t}`}>{children}</span>;
 }
 
-/** Saludo de inicio («Bon dia, …») con un icono pequeño, subtítulo y acción opcional a la derecha. */
-export function Saludo({ titulo, sub, icono: Icono, accion }: { titulo: string; sub?: ReactNode; icono: LucideIcon; accion?: ReactNode }) {
+/** Saludo de inicio («Bon dia, …») con la fecha debajo. */
+export function Saludo({ titulo, sub }: { titulo: string; sub?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-superficie text-tinta ring-1 ring-linha"><Icono size={21} aria-hidden /></span>
-        <div className="min-w-0">
-          <h2 className="truncate text-2xl font-bold tracking-tight">{titulo}</h2>
-          {sub && <p className="text-sm text-suau">{sub}</p>}
-        </div>
-      </div>
-      {accion}
+    <div className="min-w-0 px-1">
+      <h2 className="text-2xl font-bold tracking-tight">{titulo}</h2>
+      {sub && <p className="text-sm text-suau">{sub}</p>}
     </div>
   );
 }
@@ -244,9 +238,9 @@ export function Tabla({ cabecera, children }: { cabecera: string[]; children: Re
  */
 export function Seccion({ titulo, n, accion, children, id, sinTarjeta = false }: { titulo: string; n?: number; accion?: ReactNode; children: ReactNode; id?: string; sinTarjeta?: boolean }) {
   return (
-    <section aria-labelledby={id} className="space-y-1.5">
-      <header className="flex min-h-11 items-center gap-2 px-1">
-        <h2 id={id} className="min-w-0 flex-1 scroll-mt-24 text-[13px] font-semibold uppercase tracking-wide text-suau">{titulo}{n !== undefined && <span className="ml-1.5 rounded-full bg-bosc px-2 py-0.5 text-[11px] font-bold tracking-normal text-white">{n}</span>}</h2>
+    <section aria-labelledby={id} className="space-y-1">
+      <header className="flex min-h-10 items-center gap-2 px-1">
+        <h2 id={id} className="rotul-seccio min-w-0 flex-1 scroll-mt-24">{titulo}{n !== undefined && <span className="ml-1.5 rounded-full bg-bosc px-2 py-0.5 text-[11px] font-bold tracking-normal text-white">{n}</span>}</h2>
         {accion}
       </header>
       {sinTarjeta ? children : <div className="overflow-hidden rounded-2xl border border-linha bg-superficie">{children}</div>}

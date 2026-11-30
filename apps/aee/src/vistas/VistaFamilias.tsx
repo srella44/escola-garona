@@ -195,7 +195,7 @@ function HojaCrubarIn({ alumnoId, cerrar }: { alumnoId: string; cerrar: () => vo
         {!visibles.length && <li className="px-3 py-3 text-sm text-suau">Non i a arren vençut per crubar.</li>}
       </ul>
       {nFuturos > 0 && !futuros && (
-        <button className="mt-1 min-h-11 text-sm font-semibold text-marca" onClick={() => setFuturos(true)}>Mostrar es mesi a vier ({nFuturos})</button>
+        <button className="mt-1 min-h-11 text-sm font-semibold text-bosc" onClick={() => setFuturos(true)}>Mostrar es mesi a vier ({nFuturos})</button>
       )}
       <div className="mt-3 grid gap-3">
         <Segmentado etiqueta="Metòde" valor={metodo} onCambio={setMetodo} opciones={METODOS} />

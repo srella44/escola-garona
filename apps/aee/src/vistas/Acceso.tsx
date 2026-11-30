@@ -112,7 +112,7 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
             )}
             <Campo etiqueta={recordados.length ? 'Un aute usuari' : 'Usuari'} autoComplete="username" autoCapitalize="none" placeholder="nòm.cognòm" value={usuario} onChange={e => setUsuario(e.target.value)} />
             <Boton type="submit" variante="oscuro" className="mt-3 w-full" disabled={!usuario.trim()}>Continuar</Boton>
-            <button type="button" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-marca" onClick={() => { setPaso('activar'); setError(''); }}>
+            <button type="button" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-bosc" onClick={() => { setPaso('activar'); setError(''); }}>
               <KeyRound size={16} /> Prumèr accès (còdi d’activacion)
             </button>
           </form>

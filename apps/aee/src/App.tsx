@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from 'react';
-import { CalendarDays, ClipboardCheck, HandCoins, Home, LogOut, Menu, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, HandCoins, Home, Menu, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { agendaMonitor, type Actor } from '@garona/reglas-aee';
 import { ConPantalla, DatosProvider, hoyInicial, useApp } from './datos';
 import { fuente } from './fuente';
@@ -53,8 +53,9 @@ export default function App() {
 const ITEMS: Record<'monitor' | 'admin', { v: Vista; t: string; icono: LucideIcon }[]> = {
   monitor: [{ v: 'ara', t: 'Inici', icono: Home }, { v: 'mes', t: 'Es mies classes', icono: Wallet }],
   admin: [
+    // «Pagaments» va dentro de «Mès» (y en su fila de «Per hèr» cuando hay algo que revisar).
     { v: 'inici', t: 'Inici', icono: Home }, { v: 'familhes', t: 'Familhes', icono: Users },
-    { v: 'sessions', t: 'Sessions', icono: CalendarDays }, { v: 'pagaments', t: 'Pagaments', icono: Wallet }, { v: 'mas', t: 'Mès', icono: Menu },
+    { v: 'sessions', t: 'Sessions', icono: CalendarDays }, { v: 'mas', t: 'Mès', icono: Menu },
   ],
 };
 const TITULOS: Record<Vista, string> = {
@@ -62,7 +63,7 @@ const TITULOS: Record<Vista, string> = {
   monitors: 'Monitors', activitats: 'Activitats', substitucions: 'Substitucions temporaus', informes: 'Informes', assistencia: 'Assisténcia', registre: 'Registre de cambis', calendari: 'Calendari escolar',
 };
 /** Pantallas de «Mès» que marcan «Mès» en la navegación. */
-const DE_MAS: Vista[] = ['monitors', 'activitats', 'substitucions', 'informes', 'assistencia', 'registre', 'calendari'];
+const DE_MAS: Vista[] = ['pagaments', 'monitors', 'activitats', 'substitucions', 'informes', 'assistencia', 'registre', 'calendari'];
 /** Pantallas sin título propio: el marco les pone el título grande (como «Convocatòries» en Mister). */
 const CON_TITULO: Vista[] = ['familhes', 'sessions', 'pagaments', 'mas', 'mes'];
 const ROL_TXT = { Monitor: 'Monitor', 'Administrador AEE': 'Administracion', 'Administrador AEE + Monitor': 'Administracion e monitor' } as const;
@@ -133,7 +134,6 @@ function Marco() {
   const salir = () => { setListaId(null); setPerfil(false); void salirApp(); };
   const curso = cursoActual();
   const irInicio = () => (actual === items[0].v ? window.scrollTo({ top: 0, behavior: 'smooth' }) : nav.ir(items[0].v));
-  const contexto = <span className="block truncate text-xs text-suau">{curso} · <b className="font-semibold text-tinta">{ROL_TXT[yo.rol]}</b></span>;
 
   /*
    * Acción del día (botón central de la barra inferior y botón grande de la barra lateral):
@@ -152,8 +152,8 @@ function Marco() {
   const diaria = imparte
     ? { t: 'Passar lista', icono: ClipboardCheck, hacer: () => void passarLista() }
     : { t: 'Crubar', icono: HandCoins, hacer: () => nav.ir('familhes', { filtro: 'deute' }) };
-  // Barra inferior: dos secciones a cada lado del botón central; «Mès» de la administración va arriba.
-  const abajo = items.filter(it => it.v !== 'mas');
+  // Barra inferior: las secciones repartidas a cada lado del botón central.
+  const abajo = items;
   const mitad = Math.ceil(abajo.length / 2);
   const itemAbajo = (it: (typeof items)[number]) => {
     const on = marcada === it.v;
@@ -174,11 +174,10 @@ function Marco() {
         <div className="lg:flex lg:bg-[linear-gradient(to_right,var(--color-superficie)_16rem,var(--color-linha)_16rem,var(--color-linha)_calc(16rem+1px),transparent_calc(16rem+1px))]">
         <aside className="sticky top-0 z-30 hidden h-dvh w-64 shrink-0 flex-col border-r border-linha bg-superficie lg:flex">
           <div className="border-b border-linha px-5 pb-4 pt-5">
-            <button className="-m-1 rounded-lg p-1" onClick={irInicio} aria-label="Inici"><Marca alto={48} /></button>
-            <div className="mt-2">{contexto}</div>
+            <button className="-m-1 rounded-lg p-1" onClick={irInicio} aria-label="Inici"><Marca alto={52} /></button>
           </div>
           <div className="px-3 pt-3">
-            <button onClick={diaria.hacer} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-marca-clar px-4 text-[19px] font-extrabold text-white shadow-sm hover:bg-[#e35d2a]">
+            <button onClick={diaria.hacer} data-accion-dia className="accion-dia flex min-h-13 w-full items-center justify-center gap-2 rounded-xl px-4 text-[19px] font-extrabold shadow-sm">
               <diaria.icono size={21} aria-hidden /> {diaria.t}
             </button>
           </div>
@@ -193,37 +192,21 @@ function Marco() {
               );
             })}
           </nav>
-          <div className="flex items-center gap-2 border-t border-linha p-3">
-            <button className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-1 text-left hover:bg-fons" onClick={() => setPerfil(true)} aria-label={`Eth mèn perfil · ${yo.nombre}`}>
+          {/* Quién ha entrado (con el curso y el rol); el perfil tiene «Cambiar PIN» y «Barrar session». */}
+          <div className="border-t border-linha p-3">
+            <button className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left hover:bg-fons" onClick={() => setPerfil(true)} aria-label={`Eth mèn perfil · ${yo.nombre}`}>
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-bosc text-xs font-bold text-white" aria-hidden>{iniciales(yo.nombre)}</span>
-              <span className="min-w-0"><span className="block truncate text-sm font-semibold">{yo.nombre}</span><span className="block text-xs text-suau">{ROL_TXT[yo.rol]}</span></span>
+              <span className="min-w-0"><span className="block truncate text-sm font-semibold">{yo.nombre}</span><span className="block text-xs text-suau">{ROL_TXT[yo.rol]} · {curso}</span></span>
             </button>
-            <button aria-label="Barrar session" title="Barrar session" className="grid size-11 shrink-0 place-items-center rounded-xl text-suau hover:bg-fons" onClick={salir}><LogOut size={18} /></button>
           </div>
         </aside>
 
-        {/* Cabecera (móvil): marca con el curso y el perfil. */}
+        {/* Cabecera (móvil): solo la marca y el perfil (curso, rol, PIN y salir, dentro del perfil). */}
         <header className="sticky top-0 z-40 border-b border-linha bg-superficie/95 backdrop-blur lg:hidden">
-          <div className="flex items-center gap-1 py-2 pl-4 pr-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 items-center gap-3">
-                <button className="-m-1 shrink-0 rounded-lg p-1" onClick={irInicio} aria-label="Inici"><Marca /></button>
-                <div className="min-w-0 leading-tight"><span className="block truncate text-xs font-bold text-tinta">{curso}</span><span className="block truncate text-xs text-suau">{ROL_TXT[yo.rol]}</span></div>
-              </div>
-            </div>
-            {items.some(it => it.v === 'mas') && (
-              <nav aria-label="Seccions">
-                <button onClick={() => nav.ir('mas')} aria-current={marcada === 'mas' ? 'page' : undefined}
-                  className={`flex h-12 w-12 flex-col items-center justify-center rounded-xl text-[10px] font-bold ${marcada === 'mas' ? 'bg-bosc-suau text-bosc' : 'text-suau hover:bg-fons'}`}>
-                  <Menu size={19} aria-hidden />Mès
-                </button>
-              </nav>
-            )}
-            <button className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-fons" onClick={() => setPerfil(true)} aria-label={`Eth mèn perfil · ${yo.nombre}`}>
-              <span className="grid size-9 place-items-center rounded-full bg-bosc text-xs font-bold text-white" aria-hidden>{iniciales(yo.nombre)}</span>
-            </button>
-            <button aria-label="Barrar session" title="Barrar session" className="grid size-11 shrink-0 place-items-center rounded-full text-suau hover:bg-fons" onClick={salir}>
-              <LogOut size={18} />
+          <div className="flex items-center justify-between gap-2 py-2 pl-4 pr-2">
+            <button className="-m-1 shrink-0 rounded-lg p-1" onClick={irInicio} aria-label="Inici"><Marca alto={42} /></button>
+            <button className="grid size-12 shrink-0 place-items-center rounded-full hover:bg-fons" onClick={() => setPerfil(true)} aria-label={`Eth mèn perfil · ${yo.nombre}`}>
+              <span className="grid size-10 place-items-center rounded-full bg-bosc text-sm font-bold text-white" aria-hidden>{iniciales(yo.nombre)}</span>
             </button>
           </div>
         </header>
@@ -254,8 +237,8 @@ function Marco() {
         <nav aria-label="Seccions" className="fixed inset-x-0 bottom-0 z-40 border-t border-linha bg-superficie/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
           <div className="mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${abajo.length + 1}, minmax(0, 1fr))` }}>
             {abajo.slice(0, mitad).map(itemAbajo)}
-            <button onClick={diaria.hacer} className="group flex min-h-16 flex-col items-center justify-end gap-0.5 pb-1.5 text-[11px] font-extrabold text-marca">
-              <span className="-mt-7 grid size-16 place-items-center rounded-full bg-marca-clar text-white shadow-lg shadow-marca/30 ring-4 ring-superficie transition group-hover:bg-[#e35d2a] group-active:scale-95 motion-reduce:group-active:scale-100">
+            <button onClick={diaria.hacer} data-accion-dia className="group flex min-h-16 flex-col items-center justify-end gap-0.5 pb-1.5 text-[11px] font-extrabold text-marca">
+              <span className="accion-dia -mt-7 grid size-16 place-items-center rounded-full shadow-lg shadow-marca/30 ring-4 ring-superficie transition group-active:scale-95 motion-reduce:group-active:scale-100">
                 <diaria.icono size={28} aria-hidden />
               </span>
               {diaria.t}
@@ -265,7 +248,7 @@ function Marco() {
         </nav>
         <Guardando n={guardando} />
         {toast(true)}
-        {perfil && <HojaPerfil perfil={yo} cerrar={() => setPerfil(false)} salir={salir} />}
+        {perfil && <HojaPerfil perfil={yo} rol={ROL_TXT[yo.rol]} curso={curso} cerrar={() => setPerfil(false)} salir={salir} />}
       </div>
     </NavCtx.Provider>
   );
