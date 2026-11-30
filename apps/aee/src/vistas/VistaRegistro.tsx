@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { useApp, useRetardado } from '../datos';
 import { fuente } from '../fuente';
 import type { EntradaRegistro } from '../fuente/tipos';
-import { fechaTxt } from '@garona/reglas-aee';
-import { Boton, Buscador, Cabecera, ChipHora, Seccion, Vacio } from '../ui';
+import { fechaTxt, sumarDias } from '@garona/reglas-aee';
+import { Download } from 'lucide-react';
+import { useNav } from '../App';
+import { Boton, Buscador, Cabecera, ChipHora, MenuMas, Seccion, Vacio } from '../ui';
 
 /** Entradas agrupadas por día, en el orden en que llegan (de la más reciente a la más antigua). */
 function dias(xs: EntradaRegistro[]): [string, EntradaRegistro[]][] {
@@ -19,7 +21,8 @@ function dias(xs: EntradaRegistro[]): [string, EntradaRegistro[]][] {
  */
 export function VistaRegistro() {
   const { fallo, generacion } = useApp();
-  const [texto, setTexto] = useState('');
+  const { params } = useNav();
+  const [texto, setTexto] = useState(params.q ?? '');
   const q = useRetardado(texto.trim(), fuente.modo === 'demo' ? 0 : 300);
   const [lista, setLista] = useState<EntradaRegistro[] | null>(null);
   const [seguent, setSeguent] = useState<string | null>(null);
@@ -28,13 +31,22 @@ export function VistaRegistro() {
     fuente.registro({ q }).then(r => { if (vivo) { setLista(r.entradas); setSeguent(r.seguent); } }).catch(e => { if (vivo) fallo(e); });
     return () => { vivo = false; };
   }, [q, generacion, fallo]);
+  // Con el filtro de texto de la pantalla; la API lo apunta en el registro.
+  const exportar = (dias: number) => {
+    const hoy = new Date().toISOString().slice(0, 10);
+    return fuente.exportar('registre', { desde: sumarDias(hoy, -dias), fins: hoy, q: q || undefined }).catch(fallo);
+  };
   const mas = () => {
     if (!seguent) return;
     fuente.registro({ q, abans: seguent }).then(r => { setLista(l => [...(l ?? []), ...r.entradas]); setSeguent(r.seguent); }).catch(fallo);
   };
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <Cabecera titulo="Registre de cambis" sub="Sonque s’i apond: non se pòt borrar ne amagar. Tanben apunte es consultes d’IBAN." />
+      <Cabecera titulo="Registre de cambis" sub="Sonque s’i apond: non se pòt borrar ne amagar. Tanben apunte es consultes d’IBAN."
+        accion={<MenuMas opciones={[
+          { t: 'Exportar es darrèrs 30 dies (CSV)', icono: Download, onClick: () => void exportar(30) },
+          { t: 'Exportar eth darrèr an (CSV)', icono: Download, onClick: () => void exportar(365) },
+        ]} />} />
       <Buscador etiqueta="Filtrar eth registre" placeholder="Filtrar (p. ex. IBAN, Pagament…)" valor={texto} onCambio={setTexto} />
       {lista === null ? <p className="px-1 py-2 text-sm text-suau">Cargant…</p> : (
         // Agrupado por día (la fecha una vez, como rótulo); cada entrada con su hora.

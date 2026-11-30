@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { History, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
-  aCentimos, centimosATexto, esSocio, euros, historiaAlumno, nombreActividad, resumenCobros, saldoConcepto, deudaVencida,
-  type Concepto, type Metodo, type EstadoCobro,
+  aCentimos, centimosATexto, esSocio, euros, frecuenciasDisponibles, historiaAlumno, historialAsistenciaAlumno, nombreActividad, NIVELES, preverEdicionInscripcion,
+  pruebasDeAlumno, resumenCobros, saldoConcepto, deudaVencida, tarifaDe,
+  type Alumno, type CambioCargo, type Concepto, type Frecuencia, type Inscripcion, type Metodo, type EstadoCobro,
 } from '@garona/reglas-aee';
 import { idPeticion, useApp, useDatos } from '../datos';
-import { Boton, Cabecera, Campo, Etiqueta, Fila, Modal, Seccion, Selector, Vacio } from '../ui';
-import { ChipFecha } from './comun';
+import { useNav } from '../App';
+import { Boton, Cabecera, Campo, Etiqueta, Fila, MenuMas, Modal, Seccion, Segmentado, Selector, Vacio } from '../ui';
+import { ChipFecha, fechaCorta } from './comun';
 import { HojaCrubar } from './VistaFamilias';
 import { NuevaInscripcion } from './VistaInscripciones';
 
@@ -53,6 +55,9 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
   const cobros = estado.cobros.filter(c => c.alumnoId === alumnoId).sort((x, y) => y.fecha.localeCompare(x.fecha));
   const [crubar, setCrubar] = useState(false);
   const [inscriuer, setInscriuer] = useState(false);
+  const [editar, setEditar] = useState(false);
+  const [editarIns, setEditarIns] = useState<Inscripcion | null>(null);
+  const { ir } = useNav();
   const [abierto, setAbierto] = useState<string | null>(null);
   const alternar = (id: string) => setAbierto(x => (x === id ? null : id));
   if (!a) return <div className="mx-auto max-w-3xl space-y-3"><Cabecera titulo="Alumne non trobat" volver={{ t: 'Familhes', onClick: volver }} /></div>;
@@ -63,11 +68,17 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
   const socio = esSocio(estado, a.id);
   const vencido = deudaVencida(estado, a.id, ahora);
   const desplegable = 'border-t border-linha bg-fons/50 px-4 py-3';
+  const asistencia = historialAsistenciaAlumno(estado, a.id);
+  const pruebas = pruebasDeAlumno(estado, a.id);
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       <Cabecera volver={{ t: 'Familhes', onClick: volver }} titulo={a.nombre}
-        sub={<span className="flex flex-wrap items-center gap-2">{a.clase} · {a.nivel}{socio && <Etiqueta tono="ok">Sòci</Etiqueta>}{a.archivado && <Etiqueta>Archivat en AEE</Etiqueta>}</span>} />
+        sub={<span className="flex flex-wrap items-center gap-2">{a.clase}{a.nivel ? ` · ${a.nivel}` : ''}{a.estado === 'Baixa' && <Etiqueta tono="avis">Baisha escolar</Etiqueta>}{socio && <Etiqueta tono="ok">Sòci</Etiqueta>}{a.archivado && <Etiqueta>Archivat en AEE</Etiqueta>}</span>}
+        accion={<>
+          <Boton variante="secundario" className="px-3" onClick={() => setEditar(true)}><Pencil size={15} aria-hidden /> Editar</Boton>
+          <MenuMas opciones={[{ t: 'Istoriau de cambis dera fiche', icono: History, onClick: () => ir('registre', { q: a.nombre }) }]} />
+        </>} />
 
       <section aria-label="Saldo" className="flex flex-wrap items-center gap-3 rounded-2xl border border-linha bg-superficie p-4">
         <div className="min-w-0 flex-1">
@@ -86,6 +97,7 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
                 detalle={<><Etiqueta tono={i.estado === 'Actiu' ? 'ok' : 'neutro'}>{i.estado}</Etiqueta> {i.inicio} → {i.fin} · {i.frecuencia} · {i.exento ? 'exempta' : euros(i.importe)}{i.motivo ? ` · ${i.motivo}` : ''}</>} />
               {abierto === i.id && (
                 <div className={`${desplegable} flex flex-wrap gap-2`}>
+                  {i.estado === 'Actiu' && <Boton variante="fila" onClick={() => setEditarIns(i)}><Pencil size={15} aria-hidden /> Modificar</Boton>}
                   {i.estado === 'Actiu' && <Boton variante="secundario" onClick={() => setDlg({ tipo: 'baixa', id: i.id })}>Dar de baisha</Boton>}
                   <Boton variante="borrar" onClick={() => hacer({ t: 'eliminarInscripcion', id: i.id }, { ok: 'Inscripcion eliminada.' })}><Trash2 size={15} aria-hidden /> Eliminar</Boton>
                 </div>
@@ -95,6 +107,38 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
           {!ins.length && <li><Vacio>Sense inscripcions.</Vacio></li>}
         </ul>
       </Seccion>
+
+      {(asistencia.length > 0 || pruebas.length > 0) && (
+        <Seccion titulo="Assisténcia e pròves">
+          <ul className="divide-y divide-linha">
+            {asistencia.map(h => {
+              const total = h.presentes + h.ausentes;
+              const k = `as-${h.actividadId}`;
+              return (
+                <li key={k}>
+                  <Fila onClick={() => alternar(k)} abierta={abierto === k} titulo={nombreActividad(estado, h.actividadId)}
+                    detalle={`${h.presentes} present${h.presentes === 1 ? '' : 's'} · ${h.ausentes} absent${h.ausentes === 1 ? '' : 's'} · darrèra ${fechaCorta(h.ultimas[0].fecha)}`}
+                    derecha={<b className="text-sm">{total ? `${Math.round((h.presentes / total) * 100)} %` : '—'}</b>} />
+                  {abierto === k && (
+                    <ul aria-label={`Darrères sessions de ${nombreActividad(estado, h.actividadId)}`} className={`${desplegable} flex flex-wrap gap-1.5`}>
+                      {h.ultimas.map(u => (
+                        <li key={u.sesionId}><Etiqueta tono={u.estado === 'PRESENT' ? 'ok' : 'error'}>{fechaCorta(u.fecha)} · {u.estado === 'PRESENT' ? 'Present' : 'Absent'}</Etiqueta></li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+            {pruebas.map(p => (
+              <li key={p.id}>
+                <Fila ancla={<ChipFecha fecha={p.fecha} />} titulo={`A pròva · ${nombreActividad(estado, p.actividadId)}`}
+                  detalle={{ Pendent: 'Pendenta de respòsta', Revisat: 'Revisada', Inscrit: 'Inscrit dempús dera pròva', Descartat: 'Descartada', Anullada: 'Anullada' }[p.estado]}
+                  derecha={<Etiqueta tono={p.estado === 'Inscrit' ? 'ok' : p.estado === 'Pendent' ? 'avis' : 'neutro'}>{p.estado}</Etiqueta>} />
+              </li>
+            ))}
+          </ul>
+        </Seccion>
+      )}
 
       <Seccion titulo="Crubaments" n={conceptos.filter(c => !c.anulado).length}
         accion={<label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5 accent-[var(--color-bosc)]" checked={verAnulados} onChange={e => setVerAnulados(e.target.checked)} /> Veir anullats</label>}>
@@ -161,7 +205,113 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
       {crubar && <HojaCrubar alumnoId={a.id} cerrar={() => setCrubar(false)} />}
       {inscriuer && <NuevaInscripcion alumnoId={a.id} titulo={`Inscriuer · ${a.nombre}`} cerrar={() => setInscriuer(false)} />}
       {dlg && <DialogoFicha dlg={dlg} alumnoId={a.id} hoy={ahora.fecha} cerrar={() => setDlg(null)} />}
+      {editar && <EditarAlumno a={a} cerrar={() => setEditar(false)} />}
+      {editarIns && <EditarInscripcion ins={editarIns} cerrar={() => setEditarIns(null)} />}
     </div>
+  );
+}
+
+/** Corregir la ficha: nombre, grupo, curso y estado escolar (único por nombre + grupo; queda en el registro). */
+function EditarAlumno({ a, cerrar }: { a: Alumno; cerrar: () => void }) {
+  const { hacer } = useDatos();
+  const [f, setF] = useState({ nombre: a.nombre, clase: a.clase, nivel: a.nivel, estado: a.estado });
+  const [enviando, setEnviando] = useState(false);
+  const niveles = NIVELES.includes(f.nivel) || !f.nivel ? NIVELES : [f.nivel, ...NIVELES];
+  const cambiado = f.nombre !== a.nombre || f.clase !== a.clase || f.nivel !== a.nivel || f.estado !== a.estado;
+  const guardar = async () => {
+    setEnviando(true);
+    const r = await hacer({ t: 'editarAlumno', id: a.id, datos: f }, { ok: 'Fiche sauvada.' });
+    setEnviando(false);
+    if (r) cerrar();
+  };
+  return (
+    <Modal titulo="Editar fiche" onCerrar={cerrar} pie={<Boton disabled={!cambiado || enviando || !f.nombre.trim() || !f.clase.trim()} onClick={() => void guardar()}>{enviando ? 'Sauvant…' : 'Sauvar'}</Boton>}>
+      <div className="grid gap-3">
+        <Campo etiqueta="Nòm complèt" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
+        <div className="grid grid-cols-2 gap-2">
+          <Campo etiqueta="Grop" placeholder="3au A" value={f.clase} onChange={e => setF({ ...f, clase: e.target.value })} />
+          <Selector etiqueta="Cors" valor={f.nivel} onCambio={v => setF({ ...f, nivel: v })} opciones={[{ v: '', t: '—' }, ...niveles.map(v => ({ v, t: v }))]} />
+        </div>
+        <Segmentado etiqueta="Estat escolar" valor={f.estado} onCambio={v => setF({ ...f, estado: v })} opciones={[{ v: 'Actiu', t: 'Actiu' }, { v: 'Baixa', t: 'Baisha' }]} />
+        <p className="text-xs text-suau">Nòm e grop identifiquen ar alumne: non pòden coincidir damb es d’un aute. Eth cambi (abans e dempús) quede en registre de cambis.</p>
+      </div>
+    </Modal>
+  );
+}
+
+const FREC_TXT: Record<Frecuencia, string> = { Mensuau: 'Per mes', Annau: 'Per cors', Pack: 'Pack' };
+
+/**
+ * Modificar una inscripción (fechas, periodicidad, tarifa, exención) con la previsión de los cargos:
+ * los pagados no se tocan; los que salen de las fechas se anulan; los que faltan se crean; los sin
+ * pagar desde este mes toman el importe nuevo. Misma regla en la pantalla y en el servidor.
+ */
+function EditarInscripcion({ ins, cerrar }: { ins: Inscripcion; cerrar: () => void }) {
+  const { estado, ahora, hacer } = useDatos();
+  const [f, setF] = useState({ inicio: ins.inicio, fin: ins.fin, frecuencia: ins.frecuencia, importe: ins.exento ? '' : centimosATexto(ins.importe), tocado: false, exento: ins.exento, motivo: ins.motivo });
+  const [enviando, setEnviando] = useState(false);
+  const frecs = [...new Set([...frecuenciasDisponibles(estado, ins.actividadId), ins.frecuencia])];
+  const estandar = tarifaDe(estado, ins.actividadId, f.frecuencia);
+  // Sin tocar el importe, al cambiar de periodicidad se propone la tarifa estándar de la nueva.
+  const texto = f.tocado || f.frecuencia === ins.frecuencia ? f.importe : centimosATexto(estandar ?? ins.importe);
+  const importe = f.exento ? 0 : aCentimos(texto);
+  const d = { inicio: f.inicio, fin: f.fin, frecuencia: f.frecuencia, importe: importe ?? undefined, exento: f.exento, motivo: f.motivo };
+  const pre = importe === null ? { ok: false as const, mensaje: 'Impòrt non valid.' } : preverEdicionInscripcion(estado, ins.id, d, ahora);
+  const cambios = pre.ok ? pre.plan.crear.length + pre.plan.actualizar.length + pre.plan.anular.length : 0;
+  const cambiaIns = f.inicio !== ins.inicio || f.fin !== ins.fin || f.frecuencia !== ins.frecuencia || importe !== (ins.exento ? 0 : ins.importe) || f.exento !== ins.exento || f.motivo.trim() !== ins.motivo;
+  const guardar = async () => {
+    setEnviando(true);
+    const r = await hacer({ t: 'editarInscripcion', id: ins.id, datos: d });
+    setEnviando(false);
+    if (r) cerrar();
+  };
+  const linea = (c: CambioCargo, tipo: 'nau' | 'cambi' | 'anullat' | 'pagat' | 'passat') => (
+    <li key={`${tipo}-${c.periodo}-${c.conceptoId ?? ''}`} className="flex min-h-10 items-center gap-2 px-3 py-1.5 text-sm">
+      <span className={`min-w-0 flex-1 ${tipo === 'anullat' ? 'text-suau line-through' : ''}`}>{c.etiqueta}</span>
+      <span className="shrink-0 text-xs text-suau">{tipo === 'nau' ? 'nau' : tipo === 'anullat' ? 'anullat' : tipo === 'pagat' ? `pagat ${euros(c.pagado)} · non se tòque` : tipo === 'passat' ? 'passat · se consèrve' : euros(c.antes)}</span>
+      {(tipo === 'nau' || tipo === 'cambi') && <b className="shrink-0">{tipo === 'cambi' ? '→ ' : ''}{euros(c.despues)}</b>}
+    </li>
+  );
+  return (
+    <Modal titulo={`Modificar · ${nombreActividad(estado, ins.actividadId)}`} onCerrar={cerrar} completo
+      pie={<Boton disabled={!pre.ok || (!cambios && !cambiaIns) || enviando} onClick={() => void guardar()}>{enviando ? 'Sauvant…' : 'Sauvar cambis'}</Boton>}>
+      <div className="grid gap-3">
+        <div className="grid grid-cols-2 gap-2">
+          <Campo etiqueta="Alta" type="date" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} />
+          <Campo etiqueta="Baisha" type="date" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} />
+        </div>
+        {frecs.length > 1
+          ? <Segmentado etiqueta="Periodicitat" valor={f.frecuencia} onCambio={v => setF({ ...f, frecuencia: v })} opciones={frecs.map(x => ({ v: x, t: FREC_TXT[x], sub: euros(tarifaDe(estado, ins.actividadId, x)) }))} />
+          : <p className="rounded-xl bg-fons px-3 py-2 text-sm">{FREC_TXT[f.frecuencia]} · estandard {euros(estandar)}</p>}
+        <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+          <Campo etiqueta={`Tarifa (€${f.frecuencia === 'Mensuau' ? ' per mes' : ''})`} inputMode="decimal" disabled={f.exento} value={f.exento ? '' : texto}
+            onChange={e => setF({ ...f, importe: e.target.value, tocado: true })} />
+          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5 accent-[var(--color-bosc)]" checked={f.exento} onChange={e => setF({ ...f, exento: e.target.checked })} /> Exempta</label>
+        </div>
+        <Campo etiqueta="Motiu (obligatòri se exempta o tarifa adaptada)" value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />
+        <section aria-label="Previsión des crubaments" data-testid="previsio-inscripcio" className="space-y-2">
+          <h3 className="rotul-seccio">Çò que cambiarà enes crubaments</h3>
+          {!pre.ok ? <p role="alert" className="rounded-xl bg-error-suau px-3 py-2 text-sm font-semibold text-error">{pre.mensaje}</p> : (
+            <>
+              <p className="rounded-xl bg-bosc-suau px-3 py-2 text-sm text-bosc">
+                {cambios ? <><b>{pre.plan.crear.length}</b> nau(s) · <b>{pre.plan.actualizar.length}</b> actualizat(s) · <b>{pre.plan.anular.length}</b> anullat(s)</> : 'Cap crubament cambie.'}
+                {pre.plan.sinCambio ? ` · ${pre.plan.sinCambio} sense cambi` : ''}
+              </p>
+              {(cambios > 0 || pre.plan.pagadosIntactos.length > 0 || pre.plan.pasadosIntactos.length > 0) && (
+                <ul className="divide-y divide-linha rounded-xl border border-linha bg-superficie">
+                  {pre.plan.crear.map(c => linea(c, 'nau'))}
+                  {pre.plan.actualizar.map(c => linea(c, 'cambi'))}
+                  {pre.plan.anular.map(c => linea(c, 'anullat'))}
+                  {pre.plan.pagadosIntactos.map(c => linea(c, 'pagat'))}
+                  {pre.plan.pasadosIntactos.map(c => linea(c, 'passat'))}
+                </ul>
+              )}
+              {pre.plan.avisos.map(x => <p key={x} className="rounded-xl bg-avis-suau px-3 py-2 text-xs text-avis">{x}</p>)}
+            </>
+          )}
+        </section>
+      </div>
+    </Modal>
   );
 }
 

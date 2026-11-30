@@ -100,4 +100,31 @@ describe('fuente demo', () => {
     expect((await falla(f.subirCalendario('t-2627', pdf))).estado).toBe(403);
     expect((await falla(f.preverNoLectivos([{ fecha: '2026-11-05', motivo: 'x' }]))).estado).toBe(403);
   });
+
+  it('funciones nuevas en la demo: ficha, IBAN, importación y «Nau cors» (calendario de la nueva y activar)', async () => {
+    const f = crearFuenteDemo();
+    await f.entrar('admin.demo', PIN_DEMO);
+    await f.hacer({ t: 'editarAlumno', id: 'al-01', datos: { nombre: 'Arnau Exemple', clase: '1èr C', nivel: '1èr', estado: 'Actiu' } });
+    expect(f.leerYa!({ p: 'familha', id: 'al-01' }).estado.alumnos.find(a => a.id === 'al-01')!.clase).toBe('1èr C');
+    await f.ibanCopiado('m-aina');
+    const ibanes = await f.ibanesMes('2026-10');
+    expect(ibanes['m-aina']).toBe('ES0000000000000000000001');
+    const prev = await f.preverImportacion([{ nombre: 'Nina Provatèra', clase: '3au B', nivel: '3au', actividad: '' }], null);
+    expect(prev[0].estado).toBe('crear');
+    await f.hacer({ t: 'importar', filas: [{ nombre: 'Nina Provatèra', clase: '3au B', nivel: '3au', actividad: '' }], inscribirDesde: null, peticio: 'demo-imp-1' });
+    const reg = f.leerYa!({ p: 'inici' }).estado.registro.map(r => r.accion);
+    expect(reg).toEqual(expect.arrayContaining(['Fiche d’alumne modificada', 'IBAN copiat', 'IBAN consultat (resum de transferéncies)', 'Importacion d’alumnes']));
+    // «Nau cors»
+    await f.hacer({ t: 'nauCorsCrear', datos: { nombre: 'Curs 2027/28', inicio: '2027-09-13', fin: '2028-06-20' } });
+    const p = f.leerYa!({ p: 'nauCors' }).extra.preparada as { temporada: { id: string }; error: string | null };
+    expect(p.error).toBeNull();
+    const cal = f.leerYa!({ p: 'calendari', temporadaId: p.temporada.id }).extra;
+    expect((cal.temporadaSel as { id: string }).id).toBe(p.temporada.id);
+    await f.hacer({ t: 'noLectivos', cambios: [{ fecha: '2027-10-12', motivo: 'Hèsta (demo)' }] });
+    await f.hacer({ t: 'nauCorsActivar', id: p.temporada.id });
+    const s = f.leerYa!({ p: 'inici' }).estado;
+    expect(s.temporada.nombre).toBe('Curs 2027/28');
+    expect(s.inscripciones).toEqual([]);
+    expect(f.leerYa!({ p: 'nauCors' }).extra.preparada).toBeNull();
+  });
 });

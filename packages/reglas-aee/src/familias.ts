@@ -1,7 +1,7 @@
 import { actividad, alumno, anotar, bien, fallo, nombreActividad, sig, SOLO_ADMIN } from './base';
 import { esFecha, euros, mesDe, mesesEntre, mesTxt, minF } from './formato';
 import { PACK_ID, SOCIO_ID } from './textos';
-import type { Actor, Cobro, Concepto, ConfigTemporada, EstadoAee, Frecuencia, Inscripcion, Metodo, Resultado } from './tipos';
+import type { Actor, Ahora, Cobro, Concepto, ConfigTemporada, EstadoAee, Frecuencia, Inscripcion, Metodo, Resultado } from './tipos';
 
 /* ---------- Tarifas familiares y configuración por temporada ---------- */
 
@@ -274,3 +274,146 @@ export function estadoPagoAlumno(s: EstadoAee, alumnoId: string): EstadoCobro | 
   return est.some(e => e.pagado > 0) ? 'Pagament parciau' : 'Pendent';
 }
 export const esSocio = (s: EstadoAee, alumnoId: string) => s.socios.some(x => x.alumnoId === alumnoId && x.temporadaId === s.temporada.id && x.socio);
+
+/* ---------- Modificar una inscripción ---------- */
+
+export interface DatosEdicionInscripcion { inicio: string; fin: string; frecuencia: Frecuencia; importe?: number; exento: boolean; motivo: string }
+/** Un cargo afectado por la modificación (importes en céntimos; null = no existe). */
+export interface CambioCargo { conceptoId: string | null; periodo: string; etiqueta: string; antes: number | null; despues: number | null; pagado: number }
+export interface PlanEdicionInscripcion {
+  crear: CambioCargo[];
+  actualizar: CambioCargo[];
+  anular: CambioCargo[];
+  /** Con pagos: nunca se tocan (se avisa si ya no cuadran con la inscripción nueva). */
+  pagadosIntactos: CambioCargo[];
+  /** Meses ya pasados sin pagar: conservan su importe (solo cambian los del mes actual en adelante). */
+  pasadosIntactos: CambioCargo[];
+  sinCambio: number;
+  avisos: string[];
+}
+
+const etiquetaCargo = (nombre: string, periodo: string) => (periodo === 'annual' ? `${nombre} · cors` : `${nombre} · ${mesTxt(periodo)}`);
+const importeNeto = (c: Pick<Concepto, 'importe' | 'exento'>) => (c.exento ? 0 : c.importe);
+
+function calcularEdicion(s: EstadoAee, id: string, d: DatosEdicionInscripcion, mesHoy: string):
+{ ok: false; mensaje: string } | { ok: true; estado: EstadoAee; plan: PlanEdicionInscripcion; cambiosIns: string[] } {
+  const t = s.temporada;
+  const ins = s.inscripciones.find(x => x.id === id);
+  if (!ins || ins.temporadaId !== t.id) return { ok: false, mensaje: 'Inscripcion non trobada.' };
+  if (ins.estado !== 'Actiu') return { ok: false, mensaje: 'Sonque se pòden modificar inscripcions actives.' };
+  const esPack = ins.actividadId === PACK_ID;
+  const a = esPack ? null : actividad(s, ins.actividadId);
+  const propios = s.conceptos.filter(c => c.inscripcionId === id);
+  const disponibles = frecuenciasDisponibles(s, ins.actividadId);
+  if (!disponibles.includes(d.frecuencia) && d.frecuencia !== ins.frecuencia) return { ok: false, mensaje: 'Tarifa non configurada entad aguesta activitat e periodicitat.' };
+  // Si la tarifa de la temporada desapareció, la de la propia inscripción sigue valiendo para su periodicidad.
+  const estandar = tarifaDe(s, ins.actividadId, d.frecuencia) ?? (d.frecuencia === ins.frecuencia ? propios.find(c => !c.anulado)?.original ?? ins.importe : null);
+  if (estandar === null) return { ok: false, mensaje: 'Tarifa non configurada entad aguesta activitat e periodicitat.' };
+  const importe = d.exento ? 0 : d.importe ?? estandar;
+  const motivo = d.motivo.trim();
+  if (!Number.isInteger(importe) || importe < 0 || importe > 9_999_999) return { ok: false, mensaje: 'Impòrt non valid.' };
+  if ((d.exento || importe !== estandar) && !motivo) return { ok: false, mensaje: 'Cau un motiu entara exempcion o era tarifa adaptada.' };
+  // Una fecha que no cambia vale aunque la temporada se haya movido después (p. ej. al ajustar sus fechas con el calendario).
+  const fuera = (f: string, antes: string) => f !== antes && (f < t.inicio || f > t.fin);
+  if (!esFecha(d.inicio) || !esFecha(d.fin) || fuera(d.inicio, ins.inicio) || fuera(d.fin, ins.fin)) return { ok: false, mensaje: 'Es datas an d’èster dins dera temporada.' };
+  if (d.fin < d.inicio) return { ok: false, mensaje: 'Era baisha a d’èster posterior ar alta.' };
+  const solapa = (x: Inscripcion) => x.id !== id && x.temporadaId === t.id && x.inicio <= d.fin && d.inicio <= x.fin;
+  if (s.inscripciones.some(x => x.alumnoId === ins.alumnoId && x.actividadId === ins.actividadId && solapa(x))) {
+    return { ok: false, mensaje: 'Ja i a ua auta inscripcion d’aguest alumne ena activitat en aqueres datas.' };
+  }
+  const incluidas = t.config.packIncluye;
+  if (!esPack && incluidas.includes(ins.actividadId) && s.inscripciones.some(x => x.alumnoId === ins.alumnoId && x.actividadId === PACK_ID && x.estado === 'Actiu' && solapa(x))) {
+    return { ok: false, mensaje: 'Aguesta activitat ja ei cubèrta peth pack der alumne en aqueres datas.' };
+  }
+  if (esPack && s.inscripciones.some(x => x.alumnoId === ins.alumnoId && incluidas.includes(x.actividadId) && x.estado === 'Actiu' && solapa(x))) {
+    return { ok: false, mensaje: 'Er alumne a inscripcions individuaus en activitats deth pack en aqueres datas.' };
+  }
+
+  const nombre = esPack ? t.config.etiquetaPack : a?.nombre ?? nombreActividad(s, ins.actividadId);
+  const periodos = planCargos(d.inicio, d.fin, d.frecuencia);
+  const plan: PlanEdicionInscripcion = { crear: [], actualizar: [], anular: [], pagadosIntactos: [], pasadosIntactos: [], sinCambio: 0, avisos: [] };
+  const vivos = new Map<string, Concepto>();
+  let conceptos = s.conceptos;
+  const reemplazar = (c: Concepto) => { conceptos = conceptos.map(x => (x.id === c.id ? c : x)); };
+  for (const c of propios) {
+    if (c.anulado) continue;
+    const pagado = pagadoConcepto(s, c.id);
+    const enPlan = periodos.includes(c.periodo);
+    const fila: CambioCargo = { conceptoId: c.id, periodo: c.periodo, etiqueta: c.etiqueta, antes: importeNeto(c), despues: importeNeto(c), pagado };
+    if (enPlan) vivos.set(c.periodo, c);
+    if (pagado > 0) {
+      if (!enPlan || importeNeto(c) !== importe) plan.pagadosIntactos.push(fila);
+      else plan.sinCambio += 1;
+      continue;
+    }
+    if (!enPlan) {
+      plan.anular.push({ ...fila, despues: null });
+      reemplazar({ ...c, anulado: true, motivo: 'Inscripcion modificada' });
+      continue;
+    }
+    const iguales = c.importe === importe && c.exento === d.exento && c.original === estandar && c.motivo === motivo;
+    if (iguales) { plan.sinCambio += 1; continue; }
+    if (c.periodo !== 'annual' && c.periodo < mesHoy) {
+      if (importeNeto(c) !== importe) plan.pasadosIntactos.push(fila);
+      else plan.sinCambio += 1;
+      continue;
+    }
+    plan.actualizar.push({ ...fila, despues: importe });
+    reemplazar({ ...c, importe, exento: d.exento, original: estandar, motivo });
+  }
+  let estado: EstadoAee = { ...s, conceptos };
+  for (const periodo of periodos) {
+    if (vivos.has(periodo)) continue;
+    const clave = claveConcepto(t.id, ins.alumnoId, ins.actividadId, id, periodo);
+    const r = upsertConcepto(estado, {
+      clave, temporadaId: t.id, alumnoId: ins.alumnoId, actividadId: ins.actividadId, inscripcionId: id, periodo,
+      etiqueta: etiquetaCargo(nombre, periodo), original: estandar, importe, exento: d.exento, saldat: false, anulado: false, motivo,
+    });
+    if ('error' in r) return { ok: false, mensaje: r.error };
+    estado = r.estado;
+    plan.crear.push({ conceptoId: null, periodo, etiqueta: etiquetaCargo(nombre, periodo), antes: null, despues: importe, pagado: 0 });
+  }
+  if (plan.pagadosIntactos.length) plan.avisos.push(`${plan.pagadosIntactos.length} crubament(s) damb pagaments non se tòquen: revisa-les se cau tornar o crubar era diferéncia.`);
+  if (plan.pasadosIntactos.length) plan.avisos.push(`${plan.pasadosIntactos.length} mes(i) passat(s) sense pagar consèrven er impòrt anterior (adapta-les un a un se cau).`);
+
+  const nueva: Inscripcion = { ...ins, inicio: d.inicio, fin: d.fin, frecuencia: d.frecuencia, importe, exento: d.exento, motivo };
+  const cambiosIns = [
+    ins.inicio !== nueva.inicio ? `alta ${ins.inicio}→${nueva.inicio}` : '',
+    ins.fin !== nueva.fin ? `baisha ${ins.fin}→${nueva.fin}` : '',
+    ins.frecuencia !== nueva.frecuencia ? `${ins.frecuencia}→${nueva.frecuencia}` : '',
+    ins.importe !== nueva.importe || ins.exento !== nueva.exento ? `${ins.exento ? 'exempta' : euros(ins.importe)}→${nueva.exento ? 'exempta' : euros(nueva.importe)}` : '',
+    ins.motivo !== nueva.motivo ? `motiu: ${nueva.motivo || '—'}` : '',
+  ].filter(Boolean);
+  estado = { ...estado, inscripciones: estado.inscripciones.map(x => (x.id === id ? nueva : x)) };
+  return { ok: true, estado, plan, cambiosIns };
+}
+
+/** Qué cambiaría en los cargos (sin guardar): la interfaz lo enseña antes de «Sauvar». */
+export function preverEdicionInscripcion(s: EstadoAee, id: string, d: DatosEdicionInscripcion, ahora: Ahora):
+{ ok: true; plan: PlanEdicionInscripcion } | { ok: false; mensaje: string } {
+  const r = calcularEdicion(s, id, d, mesDe(ahora.fecha));
+  return r.ok ? { ok: true, plan: r.plan } : r;
+}
+
+/**
+ * Modifica fechas, periodicidad, tarifa o exención de una inscripción activa con las reglas de
+ * cargos de siempre: los cargos con pagos NUNCA se tocan; los que quedan fuera de las fechas nuevas
+ * y no tienen pagos se anulan; los que faltan se crean; los sin pagar del mes actual en adelante
+ * (y el «per cors») toman el importe nuevo. Los meses pasados sin pagar conservan su importe.
+ */
+export function editarInscripcion(s: EstadoAee, id: string, d: DatosEdicionInscripcion, actor: Actor, ahora: Ahora): Resultado & { plan?: PlanEdicionInscripcion } {
+  if (!actor.admin) return fallo(SOLO_ADMIN);
+  const r = calcularEdicion(s, id, d, mesDe(ahora.fecha));
+  if (!r.ok) return r;
+  const p = r.plan;
+  const toca = p.crear.length + p.actualizar.length + p.anular.length;
+  if (!r.cambiosIns.length && !toca) return { ...bien(s, 'Sense cambis.'), plan: p };
+  const ins = s.inscripciones.find(x => x.id === id)!;
+  const resumen = `${p.crear.length} crubament(s) nau(s), ${p.actualizar.length} actualizat(s), ${p.anular.length} anullat(s)`;
+  return {
+    ...bien(anotar(r.estado, actor.nombre, 'Inscripcion modificada',
+      `${alumno(s, ins.alumnoId)?.nombre} · ${nombreActividad(s, ins.actividadId)} · ${[...r.cambiosIns, resumen].join(' · ')}`),
+    [`Inscripcion modificada: ${resumen}.`, ...p.avisos].join(' ')),
+    plan: p,
+  };
+}

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Plus } from 'lucide-react';
+import { Copy, Download, Eye, EyeOff, Plus } from 'lucide-react';
 import {
   aCentimos, accesoPendiente, centimosATexto, enmascararIban, euros, formatearIban, nombreActividad, normalizar, type Monitor, type Rol,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
 import { fuente } from '../fuente';
-import { Avatar, Boton, Buscador, Cabecera, Campo, Etiqueta, Fila, Lista, Modal, Segmentado, Selector, Vacio } from '../ui';
+import { Avatar, Boton, Buscador, Cabecera, Campo, Etiqueta, Fila, Lista, MenuMas, Modal, Segmentado, Selector, Vacio } from '../ui';
+import { copiarTexto } from '../util';
 
 /**
  * Monitores: lista buscable (estado de acceso y tarifa a la vista); en una hoja, el IBAN (oculto
@@ -33,7 +34,10 @@ function VistaMonitoresIn() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <Cabecera titulo="Monitors" accion={<Boton className="px-3" onClick={() => setEditar('nau')}><Plus size={16} aria-hidden /> Monitor</Boton>} />
+      <Cabecera titulo="Monitors" accion={<>
+        <Boton className="px-3" onClick={() => setEditar('nau')}><Plus size={16} aria-hidden /> Monitor</Boton>
+        <MenuMas opciones={[{ t: 'Exportar CSV (sense IBAN)', icono: Download, onClick: () => void fuente.exportar('monitors') }]} />
+      </>} />
       <Buscador etiqueta="Cercar monitor" placeholder="Cercar monitor" valor={texto} onCambio={setTexto} />
       <Segmentado etiqueta="Estat" ocultarEtiqueta valor={pestana} onCambio={setPestana}
         opciones={[{ v: 'actius', t: 'Actius', sub: String(nAct) }, { v: 'desactivadi', t: 'Desactivadi', sub: String(estado.monitores.length - nAct) }]} />
@@ -96,6 +100,16 @@ function HojaMonitor({ m, acts, editar, cerrar }: { m: Monitor; acts: string[]; 
               <dt className="text-xs text-suau">IBAN</dt>
               <dd className="whitespace-nowrap font-mono text-[13px] sm:text-sm" data-testid={`iban-${m.id}`}>{verIban ? formatearIban(verIban) : enmascararIban(m.iban)}</dd>
             </div>
+            {verIban && (
+              <button className="grid size-11 shrink-0 place-items-center rounded-full text-bosc hover:bg-fons" aria-label="Copiar er IBAN"
+                onClick={() => void copiarTexto(verIban).then(okc => {
+                  if (!okc) return avisar('error', 'Non s’a podut copiar: selecciona-lo a man.');
+                  avisar('ok', 'IBAN copiat.');
+                  fuente.ibanCopiado(m.id).catch(fallo);
+                })}>
+                <Copy size={18} aria-hidden />
+              </button>
+            )}
             {m.iban && (
               <button className="grid size-11 shrink-0 place-items-center rounded-full text-bosc hover:bg-fons" aria-label={verIban ? 'Amagar er IBAN' : 'Mostrar er IBAN'}
                 onClick={() => {

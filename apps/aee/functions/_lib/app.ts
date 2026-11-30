@@ -12,6 +12,9 @@ import { RUTAS_SESIONES } from './rutas/admin-sesiones';
 import { RUTAS_MONITORES } from './rutas/admin-monitores';
 import { RUTAS_CONFIG } from './rutas/admin-config';
 import { RUTAS_CALENDARI } from './rutas/admin-calendari';
+import { RUTAS_IMPORTACIO } from './rutas/admin-importacio';
+import { RUTAS_EXPORTAR } from './rutas/admin-exportar';
+import { RUTAS_TEMPORADES } from './rutas/admin-temporades';
 
 /*
  * Enrutador de la API (una sola Pages Function: functions/api/[[ruta]].ts). Cada ruta declara
@@ -20,6 +23,7 @@ import { RUTAS_CALENDARI } from './rutas/admin-calendari';
 
 export const RUTAS: Ruta[] = [
   ...RUTAS_ACCESO, ...RUTAS_MONITOR, ...RUTAS_LISTA, ...RUTAS_ADMIN_INICI, ...RUTAS_FAMILIAS, ...RUTAS_SESIONES, ...RUTAS_MONITORES, ...RUTAS_CONFIG, ...RUTAS_CALENDARI,
+  ...RUTAS_IMPORTACIO, ...RUTAS_EXPORTAR, ...RUTAS_TEMPORADES,
 ];
 
 const COMPILADAS = RUTAS.map(r => {

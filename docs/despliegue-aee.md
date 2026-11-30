@@ -23,6 +23,13 @@ La AEE se publica en **Cloudflare Pages** (interfaz `apps/aee/dist` + API `apps/
 
 - **2026-11-30:** migración 0003 aplicada; datos de Zite cargados (sin sesiones: eran pruebas); 25 días no lectivos del calendario 2026/27; temporada 2026-10-05 → 2027-06-04; `aee.generar_des_de = 2026-12-01`; códigos de activación de los dos administradores emitidos con la ruta de arranque y secreto `ARRENCADA_CLAU` **ya borrado** (la ruta responde 404).
 
+## Funciones nuevas (2026-11-30): qué hacer en producción
+1. **Migración `0004_preparacio_temporada.sql`** (tabla del plan de «Nau cors»), antes de publicar este código: `npx wrangler d1 migrations apply aee --remote` (desde `apps/aee`). Solo crea una tabla y un trigger; no toca datos.
+2. Opcional: identidad en los documentos de pago (por defecto «AEE Escòla Garona», sin NIF): `npx wrangler d1 execute aee --remote --command "INSERT INTO parametres (clau, valor) VALUES ('aee.entitat_nif', '<NIF>') ON CONFLICT (clau) DO UPDATE SET valor = excluded.valor"` (igual con `aee.entitat_nom`).
+3. Dependencias nuevas de la interfaz (se instalan con `npm ci` en el build de Pages): `pdf-lib` (PDF de pago, cargado al pedirlo) y `read-excel-file` (importación xlsx, cargado en esa hoja). Ninguna corre en el servidor.
+4. Rutas nuevas (todas de administración): `POST /api/admin/alumnes/:id`, `POST /api/admin/inscripcions/:id/editar`, `POST /api/admin/monitors/:id/iban/copiat`, `POST /api/admin/liquidacions/ibans`, `POST /api/admin/importacio/previsualitzar`, `POST /api/admin/importacio`, `GET /api/admin/exportar/{assistencia,sessions,activitats,monitors,liquidacions,registre}.csv`, `GET|POST /api/admin/nau-cors`, `POST /api/admin/nau-cors/:id`, `POST /api/admin/nau-cors/:id/activar`. `GET /api/admin/assistencia` acepta `desde`/`fins`/`activitat` (y sigue aceptando `mes`). `POST /api/admin/temporades` y `/temporades/:id/activar` pasan por «Nau cors» (preparar con plan; activar aplica el plan).
+5. **Cambio de curso** (antes por API): «Mès › Nau cors». Preparar la temporada (fechas después de la activa), revisar precios, subir su calendario y marcar sus días no lectivos («Calendari escolar» con la temporada nueva elegida), elegir actividades y monitores y «Activar» cuando acabe la temporada en curso. Antes de activar, copia de seguridad (`wrangler d1 export`). Tras activar, revisar «Data d’inici d’usatge dera app» si estaba puesta.
+
 ## Primer despliegue (fase 7, pasos de referencia)
 1. Crear la base: `npx wrangler d1 create aee` → poner el `database_id` en `apps/aee/wrangler.toml` (en la rama de despliegue o con `--config` local; el repositorio lleva un marcador).
 2. `npx wrangler d1 migrations apply aee --remote` (desde `apps/aee`).

@@ -1,14 +1,40 @@
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Check, ChevronDown, Lock, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Copy, Download, FileText, Landmark, Lock, Trash2, X } from 'lucide-react';
 import {
-  aCentimos, euros, fechaTxt, formatearIban, horasTxt, mesDe, mesTxt, mesesEntre, monitor, nombreActividad, nombreMonitor, pagoSesion,
-  resumenesMes, type EstadoLiq, type ResumenLiq,
+  aCentimos, documentoLiquidacion, documentoResumenMes, ENTIDAD_AEE_DEFECTO, euros, fechaTxt, formatearIban, horasTxt, mesDe, mesTxt, mesesEntre, monitor,
+  nombreActividad, nombreMonitor, pagoSesion, resumenesMes, type DocumentoPago, type EntidadAee, type EstadoLiq, type ResumenLiq,
 } from '@garona/reglas-aee';
-import { ConPantalla, hoyInicial, useDatos } from '../datos';
+import { ConPantalla, hoyInicial, useApp, useDatos } from '../datos';
 import { fuente } from '../fuente';
 import { useNav } from '../App';
-import { Boton, Cabecera, Campo, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
+import { Boton, Cabecera, Campo, MenuMas, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
+import { copiarTexto } from '../util';
 import { ChipFecha } from './comun';
+import { pieDocumento, VistaDocumento } from './Documento';
+
+/** Abre un documento de pago (con IBAN completos solo si se piden: el servidor lo apunta en el registro). */
+function useDocumentos(mes: string) {
+  const { estado, ahora, extra, fallo, avisar } = useDatos();
+  const { perfil } = useApp();
+  const [doc, setDoc] = useState<DocumentoPago | null>(null);
+  const op = () => ({ entidad: (extra.entitat as EntidadAee | undefined) ?? ENTIDAD_AEE_DEFECTO, pie: pieDocumento(ahora, perfil?.nombre ?? '') });
+  const resumen = async (conIban: boolean) => {
+    try {
+      const ibanes = conIban ? await fuente.ibanesMes(mes) : null;
+      if (conIban) avisar('ok', 'IBAN consultats: queda en registre de cambis.');
+      setDoc(documentoResumenMes(estado, mes, { ...op(), ibanes }));
+    } catch (e) { fallo(e); }
+  };
+  const hoja = async (monitorId: string, conIban: boolean) => {
+    try {
+      const iban = conIban ? (await fuente.ibanesMes(mes, [monitorId]))[monitorId] ?? null : null;
+      if (conIban) avisar('ok', 'IBAN consultat: queda en registre de cambis.');
+      setDoc(documentoLiquidacion(estado, monitorId, mes, { ...op(), iban }));
+    } catch (e) { fallo(e); }
+  };
+  const vista = doc && <VistaDocumento doc={doc} cerrar={() => setDoc(null)} />;
+  return { resumen, hoja, vista };
+}
 
 const bloqueos = (r: ResumenLiq) => [r.pendientes ? `${r.pendientes} per resòlver` : '', r.sinTarifa ? `${r.sinTarifa} sense tarifa` : ''].filter(Boolean);
 
@@ -41,10 +67,17 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
   const v = (n: number) => (n === actual ? 'primario' : 'secundario');
   const avanzar = (ids: string[], destino: EstadoLiq, op: { fechaPago?: string } = {}) =>
     void hacer({ t: 'avanzarLiq', mes, ids, destino, ...op }, { ok: 'Fèt.' });
+  const docs = useDocumentos(mes);
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <Cabecera titulo="Pagaments" />
+      <Cabecera titulo="Pagaments" accion={<>
+        <Boton className="px-3" disabled={!rs.length} onClick={() => void docs.resumen(false)}><FileText size={16} aria-hidden /> Resum</Boton>
+        <MenuMas opciones={[
+          rs.length > 0 && { t: 'Resum damb IBAN (transferéncies)', icono: Landmark, onClick: () => void docs.resumen(true) },
+          { t: 'Exportar CSV', icono: Download, onClick: () => void fuente.exportar('liquidacions', { desde: mes, fins: mes }) },
+        ]} />
+      </>} />
       <SelectorMes mes={mes} meses={meses} onCambio={m => { setMes(m); setAbierto(null); }} texto={mesTxt} />
 
       <section aria-label="Resum deth mes" className="rounded-2xl border border-linha bg-superficie p-4">
@@ -116,13 +149,14 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
                   <span className="shrink-0 font-bold">{euros(r.total)}{r.congelado && <Lock size={12} className="ml-1 inline text-suau" aria-label="barrat" />}</span>
                   <ChevronDown size={18} className={`shrink-0 text-suau transition motion-reduce:transition-none ${ab ? 'rotate-180' : ''}`} aria-hidden />
                 </button>
-                {ab && <DetalleLiq r={r} hoy={ahora.fecha} />}
+                {ab && <DetalleLiq r={r} hoy={ahora.fecha} hoja={conIban => void docs.hoja(r.monitorId, conIban)} />}
               </li>
             );
           })}
         </ul>
         {!rs.length && <Vacio>Cap liquidacion aguest mes.</Vacio>}
       </Seccion>
+      {docs.vista}
     </div>
   );
 }
@@ -140,7 +174,7 @@ function Paso({ n, hecho, titulo, detalle, children }: { n: number; hecho: boole
   );
 }
 
-function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
+function DetalleLiq({ r, hoy, hoja }: { r: ResumenLiq; hoy: string; hoja: (conIban: boolean) => void }) {
   const { estado, hacer, versiones, avisar, fallo } = useDatos();
   const m = monitor(estado, r.monitorId)!;
   const [aj, setAj] = useState({ motivo: '', importe: '' });
@@ -155,6 +189,12 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
   const mostrarIban = () => {
     if (iban) return setIban(null);
     fuente.revelarIban(m.id).then(v => { setIban(v); avisar('ok', 'IBAN consultat (queda en registre).'); }).catch(fallo);
+  };
+  const copiar = async () => {
+    if (!iban) return;
+    if (!await copiarTexto(iban)) return avisar('error', 'Non s’a podut copiar: selecciona-lo a man.');
+    avisar('ok', 'IBAN copiat.');
+    fuente.ibanCopiado(m.id).catch(fallo);
   };
 
   return (
@@ -180,10 +220,16 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
       {r.cedidas > 0 && <p className="text-xs text-suau">{r.cedidas} session(s) cedides a substituts.</p>}
       {r.liq?.fechaPago && <p className="text-sm font-semibold text-ok">Pagat eth {fechaTxt(r.liq.fechaPago)}.</p>}
 
-      <div className="flex min-h-11 items-center gap-2 rounded-xl border border-linha bg-superficie py-0.5 pl-3 pr-1 text-sm">
-        <span className="shrink-0 text-suau">IBAN</span>
-        <span className={`min-w-0 flex-1 break-all ${iban ? 'font-mono' : 'text-suau'}`} data-testid={`iban-liq-${m.id}`}>{!m.iban ? 'Sense IBAN' : iban ? formatearIban(iban) : 'amagat'}</span>
-        {m.iban && <Boton variante="suave" className="px-3" onClick={mostrarIban}>{iban ? 'Amagar' : 'Mostrar'}</Boton>}
+      {/* Con el IBAN a la vista, en el móvil los botones bajan de línea: el número entero en una. */}
+      <div className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-xl border border-linha bg-superficie py-0.5 pl-3 pr-1 text-sm">
+        <span className="flex min-h-10 min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 text-suau">IBAN</span>
+          <span className={`min-w-0 ${iban ? 'whitespace-nowrap font-mono text-[13px]' : 'text-suau'}`} data-testid={`iban-liq-${m.id}`}>{!m.iban ? 'Sense IBAN' : iban ? formatearIban(iban) : 'amagat'}</span>
+        </span>
+        <span className="ml-auto flex shrink-0">
+          {iban && <Boton variante="suave" className="px-3" onClick={() => void copiar()} aria-label={`Copiar er IBAN de ${m.nombre}`}><Copy size={15} aria-hidden /> Copiar</Boton>}
+          {m.iban && <Boton variante="suave" className="px-3" onClick={mostrarIban}>{iban ? 'Amagar' : 'Mostrar'}</Boton>}
+        </span>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -193,6 +239,7 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
           <Campo etiqueta="Data de pagament" type="date" value={fechaPago} onChange={e => setFechaPago(e.target.value)} />
           <Boton className="self-end" onClick={() => ir('Pagada', { fechaPago })}>Marcar coma pagada</Boton>
         </>}
+        <Boton variante="secundario" onClick={() => hoja(false)}><FileText size={15} aria-hidden /> Fuelha</Boton>
         <Boton variante="secundario" onClick={() => setMas(!mas)} aria-expanded={mas}>{mas ? 'Mens accions' : 'Mès accions'} <ChevronDown size={16} aria-hidden className={`transition motion-reduce:transition-none ${mas ? 'rotate-180' : ''}`} /></Boton>
       </div>
 
@@ -221,6 +268,7 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
                 : <Boton variante="peligro" onClick={() => { void hacer({ t: 'corregirLiq', mes: r.mes, monitorId: r.monitorId, motivo }, { ok: 'Correccion registrada: torne a «barrada».' }).then(x => { if (x) setMotivo(''); }); }}>Corregir pagament</Boton>}
             </div>
           )}
+          {m.iban && <Boton variante="secundario" onClick={() => hoja(true)}><Landmark size={15} aria-hidden /> Fuelha damb IBAN</Boton>}
           {r.estado === 'Pagada' && <p className="text-xs text-suau">Corregir un pagament dèishe era liquidacion barrada e apunte er impòrt e era data anteriors.</p>}
           {r.liq?.correcciones.length ? (
             <ul className="text-xs text-suau">{r.liq.correcciones.map((c, i) => <li key={i}>Correccion {c.fecha} · {c.por} · abans {euros(c.totalAnterior)} pagat {c.fechaPagoAnterior ?? '—'} · {c.motivo}</li>)}</ul>

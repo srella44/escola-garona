@@ -1,7 +1,7 @@
 import {
   ajustarConcepto, anularConcepto, anularCobros, archivarAlumno, baixaInscripcion, cambiarSocio, claveAlumno, cobrarConceptos, conceptosPendientes,
-  crearAlumno, deudaVencida, eliminarAlumno, eliminarInscripcion, esSocio, estadoPagoAlumno, inscribir, normalizar, registrarCobro, resumenCobros,
-  saldoConcepto,
+  crearAlumno, deudaVencida, editarAlumno, editarInscripcion, eliminarAlumno, eliminarInscripcion, esSocio, estadoPagoAlumno, inscribir, normalizar,
+  registrarCobro, resumenCobros, saldoConcepto,
 } from '@garona/reglas-aee';
 import { instantanea } from '../instantanea';
 import { Carga, fila, filas } from '../carga';
@@ -72,6 +72,8 @@ async function ficha(ctx: Ctx) {
   await c.familias([id]);
   await c.tarifas();
   await c.pruebasDeAlumno(id);
+  // Historial de asistencia de la temporada (solo sus listas y esas sesiones).
+  await c.asistenciasDeAlumno(id, c.temporada.inicio, c.temporada.fin);
   const baixes = await filas(ctx.db, `SELECT id FROM inscripcions WHERE alumne_id = ? AND temporada_id = ? AND estat = 'Anullada'`, id, c.temporada.id);
   const asist = await filas(ctx.db, `SELECT a.estat, count(*) AS n FROM assistencia a JOIN sessions s ON s.id = a.sessio_id
     WHERE a.alumne_id = ? AND s.data BETWEEN ? AND ? GROUP BY a.estat`, id, c.temporada.inicio, c.temporada.fin);
@@ -150,6 +152,25 @@ async function crear(ctx: Ctx, b: Cuerpo) {
   return json({ ok: true, alumno: estado.alumnos.at(-1) }, 201);
 }
 
+/**
+ * POST /api/admin/alumnes/:id {nom, classe, nivell, estat}: corregir la ficha. Unicidad nombre + grupo
+ * en la regla y en D1 (`clau_nom` única); el antes y el después quedan en el registro (entidad alumne).
+ */
+async function editar(ctx: Ctx, b: Cuerpo) {
+  const id = ctx.params.id;
+  const d = {
+    nombre: texto(b, 'nom', { max: 120 }), clase: texto(b, 'classe', { max: 40 }), nivel: texto(b, 'nivell', { opcional: true, max: 20 }),
+    estado: uno(b, 'estat', ['Actiu', 'Baixa'] as const),
+  };
+  const c = await Carga.abrir(ctx);
+  await c.alumnosIds([id]);
+  if (!c.estado().alumnos.some(a => a.id === id)) throw noTrobat('Alumne non trobat.');
+  await c.alumnosPorClave(claveAlumno(d.nombre, d.clase));
+  const u = ctx.usuario!;
+  const { r, estado } = await ejecutar(c, s => editarAlumno(s, id, d, actorDe(u, true)), { actor: quien(u), entidad: ['alumne', id] });
+  return json({ ok: true, aviso: r.aviso ?? null, alumno: estado.alumnos.find(a => a.id === id) });
+}
+
 async function archivar(ctx: Ctx, b: Cuerpo) {
   const arch = booleano(b, 'archivar');
   const c = await Carga.abrir(ctx);
@@ -203,6 +224,24 @@ async function baixa(ctx: Ctx, b: Cuerpo) {
   const { r } = await ejecutar(c, s => baixaInscripcion(s, ins.id, data, motiu, actorDe(u, true)), { actor: quien(u), entidad: ['alumne', ins.alumnoId] });
   return json({ ok: true, aviso: r.aviso ?? null });
 }
+/**
+ * POST /api/admin/inscripcions/:id/editar {inici, fi, frequencia, import?, exempt, motiu}: fechas, periodicidad,
+ * tarifa o exención. Los cargos con pagos nunca se tocan; los sin pagar se regeneran (regla `editarInscripcion`).
+ */
+async function editarIns(ctx: Ctx, b: Cuerpo) {
+  const d = {
+    inicio: fecha(b, 'inici'), fin: fecha(b, 'fi'), frecuencia: uno(b, 'frequencia', ['Mensuau', 'Annau', 'Pack'] as const),
+    importe: enteroONulo(b, 'import', 9_999_999) ?? undefined, exento: booleano(b, 'exempt', false), motivo: texto(b, 'motiu', { opcional: true, max: 300 }),
+  };
+  const { c, ins } = await cargarInscripcion(ctx);
+  // Las demás inscripciones del alumno (solapes y pack) y las tarifas de la temporada.
+  await c.familias([ins.alumnoId]);
+  await c.tarifas();
+  const u = ctx.usuario!;
+  const { r } = await ejecutar(c, s => editarInscripcion(s, ins.id, d, actorDe(u, true), ctx.ahora), { actor: quien(u), entidad: ['alumne', ins.alumnoId] });
+  return json({ ok: true, aviso: r.aviso ?? null });
+}
+
 /** Eliminar = en D1 la inscripción pasa a 'Anullada' y sus cargos quedan anulados (nunca se borran). */
 async function eliminar(ctx: Ctx) {
   const { c, ins } = await cargarInscripcion(ctx);
@@ -269,6 +308,7 @@ export const RUTAS_FAMILIAS: Ruta[] = [
   { m: 'GET', p: '/api/admin/familhes', a: 'admin', f: listar },
   { m: 'GET', p: '/api/admin/familhes/:id', a: 'admin', f: ficha },
   { m: 'POST', p: '/api/admin/alumnes', a: 'admin', f: crear },
+  { m: 'POST', p: '/api/admin/alumnes/:id', a: 'admin', f: editar },
   { m: 'POST', p: '/api/admin/alumnes/:id/archivar', a: 'admin', f: archivar },
   { m: 'POST', p: '/api/admin/alumnes/:id/eliminar', a: 'admin', f: eliminarAlumnoRuta },
   { m: 'POST', p: '/api/admin/cobraments', a: 'admin', f: cobroParcial },
@@ -276,6 +316,7 @@ export const RUTAS_FAMILIAS: Ruta[] = [
   { m: 'POST', p: '/api/admin/inscripcions', a: 'admin', f: inscribirRuta },
   { m: 'POST', p: '/api/admin/inscripcions/:id/baixa', a: 'admin', f: baixa },
   { m: 'POST', p: '/api/admin/inscripcions/:id/eliminar', a: 'admin', f: eliminar },
+  { m: 'POST', p: '/api/admin/inscripcions/:id/editar', a: 'admin', f: editarIns },
   { m: 'POST', p: '/api/admin/socis/:alumneId', a: 'admin', f: socio },
   { m: 'POST', p: '/api/admin/crubar', a: 'admin', f: crubar },
   { m: 'POST', p: '/api/admin/cobraments/anullar', a: 'admin', f: anularCobrosRuta },

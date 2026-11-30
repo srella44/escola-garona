@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Download, Plus } from 'lucide-react';
 import {
   DIAS_CORTOS, TIPO_TARIFA_TXT, aCentimos, candidatosSubstitucion, centimosATexto, euros,
   horarioVigente, horasTxt, minutosEntre, nombreMonitor, type Actividad, type Franja,
   type TipoTarifa, type DatosActividad,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
-import { Boton, Cabecera, Campo, Etiqueta, Fila, Lista, Modal, Segmentado, Selector } from '../ui';
+import { fuente } from '../fuente';
+import { Boton, Cabecera, Campo, Etiqueta, Fila, Lista, MenuMas, Modal, Segmentado, Selector } from '../ui';
 
 export function VistaActividades() {
   return <ConPantalla p={{ p: 'activitats' }}><VistaActividadesIn /></ConPantalla>;
@@ -28,7 +29,10 @@ function VistaActividadesIn() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <Cabecera titulo="Activitats" accion={<Boton className="px-3" onClick={() => setEditar('naua')}><Plus size={16} aria-hidden /> Activitat</Boton>} />
+      <Cabecera titulo="Activitats" accion={<>
+        <Boton className="px-3" onClick={() => setEditar('naua')}><Plus size={16} aria-hidden /> Activitat</Boton>
+        <MenuMas opciones={[{ t: 'Exportar CSV', icono: Download, onClick: () => void fuente.exportar('activitats') }]} />
+      </>} />
       <Segmentado etiqueta="Estat" ocultarEtiqueta valor={filtro} onCambio={setFiltro}
         opciones={[{ v: 'Activa', t: 'Actives', sub: String(nActivas) }, { v: 'toti', t: 'Totes', sub: String(estado.actividades.length) }]} />
       <Lista>

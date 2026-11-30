@@ -22,11 +22,12 @@ import { VistaInformes } from './vistas/VistaInformes';
 import { VistaAsistencia } from './vistas/VistaAsistencia';
 import { VistaRegistro } from './vistas/VistaRegistro';
 import { VistaCalendario } from './vistas/VistaCalendario';
+import { VistaNuevoCurso } from './vistas/VistaNuevoCurso';
 
 export type Vista = 'ara' | 'mes' | 'inici' | 'familhes' | 'sessions' | 'pagaments' | 'mas'
-  | 'monitors' | 'activitats' | 'substitucions' | 'informes' | 'assistencia' | 'registre' | 'calendari';
-/** Parámetros de navegación (abrir un mes, un filtro o una ficha directamente desde una tarea). */
-export interface Params { mes?: string; filtro?: string; alumnoId?: string }
+  | 'monitors' | 'activitats' | 'substitucions' | 'informes' | 'assistencia' | 'registre' | 'calendari' | 'nauCors';
+/** Parámetros de navegación (abrir un mes, un filtro, una ficha, una búsqueda o una temporada directamente). */
+export interface Params { mes?: string; filtro?: string; alumnoId?: string; q?: string; temporadaId?: string }
 
 interface Nav {
   vista: Vista; params: Params;
@@ -59,7 +60,7 @@ const ITEMS: Record<'monitor' | 'admin', { v: Vista; t: string; icono: LucideIco
   ],
 };
 /** Pantallas de «Mès» que marcan «Mès» en la navegación. */
-const DE_MAS: Vista[] = ['pagaments', 'monitors', 'activitats', 'substitucions', 'informes', 'assistencia', 'registre', 'calendari'];
+const DE_MAS: Vista[] = ['pagaments', 'monitors', 'activitats', 'substitucions', 'informes', 'assistencia', 'registre', 'calendari', 'nauCors'];
 const ROL_TXT = { Monitor: 'Monitor', 'Administrador AEE': 'Administracion', 'Administrador AEE + Monitor': 'Administracion e monitor' } as const;
 
 /** Curso escolar de hoy («Curs 2026/27»): de setembre a agost. */
@@ -221,6 +222,7 @@ function Marco() {
             {actual === 'assistencia' && <VistaAsistencia />}
             {actual === 'registre' && <VistaRegistro />}
             {actual === 'calendari' && <VistaCalendario />}
+            {actual === 'nauCors' && <VistaNuevoCurso />}
           </main>
           <p className="pb-28 text-center text-xs text-suau lg:pb-8">AEE Escòla Garona · Desvolopat per Prètzhèt Digitau</p>
         </div>

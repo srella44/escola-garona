@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { ChevronRight, Download, Plus, SlidersHorizontal } from 'lucide-react';
+import { ChevronRight, Download, FileUp, Plus, SlidersHorizontal } from 'lucide-react';
 import {
   PACK_ID, alumno, esSocio, euros, nombreActividad, normalizar, resumenCobros, conceptosPendientes, deudaVencida, type Metodo,
 } from '@garona/reglas-aee';
-import { ConPantalla, idPeticion, useDatos, useRetardado } from '../datos';
+import { ConPantalla, hoyInicial, idPeticion, useDatos, useRetardado } from '../datos';
 import { fuente } from '../fuente';
 import { useNav } from '../App';
-import { Avatar, Boton, Buscador, Cabecera, Campo, Lista, Modal, Segmentado, Selector, Vacio } from '../ui';
+import { Avatar, Boton, Buscador, Cabecera, Campo, Lista, MenuMas, Modal, Segmentado, Selector, Vacio } from '../ui';
+import { HojaImportar, primerDiaMesSiguiente } from './Importar';
 import { FichaAlumno, NuevoAlumno } from './VistaAlumnado';
 import { VistaInscripciones } from './VistaInscripciones';
 
@@ -25,14 +26,18 @@ export function VistaFamilias() {
   const [pagina, setPagina] = useState(0);
   const [nuevo, setNuevo] = useState(false);
   const [nueva, setNueva] = useState(false);
+  const [importar, setImportar] = useState(false);
   const q = useRetardado(texto.trim());
   if (ficha) return <ConPantalla p={{ p: 'familha', id: ficha }}><FichaAlumno alumnoId={ficha} volver={() => setFicha(null)} /></ConPantalla>;
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       {/* La acción principal cambia con la pestaña: alumno nuevo o inscripción nueva. */}
-      <Cabecera titulo="Familhes" accion={pestana === 'familhes'
-        ? <Boton className="px-3" onClick={() => setNuevo(true)}><Plus size={16} aria-hidden /> Alumne</Boton>
-        : <Boton className="px-3" onClick={() => setNueva(true)}><Plus size={16} aria-hidden /> Inscripcion</Boton>} />
+      <Cabecera titulo="Familhes" accion={<>
+        {pestana === 'familhes'
+          ? <Boton className="px-3" onClick={() => setNuevo(true)}><Plus size={16} aria-hidden /> Alumne</Boton>
+          : <Boton className="px-3" onClick={() => setNueva(true)}><Plus size={16} aria-hidden /> Inscripcion</Boton>}
+        <MenuMas opciones={[{ t: 'Importar alumnes (Excel o CSV)', icono: FileUp, onClick: () => setImportar(true) }]} />
+      </>} />
       <Segmentado etiqueta="Veir" ocultarEtiqueta valor={pestana} onCambio={setPestana} opciones={[{ v: 'familhes', t: 'Alumnes' }, { v: 'inscripcions', t: 'Inscripcions' }]} />
       {pestana === 'inscripcions'
         ? <ConPantalla p={{ p: 'inscripcions' }}><VistaInscripciones abrirFicha={setFicha} nueva={nueva} setNueva={setNueva} /></ConPantalla>
@@ -44,6 +49,7 @@ export function VistaFamilias() {
           </ConPantalla>
         )}
       {nuevo && <NuevoAlumno cerrar={() => setNuevo(false)} abrir={setFicha} />}
+      {importar && <HojaImportar primerDia={primerDiaMesSiguiente(hoyInicial())} cerrar={() => setImportar(false)} />}
     </div>
   );
 }

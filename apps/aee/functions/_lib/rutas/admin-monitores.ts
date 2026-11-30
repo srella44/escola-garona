@@ -1,10 +1,10 @@
 import {
-  anadirAjuste, avanzarLiquidaciones, cambiarEstadoLiquidacion, corregirLiquidacionPagada, eliminarAjuste, guardarMonitor, guardarObservaciones, resumenesMes,
-  revelarIban, type DatosMonitor, type EstadoLiq, type Rol,
+  anadirAjuste, avanzarLiquidaciones, cambiarEstadoLiquidacion, copiarIban, corregirLiquidacionPagada, eliminarAjuste, ENTIDAD_AEE_DEFECTO, guardarMonitor,
+  guardarObservaciones, monitoresConImporte, resumenesMes, revelarIban, revelarIbanesMes, type DatosMonitor, type EntidadAee, type EstadoLiq, type Rol,
 } from '@garona/reglas-aee';
 import { generarCodigo } from '../acceso';
 import { generarPendientes } from '../generacion';
-import { Carga, fila, filas } from '../carga';
+import { Carga, fila, filas, filasEn } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { descifrarIban, ibanValido } from '../cripto';
 import { aAjuste } from '../filas';
@@ -77,6 +77,23 @@ async function revelar(ctx: Ctx) {
   return json({ iban: await descifrarIban(String(row.iban_cifrat), ctx.env.IBAN_CLAU) });
 }
 
+/** POST /api/admin/monitors/:id/iban/copiat: el IBAN ya consultado se ha copiado (queda en el registro). */
+async function copiado(ctx: Ctx) {
+  const c = await Carga.abrir(ctx);
+  const u = ctx.usuario!;
+  const r = copiarIban(c.estado(), ctx.params.id, actorDe(u, true));
+  if (!r.ok) throw regla(r.mensaje);
+  await anotacion(ctx.db, quien(u), 'IBAN copiat', r.estado.registro[0].detalle, ['monitor', ctx.params.id]).run();
+  return json({ ok: true });
+}
+
+/** Identidad de la AEE para los documentos (parámetros opcionales `aee.entitat_nom` y `aee.entitat_nif`). */
+export async function entidad(db: D1Database): Promise<EntidadAee> {
+  const rs = await filas(db, `SELECT clau, valor FROM parametres WHERE clau IN ('aee.entitat_nom', 'aee.entitat_nif')`);
+  const v = (k: string) => String(rs.find(r => r.clau === k)?.valor ?? '').trim();
+  return { nombre: v('aee.entitat_nom') || ENTIDAD_AEE_DEFECTO.nombre, nif: v('aee.entitat_nif') };
+}
+
 /* ---------- Liquidaciones ---------- */
 
 async function cargarMes(ctx: Ctx, mes: string) {
@@ -99,8 +116,28 @@ async function ver(ctx: Ctx) {
     ...instantanea(c, ctx.usuario!),
     mes, resumenes: rs, ajustes: s.ajustes,
     totales: { total: rs.reduce((t, r) => t + r.total, 0), pagado: rs.filter(r => r.estado === 'Pagada').reduce((t, r) => t + r.total, 0), sinTarifa: rs.reduce((t, r) => t + r.sinTarifa, 0) },
-    ibanes: Object.fromEntries(s.monitores.map(m => [m.id, m.iban || null])), ...nombres(s),
+    ibanes: Object.fromEntries(s.monitores.map(m => [m.id, m.iban || null])), entitat: await entidad(ctx.db), ...nombres(s),
   });
+}
+
+/**
+ * POST /api/admin/liquidacions/ibans {mes, monitors?}: IBAN completos para el documento «damb IBAN»
+ * (resumen de transferencias o la hoja de un monitor). Solo la administración; queda en el registro.
+ * Sin `monitors`, los que tienen importe ese mes.
+ */
+async function ibanesMes(ctx: Ctx, b: Cuerpo) {
+  const mes = validarMes(texto(b, 'mes', { max: 7 }));
+  const c = await cargarMes(ctx, mes);
+  const s = c.estado();
+  const ids = b.monitors === undefined ? monitoresConImporte(s, mes) : lista(b, 'monitors', 100);
+  const u = ctx.usuario!;
+  const r = revelarIbanesMes(s, mes, ids, actorDe(u, true));
+  if (!r.ok) throw regla(r.mensaje);
+  const rs = await filasEn(ctx.db, `SELECT id, iban_cifrat FROM monitors WHERE iban_cifrat IS NOT NULL AND id IN (?#)`, ids);
+  const ibanes: Record<string, string> = {};
+  for (const x of rs) ibanes[String(x.id)] = await descifrarIban(String(x.iban_cifrat), ctx.env.IBAN_CLAU);
+  await anotacion(ctx.db, quien(u), r.estado.registro[0].accion, r.estado.registro[0].detalle, ['liquidacio', mes]).run();
+  return json({ ibanes });
 }
 
 const ESTADOS: EstadoLiq[] = ['Borrador', 'Enviada', 'Revisada', 'Pagada'];
@@ -181,7 +218,9 @@ export const RUTAS_MONITORES: Ruta[] = [
   { m: 'GET', p: '/api/admin/monitors', a: 'admin', f: listar },
   { m: 'POST', p: '/api/admin/monitors', a: 'admin', f: guardar },
   { m: 'POST', p: '/api/admin/monitors/:id/iban', a: 'admin', f: revelar },
+  { m: 'POST', p: '/api/admin/monitors/:id/iban/copiat', a: 'admin', f: copiado },
   { m: 'POST', p: '/api/admin/monitors/:id/codi', a: 'admin', f: ctx => generarCodigo(ctx, ctx.params.id) },
+  { m: 'POST', p: '/api/admin/liquidacions/ibans', a: 'admin', f: ibanesMes },
   { m: 'GET', p: '/api/admin/liquidacions', a: 'admin', f: ver },
   { m: 'POST', p: '/api/admin/liquidacions/avancar', a: 'admin', f: avanzar },
   { m: 'POST', p: '/api/admin/liquidacions/estat', a: 'admin', f: estat },

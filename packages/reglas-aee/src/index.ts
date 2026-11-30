@@ -22,3 +22,7 @@ export * from './familias';
 export * from './asistencia';
 export * from './informes';
 export * from './paneles';
+export * from './importacion';
+export * from './documentos';
+export * from './exportaciones';
+export * from './temporadas';

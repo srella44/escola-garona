@@ -165,8 +165,11 @@ export interface OpcionesGuardar {
   extra?: D1PreparedStatement[];
   /** Guardas al principio del lote (p. ej. versión de la lista). */
   guardas?: D1PreparedStatement[];
-  /** Idempotencia de altas: `clau_peticio` de la inscripción o el alumno nuevos. */
-  clauPeticio?: string;
+  /**
+   * Idempotencia de altas: `clau_peticio` de la inscripción o el alumno nuevos (una sola alta), o
+   * una por id de fila nueva (importación: `<peticio>:<fila>`).
+   */
+  clauPeticio?: string | Map<string, string>;
   /** Si la regla no anotó nada, entrada de registro por defecto. */
   accion?: string;
   detalle?: string;
@@ -214,7 +217,10 @@ export async function guardar(carga: Carga, antes: EstadoAee, despues: EstadoAee
         const id = desc.idNuevo?.(x, c);
         if (desc.tabla === 'sessions' && id) nuevasSesiones.push(id);
         const cols: Fila = { ...(id !== undefined ? { id } : {}), ...f };
-        if (desc.tabla === 'inscripcions' || desc.tabla === 'alumnes') if (op.clauPeticio) cols.clau_peticio = op.clauPeticio;
+        if (desc.tabla === 'inscripcions' || desc.tabla === 'alumnes') {
+          const cp = typeof op.clauPeticio === 'string' ? op.clauPeticio : op.clauPeticio?.get(String(id));
+          if (cp) cols.clau_peticio = cp;
+        }
         const ks = Object.keys(cols);
         altas.push(db.prepare(`INSERT INTO ${desc.tabla} (${ks.join(', ')}) VALUES (${ks.map(() => '?').join(', ')})${desc.insertarSiNoExiste ? ' ON CONFLICT DO NOTHING' : ''}`)
           .bind(...Object.values(cols)));

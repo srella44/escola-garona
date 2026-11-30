@@ -1,6 +1,6 @@
 import { actividad, anotar, bien, esAdminRol, esMonitorQueImparte, fallo, monitor, nombreActividad, nombreMonitor, sig, SOLO_ADMIN } from './base';
 import { asignacionesVigentes, esNoLectivo, mesCerrado } from './calendario';
-import { diaSemana, esFecha, esHora, euros, mesDe, minutosEntre } from './formato';
+import { diaSemana, esFecha, esHora, euros, mesDe, minutosEntre, mesTxt } from './formato';
 import { candidatosSubstitucion } from './marcado';
 import { DIAS } from './textos';
 import type { Actividad, Actor, Asignacion, EstadoAee, Franja, Horario, Monitor, Resultado, Rol, SubstitucionTemporal, TipoTarifa } from './tipos';
@@ -139,4 +139,23 @@ export function revelarIban(s: EstadoAee, monitorId: string, actor: Actor): Resu
   const m = monitor(s, monitorId);
   if (!m?.iban) return fallo('Aguest monitor non a IBAN.');
   return bien(anotar(s, actor.nombre, 'IBAN consultat', m.nombre));
+}
+
+/** «Copiar IBAN»: solo la administración; queda en el registro como la consulta. */
+export function copiarIban(s: EstadoAee, monitorId: string, actor: Actor): Resultado {
+  if (!actor.admin) return fallo(SOLO_ADMIN);
+  const m = monitor(s, monitorId);
+  if (!m?.iban) return fallo('Aguest monitor non a IBAN.');
+  return bien(anotar(s, actor.nombre, 'IBAN copiat', m.nombre));
+}
+
+/**
+ * IBAN completos de los monitores de un resumen de transferencias (documento «damb IBAN»):
+ * solo la administración y una entrada en el registro con el mes y cuántos.
+ */
+export function revelarIbanesMes(s: EstadoAee, mes: string, monitorIds: string[], actor: Actor): Resultado {
+  if (!actor.admin) return fallo(SOLO_ADMIN);
+  const con = monitorIds.map(id => monitor(s, id)).filter(m => !!m?.iban);
+  if (!con.length) return fallo('Cap monitor damb IBAN en aguest resum.');
+  return bien(anotar(s, actor.nombre, 'IBAN consultat (resum de transferéncies)', `${mesTxt(mes)} · ${con.length} monitor(s)`));
 }

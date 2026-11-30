@@ -5,7 +5,10 @@ import {
   esAdminRol, esMonitorQueImparte, finalizarAsignacion, generarCodigoActivacion, generarSesiones, guardarActividad, guardarConfigTemporada, guardarLista,
   guardarMonitor, guardarObservaciones, guardarSubstitucionTemporal, guardarTarifa, iniciarSesion, inscribir, marcarSesion, monitor, normalizar,
   registrarClaseExtra, registrarCobro, resolverClaseExtra, retirarPrueba, revelarIban, revisarPrueba, sellarRegistro, validarSubstituciones,
-  type Actor, type EstadoAee, type Monitor, type Resultado,
+  activarTemporadaPreparada, copiarIban, csvActividades, csvAsistencia, csvLiquidaciones, csvMonitores, csvRegistro, csvSesiones, editarAlumno,
+  editarInscripcion, importarAlumnos, mesesEntre, planTemporadaInicial, preverImportacion, resumenPlanTemporada, revelarIbanesMes, validarNuevaTemporada,
+  validarPlanTemporada, monitoresConImporte,
+  type Actor, type EstadoAee, type Monitor, type PlanTemporada, type Resultado, type Temporada,
 } from '@garona/reglas-aee';
 import { AHORA_DEMO, CODIGO_DEMO, PIN_DEMO, estadoInicial } from '@garona/reglas-aee/semilla';
 import { ErrorFuente, type Accion, type Fuente, type Instantanea, type MetaDocumento, type Pantalla, type Perfil, type ResultadoAccion } from './tipos';
@@ -48,17 +51,39 @@ export function crearFuenteDemo(): Fuente {
   const documentos: (MetaDocumento & { temporadaId: string; blob: Blob; url: string })[] = [];
   const meta = ({ temporadaId: _t, blob: _b, url: _u, ...m }: (typeof documentos)[number]): MetaDocumento => m;
   const extraDe = (p?: Pantalla): Record<string, unknown> => {
-    const t = estado.temporada;
+    if (p?.p === 'nauCors') {
+      if (!preparada) return { preparada: null };
+      const tp = preparada.temporada;
+      return {
+        preparada: {
+          temporada: tp, plan: preparada.plan, resumen: resumenPlanTemporada(estado, preparada.plan, tp),
+          error: validarNuevaTemporada(estado, tp) ?? validarPlanTemporada(estado, preparada.plan),
+          calendari: {
+            nonLectius: estado.noLectivos.filter(n => n.fecha >= tp.inicio && n.fecha <= tp.fin).length,
+            document: documentos.find(d => d.temporadaId === tp.id && d.actual)?.nom ?? null,
+          },
+        },
+      };
+    }
+    const sel = temporadasDemo().find(x => p?.p === 'calendari' && x.id === p.temporadaId) ?? temporadasDemo().find(x => x.estado === 'Activa')!;
+    const t = sel;
     const docs = documentos.filter(d => d.temporadaId === t.id).reverse();
     if (p?.p === 'inici') return { calendariPendent: !docs.some(d => d.actual) };
     if (p?.p !== 'calendari') return {};
     return {
-      inicioUso, temporadaSel: { id: t.id, nombre: t.nombre, inicio: t.inicio, fin: t.fin, estado: 'Activa' },
-      temporadas: [{ id: t.id, nombre: t.nombre, inicio: t.inicio, fin: t.fin, estado: 'Activa' }],
+      inicioUso, temporadaSel: sel, temporadas: temporadasDemo(),
       noLectivosSel: estado.noLectivos.filter(n => n.fecha >= t.inicio && n.fecha <= t.fin),
       documento: docs.find(d => d.actual) ? meta(docs.find(d => d.actual)!) : null, anteriores: docs.filter(d => !d.actual).map(meta),
     };
   };
+  // «Nau cors»: la temporada preparada (solo en memoria) y lo económico de las temporadas cerradas, aparte.
+  let preparada: { temporada: Temporada; plan: PlanTemporada } | null = null;
+  const temporadasDemo = () => [
+    ...(preparada ? [{ id: preparada.temporada.id, nombre: preparada.temporada.nombre, inicio: preparada.temporada.inicio, fin: preparada.temporada.fin, estado: 'Arxivada' }] : []),
+    { id: estado.temporada.id, nombre: estado.temporada.nombre, inicio: estado.temporada.inicio, fin: estado.temporada.fin, estado: 'Activa' },
+    ...cerradas.map(t => ({ id: t.id, nombre: t.nombre, inicio: t.inicio, fin: t.fin, estado: 'Arxivada' })),
+  ];
+  const cerradas: Temporada[] = [];
   const instantaneaDemo = (p?: Pantalla): Instantanea => ({ estado, ahora: AHORA_DEMO, versiones: {}, extra: extraDe(p) });
 
   const adminDemo = () => {
@@ -97,7 +122,14 @@ export function crearFuenteDemo(): Fuente {
         inicioUso = a.fecha;
         return aplicar({ ok: true, estado: { ...s, registro: [{ at: '', quien: adm().nombre, accion: 'Data d’inici d’usatge', detalle: a.fecha ?? '—' }, ...s.registro] } });
       }
-      case 'fechasTemporada': return aplicar(a.id === s.temporada.id ? cambiarFechasTemporada(s, a.inicio, a.fin, adm()) : { ok: false, mensaje: 'Temporada non trobada.' });
+      case 'fechasTemporada': {
+        if (a.id === s.temporada.id) return aplicar(cambiarFechasTemporada(s, a.inicio, a.fin, adm()));
+        if (preparada?.temporada.id !== a.id) throw regla('Temporada non trobada.');
+        const r = cambiarFechasTemporada({ ...s, temporada: preparada.temporada }, a.inicio, a.fin, adm());
+        if (!r.ok) throw regla(r.mensaje);
+        preparada = { ...preparada, temporada: r.estado.temporada };
+        return aplicar({ ok: true, estado: { ...s, registro: r.estado.registro } }, {});
+      }
       case 'quitarNoLectivo': return aplicar(quitarNoLectivo(s, a.fecha, adm()));
       case 'crearAlumno': {
         const r = crearAlumno(s, { nombre: a.nombre, clase: a.clase, nivel: a.nivel }, adm());
@@ -135,6 +167,47 @@ export function crearFuenteDemo(): Fuente {
       case 'substitucion': return aplicar(guardarSubstitucionTemporal(s, a.datos, adm()));
       case 'eliminarSubstitucion': return aplicar(eliminarSubstitucionTemporal(s, a.id, adm()));
       case 'configTemporada': return aplicar(guardarConfigTemporada(s, a.config, adm()));
+      case 'editarAlumno': return aplicar(editarAlumno(s, a.id, a.datos, adm()));
+      case 'editarInscripcion': return aplicar(editarInscripcion(s, a.id, a.datos, adm(), AHORA_DEMO));
+      case 'importar': {
+        const r = importarAlumnos(s, a.filas, { inscribirDesde: a.inscribirDesde }, adm());
+        return aplicar(r, r.ok ? { creats: r.creados?.length ?? 0 } : {});
+      }
+      case 'nauCorsCrear': {
+        const act = adm();
+        if (preparada) throw new ErrorFuente(409, 'Ja i a ua temporada preparada: contunha-la o activa-la.');
+        const e = validarNuevaTemporada(s, a.datos);
+        if (e) throw regla(e);
+        const plan = planTemporadaInicial(s);
+        preparada = { temporada: { id: `t-${a.datos.inicio.slice(0, 4)}`, nombre: a.datos.nombre.trim(), inicio: a.datos.inicio, fin: a.datos.fin, config: plan.config }, plan };
+        return aplicar({ ok: true, estado: { ...s, registro: [{ at: '', quien: act.nombre, accion: 'Temporada preparada', detalle: `${a.datos.nombre} · ${a.datos.inicio}→${a.datos.fin}` }, ...s.registro] } },
+          { id: preparada.temporada.id });
+      }
+      case 'nauCorsGuardar': {
+        const act = adm();
+        if (preparada?.temporada.id !== a.id) throw new ErrorFuente(404, 'Temporada preparada non trobada.');
+        const t = a.datos ? { ...preparada.temporada, ...a.datos } : preparada.temporada;
+        const plan = a.plan ?? preparada.plan;
+        const e = validarNuevaTemporada(s, t) ?? validarPlanTemporada(s, plan);
+        if (e) throw regla(e);
+        preparada = { temporada: { ...t, config: plan.config }, plan };
+        return aplicar({ ok: true, estado: { ...s, registro: [{ at: '', quien: act.nombre, accion: 'Temporada preparada: cambis', detalle: t.nombre }, ...s.registro] }, aviso: 'Preparacion sauvada.' });
+      }
+      case 'nauCorsActivar': {
+        if (preparada?.temporada.id !== a.id) throw new ErrorFuente(404, 'Temporada preparada non trobada.');
+        const r = activarTemporadaPreparada(s, preparada.temporada, preparada.plan, adm());
+        if (!r.ok) throw regla(r.mensaje);
+        // Como en la API: lo económico de la temporada cerrada se queda con ella (aquí, fuera de la vista).
+        const nueva = r.estado.temporada.id;
+        const conceptos = r.estado.conceptos.filter(c => c.temporadaId === nueva);
+        const ids = new Set(conceptos.map(c => c.id));
+        cerradas.unshift(s.temporada);
+        preparada = null;
+        return aplicar({ ...r, estado: {
+          ...r.estado, conceptos, cobros: r.estado.cobros.filter(c => ids.has(c.conceptoId)), inscripciones: r.estado.inscripciones.filter(i => i.temporadaId === nueva),
+          socios: r.estado.socios.filter(x => x.temporadaId === nueva),
+        } });
+      }
       case 'tarifas': {
         let r: Resultado = { ok: true, estado: s, aviso: 'Sense cambis.' };
         for (const c of a.cambios) if (r.ok) r = guardarTarifa(r.estado, a.actividadId, c.frecuencia, c.importe, adm());
@@ -213,6 +286,30 @@ export function crearFuenteDemo(): Fuente {
       return { anadits: e.anadidos.length, tirats: e.quitados.length, renomenats: e.renombrados.length, anullades: e.anuladas, restablides: e.restauradas, senseTocar: e.sinTocar };
     },
     async exportarCsv(ids) { descargar('crubaments-aee-demo.csv', csvCrubaments(estado, ids)); },
+    async exportar(tipo, f = {}) {
+      const a = adminDemo();
+      const mes = AHORA_DEMO.fecha.slice(0, 7);
+      const desdeMes = f.desde?.slice(0, 7) || mes;
+      const finsMes = f.fins?.slice(0, 7) || desdeMes;
+      const texto = {
+        assistencia: () => csvAsistencia(estado, { desde: desdeMes, hasta: finsMes, actividadId: f.activitat || null, alumnoId: f.alumne || null }),
+        sessions: () => csvSesiones(estado, f.desde || `${mes}-01`, f.fins || `${mes}-31`),
+        activitats: () => csvActividades(estado, AHORA_DEMO.fecha),
+        monitors: () => csvMonitores(estado),
+        liquidacions: () => csvLiquidaciones(estado, mesesEntre(`${desdeMes}-01`, `${finsMes}-01`)),
+        registre: () => csvRegistro(estado.registro.filter(r => (!f.desde || r.at.slice(0, 10) >= f.desde) && (!f.fins || r.at.slice(0, 10) <= f.fins)
+          && (!f.q || normalizar(`${r.accion} ${r.detalle} ${r.quien}`).includes(normalizar(f.q)))).reverse()),
+      }[tipo]();
+      guardar({ ...estado, registro: [{ at: '', quien: a.nombre, accion: 'Exportacion CSV', detalle: `${tipo}${f.desde ? ` · ${f.desde}` : ''}${f.fins && f.fins !== f.desde ? `→${f.fins}` : ''}` }, ...estado.registro] });
+      descargar(`${tipo}-aee-demo.csv`, texto);
+    },
+    async ibanCopiado(monitorId) { aplicar(copiarIban(estado, monitorId, actor(true))); },
+    async ibanesMes(mes, ids) {
+      const lista = ids ?? monitoresConImporte(estado, mes);
+      aplicar(revelarIbanesMes(estado, mes, lista, actor(true)));
+      return Object.fromEntries(lista.map(id => [id, monitor(estado, id)?.iban ?? '']).filter(([, v]) => v));
+    },
+    async preverImportacion(filas, inscribirDesde) { adminDemo(); return preverImportacion(estado, filas, { inscribirDesde }); },
     reiniciar() { guardar(estadoInicial()); },
     demo: { pin: PIN_DEMO, usuario: 'quim.rius', codigo: CODIGO_DEMO, ahora: AHORA_DEMO, usuarios: ['pau.arjo', 'marta.sola', 'admin.demo'] },
   };

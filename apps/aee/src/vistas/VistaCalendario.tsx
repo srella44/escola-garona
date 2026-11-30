@@ -11,6 +11,7 @@ import type { EfecteNoLectius, MetaDocumento, TemporadaResumen } from '../fuente
 import { abrirPdf, interpretarPdf, pdfDisponible, pintarPagina, textoPdf } from '../pdf';
 import { Boton, Cabecera, Campo, Modal, Segmentado, Selector } from '../ui';
 import { ChipFecha, fechaCorta } from './comun';
+import { useNav } from '../App';
 
 /*
  * «Calendari escolar» (administración, a cada cambio de curso): el calendario de la escuela
@@ -21,7 +22,8 @@ import { ChipFecha, fechaCorta } from './comun';
  */
 
 export function VistaCalendario() {
-  const [temporadaId, setTemporadaId] = useState<string | undefined>(undefined);
+  const { params } = useNav();
+  const [temporadaId, setTemporadaId] = useState<string | undefined>(params.temporadaId);
   return (
     <ConPantalla p={{ p: 'calendari', ...(temporadaId ? { temporadaId } : {}) }} mantener>
       <VistaCalendarioIn key={temporadaId ?? ''} setTemporadaId={setTemporadaId} />

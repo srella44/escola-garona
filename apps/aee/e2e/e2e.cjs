@@ -19,7 +19,9 @@
  *    (`e2e/pdf-calendari-ficticiu.cjs`), días no lectivos marcados solos al interpretarlo, dudosos a
  *    mano, correcciones (intervalo, día, arrastre), previsión («N sessions s’anullaràn»), guardar,
  *    quitar un día y usar las fechas de la AEE como inicio y fin de la temporada;
- *  - dos navegadores con la misma lista: el segundo recibe el aviso de conflicto (409) y nada se pisa.
+ *  - dos navegadores con la misma lista: el segundo recibe el aviso de conflicto (409) y nada se pisa;
+ *  - funciones nuevas: editar ficha e inscripción (previsión), documentos de pago (resumen, con IBAN,
+ *    hoja; PDF), «Copiar IBAN», importar un .xlsx FICTICIO, informe y CSV de asistencia y «Nau cors».
  * En cada pantalla: sin errores en la consola ni de la página y sin desbordamiento horizontal.
  */
 const { spawn, execSync } = require('node:child_process');
@@ -28,6 +30,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { pdfCalendariFicticiu } = require('./pdf-calendari-ficticiu.cjs');
+const { xlsxFicticiu } = require('./xlsx-ficticiu.cjs');
 
 const RAIZ = path.resolve(__dirname, '..');
 const PUERTO = Number(process.env.AEE_E2E_PUERTO || 8788);
@@ -553,6 +556,182 @@ async function conflicto(browser, ancho) {
   await b.ctx.close();
 }
 
+/**
+ * Funciones nuevas (administración): editar la ficha y una inscripción (con previsión), historial de la
+ * ficha, documentos de pago (resumen, con IBAN, hoja de un monitor; imprimir y PDF), «Copiar IBAN»,
+ * importar alumnado desde un .xlsx FICTICIO generado aquí, CSV de asistencia y «Nau cors» hasta activar.
+ * Va al final: activar la temporada nueva cambia la temporada activa de la base local.
+ */
+async function funcions(browser, ancho) {
+  const w = await abrir(browser, ancho, 'funcions');
+  const { page, captura } = w;
+  await w.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  const descarga = async (accion, nombre) => {
+    const [d] = await Promise.all([page.waitForEvent('download'), accion()]);
+    const f = path.join(CAPTURAS, `${ancho}-${nombre}`);
+    await d.saveAs(f);
+    return fs.readFileSync(f);
+  };
+  await paso(`${ancho} funcions · editar la fiche e veir era istòria`, async () => {
+    await entrar(page, 'admin.demo', PIN);
+    await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
+    await irA(page, ancho, 'Familhes');
+    await page.getByRole('main').getByPlaceholder(/Cercar per nòm/).fill('Lluc');
+    await page.getByRole('main').getByRole('button', { name: /Lluc Provatèra/ }).first().click();
+    await page.getByRole('heading', { name: 'Lluc Provatèra' }).waitFor();
+    await page.getByRole('heading', { name: 'Assisténcia e pròves' }).waitFor();
+    await soloUnNaranja(page);
+    await captura('fiche');
+    await page.getByRole('main').getByRole('button', { name: 'Editar', exact: true }).click();
+    const d = page.getByRole('dialog', { name: 'Editar fiche' });
+    await d.getByLabel('Grop').fill('I3 B');
+    await captura('fiche-editar');
+    await d.getByRole('button', { name: 'Sauvar' }).click();
+    await aviso(page, /Fiche sauvada/);
+    await page.getByRole('main').getByText(/^I3 B/).first().waitFor();
+  });
+  await paso(`${ancho} funcions · modificar ua inscripcion damb previsión`, async () => {
+    await page.getByRole('main').getByRole('button', { name: /^Psicomotricitat · deluns Actiu/ }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Modificar' }).click();
+    const d = page.getByRole('dialog', { name: /^Modificar/ });
+    await d.getByLabel(/^Tarifa/).fill('11,00');
+    await d.getByLabel(/^Motiu/).fill('Tarifa adaptada (e2e, ficticia)');
+    await d.getByTestId('previsio-inscripcio').getByText(/actualizat/).first().waitFor();
+    await captura('inscripcio-previsio');
+    await d.getByRole('button', { name: 'Sauvar cambis' }).click();
+    await aviso(page, /Inscripcion modificada/);
+    // La historia de la ficha está en el registro (antes y después).
+    await page.getByRole('main').getByRole('button', { name: 'Mès accions' }).click();
+    await page.getByRole('menuitem', { name: 'Istoriau de cambis dera fiche' }).click();
+    await page.getByTestId('registre').getByText('Fiche d’alumne modificada').first().waitFor();
+    await page.getByTestId('registre').getByText('Inscripcion modificada').first().waitFor();
+    await captura('fiche-istoria');
+  });
+  await paso(`${ancho} funcions · documents de pagament, IBAN e «Copiar IBAN»`, async () => {
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('main').getByRole('button', { name: /^Pagaments/ }).click();
+    await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
+    await page.getByRole('button', { name: 'Mes anterior' }).click();
+    await page.getByRole('main').getByRole('button', { name: /^Aina Portet/ }).waitFor();
+    await soloUnNaranja(page);
+    await page.getByRole('main').getByRole('button', { name: 'Resum', exact: true }).click();
+    const doc = page.getByTestId('document-pagament');
+    await doc.getByText('Resum entàs transferéncies').waitFor();
+    if (await doc.getByText(/ES\d{2} \d{4} \d{4}/).count()) throw new Error('IBAN complèt sense demanar-lo');
+    await captura('resum');
+    const pdf = await descarga(() => page.getByRole('button', { name: 'PDF', exact: true }).click(), 'pagaments.pdf');
+    if (pdf.subarray(0, 5).toString() !== '%PDF-' || pdf.length < 3000) throw new Error(`PDF: ${pdf.subarray(0, 8)}`);
+    await page.getByRole('button', { name: 'Tornar' }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Mès accions' }).click();
+    await page.getByRole('menuitem', { name: /Resum damb IBAN/ }).click();
+    await doc.getByText('Damb IBAN complèt · document confidenciau').waitFor();
+    await doc.getByText(/^ES\d{2} \d{4} \d{4} \d{4} \d{4} \d{4}$/).first().waitFor();
+    await captura('resum-damb-iban');
+    await page.getByRole('button', { name: 'Tornar' }).click();
+    await page.getByRole('main').getByRole('button', { name: /^Aina Portet/ }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Mostrar', exact: true }).click();
+    await aviso(page, /IBAN consultat/);
+    await page.getByRole('button', { name: 'Copiar er IBAN de Aina Portet' }).click();
+    await aviso(page, /IBAN copiat/);
+    const copiat = await page.evaluate(() => navigator.clipboard.readText());
+    if (!/^ES\d{22}$/.test(copiat)) throw new Error(`porta-papèrs: ${copiat}`);
+    await captura('iban-copiat');
+    await page.getByRole('main').getByRole('button', { name: 'Fuelha', exact: true }).click();
+    await doc.getByText('Aina Portet').first().waitFor();
+    await doc.getByText('Detalh des sessions').waitFor();
+    await captura('fuelha');
+    await page.getByRole('button', { name: 'Tornar' }).click();
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('button', { name: /Registre de cambis/ }).click();
+    await page.getByPlaceholder(/Filtrar/).fill('IBAN');
+    await page.getByTestId('registre').getByText('IBAN copiat').first().waitFor();
+    await page.getByTestId('registre').getByText('IBAN consultat (resum de transferéncies)').first().waitFor();
+  });
+  await paso(`${ancho} funcions · importar alumnes d’un .xlsx (previsualizacion e duplicats)`, async () => {
+    await irA(page, ancho, 'Familhes');
+    await page.getByRole('main').getByRole('button', { name: 'Mès accions' }).click();
+    await page.getByRole('menuitem', { name: /Importar alumnes/ }).click();
+    const d = page.getByRole('dialog', { name: 'Importar alumnes' });
+    await captura('importar');
+    await d.getByTestId('fichèr-importacio').setInputFiles({
+      name: 'alumnes-ficticis.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: xlsxFicticiu([
+        ['Nom', 'Cognoms', 'Classe', 'Activitat'],
+        ['Nina', 'Provatèra', '3au B', 'Escacs'],
+        ['Leo', 'Inventat', '4au A', ''],
+        ['nina', 'provatera', '3AU B', ''],
+        ['Bruna', 'Ficticí', 'I4 A', ''],
+        ['Pèp', 'Simulat', '5au A', 'Natacion (ficticia)'],
+      ]),
+    });
+    await d.getByRole('button', { name: /^Previsualizar/ }).waitFor();
+    await d.getByText('Inscriuer tanben ena activitat').click();
+    await captura('importar-colomnes');
+    await d.getByRole('button', { name: /^Previsualizar 5 fila/ }).click();
+    const resum = d.getByTestId('resum-importacio');
+    await resum.getByText('2 naus').waitFor();
+    await resum.getByText('1 ja existissen').waitFor();
+    await resum.getByText('1 repetits').waitFor();
+    await resum.getByText('1 damb errors').waitFor();
+    await captura('importar-previsualizacion');
+    await d.getByRole('button', { name: 'Importar 2' }).click();
+    await aviso(page, /Importat: 2 alumne/);
+  });
+  await paso(`${ancho} funcions · informe d’assisténcia e CSV`, async () => {
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('main').getByRole('button', { name: /^Assisténcia/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Assisténcia' }).waitFor();
+    await page.getByLabel('Des de').selectOption({ index: 0 });
+    await page.getByRole('main').getByText(/Per mes/).first().waitFor();
+    await soloUnNaranja(page);
+    await captura('assistencia');
+    const csv = (await descarga(() => page.getByRole('main').getByRole('button', { name: 'CSV', exact: true }).click(), 'assistencia.csv')).toString('utf8');
+    if (!csv.startsWith('﻿Data;Dia;Activitat;') || csv.split('\r\n').length < 5) throw new Error(`CSV: ${csv.slice(0, 60)}`);
+  });
+  await paso(`${ancho} funcions · «Nau cors»: preparar, prètzi, activitats, calendari e activar`, async () => {
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('main').getByRole('button', { name: /^Nau cors/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Nau cors' }).waitFor();
+    await soloUnNaranja(page);
+    await captura('nau-cors');
+    await page.getByRole('button', { name: 'Preparar Curs 2027/28' }).click();
+    await aviso(page, /preparada/);
+    await page.getByRole('button', { name: 'Revisar prètzi' }).click();
+    let d = page.getByRole('dialog', { name: 'Prètzi dera temporada naua' });
+    await d.getByLabel('Quòta sòci (€)').fill('35,00');
+    await d.getByRole('button', { name: 'Sauvar prètzi' }).click();
+    await aviso(page, /Preparacion sauvada/);
+    await page.getByRole('button', { name: 'Triar activitats e monitors' }).click();
+    d = page.getByRole('dialog', { name: 'Activitats e monitors' });
+    await d.getByRole('checkbox', { name: 'Teatre' }).uncheck();
+    await captura('nau-cors-activitats');
+    await d.getByRole('button', { name: 'Sauvar' }).click();
+    await aviso(page, /Preparacion sauvada/);
+    await page.getByRole('button', { name: 'Daurir eth calendari dera temporada' }).click();
+    await page.getByRole('heading', { name: 'Calendari escolar' }).waitFor();
+    await page.getByText(/^Curs 2027\/28 · /).first().waitFor();
+    await page.locator('[data-fecha="2027-10-13"]').click();
+    await page.getByRole('button', { name: 'Revisar e sauvar' }).click();
+    await page.getByRole('dialog', { name: 'Sauvar dies non lectius' }).getByRole('button', { name: 'Confirmar' }).click();
+    await aviso(page, /apondut|non lectiu/);
+    await irA(page, ancho, 'Mès');
+    await page.getByRole('main').getByRole('button', { name: /^Nau cors/ }).click();
+    await page.getByText(/1 dia\(s\) non lectiu\(s\)/).waitFor();
+    await page.getByText(/1 passaràn a inactives/).waitFor();
+    await captura('nau-cors-passi');
+    await page.getByRole('button', { name: 'Activar…' }).click();
+    d = page.getByRole('dialog', { name: 'Activar Curs 2027/28' });
+    await d.getByTestId('resum-activar').getByText(/Passaràn a inactives: Teatre/).waitFor();
+    await captura('nau-cors-activar');
+    await d.getByRole('button', { name: 'Activar Curs 2027/28' }).click();
+    await aviso(page, /Curs 2027\/28 ei era temporada activa/);
+    await page.getByText(/^Activa: Curs 2027\/28/).waitFor();
+    await captura('nau-cors-activada');
+  });
+  await paso(`${ancho} funcions · sin errores ni desbordamiento`, async () => comprobarErrores(w, 'funcions'));
+  await w.ctx.close();
+}
+
 (async () => {
   const preparar = !process.argv.includes('--sin-preparar');
   if (preparar) {
@@ -571,6 +750,7 @@ async function conflicto(browser, ancho) {
         await administracion(browser, ancho);
         await conflicto(browser, ancho);
         await adminMonitor(browser, ancho);
+        await funcions(browser, ancho);
       } finally {
         pararServidor(srv);
         await new Promise(r => setTimeout(r, 1500));

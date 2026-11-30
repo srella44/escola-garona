@@ -3,14 +3,14 @@ import {
   guardarConfigTemporada, guardarSubstitucionTemporal, guardarTarifa, informeMes, maxF, mesDe, mesesEntre, minF, resumenCobros, revisarTarifas, sumarDias,
   type ConfigTemporada, type DatosActividad, type EstadoAee, type Franja, type TipoTarifa,
 } from '@garona/reglas-aee';
-import { Carga, fila, filas, temporadaActiva } from '../carga';
+import { Carga, filas } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
-import { aTemporada } from '../filas';
 import { generarPendientes, inicioUso } from '../generacion';
 import { instantanea } from '../instantanea';
 import { anotacion } from '../guardar';
-import { entero, enteroONulo, fecha, invalid, json, mes as validarMes, noTrobat, regla, RE_FECHA, texto, uno, type Cuerpo } from '../http';
+import { entero, enteroONulo, fecha, invalid, json, mes as validarMes, noTrobat, RE_FECHA, texto, uno, type Cuerpo } from '../http';
 import { finDeMes } from '../tiempo';
+import { informeAsistenciaRuta } from './admin-exportar';
 import { actorDe, type Ctx } from '../tipos';
 
 /* Actividades, horarios, asignaciones, sustituciones temporales, días no lectivos, temporada, informes, CSV y registro. */
@@ -193,41 +193,6 @@ async function tarifa(ctx: Ctx, b: Cuerpo) {
   return json({ ok: true, aviso: r.aviso ?? null });
 }
 
-/** POST /api/admin/temporades {nom, inici, fi, config}: temporada nueva, preparada (Arxivada) hasta activarla. */
-async function crearTemporada(ctx: Ctx, b: Cuerpo) {
-  const nom = texto(b, 'nom', { max: 60 });
-  const inici = fecha(b, 'inici');
-  const fi = fecha(b, 'fi');
-  if (fi <= inici) throw regla('Era data de fin a d’èster posterior ara d’inici.');
-  const cfg = config(b.config);
-  const ids = new Set((await filas(ctx.db, `SELECT id FROM activitats`)).map(r => String(r.id)));
-  if (!cfg.packIncluye.length || cfg.packIncluye.some(id => !ids.has(id))) throw regla('Eth pack a d’incloure activitats existentes.');
-  const id = ctx.uuid();
-  const u = ctx.usuario!;
-  await ctx.db.batch([
-    ctx.db.prepare(`INSERT INTO temporades (id, nom, inici, fi, estat, config) VALUES (?, ?, ?, ?, 'Arxivada', ?)`).bind(id, nom, inici, fi, JSON.stringify(cfg)),
-    anotacion(ctx.db, quien(u), 'Temporada creada', `${nom} · ${inici}→${fi}`, ['temporada', id]),
-  ]);
-  return json({ ok: true, id }, 201);
-}
-
-/** POST /api/admin/temporades/:id/activar: la activa pasa a Arxivada y esta a Activa (un solo lote; índice único). */
-async function activarTemporada(ctx: Ctx) {
-  const r = await fila(ctx.db, `SELECT * FROM temporades WHERE id = ?`, ctx.params.id);
-  if (!r) throw noTrobat('Temporada non trobada.');
-  const t = aTemporada(r);
-  const actual = await temporadaActiva(ctx.db).catch(() => null);
-  if (actual?.id === t.id) return json({ ok: true });
-  const u = ctx.usuario!;
-  await ctx.db.batch([
-    ctx.db.prepare(`UPDATE temporades SET estat = 'Arxivada' WHERE estat = 'Activa'`),
-    ctx.db.prepare(`UPDATE temporades SET estat = 'Activa' WHERE id = ?`).bind(t.id),
-    ctx.db.prepare(`DELETE FROM parametres WHERE clau = 'sessions:generades_fins'`),
-    anotacion(ctx.db, quien(u), 'Temporada activada', `${t.nombre}${actual ? ` (abans: ${actual.nombre})` : ''}`, ['temporada', t.id]),
-  ]);
-  return json({ ok: true });
-}
-
 /* ---------- Informes, CSV, registro ---------- */
 
 async function informes(ctx: Ctx) {
@@ -239,24 +204,6 @@ async function informes(ctx: Ctx) {
   await c.finanzasTemporada();
   const s = c.estado();
   return json({ mes, ...informeMes(s, mes), cobros: resumenCobros(s), ...nombres(s), ...instantanea(c, ctx.usuario!) });
-}
-
-/**
- * GET /api/admin/assistencia?mes=: sesiones del mes con su asistencia, el alumnado que aparece y las
- * inscripciones de la temporada que cubren el mes (para el tamaño de cada lista).
- */
-async function asistenciaMes(ctx: Ctx) {
-  const mes = validarMes(ctx.url.searchParams.get('mes') ?? mesDe(ctx.ahora.fecha));
-  const c = await Carga.abrir(ctx);
-  const ses = await c.sesionesRango(`${mes}-01`, finDeMes(mes));
-  await c.asistencias(ses.map(x => x.id));
-  await c.pruebasDeSesiones(ses.map(x => x.id));
-  const ins = await filas(ctx.db, `SELECT alumne_id FROM inscripcions WHERE temporada_id = ? AND estat <> 'Anullada' AND inici <= ? AND fi >= ?`,
-    c.temporada.id, finDeMes(mes), `${mes}-01`);
-  await c.familias([...new Set(ins.map(r => String(r.alumne_id)))]);
-  const s = c.estado();
-  await c.alumnosIds([...s.asistencias.map(a => a.alumnoId), ...s.pruebas.map(p => p.alumnoId)]);
-  return json({ mes, ...instantanea(c, ctx.usuario!) });
 }
 
 /** GET /api/admin/exportar/crubaments.csv (separador «;», BOM; protegido contra fórmulas). Queda en el registro. */
@@ -299,10 +246,8 @@ export const RUTAS_CONFIG: Ruta[] = [
   { m: 'GET', p: '/api/admin/temporada', a: 'admin', f: temporada },
   { m: 'POST', p: '/api/admin/temporada/config', a: 'admin', f: guardarConfig },
   { m: 'POST', p: '/api/admin/tarifes', a: 'admin', f: tarifa },
-  { m: 'POST', p: '/api/admin/temporades', a: 'admin', f: crearTemporada },
-  { m: 'POST', p: '/api/admin/temporades/:id/activar', a: 'admin', f: activarTemporada },
   { m: 'GET', p: '/api/admin/informes', a: 'admin', f: informes },
-  { m: 'GET', p: '/api/admin/assistencia', a: 'admin', f: asistenciaMes },
+  { m: 'GET', p: '/api/admin/assistencia', a: 'admin', f: informeAsistenciaRuta },
   { m: 'GET', p: '/api/admin/exportar/crubaments.csv', a: 'admin', f: csv },
   { m: 'GET', p: '/api/admin/registre', a: 'admin', f: registre },
 ];

@@ -85,3 +85,11 @@ li > button:focus-visible, li > a:focus-visible, [role="menu"] > button:focus-vi
 
 /* Con una hoja abierta, el aviso sube arriba para no tapar su barra de acciones. */
 body:has([aria-modal="true"]) .aviso { top: max(0.75rem, env(safe-area-inset-top)); bottom: auto; }
+
+/* Documentos de pago: con uno abierto la app de detrás no se pinta; al imprimir, solo el documento (A4) sin la barra de botones. */
+body:has(.doc-impresion) #root { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff; }
+  .doc-impresion { background: #fff !important; min-height: 0 !important; }
+}

@@ -29,10 +29,11 @@ function VistaMasIn() {
     { v: 'substitucions', t: 'Substitucions temporaus', sub: `${estado.substituciones.length} programades` },
     { v: 'calendari', t: 'Calendari escolar', sub: `${estado.noLectivos.length} dies non lectius` },
     { t: 'Tarifes dera temporada', sub: `${estado.temporada.nombre} · quòta, pack e prètzi`, accion: () => setTarifas(true) },
+    { v: 'nauCors', t: 'Nau cors', sub: 'Preparar e activar era temporada vinenta' },
   ];
   const consultas: Entrada[] = [
     { v: 'informes', t: 'Informes', sub: 'Mensuau generau, per monitor e crubaments' },
-    { v: 'assistencia', t: 'Assisténcia', sub: 'Per activitat e per alumne' },
+    { v: 'assistencia', t: 'Assisténcia', sub: 'Per mesi, activitat e alumne · CSV' },
     { v: 'registre', t: 'Registre de cambis', sub: 'Tot çò que s’a hèt, sense possibilitat d’esborrar' },
   ];
   const lista = (xs: Entrada[]) => (

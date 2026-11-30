@@ -238,6 +238,18 @@ export class Carga {
     this.poner('alumnos', (await filas(this.db, `SELECT * FROM alumnes WHERE clau_nom = ?`, clave)).map(aAlumno));
     return this;
   }
+  /** Alumnos con estas claves de nombre + grupo (`alumnes.clau_nom`, única): duplicados de una importación. */
+  async alumnosPorClaves(claves: string[]) {
+    if (claves.length) this.poner('alumnos', (await filasEn(this.db, `SELECT * FROM alumnes WHERE clau_nom IN (?#)`, claves)).map(aAlumno));
+    return this;
+  }
+  /** Asistencia de UN alumno en unas fechas, con sus sesiones (historial de la ficha). */
+  async asistenciasDeAlumno(alumnoId: string, desde: string, hasta: string) {
+    const rs = await filas(this.db, `SELECT a.* FROM assistencia a JOIN sessions s ON s.id = a.sessio_id WHERE a.alumne_id = ? AND s.data BETWEEN ? AND ?`, alumnoId, desde, hasta);
+    this.poner('asistencias', rs.map(aAsistencia));
+    await this.sesionesIds(rs.map(r => String(r.sessio_id)));
+    return this;
+  }
   async tarifas() {
     this.poner('tarifas', (await filas(this.db, `SELECT * FROM tarifes WHERE temporada_id = ?`, this.temporada.id)).map(aTarifa));
     return this;

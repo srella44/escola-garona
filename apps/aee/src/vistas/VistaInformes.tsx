@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { ConPantalla, hoyInicial, useDatos } from '../datos';
 import { euros, horasTxt, informeMes, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, resumenCobros, saldoConcepto } from '@garona/reglas-aee';
-import { Cabecera, Fila, Lista, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
+import { Download } from 'lucide-react';
+import { fuente } from '../fuente';
+import { Cabecera, Fila, Lista, MenuMas, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
+import { finMes } from './VistaAsistencia';
 
 /**
- * Informes simples en pantalla (la app real genera además PDF y CSV): el mes por actividad y por
- * monitor, y los cobros de la temporada. Filas (nombre + detalle + cifra), nunca tablas que se
+ * Informes en pantalla: el mes por actividad y por monitor, y los cobros de la temporada; «⋯»
+ * exporta en CSV (queda en el registro). Los PDF de pago están en «Pagaments». Filas (nombre + detalle + cifra), nunca tablas que se
  * desplazan de lado en el móvil.
  */
 export function VistaInformes() {
@@ -32,7 +35,13 @@ function VistaInformesIn({ mes, setMes }: { mes: string; setMes: (m: string) => 
 
   return (
     <div className="mx-auto max-w-5xl space-y-3">
-      <Cabecera titulo="Informes" />
+      <Cabecera titulo="Informes" accion={<MenuMas etiqueta="Exportar" opciones={[
+        { t: 'Sessions deth mes (CSV)', icono: Download, onClick: () => void fuente.exportar('sessions', { desde: `${mes}-01`, fins: finMes(mes) }) },
+        { t: 'Liquidacions deth mes (CSV)', icono: Download, onClick: () => void fuente.exportar('liquidacions', { desde: mes, fins: mes }) },
+        { t: 'Assisténcia deth mes (CSV)', icono: Download, onClick: () => void fuente.exportar('assistencia', { desde: mes, fins: mes }) },
+        { t: 'Activitats (CSV)', icono: Download, onClick: () => void fuente.exportar('activitats') },
+        { t: 'Monitors, sense IBAN (CSV)', icono: Download, onClick: () => void fuente.exportar('monitors') },
+      ]} />} />
       <div className="max-w-sm"><SelectorMes mes={mes} meses={meses} onCambio={setMes} texto={mesTxt} /></div>
 
       <div className="grid gap-3 lg:grid-cols-2 lg:items-start">

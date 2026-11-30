@@ -1,5 +1,6 @@
 import type {
-  Ahora, CambioNoLectivo, ConfigTemporada, DatosActividad, DatosInscripcion, DatosMonitor, EstadoAee, EstadoAsistencia, EstadoLiq, Metodo, Rol,
+  Ahora, CambioNoLectivo, ConfigTemporada, DatosActividad, DatosAlumno, DatosEdicionInscripcion, DatosInscripcion, DatosMonitor, DatosNuevaTemporada,
+  EstadoAee, EstadoAsistencia, EstadoLiq, FilaImportacion, FilaPrevista, Metodo, PlanTemporada, Rol,
 } from '@garona/reglas-aee';
 
 /*
@@ -28,7 +29,8 @@ export type Pantalla =
   | { p: 'activitats' }
   | { p: 'temporada' }
   | { p: 'informes'; mes: string }
-  | { p: 'assistencia'; mes: string }
+  | { p: 'assistencia'; desde: string; fins: string; actividadId?: string }
+  | { p: 'nauCors' }
   | { p: 'calendari'; temporadaId?: string };
 
 export interface Instantanea {
@@ -81,7 +83,16 @@ export type Accion =
   | { t: 'substitucion'; datos: { actividadId: string; plaza: number; substitutoId: string; desde: string; hasta: string; dias: number[]; tarifaHora: number | null; observaciones: string } }
   | { t: 'eliminarSubstitucion'; id: string }
   | { t: 'configTemporada'; config: ConfigTemporada }
-  | { t: 'tarifas'; actividadId: string; cambios: { frecuencia: 'Mensuau' | 'Annau'; importe: number | null }[] };
+  | { t: 'tarifas'; actividadId: string; cambios: { frecuencia: 'Mensuau' | 'Annau'; importe: number | null }[] }
+  | { t: 'editarAlumno'; id: string; datos: DatosAlumno }
+  | { t: 'editarInscripcion'; id: string; datos: DatosEdicionInscripcion }
+  | { t: 'importar'; filas: FilaImportacion[]; inscribirDesde: string | null; peticio: string }
+  | { t: 'nauCorsCrear'; datos: DatosNuevaTemporada }
+  | { t: 'nauCorsGuardar'; id: string; datos?: DatosNuevaTemporada; plan?: PlanTemporada }
+  | { t: 'nauCorsActivar'; id: string };
+
+/** Exportaciones CSV (la API las sirve y las apunta en el registro; la demo las genera aquí). */
+export type TipoExportacion = 'assistencia' | 'sessions' | 'activitats' | 'monitors' | 'liquidacions' | 'registre';
 
 /** Calendario de la escuela (u otro documento) de una temporada, sin el contenido. */
 export interface MetaDocumento { id: string; nom: string; mime: string; mida: number; actual: boolean; pujatAt: string; pujatPer: string }
@@ -132,6 +143,14 @@ export interface Fuente {
   preverNoLectivos(cambios: CambioNoLectivo[]): Promise<EfecteNoLectius>;
   /** Descarga el CSV de cobros (la demo, de los alumnos indicados; la API, de la temporada). */
   exportarCsv(alumnoIds?: string[]): Promise<void>;
+  /** Descarga otra exportación CSV con sus filtros (p. ej. `desde`, `fins`, `activitat`, `alumne`, `q`). Queda en el registro. */
+  exportar(tipo: TipoExportacion, filtros?: Record<string, string | undefined>): Promise<void>;
+  /** El IBAN ya consultado se ha copiado: lo apunta en el registro. */
+  ibanCopiado(monitorId: string): Promise<void>;
+  /** IBAN completos para el documento «damb IBAN» del mes (solo administración; queda en el registro). */
+  ibanesMes(mes: string, monitorIds?: string[]): Promise<Record<string, string>>;
+  /** Vista previa de una importación (duplicados con la base, errores) sin guardar. */
+  preverImportacion(filas: FilaImportacion[], inscribirDesde: string | null): Promise<FilaPrevista[]>;
   /** Solo la demo. */
   reiniciar?: () => void;
   /** Solo la demo: datos de acceso ficticios y hora fija que enseña la pantalla de entrada. */

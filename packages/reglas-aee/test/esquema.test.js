@@ -37,9 +37,20 @@ describe('esquema D1 de la AEE', () => {
     const tablas = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all().map(r => r.name);
     expect(tablas).toEqual([
       'activitats', 'ajustos', 'alumnes', 'assignacions', 'assistencia', 'cobraments', 'conceptes', 'credencials', 'dies_non_lectius',
-      'documents', 'horaris', 'inscripcions', 'intents_ip', 'intents_usuari', 'liquidacions', 'monitors', 'parametres', 'proves', 'registre', 'sessions', 'sessions_auth',
+      'documents', 'horaris', 'inscripcions', 'intents_ip', 'intents_usuari', 'liquidacions', 'monitors', 'parametres', 'preparacio_temporada', 'proves', 'registre', 'sessions', 'sessions_auth',
       'socis', 'substitucions_temporals', 'tarifes', 'temporades',
     ]);
+  });
+
+  it('«Nau cors»: una sola temporada preparada, nunca la activa, plan JSON', () => {
+    const { run, falla } = base();
+    run(`INSERT INTO temporades (id, nom, inici, fi, estat, config) VALUES ('t2', 'Curs 2', '2027-09-13', '2028-06-22', 'Arxivada', '{}')`);
+    run(`INSERT INTO temporades (id, nom, inici, fi, estat, config) VALUES ('t3', 'Curs 3', '2028-09-13', '2029-06-22', 'Arxivada', '{}')`);
+    falla(`INSERT INTO preparacio_temporada (temporada_id, pla) VALUES ('t1', '{}')`);
+    falla(`INSERT INTO preparacio_temporada (temporada_id, pla) VALUES ('t2', '[]')`);
+    run(`INSERT INTO preparacio_temporada (temporada_id, pla) VALUES ('t2', '{"config":{}}')`);
+    falla(`INSERT INTO preparacio_temporada (temporada_id, pla) VALUES ('t3', '{}')`);
+    falla(`INSERT INTO preparacio_temporada (temporada_id, pla) VALUES ('nada', '{}')`);
   });
 
   it('una sesión por actividad, fecha y plaza; las extras por clave', () => {

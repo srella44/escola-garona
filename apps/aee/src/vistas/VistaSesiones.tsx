@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarX, Check, ChevronLeft, ChevronRight, ClipboardList, Plus, X } from 'lucide-react';
+import { CalendarX, Check, ChevronLeft, ChevronRight, ClipboardList, Download, Plus, X } from 'lucide-react';
 import {
   ESTADO_PAGO_TXT, candidatosSubstitucion, diaSemana, estadoLista, euros, fechaTxt, horasTxt,
   mesCerrado, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, pagoSesion,
@@ -7,6 +7,7 @@ import {
 } from '@garona/reglas-aee';
 import { ConPantalla, hoyInicial, useDatos } from '../datos';
 import { useNav } from '../App';
+import { fuente } from '../fuente';
 import { Boton, Cabecera, ChipHora, Campo, Etiqueta, Fila, MenuMas, Modal, Segmentado, Selector, SelectorMes, Vacio, type Tono } from '../ui';
 import { fechaCorta } from './comun';
 
@@ -58,7 +59,10 @@ function VistaSesionesIn({ modo, setModo, semana, setSemana, mes, setMes }: {
     <div className="mx-auto max-w-3xl space-y-3">
       <Cabecera titulo="Sessions" accion={<>
         <Boton className="px-3" onClick={() => setExtra(true)}><Plus size={16} aria-hidden /> Classa extra</Boton>
-        <MenuMas opciones={[{ t: 'Dia non lectiu', icono: CalendarX, onClick: () => setNoLectivo(true) }]} />
+        <MenuMas opciones={[
+          { t: 'Dia non lectiu', icono: CalendarX, onClick: () => setNoLectivo(true) },
+          { t: modo === 'setmana' ? 'Exportar era setmana (CSV)' : 'Exportar eth mes (CSV)', icono: Download, onClick: () => void fuente.exportar('sessions', { desde, fins: modo === 'setmana' ? hasta : finMes(mes) }) },
+        ]} />
       </>} />
       <Segmentado etiqueta="Veir" ocultarEtiqueta valor={modo} onCambio={setModo}
         opciones={[{ v: 'pendents', t: 'Per resòlver', sub: String(pendientes.length) }, { v: 'setmana', t: 'Setmana' }, { v: 'mes', t: 'Mes' }]} />

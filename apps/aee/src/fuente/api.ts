@@ -1,4 +1,4 @@
-import { MAX_DOCUMENTO, type EstadoAee } from '@garona/reglas-aee';
+import { MAX_DOCUMENTO, type EstadoAee, type FilaImportacion, type FilaPrevista } from '@garona/reglas-aee';
 import { ErrorFuente, type Accion, type EfecteNoLectius, type Fuente, type Instantanea, type MetaDocumento, type Pantalla, type Perfil, type ResultadoAccion } from './tipos';
 
 /*
@@ -52,7 +52,8 @@ function ruta(p: Pantalla): string {
     case 'activitats': return '/api/admin/activitats';
     case 'temporada': return '/api/admin/temporada';
     case 'informes': return `/api/admin/informes?mes=${enc(p.mes)}`;
-    case 'assistencia': return `/api/admin/assistencia?mes=${enc(p.mes)}`;
+    case 'assistencia': return `/api/admin/assistencia?desde=${enc(p.desde)}&fins=${enc(p.fins)}${p.actividadId ? `&activitat=${enc(p.actividadId)}` : ''}`;
+    case 'nauCors': return '/api/admin/nau-cors';
     case 'calendari': return `/api/admin/calendari${p.temporadaId ? `?temporada=${enc(p.temporadaId)}` : ''}`;
   }
 }
@@ -131,7 +132,28 @@ function peticion(a: Accion): [string, Datos] {
     case 'eliminarSubstitucion': return [`/api/admin/substitucions/${enc(a.id)}/eliminar`, {}];
     case 'configTemporada': return ['/api/admin/temporada/config', { config: a.config }];
     case 'tarifas': throw new Error('tarifas: varias peticiones');
+    case 'editarAlumno': return [`/api/admin/alumnes/${enc(a.id)}`, { nom: a.datos.nombre, classe: a.datos.clase, nivell: a.datos.nivel, estat: a.datos.estado }];
+    case 'editarInscripcion': {
+      const d = a.datos;
+      return [`/api/admin/inscripcions/${enc(a.id)}/editar`, { inici: d.inicio, fi: d.fin, frequencia: d.frecuencia, import: d.importe ?? null, exempt: d.exento, motiu: d.motivo }];
+    }
+    case 'importar': return ['/api/admin/importacio', { peticio: a.peticio, files: filasApi(a.filas), inscriureDes: a.inscribirDesde }];
+    case 'nauCorsCrear': return ['/api/admin/nau-cors', { nom: a.datos.nombre, inici: a.datos.inicio, fi: a.datos.fin }];
+    case 'nauCorsGuardar': return [`/api/admin/nau-cors/${enc(a.id)}`, { ...(a.datos ? { nom: a.datos.nombre, inici: a.datos.inicio, fi: a.datos.fin } : {}), ...(a.plan ? { pla: a.plan } : {}) }];
+    case 'nauCorsActivar': return [`/api/admin/nau-cors/${enc(a.id)}/activar`, {}];
   }
+}
+
+const filasApi = (fs: FilaImportacion[]) => fs.map(f => ({ nom: f.nombre, classe: f.clase, nivell: f.nivel, activitat: f.actividad }));
+
+/** Descarga directa (la cookie va sola: misma web) de una ruta GET que devuelve un fichero. */
+function descargar(ruta: string) {
+  const a = document.createElement('a');
+  a.href = ruta;
+  a.download = '';
+  document.body.append(a);
+  a.click();
+  a.remove();
 }
 
 export function crearFuenteApi(): Fuente {
@@ -190,13 +212,18 @@ export function crearFuenteApi(): Fuente {
       return (await pedir<{ efecte: EfecteNoLectius }>('POST', '/api/admin/non-lectius/previsualitzar', { canvis: cambios.map(c => ({ data: c.fecha, motiu: c.motivo })) })).efecte;
     },
     async exportarCsv() {
-      // Descarga directa: la cookie va sola (misma web) y el servidor la apunta en el registro.
-      const a = document.createElement('a');
-      a.href = '/api/admin/exportar/crubaments.csv';
-      a.download = '';
-      document.body.append(a);
-      a.click();
-      a.remove();
+      // El servidor la apunta en el registro.
+      descargar('/api/admin/exportar/crubaments.csv');
     },
+    async exportar(tipo, filtros = {}) {
+      const sp = new URLSearchParams();
+      for (const [k, v] of Object.entries(filtros)) if (v) sp.set(k, v);
+      const q = sp.toString();
+      descargar(`/api/admin/exportar/${tipo}.csv${q ? `?${q}` : ''}`);
+    },
+    async ibanCopiado(id) { await pedir('POST', `/api/admin/monitors/${enc(id)}/iban/copiat`, {}); },
+    ibanesMes: async (mes, monitorIds) => (await pedir<{ ibanes: Record<string, string> }>('POST', '/api/admin/liquidacions/ibans', { mes, ...(monitorIds ? { monitors: monitorIds } : {}) })).ibanes,
+    preverImportacion: async (filas, inscribirDesde) =>
+      (await pedir<{ files: FilaPrevista[] }>('POST', '/api/admin/importacio/previsualitzar', { files: filasApi(filas), inscriureDes: inscribirDesde })).files,
   };
 }
