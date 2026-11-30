@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ChevronRight, ClipboardCheck, Hourglass, KeyRound, Pencil, Plus } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, Hourglass, Pencil, Plus } from 'lucide-react';
 import {
   ESTADO_PAGO_TXT, candidatosSubstitucion, estadoLista, euros, fechaTxt, horasTxt, mesDe, mesEnviado, mesTxt,
   mesesEntre, minutosEntre, nombreActividad, nombreMonitor, sesionEmpezada, sesionesDeMonitor, mesMonitor,
@@ -28,7 +28,7 @@ export function MonMes() {
 }
 
 function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void }) {
-  const { yo, abrirLista, abrirPerfil } = useNav();
+  const { yo, abrirLista } = useNav();
   const { estado, ahora } = useDatos();
   const meses = mesesEntre(estado.temporada.inicio, ahora.fecha);
   const [hoja, setHoja] = useState<Sesion | null>(null);
@@ -108,12 +108,6 @@ function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void })
         </ul>
         {!filas.length && <Vacio>Cap session aguest mes.</Vacio>}
       </Seccion>
-
-      <button onClick={abrirPerfil} className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-2 text-left text-sm ring-1 ring-linha hover:bg-superficie">
-        <KeyRound size={16} className="shrink-0 text-suau" aria-hidden />
-        <span className="min-w-0 flex-1 font-semibold">Cambiar eth mèn PIN</span>
-        <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
-      </button>
 
       {hoja && <HojaSesion ses={hoja} actor={yo} cerrar={() => setHoja(null)} lista={() => { setHoja(null); abrirLista(hoja.id); }} corregir={() => { setCorregir(hoja); setHoja(null); }} />}
       {corregir && <CorregirRegistre ses={corregir} cerrar={() => setCorregir(null)} />}

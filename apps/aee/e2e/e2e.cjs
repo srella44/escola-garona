@@ -190,7 +190,8 @@ async function monitor(browser, ancho) {
     await aviso(page, /registrada|pendenta d’aprovar/);
   });
   await paso(`${ancho} monitor · cambiar el propio PIN`, async () => {
-    await page.getByRole('button', { name: 'Cambiar eth mèn PIN' }).click();
+    // El cambio de PIN solo está en el perfil (avatar, arriba a la derecha / pie del menú lateral).
+    await page.getByRole('button', { name: /^Eth mèn perfil · / }).filter({ visible: true }).first().click();
     const d = page.getByRole('dialog', { name: 'Eth mèn perfil' });
     await d.getByLabel('PIN actuau').fill('1111');
     await d.getByLabel('PIN nau').fill(PIN_NOU);
@@ -438,14 +439,8 @@ async function adminMonitor(browser, ancho) {
     // «Crubar» a un toque (para este perfil el botón central no es «Crubar»).
     await main.getByRole('button', { name: 'Crubar a ua familha' }).waitFor();
     await main.getByRole('button', { name: /^Es mies classes/ }).waitFor();
-    // La tarjeta de la clase (si la hay abierta) abre su lista entera.
-    const tarjeta = main.getByRole('button', { name: /^(Passar|Revisar) lista: / });
-    if (await tarjeta.count()) {
-      await tarjeta.first().click();
-      await page.getByTestId('lista').waitFor();
-      await page.getByRole('button', { name: 'Tornar' }).click();
-      await page.getByRole('heading', { name: /Bon dia, Pau/ }).waitFor();
-    }
+    // La tarjeta de la clase es solo informativa: no abre la lista (eso es el botón central).
+    if (await main.getByRole('button', { name: /^(Passar|Revisar) lista: / }).count()) throw new Error('La tarjeta de la clase duplica «Passar lista»');
     await central.click();
     await page.getByRole('heading', { name: /Bon dia, Pau/ }).or(page.getByTestId('lista')).first().waitFor();
   });

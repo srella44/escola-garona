@@ -57,7 +57,7 @@ export function BloqueAra({ compacto = false, lateral }: { compacto?: boolean; l
   const max = compacto ? 3 : 6;
 
   const hero = a.foco
-    ? <Foco ses={a.foco.ses} fase={a.foco.fase} abrir={() => abrirLista(a.foco!.ses.id)} />
+    ? <Foco ses={a.foco.ses} fase={a.foco.fase} />
     : <SinClase />;
   return (
     <>
@@ -108,7 +108,7 @@ function SinClase() {
   );
 }
 
-function Foco({ ses, fase, abrir }: { ses: Sesion; fase: FaseClase; abrir: () => void }) {
+function Foco({ ses, fase }: { ses: Sesion; fase: FaseClase }) {
   const { estado, ahora } = useDatos();
   const act = estado.actividades.find(x => x.id === ses.actividadId);
   const filas = plantilla(estado, ses);
@@ -117,12 +117,8 @@ function Foco({ ses, fase, abrir }: { ses: Sesion; fase: FaseClase; abrir: () =>
   const abierta = fase !== 'mas-tarde';
   const nombre = nombreActividad(estado, ses.actividadId);
   return (
-    <TarjetaFosca etiqueta="Classa d’ara" className={`relative flex flex-col ${abierta ? 'group' : ''}`}>
-      {/* Toda la tarjeta abre la lista (botón estirado por encima); sin botón grande dentro. */}
-      {abierta && (
-        <button type="button" onClick={abrir} aria-label={`${fase === 'hecha' ? 'Revisar lista' : 'Passar lista'}: ${nombre}, ${ses.inicio}–${ses.fin}`}
-          className="absolute inset-0 z-10 rounded-3xl transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white/80 active:bg-white/10" />
-      )}
+    // Solo informativa: «Passar lista» está en el botón central de abajo (sin duplicar la acción).
+    <TarjetaFosca etiqueta="Classa d’ara" className="flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Rotulo claro icono={CalendarClock}>{ROTULO[fase]}</Rotulo>
         <ChipFosc tono={CHIP[fase]}>
@@ -130,24 +126,21 @@ function Foco({ ses, fase, abrir }: { ses: Sesion; fase: FaseClase; abrir: () =>
           {FASE[fase].t(ses)}
         </ChipFosc>
       </div>
-      <div className="mt-2 flex items-start gap-3">
-        <h3 className="min-w-0 flex-1 text-2xl font-bold leading-tight tracking-tight">{nombre}</h3>
-        {abierta && <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 transition group-hover:bg-white/25"><ChevronRight size={20} /></span>}
+      <div className="mt-1 flex items-center gap-3">
+        <h3 className="min-w-0 flex-1 truncate text-xl font-bold leading-tight tracking-tight">{nombre}</h3>
       </div>
-      <div className="mt-2 space-y-1 text-sm text-white/85">
-        <p className="flex flex-wrap gap-x-4 gap-y-1">
-          <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} aria-hidden />{ses.fecha === ahora.fecha ? 'Aué' : diaYFecha(ses.fecha)}</span>
-          <span className="inline-flex items-center gap-1.5"><Clock size={14} aria-hidden />{ses.inicio}–{ses.fin}</span>
-        </p>
-        {act && <p className="inline-flex items-center gap-1.5"><Users size={14} aria-hidden />{act.grupo}</p>}
-      </div>
-      <p className="mt-3 flex flex-wrap gap-1.5">
+      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-white/85">
+        <span className="inline-flex items-center gap-1"><CalendarDays size={13} aria-hidden />{ses.fecha === ahora.fecha ? 'Aué' : diaYFecha(ses.fecha)}</span>
+        <span className="inline-flex items-center gap-1"><Clock size={13} aria-hidden />{ses.inicio}–{ses.fin}</span>
+        {act && <span className="inline-flex items-center gap-1"><Users size={13} aria-hidden />{act.grupo}</span>}
+      </p>
+      <p className="mt-2 flex flex-wrap gap-1.5">
         <ChipFosc>{filas.length - aProva} inscrits</ChipFosc>
         {aProva > 0 && <ChipFosc tono="lila">{aProva} a pròva</ChipFosc>}
         {ses.substitucion && <ChipFosc tono="lila">Substituïs a {nombreMonitor(estado, ses.titularId)}</ChipFosc>}
         {fase === 'hecha' && <ChipFosc tono="ok">{presentes} de {filas.length} presents</ChipFosc>}
       </p>
-      {!abierta && <p className="mt-4 rounded-xl bg-white/10 px-3 py-2.5 text-sm text-white/85">Era lista se dubrís a {ses.inicio}.</p>}
+      {!abierta && <p className="mt-2 rounded-xl bg-white/10 px-3 py-2 text-[13px] text-white/85">Era lista se dubrís a {ses.inicio}.</p>}
     </TarjetaFosca>
   );
 }

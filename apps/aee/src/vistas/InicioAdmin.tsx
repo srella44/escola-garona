@@ -60,21 +60,22 @@ function InicioAdminIn() {
       <TarjetaFosca etiqueta="Çò mès urgent">
         <Rotulo claro icono={urgente ? AlarmClock : CircleCheck}>{urgente ? 'Çò mès urgent' : 'Tot en orde'}</Rotulo>
         {urgente ? <>
-          <h3 className="mt-2 text-xl font-bold leading-tight tracking-tight sm:text-2xl">{urgente.titulo(urgente.n)}</h3>
-          {urgente.detalle && <p className="mt-1.5 truncate text-sm text-white/80">{urgente.detalle}{urgente.n > 1 ? ` · e ${urgente.n - 1} mès` : ''}</p>}
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-            <p className="flex min-w-0 flex-wrap gap-1.5">
+          <h3 className="mt-1 text-lg font-bold leading-tight tracking-tight sm:text-xl">{urgente.titulo(urgente.n)}</h3>
+          {urgente.detalle && <p className="mt-0.5 truncate text-[13px] text-white/80">{urgente.detalle}{urgente.n > 1 ? ` · e ${urgente.n - 1} mès` : ''}</p>}
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            {/* Una sola fila deslizable: el cuadro verde no crece aunque haya muchas cosas pendientes. */}
+            <p className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]">
               {otros.map(b => (
-                <button key={b.id} type="button" onClick={() => irABloque(b.id)} className="inline-flex min-h-8 items-center gap-1 rounded-full bg-white/15 px-2.5 text-xs font-semibold hover:bg-white/25">
+                <button key={b.id} type="button" onClick={() => irABloque(b.id)} className="inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/15 px-2.5 text-xs font-semibold hover:bg-white/25">
                   <b>{b.n}</b> {b.corto}
                 </button>
               ))}
             </p>
-            <button type="button" onClick={() => irABloque(urgente.id)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-marca px-4 text-sm font-bold text-white hover:bg-marca-fosc">
+            <button type="button" onClick={() => irABloque(urgente.id)} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-marca px-3.5 text-sm font-bold text-white hover:bg-marca-fosc">
               Revisar ara <ChevronRight size={16} aria-hidden />
             </button>
           </div>
-        </> : <p className="mt-2 text-lg font-bold">Non i a arren pendent de validar, aprovar ne crubar.</p>}
+        </> : <p className="mt-1 text-base font-bold">Non i a arren pendent de validar, aprovar ne crubar.</p>}
       </TarjetaFosca>
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">

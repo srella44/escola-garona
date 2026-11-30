@@ -51,7 +51,7 @@ export function TarjetaFosca({ children, pie, className = '', etiqueta, as: Tag 
   { children: ReactNode; pie?: ReactNode; className?: string; etiqueta?: string; as?: 'section' | 'div' | 'header' }) {
   return (
     <Tag aria-label={etiqueta} className={`overflow-hidden rounded-3xl bg-bosc text-white shadow-sm ${className}`}>
-      <div className="p-5">{children}</div>
+      <div className="px-4 py-3.5">{children}</div>
       {pie && <div className="flex border-t border-white/15 text-sm font-semibold [&>*+*]:border-l [&>*+*]:border-white/15">{pie}</div>}
     </Tag>
   );
