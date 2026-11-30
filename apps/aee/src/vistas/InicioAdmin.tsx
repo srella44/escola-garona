@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlarmClock, ArrowRight, CalendarRange, Check, ChevronRight, CircleCheck, HandCoins, Home, Settings2, Users, Wallet, X, ClipboardCheck, CalendarDays } from 'lucide-react';
+import { AlarmClock, ArrowRight, CalendarRange, Check, ChevronRight, CircleCheck, HandCoins, Home, Settings2, Users, Wallet, X, CalendarDays } from 'lucide-react';
 import { ConPantalla, useDatos } from '../datos';
 import {
   MESES, euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, pagoSesion, resumenesMes, tareasAdmin,
@@ -56,18 +56,6 @@ function InicioAdminIn() {
         sub={`${fechaTxt(ahora.fecha)} · ${ahora.hora} · ${total ? `${total} causes pendentes` : 'Tot en orde'}`}
         accion={imparte && <BotonGrande icono={HandCoins} className="sm:w-auto sm:px-5" onClick={() => ir('familhes', { filtro: 'deute' })}>Crubar a ua familha</BotonGrande>} />
 
-      {imparte && (
-        <div className="grid grid-cols-2 gap-3">
-          {/* Accesos directos: quien administra y también da clases los usa cada día. («Crubar» de quien solo administra: botón central de la barra.) */}
-          <button type="button" onClick={() => ir('ara')} className="flex min-h-16 items-center gap-3 rounded-2xl border border-linha bg-superficie p-3 text-left font-bold hover:border-tinta/30">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-marca-clar text-white"><ClipboardCheck size={20} aria-hidden /></span> Passar lista
-          </button>
-          <button type="button" onClick={() => ir('mes')} className="flex min-h-16 items-center gap-3 rounded-2xl border border-linha bg-superficie p-3 text-left font-bold hover:border-tinta/30">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-bosc text-white"><CalendarDays size={20} aria-hidden /></span> Es mies classes
-          </button>
-        </div>
-      )}
-
       {/* Lo más urgente, en la tarjeta oscura. */}
       <TarjetaFosca etiqueta="Çò mès urgent">
         <Rotulo claro icono={urgente ? AlarmClock : CircleCheck}>{urgente ? 'Çò mès urgent' : 'Tot en orde'}</Rotulo>
@@ -101,7 +89,11 @@ function InicioAdminIn() {
 
       {imparte && (
         <div className="space-y-3">
-          <h3 className="px-1 text-[13px] font-semibold uppercase tracking-wide text-suau">Es mies classes d’aué · {yo.nombre.split(' ')[0]}</h3>
+          {/* «Passar lista» ya es el botón central de la barra (o el grande de la lateral): aquí no se repite. */}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h3 className="text-[13px] font-semibold uppercase tracking-wide text-suau">Es mies classes d’aué · {yo.nombre.split(' ')[0]}</h3>
+            <button type="button" onClick={() => ir('mes')} className="-mr-1 inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-xl px-2 text-sm font-semibold text-bosc hover:bg-bosc-suau">Es mies classes<ChevronRight size={16} aria-hidden /></button>
+          </div>
           <ConPantalla p={{ p: 'ara' }} compacto><BloqueAra compacto /></ConPantalla>
         </div>
       )}

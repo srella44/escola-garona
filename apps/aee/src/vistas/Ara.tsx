@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CalendarClock, CalendarDays, ChevronRight, ClipboardCheck, Clock, Home, Users, Wallet } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronRight, Clock, Home, Users, Wallet } from 'lucide-react';
 import {
   DIAS, DIAS_CORTOS, MESES, diaSemana, euros, fechaTxt, horasTxt, mesDe, nombreActividad, nombreMonitor, plantilla, agendaMonitor, mesMonitor,
   type Sesion, type FaseClase,
@@ -25,7 +25,8 @@ const diaYFecha = (f: string) => `${DIAS[diaSemana(f)]} ${Number(f.slice(8, 10))
 
 /**
  * «Ara»: inicio del monitor. Responde a «¿qué tengo ahora?» sin elegir actividad:
- * la clase en curso (o la siguiente) en la tarjeta oscura con un botón grande, las listas
+ * la clase en curso (o la siguiente) en la tarjeta oscura (toda ella abre su lista; «Passar lista»
+ * grande ya está en el botón central de la barra o en la lateral), las listas
  * que quedan por pasar y las próximas clases. El resumen del mes, al lado, a un toque.
  */
 export function Ara() {
@@ -114,8 +115,14 @@ function Foco({ ses, fase, abrir }: { ses: Sesion; fase: FaseClase; abrir: () =>
   const aProva = filas.filter(f => f.prueba).length;
   const presentes = filas.filter(f => f.estado === 'PRESENT').length;
   const abierta = fase !== 'mas-tarde';
+  const nombre = nombreActividad(estado, ses.actividadId);
   return (
-    <TarjetaFosca etiqueta="Classa d’ara" className="flex flex-col">
+    <TarjetaFosca etiqueta="Classa d’ara" className={`relative flex flex-col ${abierta ? 'group' : ''}`}>
+      {/* Toda la tarjeta abre la lista (botón estirado por encima); sin botón grande dentro. */}
+      {abierta && (
+        <button type="button" onClick={abrir} aria-label={`${fase === 'hecha' ? 'Revisar lista' : 'Passar lista'}: ${nombre}, ${ses.inicio}–${ses.fin}`}
+          className="absolute inset-0 z-10 rounded-3xl transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white/80 active:bg-white/10" />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Rotulo claro icono={CalendarClock}>{ROTULO[fase]}</Rotulo>
         <ChipFosc tono={CHIP[fase]}>
@@ -123,7 +130,10 @@ function Foco({ ses, fase, abrir }: { ses: Sesion; fase: FaseClase; abrir: () =>
           {FASE[fase].t(ses)}
         </ChipFosc>
       </div>
-      <h3 className="mt-2 text-2xl font-bold leading-tight tracking-tight">{nombreActividad(estado, ses.actividadId)}</h3>
+      <div className="mt-2 flex items-start gap-3">
+        <h3 className="min-w-0 flex-1 text-2xl font-bold leading-tight tracking-tight">{nombre}</h3>
+        {abierta && <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 transition group-hover:bg-white/25"><ChevronRight size={20} /></span>}
+      </div>
       <div className="mt-2 space-y-1 text-sm text-white/85">
         <p className="flex flex-wrap gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} aria-hidden />{ses.fecha === ahora.fecha ? 'Aué' : diaYFecha(ses.fecha)}</span>
@@ -137,12 +147,7 @@ function Foco({ ses, fase, abrir }: { ses: Sesion; fase: FaseClase; abrir: () =>
         {ses.substitucion && <ChipFosc tono="lila">Substituïs a {nombreMonitor(estado, ses.titularId)}</ChipFosc>}
         {fase === 'hecha' && <ChipFosc tono="ok">{presentes} de {filas.length} presents</ChipFosc>}
       </p>
-      <div className="mt-auto pt-5">
-        <button disabled={!abierta} onClick={abrir}
-          className={`flex min-h-14 w-full items-center justify-center gap-2 rounded-xl transition disabled:opacity-60 ${fase === 'hecha' || !abierta ? 'bg-white/15 text-base font-bold text-white hover:bg-white/25' : 'accion shadow-lg shadow-black/20'}`}>
-          <ClipboardCheck size={20} aria-hidden /> {fase === 'hecha' ? 'Revisar lista' : abierta ? 'Passar lista' : `Se dubrís a ${ses.inicio}`}
-        </button>
-      </div>
+      {!abierta && <p className="mt-4 rounded-xl bg-white/10 px-3 py-2.5 text-sm text-white/85">Era lista se dubrís a {ses.inicio}.</p>}
     </TarjetaFosca>
   );
 }

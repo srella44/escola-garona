@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, CheckCheck, Clock, Trash2, Undo2, UserCheck, UserPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, Circle, Clock, Trash2, Undo2, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import { fechaTxt, nombreActividad, nombreMonitor, plantilla, puedePasarLista, type EstadoAsistencia, type Actor } from '@garona/reglas-aee';
 import { useDatos, useRetardado } from '../datos';
 import { fuente } from '../fuente';
@@ -13,9 +13,18 @@ function guardarPref(v: boolean) {
   try { localStorage.setItem(CLAVE_PREF, v ? '1' : '0'); } catch { /* sin almacenamiento: solo dura esta sesión */ }
 }
 
+/** Un solo botón por alumno que va dando la vuelta: Pendent → Present → Absent → Pendent. */
+const SIGUIENTE: Record<EstadoAsistencia, EstadoAsistencia> = { Pendent: 'PRESENT', PRESENT: 'ABSENT', ABSENT: 'Pendent' };
+const ESTADO: Record<EstadoAsistencia, { t: string; icono: typeof Check; clase: string }> = {
+  Pendent: { t: 'Pendent', icono: Circle, clase: 'border-linha bg-superficie text-suau hover:border-tinta/40 hover:text-tinta' },
+  PRESENT: { t: 'Present', icono: Check, clase: 'border-ok bg-ok text-white' },
+  ABSENT: { t: 'Absent', icono: X, clase: 'border-error bg-error text-white' },
+};
+
 /**
  * Pase de lista a pantalla completa. Con «Començar damb toti presents» (preferencia
  * del dispositivo) los pendientes salen como presentes y solo se tocan las ausencias.
+ * Cada alumno tiene un solo botón de estado que da la vuelta (Pendent → Present → Absent).
  * Cada toque se puede deshacer; «Sauvar» envía solo lo cambiado y vuelve a «Ara»
  * con un «Desfèr» que restaura la lista anterior.
  */
@@ -30,6 +39,7 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<'toti' | EstadoAsistencia>('toti');
   const [enviando, setEnviando] = useState(false);
+  const [anuncio, setAnuncio] = useState('');
   // Si la lista cambia en el servidor (otro dispositivo; p. ej. tras un 409), el borrador se descarta:
   // se ve lo guardado y se vuelve a marcar, en lugar de reenviar a ciegas encima del cambio del otro.
   const versio = String(extra.versio ?? '');
@@ -53,8 +63,12 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
   const pendientes = cuenta('Pendent');
 
   const cambiar = (nuevo: Record<string, EstadoAsistencia>) => { setHistoria(h => [...h, borrador]); setBorrador({ ...borrador, ...nuevo }); };
-  const pulsar = (id: string, actual: EstadoAsistencia, nuevo: EstadoAsistencia) => cambiar({ [id]: actual === nuevo ? 'Pendent' : nuevo });
-  const deshacer = () => { setBorrador(historia.at(-1) ?? {}); setHistoria(h => h.slice(0, -1)); };
+  const ciclar = (id: string, nombre: string, actual: EstadoAsistencia) => {
+    const nuevo = SIGUIENTE[actual];
+    cambiar({ [id]: nuevo });
+    setAnuncio(`${nombre}: ${ESTADO[nuevo].t}`);
+  };
+  const deshacer = () => { setBorrador(historia.at(-1) ?? {}); setHistoria(h => h.slice(0, -1)); setAnuncio('Darrèr cambi desfèt'); };
   // Guardar no es optimista (otro dispositivo puede haberla cambiado: 409 → se recarga y se avisa);
   // el «Desfèr» del aviso vuelve a guardar lo anterior con la versión nueva.
   const sauvar = async () => {
@@ -74,7 +88,6 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
   const nP = cuenta('PRESENT'); const nA = cuenta('ABSENT');
   const visibles = filtro === 'toti' ? filas : filas.filter(f => valor(f.alumno.id, f.estado) === filtro);
   const marcarPendientes = () => cambiar(Object.fromEntries(filas.filter(f => valor(f.alumno.id, f.estado) === 'Pendent').map(f => [f.alumno.id, 'PRESENT' as const])));
-  const boton = 'segment flex min-h-12 items-center justify-center gap-1.5 rounded-xl border text-sm font-bold disabled:opacity-40';
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 px-4 pb-36 pt-2 lg:pt-6">
@@ -100,7 +113,7 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
       {/* Resumen que también filtra: barra con el reparto y chips con las cifras. */}
       <Tarjeta className="space-y-3 p-3">
         <BarraApilada total={filas.length} partes={[{ n: nP, color: 'bg-ok' }, { n: nA, color: 'bg-error' }, { n: pendientes, color: 'bg-linha' }]} />
-        <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3" aria-live="polite">
+        <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">
           <Xip activo={filtro === 'toti'} onClick={() => setFiltro('toti')} n={filas.length}>Toti</Xip>
           <Xip activo={filtro === 'PRESENT'} onClick={() => setFiltro(filtro === 'PRESENT' ? 'toti' : 'PRESENT')} punto="bg-ok" n={nP}>Presents</Xip>
           <Xip activo={filtro === 'ABSENT'} onClick={() => setFiltro(filtro === 'ABSENT' ? 'toti' : 'ABSENT')} punto="bg-error" n={nA}>Absents</Xip>
@@ -129,33 +142,27 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
         {visibles.map(f => {
           const v = valor(f.alumno.id, f.estado);
           const cambiado = borrador[f.alumno.id] !== undefined && cambios[f.alumno.id] !== undefined;
+          const e = ESTADO[v];
           return (
-            <li key={f.alumno.id} className={`flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center ${v === 'ABSENT' ? 'bg-error-suau/50' : v === 'PRESENT' ? 'bg-ok-suau/40' : ''} ${cambiado ? 'shadow-[inset_4px_0_0_var(--color-acent)]' : ''}`}>
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <b className="truncate text-[15px]">{f.alumno.nombre}</b>
-                    {f.prueba && <Etiqueta tono="lila">a pròva</Etiqueta>}
-                  </p>
-                  <p className="truncate text-xs text-suau">{f.alumno.clase}{v === 'Pendent' && ' · pendent'}{cambiado && <span className="font-semibold text-avis"> · sense sauvar</span>}</p>
-                </div>
-                {f.prueba && (
-                  <button disabled={!acceso.ok} aria-label={`Retirar ${f.alumno.nombre} (a pròva)`} title="Retirar dera lista" className="grid size-11 shrink-0 place-items-center rounded-xl text-suau hover:bg-fons disabled:opacity-40"
-                    onClick={() => hacer({ t: 'prova', id: ses.id, alumneId: f.alumno.id, retirar: true }, {
-                      texto: `${f.alumno.nombre} retirat dera lista.`, deshacer: () => ({ t: 'prova', id: ses.id, alumneId: f.alumno.id, retirar: false }),
-                    })}><Trash2 size={16} /></button>
-                )}
+            <li key={f.alumno.id} className={`flex min-h-16 items-center gap-2 py-2 pl-3 pr-2 ${v === 'ABSENT' ? 'bg-error-suau/50' : v === 'PRESENT' ? 'bg-ok-suau/40' : ''} ${cambiado ? 'shadow-[inset_4px_0_0_var(--color-acent)]' : ''}`}>
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <b className="truncate text-[15px]">{f.alumno.nombre}</b>
+                  {f.prueba && <Etiqueta tono="lila">a pròva</Etiqueta>}
+                </p>
+                <p className="truncate text-xs text-suau">{f.alumno.clase}{cambiado && <span className="font-semibold text-avis"> · sense sauvar</span>}</p>
               </div>
-              <div className="grid shrink-0 grid-cols-2 gap-2 sm:w-64" role="group" aria-label={f.alumno.nombre}>
-                <button disabled={!acceso.ok} aria-pressed={v === 'PRESENT'} aria-label={`Present · ${f.alumno.nombre}`} onClick={() => pulsar(f.alumno.id, v, 'PRESENT')}
-                  className={`${boton} ${v === 'PRESENT' ? 'border-ok bg-ok text-white' : 'border-linha bg-superficie text-suau hover:border-ok/50 hover:text-ok'}`}>
-                  <Check size={18} aria-hidden /> Present
-                </button>
-                <button disabled={!acceso.ok} aria-pressed={v === 'ABSENT'} aria-label={`Absent · ${f.alumno.nombre}`} onClick={() => pulsar(f.alumno.id, v, 'ABSENT')}
-                  className={`${boton} ${v === 'ABSENT' ? 'border-error bg-error text-white' : 'border-linha bg-superficie text-suau hover:border-error/50 hover:text-error'}`}>
-                  <X size={18} aria-hidden /> Absent
-                </button>
-              </div>
+              {f.prueba && (
+                <button disabled={!acceso.ok} aria-label={`Retirar ${f.alumno.nombre} (a pròva)`} title="Retirar dera lista" className="grid size-11 shrink-0 place-items-center rounded-xl text-suau hover:bg-fons disabled:opacity-40"
+                  onClick={() => hacer({ t: 'prova', id: ses.id, alumneId: f.alumno.id, retirar: true }, {
+                    texto: `${f.alumno.nombre} retirat dera lista.`, deshacer: () => ({ t: 'prova', id: ses.id, alumneId: f.alumno.id, retirar: false }),
+                  })}><Trash2 size={16} /></button>
+              )}
+              {/* Un solo botón que da la vuelta a los estados; tocar el nombre no cambia nada. */}
+              <button disabled={!acceso.ok} data-estado={v} aria-label={`${f.alumno.nombre}: ${e.t}. Tòca entà cambiar`} onClick={() => ciclar(f.alumno.id, f.alumno.nombre, v)}
+                className={`segment flex min-h-11 w-[6.5rem] shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 px-2 text-sm font-bold disabled:opacity-40 ${e.clase}`}>
+                <e.icono size={v === 'Pendent' ? 14 : 18} strokeWidth={v === 'Pendent' ? 2.5 : 3} aria-hidden /> {e.t}
+              </button>
             </li>
           );
         })}
@@ -167,6 +174,8 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
           <UserPlus size={17} /> Alumne a pròva
         </button>
       )}
+
+      <p className="sr-only" aria-live="polite">{anuncio}</p>
 
       {/* Barra fija para guardar, al alcance del pulgar. */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-linha bg-superficie/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
