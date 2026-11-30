@@ -107,7 +107,7 @@ export function NuevaInscripcion({ alumnoId, hecho }: { alumnoId?: string; hecho
           <Campo etiqueta="Motiu (obligatòri se exempta o adaptada)" value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />
         </>}
       {frecuencia && importe !== null && (
-        <p className="rounded-xl bg-marca-suau px-3 py-2 text-sm text-marca-fosc">Se crearàn <b>{n} crubament{n === 1 ? '' : 's'} de {euros(importe)}</b> = {euros(importe * n)}</p>
+        <p className="rounded-xl bg-bosc-suau px-3 py-2 text-sm text-bosc">Se crearàn <b>{n} crubament{n === 1 ? '' : 's'} de {euros(importe)}</b> = {euros(importe * n)}</p>
       )}
       <Boton className="min-h-12 w-full" disabled={!frecuencia || enviando}
         onClick={async () => {

@@ -59,7 +59,7 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
               <ul className="mt-2 space-y-1.5">
                 {pendientes.map(x => (
                   <li key={x.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-fons px-2 py-1.5">
-                    <ChipFecha fecha={x.fecha} />
+                    <ChipFecha fecha={x.fecha} semana />
                     <span className="min-w-0 flex-1 text-sm"><b>{nombreActividad(estado, x.actividadId)}</b><span className="block text-xs text-suau">{x.aprobacion ? `${x.tipo} de ${nombreMonitor(estado, x.monitorId)}` : `${nombreMonitor(estado, x.monitorId)} per ${nombreMonitor(estado, x.titularId)}`}</span></span>
                     {x.aprobacion
                       ? <span className="flex gap-1.5">

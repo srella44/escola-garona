@@ -67,7 +67,7 @@ function VistaSubstitucionesIn() {
               <div className="flex flex-wrap gap-1.5">
                 {diasAct.map(d => (
                   <button key={d} onClick={() => setF({ ...f, dias: f.dias.includes(d) ? f.dias.filter(x => x !== d) : [...f.dias, d].sort() })}
-                    className={`min-h-11 min-w-11 rounded-xl text-sm font-bold ${f.dias.includes(d) ? 'bg-marca text-white' : 'bg-fons text-suau'}`}>{DIAS_CORTOS[d]}</button>
+                    className={`min-h-11 min-w-11 rounded-xl text-sm font-bold ${f.dias.includes(d) ? 'bg-bosc text-white' : 'bg-fons text-suau'}`}>{DIAS_CORTOS[d]}</button>
                 ))}
               </div>
             </div>

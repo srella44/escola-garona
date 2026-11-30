@@ -117,7 +117,7 @@ function DiasHoras({ dias, inicio, fin, cambio }: { dias: number[]; inicio: stri
         <div className="flex flex-wrap gap-1.5">
           {[1, 2, 3, 4, 5].map(d => (
             <button key={d} onClick={() => cambio(dias.includes(d) ? dias.filter(x => x !== d) : [...dias, d].sort(), inicio, fin)}
-              className={`min-h-11 min-w-11 rounded-xl text-sm font-bold ${dias.includes(d) ? 'bg-marca text-white' : 'bg-fons text-suau'}`}>{DIAS_CORTOS[d]}</button>
+              className={`min-h-11 min-w-11 rounded-xl text-sm font-bold ${dias.includes(d) ? 'bg-bosc text-white' : 'bg-fons text-suau'}`}>{DIAS_CORTOS[d]}</button>
           ))}
         </div>
       </div>

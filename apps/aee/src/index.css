@@ -1,28 +1,45 @@
 @import 'tailwindcss';
 
-/* AEE · identitat verda pròpria (diferenta deth petròli dera escòla). Un sol blòc de tèma. */
+/*
+ * AEE · paleta «Web de l'AEE» (verde bosque de la web de inscripciones + naranja para actuar, letra
+ * Lato) con el lenguaje de «Mister»: fondo claro, tarjetas blancas con borde fino, una tarjeta
+ * destacada (aquí verde) para lo más importante y un solo botón de acción grande. Un solo bloque
+ * de tema: el resto de pantallas lo heredan.
+ *
+ * Contraste: el naranja vivo (#ee6633) solo lleva texto blanco grande (≥ 19 px en negrita, clase
+ * `accion`); los botones y textos pequeños usan el naranja oscuro (`marca`, 4,6:1 sobre blanco).
+ */
 @theme {
-  --color-marca: #23714f;
-  --color-marca-fosc: #173f30;
-  --color-marca-clar: #5fae86;
-  --color-marca-suau: #e3f1e9;
-  --color-acent: #f0c96b;
-  --color-fons: #f2f6f3;
+  /* Acción: naranja. `marca` = naranja oscuro para texto pequeño; `marca-clar` = naranja vivo. */
+  --color-marca: #c94e1f;
+  --color-marca-fosc: #a8401a;
+  --color-marca-clar: #ee6633;
+  --color-marca-suau: #fdebe2;
+  /* Bosque: tarjeta destacada, selección (pestañas, chips activos) y navegación activa. */
+  --color-bosc: #18654c;
+  --color-bosc-fosc: #114a38;
+  --color-bosc-clar: #9fd8b9;
+  --color-bosc-suau: #e3efe9;
+  --color-acent: #f6c453;
+  --color-fons: #f3f5f2;
   --color-superficie: #ffffff;
-  --color-tinta: #1d352b;
-  --color-suau: #55695f;
-  --color-linha: #d6e3db;
-  --color-ok: #23714f;
-  --color-ok-suau: #e3f1e9;
-  --color-avis: #9a6a12;
-  --color-avis-suau: #fbf1da;
-  --color-error: #b8322b;
-  --color-error-suau: #f9e4e3;
-  --color-info: #3d63b8;
+  --color-tinta: #17241f;
+  --color-suau: #5b6b64;
+  --color-linha: #dce4df;
+  /* Estado: «-clar» para barras y puntos; el normal, para texto y rellenos con texto blanco. */
+  --color-ok: #23784a;
+  --color-ok-clar: #2e9b5f;
+  --color-ok-suau: #e3efe9;
+  --color-avis: #9a5a00;
+  --color-avis-suau: #fdf0dc;
+  --color-error: #c43c3c;
+  --color-error-clar: #d64545;
+  --color-error-suau: #fbe7e7;
+  --color-info: #2f5fb3;
   --color-info-suau: #e6edfa;
-  --color-lila: #7446ad;
-  --color-lila-suau: #efe7fa;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --color-lila: #5b43a8;
+  --color-lila-suau: #ece6fb;
+  --font-sans: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 }
 
 :root { color-scheme: light; }
@@ -32,9 +49,23 @@ body {
   background: var(--color-fons);
   color: var(--color-tinta);
   font-family: var(--font-sans);
+  font-feature-settings: 'tnum';
+  -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
 }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-bosc); outline-offset: 2px; }
+
+/* Botón de acción grande (naranja vivo): texto blanco grande y en negrita para el contraste. */
+.accion { background: var(--color-marca-clar); color: #fff; font-size: 19px; font-weight: 800; }
+.accion:hover:not(:disabled) { background: #e35d2a; }
 
 .ratllat { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(0 0 0 / 0.05) 6px 12px); }
+
+/* Botones de estado grandes (pase de lista): se rellenan de color al elegir. */
+.segment { transition: background-color .12s, border-color .12s, transform .08s; }
+.segment:active:not(:disabled) { transform: scale(.96); }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { .segment { transition: none; } .segment:active:not(:disabled) { transform: none; } }

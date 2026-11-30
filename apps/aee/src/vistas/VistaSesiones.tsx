@@ -85,7 +85,7 @@ function VistaSesionesIn({ modo, setModo, semana, setSemana, mes, setMes }: {
 
       {dias.map(d => (
         <section key={d} aria-label={fechaTxt(d)} className="overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha">
-          <h2 className={`flex items-center gap-2 border-b border-linha px-4 py-2 text-sm font-bold ${d === ahora.fecha ? 'bg-marca-suau text-marca-fosc' : ''}`}>
+          <h2 className={`flex items-center gap-2 border-b border-linha px-4 py-2 text-sm font-bold ${d === ahora.fecha ? 'bg-bosc-suau text-bosc' : ''}`}>
             {fechaTxt(d)}{d === ahora.fecha && <Etiqueta tono="marca">Aué</Etiqueta>}
           </h2>
           <ul className="divide-y divide-linha">

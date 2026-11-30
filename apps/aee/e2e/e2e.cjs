@@ -129,7 +129,7 @@ async function monitor(browser, ancho) {
     await page.goto(BASE);
     await captura('acces');
     await entrar(page, 'aina.portet', PIN);
-    await page.getByRole('heading', { name: /Hola, Aina/ }).waitFor();
+    await page.getByRole('heading', { name: /Bon dia, Aina/ }).waitFor();
     await page.getByText('Listes pendentes').waitFor();
     await captura('ara');
   });
@@ -142,7 +142,7 @@ async function monitor(browser, ancho) {
     if (await todos.isVisible().catch(() => false)) await todos.click();
     await page.getByRole('button', { name: /^Sauvar lista \(\d+\)$/ }).click();
     await aviso(page, /Lista sauvada/);
-    await page.getByRole('heading', { name: /Hola, Aina/ }).waitFor();
+    await page.getByRole('heading', { name: /Bon dia, Aina/ }).waitFor();
     await captura('lista-sauvada');
   });
   await paso(`${ancho} monitor · marcar una sustitución`, async () => {
@@ -202,7 +202,7 @@ async function monitor(browser, ancho) {
     await entrar(page, 'aina.portet', PIN);
     await page.getByRole('alert').filter({ hasText: /incorrècte/ }).waitFor();
     for (const d of PIN_NOU) await page.getByRole('button', { name: d, exact: true }).click();
-    await page.getByRole('heading', { name: /Hola, Aina/ }).waitFor();
+    await page.getByRole('heading', { name: /Bon dia, Aina/ }).waitFor();
     await salir(page);
     await page.getByRole('button', { name: 'Desbrembar aina.portet' }).click();
     if (await page.getByRole('button', { name: 'AI aina.portet', exact: true }).count()) throw new Error('encara recordat');
@@ -218,7 +218,7 @@ async function administracion(browser, ancho) {
   const { page, captura } = w;
   await paso(`${ancho} admin · entrar e «Inici»`, async () => {
     await entrar(page, 'admin.demo', PIN);
-    await page.getByRole('heading', { name: /causes pendentes|Tot en orde/ }).waitFor();
+    await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
     await captura('inici');
   });
   await paso(`${ancho} admin · validar sustituciones en bloque`, async () => {
@@ -421,7 +421,7 @@ async function conflicto(browser, ancho) {
     let rutaLista = '';
     for (const w of [a, b]) {
       await entrar(w.page, 'marta.sola', PIN);
-      await w.page.getByRole('heading', { name: /Hola, Marta/ }).waitFor();
+      await w.page.getByRole('heading', { name: /Bon dia, Marta/ }).waitFor();
       const resp = w.page.waitForResponse(r => /\/api\/lista\/[^/]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'GET');
       await w.page.getByRole('main').getByRole('button', { name: /Passar/ }).first().click();
       rutaLista = (await resp).url();

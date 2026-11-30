@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, Trash2, Undo2, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, Clock, Trash2, Undo2, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import { fechaTxt, nombreActividad, nombreMonitor, plantilla, puedePasarLista, type EstadoAsistencia, type Actor } from '@garona/reglas-aee';
 import { useDatos, useRetardado } from '../datos';
 import { fuente } from '../fuente';
-import { Boton, Buscador, Modal } from '../ui';
+import { BarraApilada, Boton, Buscador, ChipFosc, Etiqueta, Modal, Tarjeta, TarjetaFosca, Xip } from '../ui';
 
 const CLAVE_PREF = 'aee_lista_toti_presents';
 function leerPref(): boolean {
@@ -28,6 +28,7 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
   const [totiPresents, setTotiPresents] = useState(leerPref);
   const [prueba, setPrueba] = useState(false);
   const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useState<'toti' | EstadoAsistencia>('toti');
   const [enviando, setEnviando] = useState(false);
   // Si la lista cambia en el servidor (otro dispositivo; p. ej. tras un 409), el borrador se descarta:
   // se ve lo guardado y se vuelve a marcar, en lugar de reenviar a ciegas encima del cambio del otro.
@@ -69,82 +70,111 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
     if (r) volver();
   };
 
-  return (
-    <div className="mx-auto max-w-xl pb-32">
-      <header className="sticky top-0 z-30 border-b border-linha bg-superficie/95 px-2 py-1.5 backdrop-blur">
-        <div className="flex items-center gap-1">
-          <button onClick={volver} aria-label="Tornar" className="grid size-11 shrink-0 place-items-center rounded-full text-marca hover:bg-fons"><ArrowLeft size={20} /></button>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-extrabold leading-tight">{nombreActividad(estado, ses.actividadId)}</h1>
-            <p className="truncate text-xs text-suau">{fechaTxt(ses.fecha)} · {ses.inicio}–{ses.fin}{ses.substitucion ? ` · ${ses.monitorId === actor.id ? `substituïs a ${nombreMonitor(estado, ses.titularId)}` : `substitut: ${nombreMonitor(estado, ses.monitorId)}`}` : ''}</p>
-          </div>
-        </div>
-        <p className="mt-1 flex gap-3 px-3 text-sm font-bold" aria-live="polite">
-          <span className="text-ok">{cuenta('PRESENT')} presents</span>
-          <span className="text-error">{cuenta('ABSENT')} absents</span>
-          {pendientes > 0 && <span className="text-suau">{pendientes} pendents</span>}
-        </p>
-      </header>
+  const act = estado.actividades.find(x => x.id === ses.actividadId);
+  const nP = cuenta('PRESENT'); const nA = cuenta('ABSENT');
+  const visibles = filtro === 'toti' ? filas : filas.filter(f => valor(f.alumno.id, f.estado) === filtro);
+  const marcarPendientes = () => cambiar(Object.fromEntries(filas.filter(f => valor(f.alumno.id, f.estado) === 'Pendent').map(f => [f.alumno.id, 'PRESENT' as const])));
+  const boton = 'segment flex min-h-12 items-center justify-center gap-1.5 rounded-xl border text-sm font-bold disabled:opacity-40';
 
-      <div className="space-y-3 px-4 pt-3">
-        {!acceso.ok && <p className="rounded-xl bg-avis-suau px-3 py-2 text-sm font-semibold text-avis">{acceso.motivo}</p>}
+  return (
+    <div className="mx-auto max-w-2xl space-y-3 px-4 pb-36 pt-2 lg:pt-6">
+      <button onClick={volver} className="-ml-2 flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-suau hover:text-tinta"><ArrowLeft size={18} /> Tornar</button>
+
+      {/* Ficha de la clase (tarjeta oscura, como la ficha de partido de Mister). */}
+      <TarjetaFosca as="header">
+        <p className="flex flex-wrap items-center gap-1.5">
+          <ChipFosc>{fechaTxt(ses.fecha)}</ChipFosc>
+          <ChipFosc tono={yaPasada ? 'ok' : 'avis'}>{yaPasada ? 'Lista passada' : 'Lista pendenta'}</ChipFosc>
+          {ses.substitucion && <ChipFosc tono="lila">{ses.monitorId === actor.id ? `Substituïs a ${nombreMonitor(estado, ses.titularId)}` : `Substitut: ${nombreMonitor(estado, ses.monitorId)}`}</ChipFosc>}
+        </p>
+        <h1 className="mt-2.5 text-2xl font-bold leading-tight tracking-tight">{nombreActividad(estado, ses.actividadId)}</h1>
+        <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/85">
+          <span className="inline-flex items-center gap-1.5"><Clock size={14} aria-hidden />{ses.inicio}–{ses.fin}</span>
+          {act && <span className="inline-flex items-center gap-1.5"><Users size={14} aria-hidden />{act.grupo}</span>}
+          <span className="inline-flex items-center gap-1.5"><UserCheck size={14} aria-hidden />{filas.length} alumnes</span>
+        </p>
+      </TarjetaFosca>
+
+      {!acceso.ok && <p className="rounded-xl bg-avis-suau px-3 py-2.5 text-sm font-semibold text-avis">{acceso.motivo}</p>}
+
+      {/* Resumen que también filtra: barra con el reparto y chips con las cifras. */}
+      <Tarjeta className="space-y-3 p-3">
+        <BarraApilada total={filas.length} partes={[{ n: nP, color: 'bg-ok' }, { n: nA, color: 'bg-error' }, { n: pendientes, color: 'bg-linha' }]} />
+        <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3" aria-live="polite">
+          <Xip activo={filtro === 'toti'} onClick={() => setFiltro('toti')} n={filas.length}>Toti</Xip>
+          <Xip activo={filtro === 'PRESENT'} onClick={() => setFiltro(filtro === 'PRESENT' ? 'toti' : 'PRESENT')} punto="bg-ok" n={nP}>Presents</Xip>
+          <Xip activo={filtro === 'ABSENT'} onClick={() => setFiltro(filtro === 'ABSENT' ? 'toti' : 'ABSENT')} punto="bg-error" n={nA}>Absents</Xip>
+          <Xip activo={filtro === 'Pendent'} onClick={() => setFiltro(filtro === 'Pendent' ? 'toti' : 'Pendent')} punto="bg-linha" n={pendientes}>Pendents</Xip>
+        </div>
+        {acceso.ok && pendientes > 1 && !totiPresents && (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-fons p-2.5">
+            <span className="text-xs font-semibold text-suau">{pendientes} pendents de marcar</span>
+            <Boton variante="oscuro" className="min-h-10 px-3" aria-label={`Marcar es ${pendientes} pendents coma presents`} onClick={marcarPendientes}><CheckCheck size={16} /> Toti presents</Boton>
+          </div>
+        )}
         {acceso.ok && (
-          <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-superficie px-4 py-2 ring-1 ring-linha">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 px-1">
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold">Començar damb toti presents</span>
+              <span className="block text-sm font-semibold">Començar damb toti presents</span>
               <span className="block text-xs text-suau">{totiPresents ? 'Marca sonque es absents.' : 'Era preferéncia se brembe en aguest dispositiu.'}</span>
             </span>
             <input type="checkbox" role="switch" className="peer sr-only" checked={totiPresents} onChange={e => { setTotiPresents(e.target.checked); guardarPref(e.target.checked); }} />
-            <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-linha transition peer-checked:bg-marca peer-focus-visible:ring-2 peer-focus-visible:ring-marca peer-focus-visible:ring-offset-2 after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
+            <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-linha transition peer-checked:bg-bosc peer-focus-visible:ring-2 peer-focus-visible:ring-bosc peer-focus-visible:ring-offset-2 after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
           </label>
         )}
-        {acceso.ok && pendientes > 1 && !totiPresents && (
-          <Boton variante="secundario" className="w-full" onClick={() => cambiar(Object.fromEntries(filas.filter(f => valor(f.alumno.id, f.estado) === 'Pendent').map(f => [f.alumno.id, 'PRESENT' as const])))}>
-            <Check size={16} /> Marcar es {pendientes} pendents coma presents
-          </Boton>
-        )}
-        {yaPasada && n === 0 && <p className="text-sm text-suau">Lista ja passada. Pòs corregir-la e tornar a sauvar.</p>}
+      </Tarjeta>
+      {yaPasada && n === 0 && <p className="px-1 text-sm text-suau">Lista ja passada. Pòs corregir-la e tornar a sauvar.</p>}
 
-        <ul className="divide-y divide-linha overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha" data-testid="lista">
-          {filas.map(f => {
-            const v = valor(f.alumno.id, f.estado);
-            const cambiado = borrador[f.alumno.id] !== undefined && cambios[f.alumno.id] !== undefined;
-            return (
-              <li key={f.alumno.id} className={`flex items-center gap-2 py-1.5 pl-3 pr-2 ${v === 'ABSENT' ? 'bg-error-suau/60' : ''} ${cambiado ? 'shadow-[inset_3px_0_0_var(--color-acent)]' : ''}`}>
+      <ul className="divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-superficie" data-testid="lista">
+        {visibles.map(f => {
+          const v = valor(f.alumno.id, f.estado);
+          const cambiado = borrador[f.alumno.id] !== undefined && cambios[f.alumno.id] !== undefined;
+          return (
+            <li key={f.alumno.id} className={`flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center ${v === 'ABSENT' ? 'bg-error-suau/50' : v === 'PRESENT' ? 'bg-ok-suau/40' : ''} ${cambiado ? 'shadow-[inset_4px_0_0_var(--color-acent)]' : ''}`}>
+              <div className="flex min-w-0 flex-1 items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{f.alumno.nombre}</p>
-                  <p className="truncate text-xs text-suau">{f.alumno.clase}{f.prueba && <span className="font-bold text-lila"> · a pròva</span>}{v === 'Pendent' && <span> · pendent</span>}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <b className="truncate text-[15px]">{f.alumno.nombre}</b>
+                    {f.prueba && <Etiqueta tono="lila">a pròva</Etiqueta>}
+                  </p>
+                  <p className="truncate text-xs text-suau">{f.alumno.clase}{v === 'Pendent' && ' · pendent'}{cambiado && <span className="font-semibold text-avis"> · sense sauvar</span>}</p>
                 </div>
                 {f.prueba && (
-                  <button disabled={!acceso.ok} aria-label={`Retirar ${f.alumno.nombre} (a pròva)`} className="grid size-11 shrink-0 place-items-center rounded-xl text-suau hover:bg-fons disabled:opacity-40"
+                  <button disabled={!acceso.ok} aria-label={`Retirar ${f.alumno.nombre} (a pròva)`} title="Retirar dera lista" className="grid size-11 shrink-0 place-items-center rounded-xl text-suau hover:bg-fons disabled:opacity-40"
                     onClick={() => hacer({ t: 'prova', id: ses.id, alumneId: f.alumno.id, retirar: true }, {
                       texto: `${f.alumno.nombre} retirat dera lista.`, deshacer: () => ({ t: 'prova', id: ses.id, alumneId: f.alumno.id, retirar: false }),
                     })}><Trash2 size={16} /></button>
                 )}
-                <div className="flex shrink-0 gap-1" role="group" aria-label={f.alumno.nombre}>
-                  <button disabled={!acceso.ok} aria-pressed={v === 'PRESENT'} aria-label={`Present · ${f.alumno.nombre}`} onClick={() => pulsar(f.alumno.id, v, 'PRESENT')}
-                    className={`flex h-12 min-w-12 items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold disabled:opacity-40 ${v === 'PRESENT' ? 'bg-ok text-white' : 'bg-fons text-suau ring-1 ring-linha'}`}>
-                    <Check size={18} /><span className="hidden min-[420px]:inline">Present</span>
-                  </button>
-                  <button disabled={!acceso.ok} aria-pressed={v === 'ABSENT'} aria-label={`Absent · ${f.alumno.nombre}`} onClick={() => pulsar(f.alumno.id, v, 'ABSENT')}
-                    className={`flex h-12 min-w-12 items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold disabled:opacity-40 ${v === 'ABSENT' ? 'bg-error text-white' : 'bg-fons text-suau ring-1 ring-linha'}`}>
-                    <X size={18} /><span className="hidden min-[420px]:inline">Absent</span>
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-          {!filas.length && <li className="px-4 py-4 text-sm text-suau">Cap alumne inscrit en aguesta data.</li>}
-        </ul>
-        {acceso.ok && <Boton variante="suave" className="w-full" onClick={() => setPrueba(true)}><UserPlus size={16} /> Apondre un alumne a pròva</Boton>}
-      </div>
+              </div>
+              <div className="grid shrink-0 grid-cols-2 gap-2 sm:w-64" role="group" aria-label={f.alumno.nombre}>
+                <button disabled={!acceso.ok} aria-pressed={v === 'PRESENT'} aria-label={`Present · ${f.alumno.nombre}`} onClick={() => pulsar(f.alumno.id, v, 'PRESENT')}
+                  className={`${boton} ${v === 'PRESENT' ? 'border-ok bg-ok text-white' : 'border-linha bg-superficie text-suau hover:border-ok/50 hover:text-ok'}`}>
+                  <Check size={18} aria-hidden /> Present
+                </button>
+                <button disabled={!acceso.ok} aria-pressed={v === 'ABSENT'} aria-label={`Absent · ${f.alumno.nombre}`} onClick={() => pulsar(f.alumno.id, v, 'ABSENT')}
+                  className={`${boton} ${v === 'ABSENT' ? 'border-error bg-error text-white' : 'border-linha bg-superficie text-suau hover:border-error/50 hover:text-error'}`}>
+                  <X size={18} aria-hidden /> Absent
+                </button>
+              </div>
+            </li>
+          );
+        })}
+        {!filas.length && <li className="px-4 py-4 text-sm text-suau">Cap alumne inscrit en aguesta data.</li>}
+        {filas.length > 0 && !visibles.length && <li className="px-4 py-4 text-sm text-suau">Arrés en aguest filtre. <button className="font-semibold text-tinta underline" onClick={() => setFiltro('toti')}>Veir toti</button></li>}
+      </ul>
+      {acceso.ok && (
+        <button onClick={() => setPrueba(true)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-suau/50 text-sm font-semibold text-tinta hover:border-tinta hover:bg-superficie">
+          <UserPlus size={17} /> Alumne a pròva
+        </button>
+      )}
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-linha bg-superficie px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-        <div className="mx-auto flex max-w-xl items-center gap-2">
-          <Boton variante="secundario" disabled={!historia.length} onClick={deshacer} aria-label="Desfèr eth darrèr cambi"><Undo2 size={16} /> <span className="hidden min-[380px]:inline">Desfèr</span></Boton>
-          <Boton className="min-h-12 flex-1 text-base" disabled={!acceso.ok || !n || enviando} onClick={() => void sauvar()}>
+      {/* Barra fija para guardar, al alcance del pulgar. */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-linha bg-superficie/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center gap-2">
+          <Boton variante="secundario" className="min-h-12" disabled={!historia.length} onClick={deshacer} aria-label="Desfèr eth darrèr cambi"><Undo2 size={16} /> <span className="hidden min-[380px]:inline">Desfèr</span></Boton>
+          <button className="accion flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl px-4 shadow-sm transition disabled:opacity-40" disabled={!acceso.ok || !n || enviando} onClick={() => void sauvar()}>
             {enviando ? 'Sauvant…' : n ? `Sauvar lista (${n})` : yaPasada ? 'Lista sauvada' : 'Sauvar lista'}
-          </Boton>
+          </button>
         </div>
       </div>
 
@@ -173,7 +203,7 @@ function ResultadosPrueba({ sesionId, q, elegir }: { sesionId: string; q: string
           <ul className="mt-2 space-y-1">
             {res.map(a => (
               <li key={a.id}>
-                <button className="min-h-12 w-full rounded-xl bg-fons px-3 text-left" onClick={() => elegir(a.id)}>
+                <button className="min-h-12 w-full rounded-xl border border-linha px-3 text-left hover:border-tinta hover:bg-fons" onClick={() => elegir(a.id)}>
                   <span className="block text-sm font-semibold">{a.nombre}</span><span className="text-xs text-suau">{a.clase}</span>
                 </button>
               </li>

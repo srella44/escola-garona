@@ -35,7 +35,7 @@ function VistaMasIn() {
         {entradas.map(e => (
           <li key={e.t}>
             <button onClick={() => (e.accion ? e.accion() : e.v && ir(e.v))} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-marca-suau text-marca-fosc"><e.icono size={19} aria-hidden /></span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-bosc-suau text-bosc"><e.icono size={19} aria-hidden /></span>
               <span className="min-w-0 flex-1"><span className="block font-semibold">{e.t}</span><span className="block truncate text-xs text-suau">{e.sub}</span></span>
               <ChevronRight size={18} className="shrink-0 text-suau" aria-hidden />
             </button>

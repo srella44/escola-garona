@@ -66,7 +66,7 @@ function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void })
           <ul className="divide-y divide-linha">
             {enEspera.map(({ ses, estimado }) => (
               <li key={ses.id} className="flex min-h-14 items-center gap-3 px-4 py-2">
-                <ChipFecha fecha={ses.fecha} />
+                <ChipFecha fecha={ses.fecha} semana />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{nombreActividad(estado, ses.actividadId)}</span>
                   <span className="block truncate text-xs text-suau">{ses.aprobacion ? `Classa ${ses.tipo === 'Recuperacion' ? 'de recuperacion' : 'extraordinària'}` : `Substitucion de ${nombreMonitor(estado, ses.titularId)}`}</span>
@@ -84,7 +84,7 @@ function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void })
           {filas.map(({ ses, papel, pago }) => (
             <li key={ses.id}>
               <button onClick={() => setHoja(ses)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
-                <ChipFecha fecha={ses.fecha} hoy={ses.fecha === ahora.fecha} />
+                <ChipFecha fecha={ses.fecha} hoy={ses.fecha === ahora.fecha} semana />
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate font-semibold ${ses.tipo === 'Cancelada' ? 'text-suau line-through' : ''}`}>{nombreActividad(estado, ses.actividadId)}</span>
                   <span className="block truncate text-xs text-suau">
@@ -206,7 +206,7 @@ function ClaseExtra({ fecha, actor, cerrar }: { fecha: string; actor: Actor; cer
               {mias.map(a => (
                 <button key={a.id} type="button" role="radio" aria-checked={a.id === f.actividadId}
                   onClick={() => { const hv = a.horarios.at(-1); setF({ ...f, actividadId: a.id, inicio: hv?.inicio ?? f.inicio, fin: hv?.fin ?? f.fin }); }}
-                  className={`min-h-12 rounded-2xl px-4 py-2 text-left ring-1 ${a.id === f.actividadId ? 'bg-marca-suau ring-2 ring-marca' : 'bg-superficie ring-linha'}`}>
+                  className={`min-h-12 rounded-2xl px-4 py-2 text-left ring-1 ${a.id === f.actividadId ? 'bg-bosc-suau ring-2 ring-bosc' : 'bg-superficie ring-linha'}`}>
                   <span className="block font-bold">{a.nombre}</span><span className="text-xs text-suau">{a.grupo}</span>
                 </button>
               ))}

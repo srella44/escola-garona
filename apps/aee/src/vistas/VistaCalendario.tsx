@@ -216,7 +216,7 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
 
       {pend.size > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 px-4 lg:sticky lg:bottom-4 lg:px-0">
-          <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-marca-fosc p-2 pl-4 text-white shadow-lg lg:max-w-none">
+          <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-bosc p-2 pl-4 text-white shadow-lg lg:max-w-none">
             <span className="min-w-0 flex-1 text-sm font-semibold">{pend.size} cambi(s) sense sauvar</span>
             <button className="min-h-11 rounded-xl px-3 text-sm font-semibold text-white/85 hover:bg-white/10" onClick={() => { setPend(new Map()); setAncla(null); }}>Desfèr</button>
             <Boton className="bg-acent text-tinta hover:bg-acent/90" onClick={() => void revisar()}>Revisar e sauvar</Boton>
@@ -297,13 +297,13 @@ function Mes({ mes, hoy, enTemporada, efectivo, pend, ancla, enArrastre, onClic,
           const m = efectivo(f);
           const cambio = pend.has(f);
           const marcado = enArrastre(f) || ancla === f;
-          const tono = m !== null ? 'ratllat bg-avis-suau font-extrabold text-avis' : 'bg-superficie text-tinta hover:bg-marca-suau';
+          const tono = m !== null ? 'ratllat bg-avis-suau font-extrabold text-avis' : 'bg-superficie text-tinta hover:bg-bosc-suau';
           return (
             <button key={f} type="button" data-fecha={f} aria-pressed={m !== null}
               aria-label={`${fechaTxt(f)}${m !== null ? ` · non lectiu: ${m}` : ''}${cambio ? ' · cambi sense sauvar' : ''}`} title={m ?? undefined}
               onPointerDown={e => { if (e.pointerType === 'mouse' && e.button === 0 && !e.shiftKey) onArrastre(f); }}
               onClick={e => onClic(f, e.shiftKey)}
-              className={`relative grid h-11 touch-manipulation select-none place-items-center rounded-lg text-sm ring-1 ${tono} ${cambio ? 'ring-2 ring-marca' : 'ring-linha'} ${marcado ? 'outline-2 outline-offset-1 outline-info' : ''} ${f === hoy ? 'underline decoration-2 underline-offset-4' : ''}`}>
+              className={`relative grid h-11 touch-manipulation select-none place-items-center rounded-lg text-sm ring-1 ${tono} ${cambio ? 'ring-2 ring-bosc' : 'ring-linha'} ${marcado ? 'outline-2 outline-offset-1 outline-info' : ''} ${f === hoy ? 'underline decoration-2 underline-offset-4' : ''}`}>
               <span className={cambio && m === null ? 'line-through' : ''}>{n}</span>
               {cambio && <span aria-hidden className={`absolute right-1 top-1 size-1.5 rounded-full ${m === null ? 'bg-suau' : 'bg-marca'}`} />}
             </button>
@@ -334,17 +334,17 @@ function Interpretacion({ p, efectivo, hoy, sel, enTemporada, aplicar, marcar, f
   const dubtosos = agrupar(p.dubtosos.filter(x => enTemporada(x.fecha)));
   const otrasFechas = p.aee && (p.aee.inicio !== sel.inicio || p.aee.fin !== sel.fin);
   return (
-    <section aria-label="Calendari interpretat" className="overflow-hidden rounded-2xl bg-marca-suau ring-1 ring-marca/30">
+    <section aria-label="Calendari interpretat" className="overflow-hidden rounded-2xl bg-bosc-suau ring-1 ring-bosc/30">
       <button type="button" className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left" aria-expanded={ver} onClick={() => setVer(v => !v)}>
-        <Lightbulb size={18} className="shrink-0 text-marca-fosc" aria-hidden />
-        <span className="min-w-0 flex-1 text-sm font-bold text-marca-fosc">
+        <Lightbulb size={18} className="shrink-0 text-bosc" aria-hidden />
+        <span className="min-w-0 flex-1 text-sm font-bold text-bosc">
           Calendari reconeishut: {dentro.length} dies non lectius
           <span className="block text-xs font-semibold" data-testid="interpretacio">{marcados.length} de {dentro.length} marcats{pasadosSin.length ? ` · ${pasadosSin.length} ja passadi sense marcar` : ''}{fuera ? ` · ${fuera} fòra dera temporada` : ''}</span>
         </span>
-        <ChevronDown size={18} className={`shrink-0 text-marca-fosc transition ${ver ? 'rotate-180' : ''}`} aria-hidden />
+        <ChevronDown size={18} className={`shrink-0 text-bosc transition ${ver ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {ver && (
-        <div className="space-y-3 border-t border-marca/20 bg-superficie px-4 py-3 text-sm">
+        <div className="space-y-3 border-t border-bosc/20 bg-superficie px-4 py-3 text-sm">
           <p className="text-xs text-suau">Eth calendari dera escòla s’a interpretat peth color des dies (ròi: hèsta o liure disposicion; blu: vacances). Revisa-lo sus eth calendari e sauva. Es dies passadi non se marquen solets.</p>
           <div className="flex flex-wrap gap-2">
             {futurosSin.length > 0 && <Boton className="px-3" onClick={() => aplicar(false)}>Marcar es {futurosSin.length} proposats</Boton>}
