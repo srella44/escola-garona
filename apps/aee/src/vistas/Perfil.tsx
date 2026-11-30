@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { KeyRound, LogOut } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronDown, Download, KeyRound, LogOut, Share, Smartphone } from 'lucide-react';
+import { alCambiarInstalacion, instalada, instalar, plataforma, puedeInstalar } from '../pwa';
 import { pinDebil } from '@garona/reglas-aee';
 import { useApp } from '../datos';
 import { fuente } from '../fuente';
@@ -54,7 +55,42 @@ export function HojaPerfil({ perfil, rol, curso, cerrar, salir }: { perfil: Perf
         {error && <p role="alert" className="text-sm font-semibold text-error">{error}</p>}
         <Boton type="submit" disabled={enviando || f.actual.length !== 4 || f.pin.length !== 4 || f.pin2.length !== 4}>{enviando ? 'Sauvant…' : 'Cambiar PIN'}</Boton>
       </form>
+      <Instalar />
       <Boton variante="secundario" className="mt-4 w-full" onClick={salir}><LogOut size={16} /> Barrar session</Boton>
     </Modal>
+  );
+}
+
+/**
+ * «Instal·lar ena pantalha d'inici»: la app como un icono más del teléfono (PWA). En Android/Chrome,
+ * con el aviso del navegador, un botón; si no, los pasos de iPhone y de Android. Ya instalada, no sale.
+ */
+function Instalar() {
+  const [, setN] = useState(0);
+  const [abierto, setAbierto] = useState(false);
+  useEffect(() => alCambiarInstalacion(() => setN(n => n + 1)), []);
+  if (instalada()) return null;
+  const pl = plataforma();
+  const ios = (
+    <li key="ios"><b>iPhone (Safari):</b> toca <Share size={14} aria-label="Compartir" className="inline align-[-2px]" /> <b>Compartir</b> → <b>Afegir a la pantalla d’inici</b> → <b>Afegir</b>.</li>
+  );
+  const android = (
+    <li key="android"><b>Android (Chrome):</b> menú <b>⋮</b> → <b>Instal·lar aplicació</b> (o <b>Afegir a la pantalla d’inici</b>).</li>
+  );
+  return (
+    <section aria-label="Instal·lar ena pantalha d’inici" className="mt-4 rounded-2xl border border-linha p-3" data-testid="instalar-app">
+      <button type="button" className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-bold" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
+        <Smartphone size={16} aria-hidden className="shrink-0 text-bosc" />
+        <span className="min-w-0 flex-1">Instal·lar ena pantalha d’inici</span>
+        <ChevronDown size={16} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`} />
+      </button>
+      {abierto && (
+        <div className="mt-1 space-y-2 text-sm">
+          <p className="text-suau">Era app se daurís coma ua app mès, a pantalha complèta e damb er icona dera AEE.</p>
+          {puedeInstalar() && <Boton className="w-full" onClick={() => void instalar()}><Download size={16} aria-hidden /> Instal·lar</Boton>}
+          <ul className="list-disc space-y-1.5 pl-5">{pl === 'android' ? [android, ios] : [ios, android]}</ul>
+        </div>
+      )}
+    </section>
   );
 }

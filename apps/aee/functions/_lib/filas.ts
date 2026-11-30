@@ -24,7 +24,7 @@ export const aTemporada = (r: R): Temporada => ({ id: s(r.id), nombre: s(r.nom),
 export const aHorario = (r: R): Horario => ({ desde: s(r.desde), dias: j<number[]>(r.dies, []), inicio: s(r.inici), fin: s(r.fi) });
 export const aActividad = (r: R, horarios: Horario[]): Actividad => ({
   id: s(r.id), nombre: s(r.nom), grupo: s(r.grup), franja: s(r.franja) as Actividad['franja'], estado: s(r.estat) as Actividad['estado'],
-  inicio: sn(r.inici), fin: sn(r.fi), horarios, tipoTarifa: s(r.tipus_tarifa) as Actividad['tipoTarifa'], tarifa: nn(r.tarifa),
+  inicio: sn(r.inici), fin: sn(r.fi), horarios, tipoTarifa: s(r.tipus_tarifa) as Actividad['tipoTarifa'], tarifa: nn(r.tarifa), descripcion: s(r.descripcio),
 });
 /** El IBAN nunca se descifra al cargar: `iban` lleva la máscara (vacío = sin IBAN). Solo «revelar» descifra. */
 export const aMonitor = (r: R): Monitor => ({
@@ -64,7 +64,7 @@ export const aConcepto = (r: R): Concepto => ({
   id: s(r.id), clave: s(r.clau), temporadaId: s(r.temporada_id), alumnoId: s(r.alumne_id),
   actividadId: r.tipus === 'quota' ? SOCIO_ID : r.tipus === 'pack' ? PACK_ID : s(r.activitat_id),
   inscripcionId: sn(r.inscripcio_id), periodo: s(r.periode), etiqueta: s(r.etiqueta), original: n(r.original), importe: n(r.import),
-  exento: b(r.exempt), saldat: b(r.saldat), anulado: b(r.anullat), motivo: s(r.motiu),
+  exento: b(r.exempt), saldat: b(r.saldat), anulado: b(r.anullat), motivo: s(r.motiu), motivoSaldat: s(r.saldat_motiu),
 });
 export const aCobro = (r: R): Cobro => ({
   id: s(r.id), clave: s(r.clau), conceptoId: s(r.concepte_id), alumnoId: s(r.alumne_id), fecha: s(r.data), metodo: s(r.metode) as Cobro['metodo'],
@@ -73,4 +73,5 @@ export const aCobro = (r: R): Cobro => ({
 export const aAsistencia = (r: R): Asistencia => ({ clave: `${s(r.sessio_id)}|${s(r.alumne_id)}`, sesionId: s(r.sessio_id), alumnoId: s(r.alumne_id), estado: s(r.estat) as Asistencia['estado'] });
 export const aPrueba = (r: R): Prueba => ({
   id: s(r.id), sesionId: s(r.sessio_id), actividadId: s(r.activitat_id), alumnoId: s(r.alumne_id), fecha: s(r.data), monitorId: s(r.monitor_id), estado: s(r.estat) as Prueba['estado'],
+  inscripcionId: sn(r.inscripcio_id),
 });

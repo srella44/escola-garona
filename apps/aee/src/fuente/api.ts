@@ -37,6 +37,7 @@ function ruta(p: Pantalla): string {
     case 'inici': return '/api/admin/inici';
     case 'familhes': {
       const q = new URLSearchParams();
+      if (p.temporadaId) q.set('temporada', p.temporadaId);
       if (p.q) q.set('q', p.q);
       if (p.filtro === 'deute') q.set('deute', '1');
       if (p.filtro === 'socis') q.set('socis', '1');
@@ -44,7 +45,7 @@ function ruta(p: Pantalla): string {
       if (p.pagina) q.set('pagina', String(p.pagina));
       return `/api/admin/familhes?${q}`;
     }
-    case 'familha': return `/api/admin/familhes/${enc(p.id)}`;
+    case 'familha': return `/api/admin/familhes/${enc(p.id)}${p.temporadaId ? `?temporada=${enc(p.temporadaId)}` : ''}`;
     case 'inscripcions': return '/api/admin/inscripcions';
     case 'sessions': return `/api/admin/sessions?desde=${enc(p.desde)}&fins=${enc(p.fins)}`;
     case 'liquidacions': return `/api/admin/liquidacions?mes=${enc(p.mes)}`;
@@ -55,6 +56,8 @@ function ruta(p: Pantalla): string {
     case 'assistencia': return `/api/admin/assistencia?desde=${enc(p.desde)}&fins=${enc(p.fins)}${p.actividadId ? `&activitat=${enc(p.actividadId)}` : ''}`;
     case 'nauCors': return '/api/admin/nau-cors';
     case 'calendari': return `/api/admin/calendari${p.temporadaId ? `?temporada=${enc(p.temporadaId)}` : ''}`;
+    case 'anual': return `/api/admin/anual${p.monitorId ? `?monitor=${enc(p.monitorId)}` : ''}`;
+    case 'entitat': return '/api/admin/entitat';
   }
 }
 
@@ -117,6 +120,7 @@ function peticion(a: Accion): [string, Datos] {
       const d = a.datos;
       return ['/api/admin/activitats', {
         id: d.id, nom: d.nombre, grup: d.grupo, franja: d.franja, estat: d.estado, tipusTarifa: d.tipoTarifa, tarifa: d.tarifa, inici: d.inicio ?? '', fi: d.fin ?? '',
+        ...(d.descripcion !== undefined ? { descripcio: d.descripcion } : {}),
         horari: d.horario && { dies: d.horario.dias, inici: d.horario.inicio, fi: d.horario.fin },
       }];
     }
@@ -131,7 +135,6 @@ function peticion(a: Accion): [string, Datos] {
     }
     case 'eliminarSubstitucion': return [`/api/admin/substitucions/${enc(a.id)}/eliminar`, {}];
     case 'configTemporada': return ['/api/admin/temporada/config', { config: a.config }];
-    case 'tarifas': throw new Error('tarifas: varias peticiones');
     case 'editarAlumno': return [`/api/admin/alumnes/${enc(a.id)}`, { nom: a.datos.nombre, classe: a.datos.clase, nivell: a.datos.nivel, estat: a.datos.estado }];
     case 'editarInscripcion': {
       const d = a.datos;
@@ -141,6 +144,14 @@ function peticion(a: Accion): [string, Datos] {
     case 'nauCorsCrear': return ['/api/admin/nau-cors', { nom: a.datos.nombre, inici: a.datos.inicio, fi: a.datos.fin }];
     case 'nauCorsGuardar': return [`/api/admin/nau-cors/${enc(a.id)}`, { ...(a.datos ? { nom: a.datos.nombre, inici: a.datos.inicio, fi: a.datos.fin } : {}), ...(a.plan ? { pla: a.plan } : {}) }];
     case 'nauCorsActivar': return [`/api/admin/nau-cors/${enc(a.id)}/activar`, {}];
+    case 'nauCorsDescartar': return [`/api/admin/nau-cors/${enc(a.id)}/descartar`, {}];
+    case 'saldar': return [`/api/admin/conceptes/${enc(a.id)}/saldar`, { saldat: a.saldat, motiu: a.motivo }];
+    case 'tarifasTemporada': return ['/api/admin/temporada/tarifes', {
+      config: a.config, tarifes: a.cambios.map(c => ({ activitatId: c.actividadId, frequencia: c.frecuencia, import: c.importe })),
+    }];
+    case 'eliminarMonitor': return [`/api/admin/monitors/${enc(a.id)}/eliminar`, {}];
+    case 'duplicarActividad': return [`/api/admin/activitats/${enc(a.id)}/duplicar`, { nom: a.nombre }];
+    case 'entidad': return ['/api/admin/entitat', { nom: a.datos.nombre, nif: a.datos.nif, adreca: a.datos.direccion ?? '' }];
   }
 }
 
@@ -169,12 +180,6 @@ export function crearFuenteApi(): Fuente {
       return { estado: { ...estat, generarId: undefined }, versiones: versions ?? {}, ahora, extra };
     },
     async hacer(a): Promise<ResultadoAccion> {
-      if (a.t === 'tarifas') {
-        // Una petición por tarifa cambiada (la regla valida cada una).
-        let aviso: string | null = 'Sense cambis.';
-        for (const c of a.cambios) aviso = ((await pedir('POST', '/api/admin/tarifes', { activitatId: a.actividadId, frequencia: c.frecuencia, import: c.importe })).aviso as string | null) ?? 'Tarifa sauvada.';
-        return { aviso, datos: {} };
-      }
       const [r, cuerpo] = peticion(a);
       const { aviso, ...datos } = await pedir<Datos & { aviso?: string | null }>('POST', r, cuerpo);
       return { aviso: aviso ?? null, datos };

@@ -53,6 +53,7 @@ async function inici(ctx: Ctx) {
     calendariPendent,
     substituciones: t.substituciones, extras: t.extras, listasHoy: t.listasHoy, configuracion: t.configuracion, liquidaciones: t.liquidaciones,
     pruebas: t.pruebas.map(p => ({ ...p, alumno: alumno(p.alumnoId)?.nombre ?? '—' })),
+    pruebasRevisadas: t.pruebasRevisadas.map(p => ({ ...p, alumno: alumno(p.alumnoId)?.nombre ?? '—' })),
     familias: t.familias.map(f => ({ id: f.alumno.id, nombre: f.alumno.nombre, clase: f.alumno.clase, pendiente: f.pendiente })),
     ...nombres(s), ...instantanea(c, ctx.usuario!),
   });
@@ -91,7 +92,7 @@ async function resolverExtras(ctx: Ctx, b: Cuerpo) {
   return json({ ok: true, aviso: `${ids.length} classa(es) extra ${aprovar ? 'aprovada(es)' : 'refusada(es)'}.` });
 }
 
-/** GET /api/admin/proves: pruebas pendientes de revisar. */
+/** GET /api/admin/proves: pruebas por responder (pendientes y revisadas). */
 async function proves(ctx: Ctx) {
   const c = await Carga.abrir(ctx);
   const ps = await c.pruebasPendientes();

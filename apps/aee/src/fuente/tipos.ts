@@ -1,5 +1,5 @@
 import type {
-  Ahora, CambioNoLectivo, ConfigTemporada, DatosActividad, DatosAlumno, DatosEdicionInscripcion, DatosInscripcion, DatosMonitor, DatosNuevaTemporada,
+  Ahora, CambioNoLectivo, CambioTarifa, ConfigTemporada, EntidadAee, DatosActividad, DatosAlumno, DatosEdicionInscripcion, DatosInscripcion, DatosMonitor, DatosNuevaTemporada,
   EstadoAee, EstadoAsistencia, EstadoLiq, FilaImportacion, FilaPrevista, Metodo, PlanTemporada, Rol,
 } from '@garona/reglas-aee';
 
@@ -20,8 +20,8 @@ export type Pantalla =
   | { p: 'mes'; mes: string }
   | { p: 'lista'; id: string }
   | { p: 'inici' }
-  | { p: 'familhes'; q?: string; filtro?: 'deute' | 'socis' | 'archivadi'; pagina?: number }
-  | { p: 'familha'; id: string }
+  | { p: 'familhes'; q?: string; filtro?: 'deute' | 'socis' | 'archivadi'; pagina?: number; temporadaId?: string }
+  | { p: 'familha'; id: string; temporadaId?: string }
   | { p: 'inscripcions' }
   | { p: 'sessions'; desde: string; fins: string }
   | { p: 'liquidacions'; mes: string }
@@ -31,7 +31,10 @@ export type Pantalla =
   | { p: 'informes'; mes: string }
   | { p: 'assistencia'; desde: string; fins: string; actividadId?: string }
   | { p: 'nauCors' }
-  | { p: 'calendari'; temporadaId?: string };
+  | { p: 'calendari'; temporadaId?: string }
+  /** Resúmenes anuales: la temporada activa hasta hoy (de un monitor o de todos). */
+  | { p: 'anual'; monitorId?: string }
+  | { p: 'entitat' };
 
 export interface Instantanea {
   estado: EstadoAee;
@@ -83,13 +86,18 @@ export type Accion =
   | { t: 'substitucion'; datos: { actividadId: string; plaza: number; substitutoId: string; desde: string; hasta: string; dias: number[]; tarifaHora: number | null; observaciones: string } }
   | { t: 'eliminarSubstitucion'; id: string }
   | { t: 'configTemporada'; config: ConfigTemporada }
-  | { t: 'tarifas'; actividadId: string; cambios: { frecuencia: 'Mensuau' | 'Annau'; importe: number | null }[] }
   | { t: 'editarAlumno'; id: string; datos: DatosAlumno }
   | { t: 'editarInscripcion'; id: string; datos: DatosEdicionInscripcion }
   | { t: 'importar'; filas: FilaImportacion[]; inscribirDesde: string | null; peticio: string }
   | { t: 'nauCorsCrear'; datos: DatosNuevaTemporada }
   | { t: 'nauCorsGuardar'; id: string; datos?: DatosNuevaTemporada; plan?: PlanTemporada }
-  | { t: 'nauCorsActivar'; id: string };
+  | { t: 'nauCorsActivar'; id: string }
+  | { t: 'nauCorsDescartar'; id: string }
+  | { t: 'saldar'; id: string; saldat: boolean; motivo: string }
+  | { t: 'tarifasTemporada'; config: ConfigTemporada; cambios: CambioTarifa[] }
+  | { t: 'eliminarMonitor'; id: string }
+  | { t: 'duplicarActividad'; id: string; nombre: string }
+  | { t: 'entidad'; datos: EntidadAee };
 
 /** Exportaciones CSV (la API las sirve y las apunta en el registro; la demo las genera aquí). */
 export type TipoExportacion = 'assistencia' | 'sessions' | 'activitats' | 'monitors' | 'liquidacions' | 'registre';

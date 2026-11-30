@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Check } from 'lucide-react';
+import { AlertTriangle, Check, Trash2 } from 'lucide-react';
 import {
   aCentimos, candidatasAsignacion, centimosATexto, euros, fechasPropuestas, nombreActividad, nombreCursoSiguiente, nombreMonitor,
-  type PlanActividadTemporada, type PlanTemporada, type ResumenPlanTemporada, type Temporada,
+  type ConservaDescarte, type PlanActividadTemporada, type PlanTemporada, type ResumenPlanTemporada, type Temporada,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
 import { useNav } from '../App';
-import { Boton, Cabecera, Campo, Etiqueta, Modal, Seccion } from '../ui';
+import { Boton, Cabecera, Campo, Etiqueta, MenuMas, Modal, Seccion } from '../ui';
 import { fechaCorta } from './comun';
 
 /*
@@ -22,9 +22,10 @@ export function VistaNuevoCurso() {
 interface Preparada {
   temporada: Temporada; plan: PlanTemporada; resumen: ResumenPlanTemporada; error: string | null;
   calendari: { nonLectius: number; document: string | null };
+  conserva?: ConservaDescarte;
 }
 const rango = (t: Pick<Temporada, 'inicio' | 'fin'>) => `${fechaCorta(t.inicio)} ${t.inicio.slice(0, 4)} – ${fechaCorta(t.fin)} ${t.fin.slice(0, 4)}`;
-type Hoja = 'temporada' | 'precios' | 'actividades' | 'activar' | null;
+type Hoja = 'temporada' | 'precios' | 'actividades' | 'activar' | 'descartar' | null;
 
 function VistaNuevoCursoIn() {
   const { estado, extra, hacer } = useDatos();
@@ -45,7 +46,8 @@ function VistaNuevoCursoIn() {
   const guardarPlan = (plan: PlanTemporada) => hacer({ t: 'nauCorsGuardar', id: p.temporada.id, plan }, { ok: 'Preparacion sauvada.' });
   return (
     <div className="mx-auto max-w-2xl space-y-3">
-      <Cabecera titulo="Nau cors" sub={`${p.temporada.nombre} · ${rango(p.temporada)}`} />
+      <Cabecera titulo="Nau cors" sub={`${p.temporada.nombre} · ${rango(p.temporada)}`}
+        accion={<MenuMas opciones={[{ t: `Descartar ${p.temporada.nombre}…`, icono: Trash2, peligro: true, onClick: () => setHoja('descartar') }]} />} />
       <p className="rounded-2xl border border-linha bg-superficie px-4 py-3 text-sm text-suau">
         Era temporada activa (<b className="text-tinta">{activa.nombre}</b>) non cambie enquia «Activar». Pòs preparar es passi en qualsevòlh orde.
       </p>
@@ -76,6 +78,7 @@ function VistaNuevoCursoIn() {
       {hoja === 'precios' && <HojaPrecios plan={p.plan} guardar={guardarPlan} cerrar={() => setHoja(null)} />}
       {hoja === 'actividades' && <HojaActividades plan={p.plan} guardar={guardarPlan} cerrar={() => setHoja(null)} />}
       {hoja === 'activar' && <HojaActivar p={p} cerrar={() => setHoja(null)} />}
+      {hoja === 'descartar' && <HojaDescartar p={p} cerrar={() => setHoja(null)} />}
     </div>
   );
 }
@@ -250,6 +253,35 @@ function HojaActivar({ p, cerrar }: { p: Preparada; cerrar: () => void }) {
         {r.acaban.length > 0 && <li>Passaràn a inactives: {r.acaban.map(id => nombreActividad(estado, id)).join(', ')}.</li>}
         <li>{r.asignacionesSiguen + r.asignacionesNuevas} assignacion(s) de monitors contunhen{r.asignacionesAcaban ? `; ${r.asignacionesAcaban} acabaràn eth ${fechaCorta(estado.temporada.fin)} ${estado.temporada.fin.slice(0, 4)}` : ''}.</li>
         <li>Es inscripcions e es sòcis dera temporada naua se hèn de nau. Aquerò non se pòt desfèr.</li>
+      </ul>
+    </Modal>
+  );
+}
+
+/** Descartar la temporada preparada: se tira la preparación; la activa no cambia. Se dice qué se conserva. */
+function HojaDescartar({ p, cerrar }: { p: Preparada; cerrar: () => void }) {
+  const { estado, hacer } = useDatos();
+  const [enviando, setEnviando] = useState(false);
+  const c = p.conserva ?? { nonLectius: p.calendari.nonLectius, documento: p.calendari.document };
+  const descartar = async () => {
+    setEnviando(true);
+    const x = await hacer({ t: 'nauCorsDescartar', id: p.temporada.id });
+    setEnviando(false);
+    if (x) cerrar();
+  };
+  return (
+    <Modal titulo={`Descartar ${p.temporada.nombre}?`} onCerrar={cerrar}
+      pie={<>
+        <Boton variante="secundario" onClick={cerrar}>Tornar</Boton>
+        <Boton variante="peligro" disabled={enviando} onClick={() => void descartar()}>{enviando ? 'Descartant…' : 'Descartar'}</Boton>
+      </>}>
+      <ul className="space-y-2 text-sm" data-testid="resum-descartar">
+        <li>Se pèrd era preparacion de <b>{p.temporada.nombre}</b> ({rango(p.temporada)}): prètzi, activitats e monitors triats.</li>
+        <li><b>{estado.temporada.nombre}</b> (era activa) non cambie en arren.</li>
+        {(c.nonLectius > 0 || c.documento) && (
+          <li>Se consèrven {[c.nonLectius ? `${c.nonLectius} dia(s) non lectiu(s) marcat(s)` : '', c.documento ? `eth calendari pujat (${c.documento})` : ''].filter(Boolean).join(' e ')}: servissen se tornes a preparar es madeishes datas.</li>
+        )}
+        <li>Dempús pòs tornar a preparar era temporada de nau.</li>
       </ul>
     </Modal>
   );

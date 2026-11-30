@@ -1,5 +1,5 @@
 import {
-  activarTemporadaPreparada, planTemporadaInicial, resumenPlanTemporada, validarNuevaTemporada, validarPlanTemporada,
+  activarTemporadaPreparada, descartarTemporadaPreparada, planTemporadaInicial, type ConservaDescarte, resumenPlanTemporada, validarNuevaTemporada, validarPlanTemporada,
   type ConfigTemporada, type PlanTemporada, type Temporada,
 } from '@garona/reglas-aee';
 import { Carga, fila } from '../carga';
@@ -42,7 +42,7 @@ async function ver(ctx: Ctx) {
     calendari = { nonLectius: Number(n?.n ?? 0), document: d ? String(d.nom) : null };
   }
   return json({
-    preparada: p ? { temporada: p.temporada, plan: p.plan, calendari, resumen: resumenPlanTemporada(s, p.plan, p.temporada), error: validarNuevaTemporada(s, p.temporada) ?? validarPlanTemporada(s, p.plan) } : null,
+    preparada: p ? { temporada: p.temporada, plan: p.plan, calendari, conserva: await conserva(ctx, p.temporada), resumen: resumenPlanTemporada(s, p.plan, p.temporada), error: validarNuevaTemporada(s, p.temporada) ?? validarPlanTemporada(s, p.plan) } : null,
     ...nombres(s), ...instantanea(c, ctx.usuario!),
   });
 }
@@ -59,7 +59,7 @@ async function crear(ctx: Ctx, b: Cuerpo) {
   const e = validarNuevaTemporada(s, d);
   if (e) throw regla(e);
   if (await fila(ctx.db, `SELECT 1 AS x FROM preparacio_temporada`)) throw conflicte('Ja i a ua temporada preparada: contunha-la o activa-la.');
-  if (await fila(ctx.db, `SELECT 1 AS x FROM temporades WHERE nom = ?`, d.nombre)) throw regla('Ja i a ua temporada damb aguest nòm.');
+  if (await fila(ctx.db, `SELECT 1 AS x FROM temporades WHERE nom = ? AND descartada = 0`, d.nombre)) throw regla('Ja i a ua temporada damb aguest nòm.');
   const plan = planTemporadaInicial(s);
   const id = ctx.uuid();
   const u = ctx.usuario!;
@@ -108,7 +108,7 @@ async function guardar(ctx: Ctx, b: Cuerpo) {
   const pl = b.pla === undefined ? p.plan : plan(b.pla);
   const e = validarNuevaTemporada(s, t) ?? validarPlanTemporada(s, pl);
   if (e) throw regla(e);
-  if (t.nombre !== p.temporada.nombre && await fila(ctx.db, `SELECT 1 AS x FROM temporades WHERE nom = ? AND id <> ?`, t.nombre, t.id)) throw regla('Ja i a ua temporada damb aguest nòm.');
+  if (t.nombre !== p.temporada.nombre && await fila(ctx.db, `SELECT 1 AS x FROM temporades WHERE nom = ? AND id <> ? AND descartada = 0`, t.nombre, t.id)) throw regla('Ja i a ua temporada damb aguest nòm.');
   const r = resumenPlanTemporada(s, pl, t);
   const u = ctx.usuario!;
   await ctx.db.batch([
@@ -140,7 +140,34 @@ async function activar(ctx: Ctx) {
   return json({ ok: true, aviso: r.aviso ?? null });
 }
 
+/** Lo que se conserva al descartar: días no lectivos de sus fechas y su calendario (los documentos no se borran). */
+async function conserva(ctx: Ctx, t: Temporada): Promise<ConservaDescarte> {
+  const n = await fila(ctx.db, `SELECT count(*) AS n FROM dies_non_lectius WHERE data BETWEEN ? AND ?`, t.inicio, t.fin);
+  const d = await fila(ctx.db, `SELECT nom FROM documents WHERE temporada_id = ? AND tipus = 'calendari' AND actual = 1`, t.id);
+  return { nonLectius: Number(n?.n ?? 0), documento: d ? String(d.nom) : null };
+}
+
+/**
+ * POST /api/admin/nau-cors/:id/descartar: tira la preparación (el plan) y marca la temporada como
+ * descartada (la app ya no la ve; sus documentos no se borran). La temporada activa no cambia.
+ */
+async function descartar(ctx: Ctx) {
+  const p = await deId(ctx);
+  const c = await Carga.abrir(ctx);
+  const u = ctx.usuario!;
+  const r = descartarTemporadaPreparada(c.estado(), p.temporada, actorDe(u, true), await conserva(ctx, p.temporada));
+  if (!r.ok) throw regla(r.mensaje);
+  const db = ctx.db;
+  await db.batch([
+    db.prepare(`DELETE FROM preparacio_temporada WHERE temporada_id = ?`).bind(p.temporada.id),
+    db.prepare(`UPDATE temporades SET descartada = 1 WHERE id = ? AND estat = 'Arxivada'`).bind(p.temporada.id),
+    anotacion(db, quien(u), r.estado.registro[0].accion, r.estado.registro[0].detalle, ['temporada', p.temporada.id]),
+  ]);
+  return json({ ok: true, aviso: r.aviso ?? null });
+}
+
 export const RUTAS_TEMPORADES: Ruta[] = [
+  { m: 'POST', p: '/api/admin/nau-cors/:id/descartar', a: 'admin', f: descartar },
   { m: 'GET', p: '/api/admin/nau-cors', a: 'admin', f: ver },
   { m: 'POST', p: '/api/admin/nau-cors', a: 'admin', f: crear },
   { m: 'POST', p: '/api/admin/nau-cors/:id', a: 'admin', f: guardar },

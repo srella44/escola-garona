@@ -21,7 +21,10 @@
  *    quitar un día y usar las fechas de la AEE como inicio y fin de la temporada;
  *  - dos navegadores con la misma lista: el segundo recibe el aviso de conflicto (409) y nada se pisa;
  *  - funciones nuevas: editar ficha e inscripción (previsión), documentos de pago (resumen, con IBAN,
- *    hoja; PDF), «Copiar IBAN», importar un .xlsx FICTICIO, informe y CSV de asistencia y «Nau cors».
+ *    hoja; PDF), «Copiar IBAN», importar un .xlsx FICTICIO, informe y CSV de asistencia y «Nau cors»;
+ *  - funciones finales («finals»): PWA, «Revisat», «Deishar saldat», tarifas y pack, eliminar monitor,
+ *    descripción y «Duplicar», identidad de la AEE, resúmenes anuales, descartar temporada, calendario a
+ *    1280 px y el perfil; y «Familhes» de la temporada anterior tras activar la nueva.
  * En cada pantalla: sin errores en la consola ni de la página y sin desbordamiento horizontal.
  */
 const { spawn, execSync } = require('node:child_process');
@@ -101,6 +104,8 @@ const aviso = (page, re) => page.locator('[role=status]').filter({ hasText: re }
 
 async function entrar(page, usuari, pin) {
   await page.goto(BASE);
+  // La pantalla de acceso ya pintada (con usuarios recordados o sin ellos) antes de mirar.
+  await page.getByRole('button', { name: 'Continuar' }).waitFor();
   const recordado = page.getByRole('button', { name: new RegExp(`^${usuari.slice(0, 2).toUpperCase()} ${usuari.replace('.', '\\.')}$`) });
   if (await recordado.isVisible().catch(() => false)) await recordado.click();
   else {
@@ -353,7 +358,9 @@ async function administracion(browser, ancho) {
   await paso(`${ancho} admin · ver un IBAN y verlo en el registro`, async () => {
     await irA(page, ancho, 'Mès');
     await page.getByRole('button', { name: /Monitors/ }).first().click();
+    // Fila de una línea: se despliega y «Veir fiche» abre la hoja (IBAN, código, eliminar).
     await page.getByRole('button', { name: /Aina Portet/ }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Veir fiche' }).click();
     await page.getByRole('button', { name: 'Mostrar er IBAN' }).click();
     await aviso(page, /IBAN consultat/);
     const iban = await page.getByTestId('iban-m-aina').innerText();
@@ -386,6 +393,7 @@ async function administracion(browser, ancho) {
     await sinError('inscripcions');
     await page.getByRole('main').getByRole('button', { name: 'Alumnes', exact: true }).click();
     await page.getByRole('main').getByRole('button', { name: /Exemple/ }).first().click();
+    await page.getByRole('main').getByRole('button', { name: /^Obrir fiche/ }).click();
     await page.getByRole('heading', { name: /Exemple/ }).waitFor();
     await sinError('ficha');
     await soloUnNaranja(page);
@@ -557,6 +565,202 @@ async function conflicto(browser, ancho) {
 }
 
 /**
+ * Lo que faltaba respecto a Zite (2026-11-30): resúmenes anuales (página y PDF), «Deishar saldat» (y
+ * reabrir), «Revisat» en pruebas, tarifas y pack con un solo «Sauvar», eliminar un monitor sin historia
+ * (y la explicación cuando la tiene), descripción y «Duplicar» actividad, descartar la temporada
+ * preparada, identidad de la AEE en los documentos, avisos dentro de las hojas, «Calendari escolar» en
+ * dos columnas desde 1280 px y la PWA (manifiesto, iconos y el aviso de instalación del perfil).
+ * Va antes de «funcions» (que activa una temporada nueva).
+ */
+async function finals(browser, ancho) {
+  const w = await abrir(browser, ancho, 'finals');
+  const { page, captura } = w;
+  const main = () => page.getByRole('main');
+  const mas = async re => { await irA(page, ancho, 'Mès'); await main().getByRole('button', { name: re }).first().click(); };
+  await paso(`${ancho} finals · PWA: manifiesto e iconos`, async () => {
+    const m = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
+    if (m.short_name !== 'AEE' || m.name !== 'AEE Escòla Garona' || m.display !== 'standalone' || m.start_url !== '/' || m.theme_color !== '#18654c') throw new Error(`manifest: ${JSON.stringify(m)}`);
+    for (const i of [...m.icons.map(x => x.src), '/icons/apple-touch-icon.png', '/sw.js']) {
+      const r = await fetch(BASE + i);
+      if (!r.ok) throw new Error(`${i}: ${r.status}`);
+    }
+    if (!m.icons.some(x => x.purpose === 'maskable' && x.sizes === '512x512')) throw new Error('sense icona maskable');
+  });
+  await paso(`${ancho} finals · «Revisat» en un alumne a pròva`, async () => {
+    await entrar(page, 'admin.demo', PIN);
+    await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
+    const sec = await tarea(page, /a pròva/, 'Alumnes a pròva');
+    await sec.getByRole('button', { name: /^Marcar revisada/ }).first().click();
+    await aviso(page, /Pròva revisada/);
+    await sec.getByText('Revisada', { exact: true }).first().waitFor();
+    await page.getByTestId('per-her').getByRole('button', { name: /pròva revisada en espèra/ }).waitFor();
+    await soloUnNaranja(page);
+    await captura('inici-prova-revisada');
+  });
+  await paso(`${ancho} finals · «Deishar saldat» e tornar a dubrir (avís dins dera fuelha)`, async () => {
+    await irA(page, ancho, 'Familhes');
+    await main().getByRole('button', { name: /^Damb deute/ }).click();
+    // La lista filtrada llega del servidor (mientras, se ve la anterior atenuada).
+    await page.locator('main [aria-busy="true"]').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+    await page.getByTestId('lista-familhes').locator('li > div > button').first().click();
+    await main().getByRole('button', { name: /^Obrir fiche/ }).click();
+    await main().getByRole('heading', { name: 'Crubaments' }).waitFor();
+    const fila = main().getByRole('button', { name: /Pendent|Pagament parciau/ }).first();
+    try {
+      await fila.click();
+      await main().getByRole('button', { name: 'Deishar saldat' }).click({ timeout: 8000 });
+    } catch (e) { await captura('error-saldar'); throw e; }
+    const d = page.getByRole('dialog', { name: 'Deishar saldat' });
+    await d.getByTestId('previsio-saldar').waitFor();
+    // Sin motivo: el aviso sale DENTRO de la hoja (encima de su barra), no encima del título ni de los botones.
+    await d.getByRole('button', { name: 'Confirmar' }).click();
+    await d.locator('[role=status]').filter({ hasText: /motiu/ }).waitFor();
+    const [cab, av, pie] = await Promise.all([d.locator('h2').boundingBox(), d.locator('[role=status]').first().boundingBox(), d.getByRole('button', { name: 'Confirmar' }).boundingBox()]);
+    if (!(av.y > cab.y + cab.height && av.y + av.height <= pie.y)) throw new Error(`avís mau plaçat: ${JSON.stringify({ cab, av, pie })}`);
+    await captura('saldar-avis-dins-fuelha');
+    await d.getByLabel(/^Motiu/).fill('Acòrd damb era familha (e2e, ficticiu)');
+    await captura('saldar');
+    await d.getByRole('button', { name: 'Confirmar' }).click();
+    await aviso(page, /Saldat: se dèishen de crubar/);
+    await main().getByText('Saldat', { exact: true }).first().waitFor();
+    await captura('fiche-saldat');
+    // La fila sigue desplegada: al refrescarse los datos sale «Tornar a dubrir» (si no, se despliega).
+    await main().getByRole('button', { name: 'Tornar a dubrir' }).waitFor({ timeout: 6000 }).catch(() => main().getByRole('button', { name: /Saldat/ }).first().click());
+    await main().getByRole('button', { name: 'Tornar a dubrir' }).click();
+    const r = page.getByRole('dialog', { name: /^Tornar a dubrir/ });
+    await r.getByLabel(/^Motiu/).fill('Era familha pagarà (e2e, ficticiu)');
+    await r.getByRole('button', { name: 'Confirmar' }).click();
+    await aviso(page, /tornat a dubrir/);
+  });
+  await paso(`${ancho} finals · tarifes e pack damb un solet «Sauvar»`, async () => {
+    await mas(/Tarifes dera temporada/);
+    const d = page.getByRole('dialog', { name: /^Tarifes/ });
+    await d.getByTestId('pack-activitats').getByRole('checkbox').first().waitFor();
+    if (await d.getByRole('button', { name: /Sauvar|Sense cambis/ }).count() !== 1) throw new Error('mès d’un botón «Sauvar»');
+    await d.getByLabel('Prètz (€)').fill('185,00');
+    await d.getByRole('button', { name: /^Sauvar \(1 cambi\)$/ }).waitFor();
+    await captura('tarifes');
+    await d.getByRole('button', { name: /^Sauvar/ }).click();
+    await aviso(page, /Tarifes sauvades/);
+  });
+  await paso(`${ancho} finals · eliminar un monitor sense istoria; damb istoria, sonque desactivar`, async () => {
+    await mas(/^Monitors/);
+    await page.getByRole('heading', { level: 1, name: 'Monitors' }).waitFor();
+    const altas = await page.getByTestId('lista-monitors').locator('li > button').evaluateAll(xs => xs.filter(x => x.getBoundingClientRect().height > 60).map(x => x.textContent));
+    if (altas.length) throw new Error(`files de mès d’ua linha: ${altas.join(' | ')}`);
+    await captura('monitors');
+    await main().getByRole('button', { name: /Aina Portet/ }).click();
+    await main().getByRole('button', { name: 'Veir fiche' }).click();
+    await page.getByTestId('eliminar-monitor').getByText(/Non se pòt eliminar: a istoria/).waitFor();
+    await captura('monitor-damb-istoria');
+    await page.getByRole('button', { name: 'Barrar', exact: true }).click();
+    await main().getByRole('button', { name: /Monitor$/ }).first().click();
+    const n = page.getByRole('dialog', { name: 'Monitor nau' });
+    await n.getByLabel('Nòm').fill('Monitor Provisional E2e');
+    await n.getByLabel('Usuari').fill('provisional.e2e');
+    await n.getByRole('button', { name: 'Sauvar' }).click();
+    await aviso(page, /Monitor sauvat/);
+    await main().getByRole('button', { name: /Monitor Provisional E2e/ }).click();
+    await main().getByRole('button', { name: 'Veir fiche' }).click();
+    await page.getByRole('button', { name: /^Eliminar monitor/ }).click();
+    const c = page.getByRole('dialog', { name: /^Eliminar Monitor Provisional E2e/ });
+    await captura('monitor-eliminar');
+    await c.getByRole('button', { name: 'Eliminar', exact: true }).click();
+    await aviso(page, /eliminat/);
+    await main().getByRole('button', { name: /Monitor Provisional E2e/ }).waitFor({ state: 'detached', timeout: 10000 });
+  });
+  await paso(`${ancho} finals · activitat: descripcion e «Duplicar»`, async () => {
+    await mas(/^Activitats/);
+    await main().getByRole('button', { name: /^Escacs/ }).first().click();
+    await main().getByRole('button', { name: 'Editar', exact: true }).click();
+    const e = page.getByRole('dialog', { name: /^Editar · Escacs/ });
+    await e.getByLabel(/^Descripcion/).fill('Iniciacion as escacs (e2e, ficticia).');
+    await e.getByRole('button', { name: 'Sauvar' }).click();
+    await aviso(page, /Activitat sauvada/);
+    await main().getByText('Iniciacion as escacs (e2e, ficticia).').waitFor();
+    await main().getByRole('button', { name: /Duplicar/ }).click();
+    const d = page.getByRole('dialog', { name: /^Duplicar · Escacs/ });
+    await captura('activitat-duplicar');
+    await d.getByRole('button', { name: 'Duplicar', exact: true }).click();
+    await aviso(page, /Activitat duplicada/);
+    await main().getByRole('button', { name: /^Escacs \(còpia\)/ }).waitFor();
+    await captura('activitat-duplicada');
+  });
+  await paso(`${ancho} finals · identitat dera AEE ena capçalera des documents`, async () => {
+    await mas(/Identitat dera AEE/);
+    const d = page.getByRole('dialog', { name: 'Identitat dera AEE' });
+    await d.getByLabel(/^NIF/).fill('G12345675');
+    await d.getByRole('alert').filter({ hasText: /NIF non valid/ }).waitFor();
+    await d.getByLabel(/^NIF/).fill('G12345674');
+    await d.getByLabel(/^Adreça/).fill('Carrèr Inventat, 1 · 25530 Vielha (ficticia)');
+    await captura('identitat');
+    await d.getByRole('button', { name: 'Sauvar' }).click();
+    await aviso(page, /Identitat sauvada/);
+  });
+  await paso(`${ancho} finals · resum anuau (generau e d’un monitor) e PDF`, async () => {
+    await mas(/^Pagaments/);
+    await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
+    await main().getByRole('button', { name: 'Mès accions' }).click();
+    await page.getByRole('menuitem', { name: /Resum anuau/ }).click();
+    const doc = page.getByTestId('document-pagament');
+    await doc.getByText('Toti es monitors').waitFor();
+    await doc.getByText('NIF G12345674').waitFor();
+    await doc.getByText('Carrèr Inventat, 1 · 25530 Vielha (ficticia)').waitFor();
+    await doc.getByText('Per mes').waitFor();
+    await captura('resum-anuau');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF', exact: true }).click()]);
+    const f = path.join(CAPTURAS, `${ancho}-resum-anuau.pdf`);
+    await dl.saveAs(f);
+    const pdf = fs.readFileSync(f);
+    if (pdf.subarray(0, 5).toString() !== '%PDF-' || pdf.length < 3000) throw new Error('PDF anuau');
+    await page.getByRole('button', { name: 'Tornar' }).click();
+    await page.getByRole('button', { name: 'Mes anterior' }).click();
+    await main().getByRole('button', { name: /^Aina Portet/ }).click();
+    await main().getByRole('button', { name: 'Mès accions', exact: true }).last().click();
+    await main().getByRole('button', { name: 'Resum anuau' }).click();
+    await doc.getByText('Aina Portet').first().waitFor();
+    await doc.getByText('Totau dera temporada').waitFor();
+    await captura('resum-anuau-monitor');
+    await page.getByRole('button', { name: 'Tornar' }).click();
+  });
+  await paso(`${ancho} finals · «Nau cors»: preparar e descartar`, async () => {
+    await mas(/^Nau cors/);
+    await page.getByRole('button', { name: /^Preparar Curs/ }).click();
+    await aviso(page, /preparada/);
+    await main().getByRole('button', { name: 'Mès accions' }).click();
+    await page.getByRole('menuitem', { name: /^Descartar/ }).click();
+    const d = page.getByRole('dialog', { name: /^Descartar Curs/ });
+    await d.getByTestId('resum-descartar').waitFor();
+    await captura('nau-cors-descartar');
+    await d.getByRole('button', { name: 'Descartar', exact: true }).click();
+    await aviso(page, /descartada/);
+    await page.getByRole('button', { name: /^Preparar Curs/ }).waitFor();
+  });
+  await paso(`${ancho} finals · calendari escolar${ancho >= 1280 ? ' en dues colomnes' : ''}`, async () => {
+    await mas(/Calendari escolar/);
+    await page.getByRole('heading', { name: 'Calendari escolar' }).waitFor();
+    const m = await page.getByTestId('meses-calendari').evaluate(g => {
+      const hijos = [...g.children].slice(0, 2).map(x => x.getBoundingClientRect());
+      const celda = g.querySelector('button[data-fecha]').getBoundingClientRect();
+      return { tops: hijos.map(r => Math.round(r.top)), ancho: celda.width, alto: celda.height };
+    });
+    if (m.alto < 44 || (ancho >= 1280 && m.ancho < 44)) throw new Error(`celdas de ${m.ancho}×${m.alto}`);
+    if (ancho >= 1280 && m.tops[0] !== m.tops[1]) throw new Error(`una sola colomna: ${m.tops}`);
+    await captura('calendari');
+  });
+  await paso(`${ancho} finals · perfil: «Instal·lar ena pantalha d’inici»`, async () => {
+    await page.getByRole('button', { name: /^Eth mèn perfil · / }).filter({ visible: true }).first().click();
+    const d = page.getByRole('dialog', { name: 'Eth mèn perfil' });
+    await d.getByRole('button', { name: /Instal·lar ena pantalha/ }).click();
+    await d.getByText('Afegir a la pantalla d’inici', { exact: true }).first().waitFor();
+    await captura('perfil-installar');
+    await page.getByRole('button', { name: 'Barrar', exact: true }).click();
+  });
+  await paso(`${ancho} finals · sin errores ni desbordamiento`, async () => comprobarErrores(w, 'finals'));
+  await w.ctx.close();
+}
+
+/**
  * Funciones nuevas (administración): editar la ficha y una inscripción (con previsión), historial de la
  * ficha, documentos de pago (resumen, con IBAN, hoja de un monitor; imprimir y PDF), «Copiar IBAN»,
  * importar alumnado desde un .xlsx FICTICIO generado aquí, CSV de asistencia y «Nau cors» hasta activar.
@@ -578,6 +782,7 @@ async function funcions(browser, ancho) {
     await irA(page, ancho, 'Familhes');
     await page.getByRole('main').getByPlaceholder(/Cercar per nòm/).fill('Lluc');
     await page.getByRole('main').getByRole('button', { name: /Lluc Provatèra/ }).first().click();
+    await page.getByRole('main').getByRole('button', { name: /^Obrir fiche/ }).click();
     await page.getByRole('heading', { name: 'Lluc Provatèra' }).waitFor();
     await page.getByRole('heading', { name: 'Assisténcia e pròves' }).waitFor();
     await soloUnNaranja(page);
@@ -728,6 +933,18 @@ async function funcions(browser, ancho) {
     await page.getByText(/^Activa: Curs 2027\/28/).waitFor();
     await captura('nau-cors-activada');
   });
+  await paso(`${ancho} funcions · «Familhes» dera temporada anteriora (sonque lectura)`, async () => {
+    await irA(page, ancho, 'Familhes');
+    await page.getByRole('main').getByRole('combobox', { name: 'Temporada' }).selectOption({ label: 'Curs 2026/27 · sonque lectura' });
+    await page.getByTestId('sonque-lectura').waitFor();
+    if (await page.getByRole('main').getByRole('button', { name: /^Crubar/ }).count()) throw new Error('«Crubar» en ua temporada barrada');
+    await captura('familhes-temporada-anteriora');
+    await page.getByTestId('lista-familhes').locator('li > div > button').first().click();
+    await page.getByRole('main').getByRole('button', { name: /^Obrir fiche/ }).click();
+    await page.getByTestId('sonque-lectura').waitFor();
+    if (await page.getByRole('main').getByRole('button', { name: 'Editar', exact: true }).count()) throw new Error('«Editar» en sonque lectura');
+    await captura('fiche-temporada-anteriora');
+  });
   await paso(`${ancho} funcions · sin errores ni desbordamiento`, async () => comprobarErrores(w, 'funcions'));
   await w.ctx.close();
 }
@@ -750,6 +967,7 @@ async function funcions(browser, ancho) {
         await administracion(browser, ancho);
         await conflicto(browser, ancho);
         await adminMonitor(browser, ancho);
+        await finals(browser, ancho);
         await funcions(browser, ancho);
       } finally {
         pararServidor(srv);

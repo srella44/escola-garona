@@ -1,6 +1,6 @@
 import {
   anadirNoLectivo, asignarMonitor, cambiarHorario, csvCrubaments, eliminarSubstitucionTemporal, finalizarAsignacion, generarSesiones, guardarActividad,
-  guardarConfigTemporada, guardarSubstitucionTemporal, guardarTarifa, informeMes, maxF, mesDe, mesesEntre, minF, resumenCobros, revisarTarifas, sumarDias,
+  guardarConfigTemporada, guardarSubstitucionTemporal, guardarTarifa, guardarTarifasTemporada, duplicarActividad, informeMes, MAX_DESCRIPCION, type CambioTarifa, maxF, mesDe, mesesEntre, minF, resumenCobros, revisarTarifas, sumarDias,
   type ConfigTemporada, type DatosActividad, type EstadoAee, type Franja, type TipoTarifa,
 } from '@garona/reglas-aee';
 import { Carga, filas } from '../carga';
@@ -46,6 +46,7 @@ async function guardarActividadRuta(ctx: Ctx, b: Cuerpo) {
     franja: uno(b, 'franja', ['Infantila', 'Primària', 'Tarde'] as const) as Franja, estado: uno(b, 'estat', ['Activa', 'Inactiva', 'Arxivada'] as const),
     tipoTarifa: uno(b, 'tipusTarifa', ['monitor', 'activitat', 'fix'] as const) as TipoTarifa, tarifa: enteroONulo(b, 'tarifa'),
     inicio: opFecha('inici'), fin: opFecha('fi'),
+    descripcion: b.descripcio === undefined ? undefined : texto(b, 'descripcio', { opcional: true, max: MAX_DESCRIPCION + 200 }),
   };
   const c = await Carga.abrir(ctx);
   if (!d.id) d.horario = { ...horario(b.horari), desde: c.temporada.inicio };
@@ -53,6 +54,16 @@ async function guardarActividadRuta(ctx: Ctx, b: Cuerpo) {
   const { estado } = await ejecutar(c, s => guardarActividad(s, d, actorDe(u, true)), { actor: quien(u), entidad: ['activitat', d.id ?? null] });
   await generarPendientes(ctx, { forzar: true });
   return json({ ok: true, actividad: d.id ? estado.actividades.find(a => a.id === d.id) : estado.actividades.at(-1) }, d.id ? 200 : 201);
+}
+
+/** POST /api/admin/activitats/:id/duplicar {nom}: copia con el horario vigente y SIN monitores (no genera sesiones hasta asignar). */
+async function duplicar(ctx: Ctx, b: Cuerpo) {
+  const nom = texto(b, 'nom', { max: 120 });
+  const c = await Carga.abrir(ctx);
+  if (!c.estado().actividades.some(a => a.id === ctx.params.id)) throw noTrobat('Activitat non trobada.');
+  const u = ctx.usuario!;
+  const { r, estado } = await ejecutar(c, s => duplicarActividad(s, ctx.params.id, nom, actorDe(u, true), ctx.ahora.fecha), { actor: quien(u), entidad: ['activitat', ctx.params.id] });
+  return json({ ok: true, aviso: r.aviso ?? null, actividad: estado.actividades.at(-1) }, 201);
 }
 
 /** POST /api/admin/activitats/:id/horari {desde, dies, inici, fi}: sesiones intactas de meses abiertos se actualizan (misma clave). */
@@ -157,7 +168,7 @@ async function temporada(ctx: Ctx) {
   const c = await Carga.abrir(ctx);
   await c.tarifas();
   const s = c.estado();
-  const todas = (await filas(ctx.db, `SELECT id, nom, inici, fi, estat FROM temporades ORDER BY inici DESC`)).map(r => ({ id: r.id, nombre: r.nom, inicio: r.inici, fin: r.fi, estado: r.estat }));
+  const todas = (await filas(ctx.db, `SELECT id, nom, inici, fi, estat FROM temporades WHERE descartada = 0 ORDER BY inici DESC`)).map(r => ({ id: r.id, nombre: r.nom, inicio: r.inici, fin: r.fi, estado: r.estat }));
   return json({ inicioUso: await inicioUso(ctx.db), temporada: s.temporada, temporadas: todas, tarifas: s.tarifas, revisarTarifas: revisarTarifas(s), ...nombres(s), ...instantanea(c, ctx.usuario!) });
 }
 
@@ -179,6 +190,32 @@ async function guardarConfig(ctx: Ctx, b: Cuerpo) {
   const u = ctx.usuario!;
   await ejecutar(c, s => guardarConfigTemporada(s, cfg, actorDe(u, true)), { actor: quien(u), entidad: ['temporada', c.temporada.id] });
   return json({ ok: true });
+}
+
+/**
+ * POST /api/admin/temporada/tarifes {config, tarifes: [{activitatId, frequencia, import|null}]}: la hoja
+ * «Tarifes dera temporada» con UN solo guardado (configuración y pack + tarifas que cambian), todo o nada.
+ * Para comprobar el pack se cargan las inscripciones con pack y las de las actividades que se añaden.
+ */
+async function tarifasLote(ctx: Ctx, b: Cuerpo) {
+  const cfg = config(b.config);
+  const v = b.tarifes ?? [];
+  if (!Array.isArray(v) || v.length > 400) throw invalid('«tarifes» non valides.');
+  const cambios: CambioTarifa[] = v.map(x => {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) throw invalid('«tarifes» non valides.');
+    const t = x as Cuerpo;
+    return {
+      actividadId: texto(t, 'activitatId', { max: 100 }), frecuencia: uno(t, 'frequencia', ['Mensuau', 'Annau'] as const),
+      importe: t.import === null ? null : entero(t, 'import', { min: 0, max: 9_999_999 }),
+    };
+  });
+  const c = await Carga.abrir(ctx);
+  await c.tarifas();
+  const antes = new Set(c.temporada.config.packIncluye);
+  await c.inscripcionesPack(cfg.packIncluye.filter(id => !antes.has(id)));
+  const u = ctx.usuario!;
+  const { r } = await ejecutar(c, s => guardarTarifasTemporada(s, cfg, cambios, actorDe(u, true)), { actor: quien(u), entidad: ['temporada', c.temporada.id] });
+  return json({ ok: true, aviso: r.aviso ?? null });
 }
 
 async function tarifa(ctx: Ctx, b: Cuerpo) {
@@ -246,6 +283,8 @@ export const RUTAS_CONFIG: Ruta[] = [
   { m: 'GET', p: '/api/admin/temporada', a: 'admin', f: temporada },
   { m: 'POST', p: '/api/admin/temporada/config', a: 'admin', f: guardarConfig },
   { m: 'POST', p: '/api/admin/tarifes', a: 'admin', f: tarifa },
+  { m: 'POST', p: '/api/admin/temporada/tarifes', a: 'admin', f: tarifasLote },
+  { m: 'POST', p: '/api/admin/activitats/:id/duplicar', a: 'admin', f: duplicar },
   { m: 'GET', p: '/api/admin/informes', a: 'admin', f: informes },
   { m: 'GET', p: '/api/admin/assistencia', a: 'admin', f: informeAsistenciaRuta },
   { m: 'GET', p: '/api/admin/exportar/crubaments.csv', a: 'admin', f: csv },

@@ -62,13 +62,111 @@ export const claveConcepto = (temporadaId: string, alumnoId: string, actividadId
 export function pagadoConcepto(s: EstadoAee, conceptoId: string) {
   return s.cobros.filter(c => c.conceptoId === conceptoId && !c.anulado).reduce((t, c) => t + c.importe, 0);
 }
-export type EstadoCobro = 'Exempt' | 'Pagat' | 'Pagament parciau' | 'Pendent' | 'Anullat';
+export type EstadoCobro = 'Exempt' | 'Pagat' | 'Saldat' | 'Pagament parciau' | 'Pendent' | 'Anullat';
 export function saldoConcepto(s: EstadoAee, c: Concepto) {
   const pagado = pagadoConcepto(s, c.id);
   const esperado = c.anulado || c.exento ? 0 : c.importe;
   const pendiente = c.anulado || c.exento || c.saldat ? 0 : Math.max(0, esperado - pagado);
-  const estado: EstadoCobro = c.anulado ? 'Anullat' : c.exento ? 'Exempt' : pendiente === 0 ? 'Pagat' : pagado > 0 ? 'Pagament parciau' : 'Pendent';
+  // «Saldat»: la administración lo da por cerrado sin cobrar todo (con motivo); los pagos que haya se conservan.
+  const estado: EstadoCobro = c.anulado ? 'Anullat' : c.exento ? 'Exempt' : c.saldat && pagado < esperado ? 'Saldat'
+    : pendiente === 0 ? 'Pagat' : pagado > 0 ? 'Pagament parciau' : 'Pendent';
   return { pagado, esperado, pendiente, estado };
+}
+
+/**
+ * «Deishar saldat»: un cargo con algo pendiente se da por cerrado (deja de contar como deuda) con
+ * un motivo; los pagos NUNCA se borran ni se tocan. Reversible («Tornar a dubrir»), también con
+ * motivo. Las dos cosas quedan en el registro.
+ */
+export function saldarConcepto(s: EstadoAee, conceptoId: string, saldar: boolean, motivo: string, actor: Actor): Resultado {
+  if (!actor.admin) return fallo(SOLO_ADMIN);
+  const c = s.conceptos.find(x => x.id === conceptoId);
+  if (!c || c.anulado) return fallo('Crubament non valid o anullat.');
+  const m = motivo.trim().replace(/\s+/g, ' ');
+  if (m.length < 3) return fallo(saldar ? 'Cau indicar eth motiu entà deishar-lo saldat.' : 'Cau indicar eth motiu entà tornar-lo a dubrir.');
+  if (m.length > 300) return fallo('Motiu massa long (màxim 300 caractèrs).');
+  const pagado = pagadoConcepto(s, c.id);
+  const al = alumno(s, c.alumnoId)?.nombre ?? '';
+  if (saldar) {
+    if (c.saldat) return fallo('Aguest crubament ja ei saldat.');
+    if (c.exento) return fallo('Eth crubament ei exempt: non i a arren de saldar.');
+    const pendiente = Math.max(0, c.importe - pagado);
+    if (!pendiente) return fallo('Aguest crubament ja ei pagat.');
+    return bien(anotar({ ...s, conceptos: s.conceptos.map(x => (x.id === c.id ? { ...x, saldat: true, motivoSaldat: m } : x)) }, actor.nombre, 'Crubament saldat',
+      `${al} · ${c.etiqueta} · pagat ${euros(pagado)} de ${euros(c.importe)} · se dèishe de crubar ${euros(pendiente)} · motiu: ${m}`),
+    `Saldat: se dèishen de crubar ${euros(pendiente)}. Es pagaments se consèrven.`);
+  }
+  if (!c.saldat) return fallo('Aguest crubament non ei saldat.');
+  return bien(anotar({ ...s, conceptos: s.conceptos.map(x => (x.id === c.id ? { ...x, saldat: false, motivoSaldat: '' } : x)) }, actor.nombre, 'Crubament tornat a dubrir',
+    `${al} · ${c.etiqueta} · torne a deber ${euros(Math.max(0, c.importe - pagado))} · motiu: ${m}`), 'Crubament tornat a dubrir.');
+}
+
+/* ---------- Tarifas de la temporada en un solo guardado ---------- */
+
+/** Cambio de una tarifa familiar (null = quitar esa periodicidad). */
+export interface CambioTarifa { actividadId: string; frecuencia: 'Mensuau' | 'Annau'; importe: number | null }
+export interface ConflictoPack { alumnoId: string; alumno: string; actividadId: string; actividad: string }
+
+/**
+ * Alumnado con el pack activo Y una inscripción individual activa (fechas solapadas) en una
+ * actividad que pasaría a estar en el pack: pagaría dos veces la misma clase. Solo se miran las
+ * actividades que se AÑADEN al pack (las que ya estaban las controla la inscripción).
+ */
+export function conflictosPack(s: EstadoAee, packIncluye: string[]): ConflictoPack[] {
+  const antes = new Set(s.temporada.config.packIncluye);
+  const nuevas = packIncluye.filter(id => !antes.has(id));
+  if (!nuevas.length) return [];
+  const t = s.temporada.id;
+  const packs = s.inscripciones.filter(i => i.temporadaId === t && i.actividadId === PACK_ID && i.estado === 'Actiu');
+  const out: ConflictoPack[] = [];
+  for (const i of s.inscripciones) {
+    if (i.temporadaId !== t || i.estado !== 'Actiu' || !nuevas.includes(i.actividadId)) continue;
+    if (packs.some(p => p.alumnoId === i.alumnoId && p.inicio <= i.fin && i.inicio <= p.fin)) {
+      out.push({ alumnoId: i.alumnoId, alumno: alumno(s, i.alumnoId)?.nombre ?? i.alumnoId, actividadId: i.actividadId, actividad: nombreActividad(s, i.actividadId) });
+    }
+  }
+  return out.sort((a, b) => a.alumno.localeCompare(b.alumno));
+}
+
+/**
+ * Hoja «Tarifes dera temporada» con UN solo guardado: configuración (cuota, pack con su precio,
+ * nombre y actividades incluidas, precio por curso esperado) y las tarifas familiares que cambian,
+ * todo o nada. Añadir al pack una actividad en la que alguien con el pack ya está inscrito aparte
+ * se rechaza (diciendo quién). Una entrada de registro por cambio.
+ */
+export function guardarTarifasTemporada(s: EstadoAee, config: ConfigTemporada, cambios: CambioTarifa[], actor: Actor): Resultado {
+  if (!actor.admin) return fallo(SOLO_ADMIN);
+  const c = { ...config, etiquetaPack: config.etiquetaPack.trim(), packIncluye: [...new Set(config.packIncluye)] };
+  if (!c.etiquetaPack || c.etiquetaPack.length > 120) return fallo('Cau un nòm entath pack (màxim 120 caractèrs).');
+  if (c.packIncluye.some(id => actividad(s, id)?.estado === 'Arxivada')) return fallo('Eth pack non pòt incloure activitats archivades.');
+  const conflictos = conflictosPack(s, c.packIncluye);
+  if (conflictos.length) {
+    const quien = conflictos.slice(0, 3).map(x => `${x.alumno} (${x.actividad})`).join(', ');
+    return fallo(`I a alumnes damb eth pack e ua inscripcion a part en ua activitat que vòs apondre ath pack: ${quien}${conflictos.length > 3 ? ` e ${conflictos.length - 3} mès` : ''}. Da de baisha aquera inscripcion abans.`);
+  }
+  const vistos = new Set<string>();
+  let estado = s;
+  const igualConfig = JSON.stringify(c) === JSON.stringify(s.temporada.config);
+  if (!igualConfig) {
+    const r = guardarConfigTemporada(estado, c, actor);
+    if (!r.ok) return r;
+    estado = r.estado;
+  }
+  let n = 0;
+  for (const x of cambios) {
+    const k = `${x.actividadId}|${x.frecuencia}`;
+    if (vistos.has(k)) return fallo('Tarifa repetida.');
+    vistos.add(k);
+    if (!actividad(s, x.actividadId)) return fallo('Activitat non trobada.');
+    if (x.importe !== null && (!Number.isInteger(x.importe) || x.importe <= 0 || x.importe > 9_999_999)) return fallo(`${nombreActividad(s, x.actividadId)}: impòrt non valid.`);
+    if (tarifaDe(estado, x.actividadId, x.frecuencia) === x.importe) continue;
+    const r = guardarTarifa(estado, x.actividadId, x.frecuencia, x.importe, actor);
+    if (!r.ok) return r;
+    estado = r.estado;
+    n += 1;
+  }
+  if (igualConfig && !n) return bien(s, 'Sense cambis.');
+  return bien(estado, `Tarifes sauvades${n ? ` (${n} tarifa${n === 1 ? '' : 's'})` : ''}. S’apliquen as inscripcions naues.`);
 }
 
 /** Crea o actualiza un cargo por clave (deduplicación). Nunca cambia el importe de un cargo con pagos. */
@@ -229,7 +327,7 @@ export function anularCobro(s: EstadoAee, cobroId: string, motivo: string, actor
   if (!motivo.trim()) return fallo('Cau indicar eth motiu dera anullacion.');
   return bien(anotar({
     ...s, cobros: s.cobros.map(x => (x.id === cobroId ? { ...x, anulado: true, motivo: motivo.trim() } : x)),
-    conceptos: s.conceptos.map(x => (x.id === c.conceptoId ? { ...x, saldat: false } : x)),
+    conceptos: s.conceptos.map(x => (x.id === c.conceptoId ? { ...x, saldat: false, motivoSaldat: '' } : x)),
   }, actor.nombre, 'Pagament anullat', `${alumno(s, c.alumnoId)?.nombre} · ${euros(c.importe)} · ${motivo.trim()}`));
 }
 /** Tarifa adaptada o exención de un cargo concreto. */

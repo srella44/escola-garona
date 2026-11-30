@@ -13,7 +13,7 @@ import { HojaCrubar } from './VistaFamilias';
 import { NuevaInscripcion } from './VistaInscripciones';
 
 export const TONO_COBRO: Record<EstadoCobro, 'ok' | 'avis' | 'error' | 'neutro' | 'marca'> = {
-  Pagat: 'ok', Exempt: 'ok', 'Pagament parciau': 'avis', Pendent: 'avis', Anullat: 'neutro',
+  Pagat: 'ok', Exempt: 'ok', Saldat: 'neutro', 'Pagament parciau': 'avis', Pendent: 'avis', Anullat: 'neutro',
 };
 
 export function NuevoAlumno({ cerrar, abrir }: { cerrar: () => void; abrir?: (id: string) => void }) {
@@ -42,10 +42,16 @@ export function NuevoAlumno({ cerrar, abrir }: { cerrar: () => void; abrir?: (id
 
 type Dialogo =
   | { tipo: 'pagar'; c: Concepto } | { tipo: 'adaptar'; c: Concepto } | { tipo: 'anullarConcepte'; c: Concepto }
+  | { tipo: 'saldar'; c: Concepto } | { tipo: 'reabrir'; c: Concepto }
   | { tipo: 'anullarPagament'; id: string } | { tipo: 'baixa'; id: string } | { tipo: 'soci' };
 
+/**
+ * Ficha de la familia. Con `soloLectura` (una temporada anterior elegida en «Familhes»), se ve todo
+ * lo de esa temporada pero sin acciones: lo que cambia es siempre de la temporada activa.
+ */
 export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: () => void }) {
   const { estado, ahora, hacer, extra } = useDatos();
+  const soloLectura = !!extra.soloLectura;
   const a = estado.alumnos.find(x => x.id === alumnoId);
   const [dlg, setDlg] = useState<Dialogo | null>(null);
   const [verAnulados, setVerAnulados] = useState(false);
@@ -75,25 +81,30 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
     <div className="mx-auto max-w-3xl space-y-3">
       <Cabecera volver={{ t: 'Familhes', onClick: volver }} titulo={a.nombre}
         sub={<span className="flex flex-wrap items-center gap-2">{a.clase}{a.nivel ? ` · ${a.nivel}` : ''}{a.estado === 'Baixa' && <Etiqueta tono="avis">Baisha escolar</Etiqueta>}{socio && <Etiqueta tono="ok">Sòci</Etiqueta>}{a.archivado && <Etiqueta>Archivat en AEE</Etiqueta>}</span>}
-        accion={<>
+        accion={soloLectura ? undefined : <>
           <Boton variante="secundario" className="px-3" onClick={() => setEditar(true)}><Pencil size={15} aria-hidden /> Editar</Boton>
           <MenuMas opciones={[{ t: 'Istoriau de cambis dera fiche', icono: History, onClick: () => ir('registre', { q: a.nombre }) }]} />
         </>} />
+      {soloLectura && (
+        <p role="note" className="rounded-2xl border border-linha bg-superficie px-4 py-3 text-sm text-suau" data-testid="sonque-lectura">
+          <b className="text-tinta">{estado.temporada.nombre}</b> · temporada barrada, sonque lectura.
+        </p>
+      )}
 
       <section aria-label="Saldo" className="flex flex-wrap items-center gap-3 rounded-2xl border border-linha bg-superficie p-4">
         <div className="min-w-0 flex-1">
           <p className={`text-2xl font-bold tracking-tight ${vencido ? '' : 'text-ok'}`}>{vencido ? euros(vencido) : 'Ath dia'}</p>
           <p className="text-sm text-suau">{vencido ? 'de deute vençut · ' : ''}crubat {euros(r.cobrado)} de {euros(r.previsto)}{r.pendiente > vencido ? ` · ${euros(r.pendiente - vencido)} encara non vençuts` : ''}</p>
         </div>
-        {r.pendiente > 0 && !a.archivado && <Boton className="min-h-12 px-5" onClick={() => setCrubar(true)}>Crubar</Boton>}
+        {r.pendiente > 0 && !a.archivado && !soloLectura && <Boton className="min-h-12 px-5" onClick={() => setCrubar(true)}>Crubar</Boton>}
       </section>
 
       <Seccion titulo="Inscripcions" n={ins.length}
-        accion={!a.archivado && <Boton variante="fila" className="px-3" onClick={() => setInscriuer(true)}><Plus size={16} aria-hidden /> Inscriuer</Boton>}>
+        accion={!a.archivado && !soloLectura && <Boton variante="fila" className="px-3" onClick={() => setInscriuer(true)}><Plus size={16} aria-hidden /> Inscriuer</Boton>}>
         <ul className="divide-y divide-linha">
           {ins.map(i => (
             <li key={i.id}>
-              <Fila onClick={() => alternar(i.id)} abierta={abierto === i.id} tachado={i.estado !== 'Actiu'} titulo={nombreActividad(estado, i.actividadId)}
+              <Fila onClick={soloLectura ? undefined : () => alternar(i.id)} abierta={soloLectura ? undefined : abierto === i.id} tachado={i.estado !== 'Actiu'} titulo={nombreActividad(estado, i.actividadId)}
                 detalle={<><Etiqueta tono={i.estado === 'Actiu' ? 'ok' : 'neutro'}>{i.estado}</Etiqueta> {i.inicio} → {i.fin} · {i.frecuencia} · {i.exento ? 'exempta' : euros(i.importe)}{i.motivo ? ` · ${i.motivo}` : ''}</>} />
               {abierto === i.id && (
                 <div className={`${desplegable} flex flex-wrap gap-2`}>
@@ -147,13 +158,16 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
             const sal = saldoConcepto(estado, c);
             return (
               <li key={c.id}>
-                <Fila onClick={c.anulado ? undefined : () => alternar(c.id)} abierta={c.anulado ? undefined : abierto === c.id} tachado={c.anulado} titulo={c.etiqueta}
-                  detalle={<><Etiqueta tono={TONO_COBRO[sal.estado]}>{sal.estado}</Etiqueta> {euros(c.importe)}{c.importe !== c.original ? ` (estandard ${euros(c.original)})` : ''} · pagat {euros(sal.pagado)}{c.motivo ? ` · ${c.motivo}` : ''}</>} />
-                {abierto === c.id && !c.anulado && (
+                <Fila onClick={c.anulado || soloLectura ? undefined : () => alternar(c.id)} abierta={c.anulado || soloLectura ? undefined : abierto === c.id} tachado={c.anulado} titulo={c.etiqueta}
+                  detalle={<><Etiqueta tono={TONO_COBRO[sal.estado]}>{sal.estado}</Etiqueta> {euros(c.importe)}{c.importe !== c.original ? ` (estandard ${euros(c.original)})` : ''} · pagat {euros(sal.pagado)}{c.motivo ? ` · ${c.motivo}` : ''}{sal.estado === 'Saldat' && c.motivoSaldat ? ` · saldat: ${c.motivoSaldat}` : ''}</>} />
+                {abierto === c.id && !c.anulado && !soloLectura && (
                   <div className={`${desplegable} flex flex-wrap gap-2`}>
                     {sal.pendiente > 0 && <Boton variante="fila" onClick={() => setDlg({ tipo: 'pagar', c })}>Crubar {euros(sal.pendiente)}</Boton>}
-                    <Boton variante="secundario" onClick={() => setDlg({ tipo: 'adaptar', c })}>Adaptar</Boton>
+                    {sal.estado !== 'Saldat' && <Boton variante="secundario" onClick={() => setDlg({ tipo: 'adaptar', c })}>Adaptar</Boton>}
+                    {sal.pendiente > 0 && sal.pagado > 0 && <Boton variante="secundario" onClick={() => setDlg({ tipo: 'saldar', c })}>Deishar saldat</Boton>}
+                    {sal.estado === 'Saldat' && <Boton variante="secundario" onClick={() => setDlg({ tipo: 'reabrir', c })}>Tornar a dubrir</Boton>}
                     {sal.pagado === 0 && <Boton variante="borrar" onClick={() => setDlg({ tipo: 'anullarConcepte', c })}><Trash2 size={15} aria-hidden /> Anullar</Boton>}
+                    {sal.pendiente > 0 && sal.pagado === 0 && <Boton variante="secundario" onClick={() => setDlg({ tipo: 'saldar', c })}>Deishar saldat</Boton>}
                   </div>
                 )}
               </li>
@@ -172,14 +186,14 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
                 <b className="block leading-snug">{euros(c.importe)} · {c.metodo}</b>
                 <span className="block text-xs leading-snug text-suau">{estado.conceptos.find(x => x.id === c.conceptoId)?.etiqueta}{c.anulado ? ` · anullat: ${c.motivo}` : ''}</span>
               </span>
-              {!c.anulado && <Boton variante="secundario" className="shrink-0 px-3" onClick={() => setDlg({ tipo: 'anullarPagament', id: c.id })}>Anullar</Boton>}
+              {!c.anulado && !soloLectura && <Boton variante="secundario" className="shrink-0 px-3" onClick={() => setDlg({ tipo: 'anullarPagament', id: c.id })}>Anullar</Boton>}
             </li>
           ))}
           {!cobros.length && <li><Vacio>Sense pagaments.</Vacio></li>}
         </ul>
       </Seccion>
 
-      <Seccion titulo="Sòci e gestion">
+      {!soloLectura && <Seccion titulo="Sòci e gestion">
         <ul className="divide-y divide-linha">
           <li>
             {socio
@@ -200,7 +214,7 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
             </li>
           )}
         </ul>
-      </Seccion>
+      </Seccion>}
 
       {crubar && <HojaCrubar alumnoId={a.id} cerrar={() => setCrubar(false)} />}
       {inscriuer && <NuevaInscripcion alumnoId={a.id} titulo={`Inscriuer · ${a.nombre}`} cerrar={() => setInscriuer(false)} />}
@@ -339,16 +353,35 @@ function DialogoFicha({ dlg, alumnoId, hoy, cerrar }: { dlg: Dialogo; alumnoId: 
       return fin(hacer({ t: 'ajustarConcepto', id: dlg.c.id, importe: exento ? 0 : c!, exento, motivo }, { ok: 'Crubament actualizat.' }));
     }
     if (dlg.tipo === 'anullarConcepte') return fin(hacer({ t: 'anularConcepto', id: dlg.c.id, motivo }, { ok: 'Crubament anullat.' }));
+    if (dlg.tipo === 'saldar' || dlg.tipo === 'reabrir') {
+      if (motivo.trim().length < 3) return avisar('error', 'Cau indicar eth motiu.');
+      return fin(hacer({ t: 'saldar', id: dlg.c.id, saldat: dlg.tipo === 'saldar', motivo }));
+    }
     if (dlg.tipo === 'anullarPagament') return fin(hacer({ t: 'anularCobros', ids: [dlg.id], motivo }, { texto: 'Movement anullat.' }));
     if (dlg.tipo === 'baixa') return fin(hacer({ t: 'baixa', id: dlg.id, fecha, motivo }));
     return fin(hacer({ t: 'socio', alumnoId, socio: true, importe: c ?? undefined, exento, motivo }, { ok: 'Alta de sòci: quòta creada.' }));
   };
   const destructiva = dlg.tipo === 'anullarConcepte' || dlg.tipo === 'anullarPagament';
-  const titulo = { pagar: 'Enregistrar crubament', adaptar: 'Tarifa adaptada o exempcion', anullarConcepte: 'Anullar crubament', anullarPagament: 'Anullar movement', baixa: 'Baisha dera inscripcion', soci: 'Alta de sòci' }[dlg.tipo];
+  const titulo = {
+    pagar: 'Enregistrar crubament', adaptar: 'Tarifa adaptada o exempcion', anullarConcepte: 'Anullar crubament', anullarPagament: 'Anullar movement',
+    baixa: 'Baisha dera inscripcion', soci: 'Alta de sòci', saldar: 'Deishar saldat', reabrir: 'Tornar a dubrir eth crubament',
+  }[dlg.tipo];
+  const sal = 'c' in dlg ? saldoConcepto(estado, dlg.c) : null;
   return (
     <Modal titulo={titulo} onCerrar={cerrar}
       pie={<Boton variante={destructiva ? 'peligro' : 'primario'} disabled={enviando} onClick={() => void confirmar()}>{enviando ? 'Sauvant…' : 'Confirmar'}</Boton>}>
       {'c' in dlg && <p className="mb-3 text-sm text-suau">{dlg.c.etiqueta}{dlg.tipo === 'pagar' ? ` · pendent ${euros(pendiente)}` : ''}</p>}
+      {dlg.tipo === 'saldar' && sal && (
+        <p className="mb-3 rounded-xl bg-fons px-3 py-2 text-sm" data-testid="previsio-saldar">
+          Pagat <b>{euros(sal.pagado)}</b> de {euros(dlg.c.importe)}. Se dèishe de crubar <b>{euros(sal.pendiente)}</b> e non comptarà coma deute.
+          Es pagaments se consèrven. Se pòt tornar a dubrir.
+        </p>
+      )}
+      {dlg.tipo === 'reabrir' && sal && (
+        <p className="mb-3 rounded-xl bg-fons px-3 py-2 text-sm">
+          Saldat{dlg.c.motivoSaldat ? ` («${dlg.c.motivoSaldat}»)` : ''}. En tornar-lo a dubrir, tornarà a deber <b>{euros(Math.max(0, dlg.c.importe - sal.pagado))}</b>.
+        </p>
+      )}
       <div className="grid gap-3">
         {(dlg.tipo === 'pagar' || dlg.tipo === 'adaptar' || dlg.tipo === 'soci') && !exento && <Campo etiqueta="Impòrt (€)" inputMode="decimal" value={importe} onChange={e => setImporte(e.target.value)} />}
         {(dlg.tipo === 'pagar' || dlg.tipo === 'baixa') && <Campo etiqueta="Data" type="date" value={fecha} onChange={e => setFecha(e.target.value)} />}
@@ -356,7 +389,7 @@ function DialogoFicha({ dlg, alumnoId, hoy, cerrar }: { dlg: Dialogo; alumnoId: 
         {(dlg.tipo === 'adaptar' || dlg.tipo === 'soci') && (
           <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" className="size-5 accent-[var(--color-bosc)]" checked={exento} onChange={e => setExento(e.target.checked)} /> Exempt</label>
         )}
-        {dlg.tipo !== 'pagar' && <Campo etiqueta={dlg.tipo === 'soci' ? 'Motiu (obligatòri se exempt o quòta adaptada)' : 'Motiu'} value={motivo} onChange={e => setMotivo(e.target.value)} />}
+        {dlg.tipo !== 'pagar' && <Campo etiqueta={dlg.tipo === 'soci' ? 'Motiu (obligatòri se exempt o quòta adaptada)' : dlg.tipo === 'saldar' || dlg.tipo === 'reabrir' ? 'Motiu (obligatòri)' : 'Motiu'} value={motivo} onChange={e => setMotivo(e.target.value)} />}
       </div>
     </Modal>
   );

@@ -1,5 +1,5 @@
 import { actividad, anotar, bien, esAdminRol, esMonitorQueImparte, fallo, monitor, nombreActividad, nombreMonitor, sig, SOLO_ADMIN } from './base';
-import { asignacionesVigentes, esNoLectivo, mesCerrado } from './calendario';
+import { asignacionesVigentes, esNoLectivo, horarioVigente, mesCerrado } from './calendario';
 import { diaSemana, esFecha, esHora, euros, mesDe, minutosEntre, mesTxt } from './formato';
 import { candidatosSubstitucion } from './marcado';
 import { DIAS } from './textos';
@@ -7,25 +7,77 @@ import type { Actividad, Actor, Asignacion, EstadoAee, Franja, Horario, Monitor,
 
 /* ---------- Actividades, monitores, sustituciones temporales ---------- */
 
-export interface DatosActividad { id?: string; nombre: string; grupo: string; franja: Franja; estado: Actividad['estado']; tipoTarifa: TipoTarifa; tarifa: number | null; inicio: string | null; fin: string | null; horario?: Horario }
+export interface DatosActividad {
+  id?: string; nombre: string; grupo: string; franja: Franja; estado: Actividad['estado']; tipoTarifa: TipoTarifa; tarifa: number | null;
+  inicio: string | null; fin: string | null; horario?: Horario;
+  /** Descripción (opcional, hasta 2000 caracteres). Sin el campo, se conserva la que había. */
+  descripcion?: string;
+}
+export const MAX_DESCRIPCION = 2000;
+const limpiarDescripcion = (t: string) => t.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+
 export function guardarActividad(s: EstadoAee, d: DatosActividad, actor: Actor): Resultado {
   if (!actor.admin) return fallo(SOLO_ADMIN);
   if (!d.nombre.trim()) return fallo('Cau un nòm entara activitat.');
+  if (d.nombre.trim().length > 120) return fallo('Nòm massa long (màxim 120 caractèrs).');
+  const descripcion = d.descripcion === undefined ? undefined : limpiarDescripcion(d.descripcion);
+  if (descripcion !== undefined && descripcion.length > MAX_DESCRIPCION) return fallo(`Descripcion massa longa (màxim ${MAX_DESCRIPCION} caractèrs).`);
   if (d.tarifa !== null && (!Number.isInteger(d.tarifa) || d.tarifa < 0 || d.tarifa > 99999)) return fallo('Tarifa non valida (0–999,99 €).');
   if (d.inicio && d.fin && d.fin < d.inicio) return fallo('Era data de fin a d’èster posterior ara d’inici.');
   if (d.id) {
     const prev = actividad(s, d.id);
     if (!prev) return fallo('Activitat non trobada.');
-    const nueva: Actividad = { ...prev, nombre: d.nombre.trim(), grupo: d.grupo.trim(), franja: d.franja, estado: d.estado, tipoTarifa: d.tipoTarifa, tarifa: d.tarifa, inicio: d.inicio, fin: d.fin };
-    return bien(anotar({ ...s, actividades: s.actividades.map(a => (a.id === d.id ? nueva : a)) }, actor.nombre, 'Activitat modificada', nueva.nombre));
+    const nueva: Actividad = {
+      ...prev, nombre: d.nombre.trim(), grupo: d.grupo.trim(), franja: d.franja, estado: d.estado, tipoTarifa: d.tipoTarifa, tarifa: d.tarifa, inicio: d.inicio, fin: d.fin,
+      ...(descripcion !== undefined ? { descripcion } : {}),
+    };
+    const cambioDesc = descripcion !== undefined && descripcion !== (prev.descripcion ?? '');
+    return bien(anotar({ ...s, actividades: s.actividades.map(a => (a.id === d.id ? nueva : a)) }, actor.nombre, 'Activitat modificada', `${nueva.nombre}${cambioDesc ? ' · descripcion cambiada' : ''}`));
   }
   const h = d.horario;
   if (!h) return fallo('Cau un orari.');
   const eh = validarHorario(h);
   if (eh) return fallo(eh);
   const [s2, id] = sig(s, 'a');
-  const nueva: Actividad = { id, nombre: d.nombre.trim(), grupo: d.grupo.trim(), franja: d.franja, estado: d.estado, tipoTarifa: d.tipoTarifa, tarifa: d.tarifa, inicio: d.inicio, fin: d.fin, horarios: [{ ...h, desde: s.temporada.inicio }] };
+  const nueva: Actividad = {
+    id, nombre: d.nombre.trim(), grupo: d.grupo.trim(), franja: d.franja, estado: d.estado, tipoTarifa: d.tipoTarifa, tarifa: d.tarifa, inicio: d.inicio, fin: d.fin,
+    horarios: [{ ...h, desde: s.temporada.inicio }], descripcion: descripcion ?? '',
+  };
   return bien(anotar({ ...s2, actividades: [...s2.actividades, nueva] }, actor.nombre, 'Activitat creada', nueva.nombre));
+}
+
+/** Nombre propuesto para la copia: «Escacs» → «Escacs (còpia)», «Escacs (còpia)» → «Escacs (còpia 2)»… */
+export function nombreCopia(s: EstadoAee, nombre: string): string {
+  const base = nombre.replace(/ \(còpia(?: \d+)?\)$/, '');
+  const usados = new Set(s.actividades.map(a => a.nombre));
+  for (let n = 1; ; n++) {
+    const t = n === 1 ? `${base} (còpia)` : `${base} (còpia ${n})`;
+    if (!usados.has(t)) return t;
+  }
+}
+
+/**
+ * «Duplicar»: actividad nueva con los mismos datos (grupo, franja, tarifa, fechas, descripción) y el
+ * horario vigente (desde el inicio de la temporada), SIN monitores ni sustituciones: así no genera
+ * sesiones hasta que se le asigne un monitor. Queda activa y sale en «Per hèr» como «sense monitor».
+ */
+export function duplicarActividad(s: EstadoAee, id: string, nombre: string, actor: Actor, hoy?: string): Resultado {
+  if (!actor.admin) return fallo(SOLO_ADMIN);
+  const a = actividad(s, id);
+  if (!a) return fallo('Activitat non trobada.');
+  const n = nombre.trim().replace(/\s+/g, ' ');
+  if (!n) return fallo('Cau un nòm entara activitat.');
+  if (s.actividades.some(x => x.nombre.toLowerCase() === n.toLowerCase())) return fallo('Ja i a ua activitat damb aguest nòm.');
+  const h = (hoy ? horarioVigente(a, hoy) : null) ?? [...a.horarios].sort((x, y) => x.desde.localeCompare(y.desde)).at(-1);
+  if (!h) return fallo('Era activitat non a orari.');
+  const r = guardarActividad(s, {
+    nombre: n, grupo: a.grupo, franja: a.franja, estado: a.estado === 'Arxivada' ? 'Activa' : a.estado, tipoTarifa: a.tipoTarifa, tarifa: a.tarifa,
+    inicio: a.inicio, fin: a.fin, horario: { ...h, dias: [...h.dias] }, descripcion: a.descripcion ?? '',
+  }, actor);
+  if (!r.ok) return r;
+  const nueva = r.estado.actividades.at(-1)!;
+  return bien({ ...r.estado, registro: [{ at: '', quien: actor.nombre, accion: 'Activitat duplicada', detalle: `${a.nombre} → ${nueva.nombre} (orari copiat, sense monitors)` }, ...s.registro] },
+    `Activitat duplicada: ${nueva.nombre}. Assigna-li un monitor.`);
 }
 
 function validarHorario(h: Horario): string | null {
@@ -132,6 +184,52 @@ export function guardarMonitor(s: EstadoAee, d: DatosMonitor, actor: Actor): Res
   const [s2, id] = sig(s, 'm');
   const nuevo: Monitor = { id, nombre: d.nombre.trim(), usuario, rol: d.rol, activo: d.activo, tarifaHora: d.tarifaHora, iban };
   return bien(anotar({ ...s2, monitores: [...s2.monitores, nuevo] }, actor.nombre, 'Monitor creat', nuevo.nombre));
+}
+
+/** Lo que un monitor tiene en la base: con algo de esto no se puede eliminar (solo desactivar). */
+export interface HistoriaMonitor {
+  asignaciones: number; sesiones: number; substituciones: number; liquidaciones: number; ajustes: number; pruebas: number;
+  /** Lo que solo sabe el servidor (pagos, listas o documentos registrados por esta persona). */
+  otros?: number;
+}
+export function historiaMonitor(s: EstadoAee, id: string): HistoriaMonitor {
+  return {
+    asignaciones: s.asignaciones.filter(x => x.monitorId === id).length,
+    sesiones: s.sesiones.filter(x => x.monitorId === id || x.titularId === id).length,
+    substituciones: s.substituciones.filter(x => x.titularId === id || x.substitutoId === id).length,
+    liquidaciones: s.liquidaciones.filter(x => x.monitorId === id).length,
+    ajustes: s.ajustes.filter(x => x.monitorId === id).length,
+    pruebas: s.pruebas.filter(x => x.monitorId === id).length,
+  };
+}
+export const tieneHistoriaMonitor = (h: HistoriaMonitor) => Object.values(h).some(n => (n ?? 0) > 0);
+
+/** «12 sessions, 2 assignacions» (lo que impide eliminar), para explicar por qué solo se puede desactivar. */
+export function textoHistoriaMonitor(h: HistoriaMonitor): string {
+  const partes: [number | undefined, string, string][] = [
+    [h.sesiones, 'session', 'sessions'], [h.asignaciones, 'assignacion', 'assignacions'], [h.substituciones, 'substitucion', 'substitucions'],
+    [h.liquidaciones, 'liquidacion', 'liquidacions'], [h.ajustes, 'ajustament', 'ajustaments'], [h.pruebas, 'alumne a pròva', 'alumnes a pròva'],
+    [h.otros, 'auta dada', 'autes dades'],
+  ];
+  return partes.filter(([n]) => (n ?? 0) > 0).map(([n, u, v]) => `${n} ${n === 1 ? u : v}`).join(', ');
+}
+
+/**
+ * Eliminar un monitor SOLO si no tiene ninguna historia (ni asignaciones, ni sesiones, ni
+ * sustituciones, liquidaciones, ajustes, pruebas ni nada registrado por él). Si la tiene, solo se
+ * puede desactivar (se conserva todo). Nadie se elimina a sí mismo. El servidor suma a `historia` lo
+ * que hay en tablas que las reglas no cargan.
+ */
+export function eliminarMonitor(s: EstadoAee, id: string, actor: Actor, historia: HistoriaMonitor = historiaMonitor(s, id)): Resultado {
+  if (!actor.admin) return fallo(SOLO_ADMIN);
+  const m = monitor(s, id);
+  if (!m) return fallo('Monitor non trobat.');
+  if (id === actor.id) return fallo('Non te pòs eliminar a tu madeish.');
+  if (tieneHistoriaMonitor(historia)) {
+    return fallo(`${m.nombre} a istoria (${textoHistoriaMonitor(historia)}): non se pòt eliminar, sonque desactivar. Desactivar li barre er accès e consèrve tot.`);
+  }
+  return bien(anotar({ ...s, monitores: s.monitores.filter(x => x.id !== id), credenciales: s.credenciales.filter(c => c.monitorId !== id) }, actor.nombre,
+    'Monitor eliminat', `${m.nombre} (${m.usuario}) · sense istoria`), `${m.nombre} eliminat.`);
 }
 
 export function revelarIban(s: EstadoAee, monitorId: string, actor: Actor): Resultado {

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Check, ChevronDown, Copy, Download, FileText, Landmark, Lock, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CalendarRange, Check, ChevronDown, Copy, Download, FileText, Landmark, Lock, Trash2, X } from 'lucide-react';
 import {
-  aCentimos, documentoLiquidacion, documentoResumenMes, ENTIDAD_AEE_DEFECTO, euros, fechaTxt, formatearIban, horasTxt, mesDe, mesTxt, mesesEntre, monitor,
+  aCentimos, documentoAnualGeneral, documentoAnualMonitor, documentoLiquidacion, documentoResumenMes, ENTIDAD_AEE_DEFECTO, euros, fechaTxt, formatearIban, horasTxt, mesDe, mesTxt, mesesEntre, monitor,
   nombreActividad, nombreMonitor, pagoSesion, resumenesMes, type DocumentoPago, type EntidadAee, type EstadoLiq, type ResumenLiq,
 } from '@garona/reglas-aee';
 import { ConPantalla, hoyInicial, useApp, useDatos } from '../datos';
@@ -32,8 +32,19 @@ function useDocumentos(mes: string) {
       setDoc(documentoLiquidacion(estado, monitorId, mes, { ...op(), iban }));
     } catch (e) { fallo(e); }
   };
+  /**
+   * Resumen anual de la temporada (general o de un monitor): el servidor da las sesiones y
+   * liquidaciones de la temporada hasta hoy y el documento se calcula aquí con las reglas.
+   */
+  const anual = async (monitorId?: string) => {
+    try {
+      const d = await fuente.leer({ p: 'anual', ...(monitorId ? { monitorId } : {}) });
+      const o = { entidad: (d.extra.entitat as EntidadAee | undefined) ?? op().entidad, pie: op().pie, hasta: String(d.extra.hasta ?? d.ahora.fecha) };
+      setDoc(monitorId ? documentoAnualMonitor(d.estado, monitorId, o) : documentoAnualGeneral(d.estado, o));
+    } catch (e) { fallo(e); }
+  };
   const vista = doc && <VistaDocumento doc={doc} cerrar={() => setDoc(null)} />;
-  return { resumen, hoja, vista };
+  return { resumen, hoja, anual, vista };
 }
 
 const bloqueos = (r: ResumenLiq) => [r.pendientes ? `${r.pendientes} per resòlver` : '', r.sinTarifa ? `${r.sinTarifa} sense tarifa` : ''].filter(Boolean);
@@ -75,6 +86,7 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
         <Boton className="px-3" disabled={!rs.length} onClick={() => void docs.resumen(false)}><FileText size={16} aria-hidden /> Resum</Boton>
         <MenuMas opciones={[
           rs.length > 0 && { t: 'Resum damb IBAN (transferéncies)', icono: Landmark, onClick: () => void docs.resumen(true) },
+          { t: 'Resum anuau (toti es monitors)', icono: CalendarRange, onClick: () => void docs.anual() },
           { t: 'Exportar CSV', icono: Download, onClick: () => void fuente.exportar('liquidacions', { desde: mes, fins: mes }) },
         ]} />
       </>} />
@@ -149,7 +161,7 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
                   <span className="shrink-0 font-bold">{euros(r.total)}{r.congelado && <Lock size={12} className="ml-1 inline text-suau" aria-label="barrat" />}</span>
                   <ChevronDown size={18} className={`shrink-0 text-suau transition motion-reduce:transition-none ${ab ? 'rotate-180' : ''}`} aria-hidden />
                 </button>
-                {ab && <DetalleLiq r={r} hoy={ahora.fecha} hoja={conIban => void docs.hoja(r.monitorId, conIban)} />}
+                {ab && <DetalleLiq r={r} hoy={ahora.fecha} hoja={conIban => void docs.hoja(r.monitorId, conIban)} anual={() => void docs.anual(r.monitorId)} />}
               </li>
             );
           })}
@@ -174,7 +186,7 @@ function Paso({ n, hecho, titulo, detalle, children }: { n: number; hecho: boole
   );
 }
 
-function DetalleLiq({ r, hoy, hoja }: { r: ResumenLiq; hoy: string; hoja: (conIban: boolean) => void }) {
+function DetalleLiq({ r, hoy, hoja, anual }: { r: ResumenLiq; hoy: string; hoja: (conIban: boolean) => void; anual: () => void }) {
   const { estado, hacer, versiones, avisar, fallo } = useDatos();
   const m = monitor(estado, r.monitorId)!;
   const [aj, setAj] = useState({ motivo: '', importe: '' });
@@ -268,7 +280,10 @@ function DetalleLiq({ r, hoy, hoja }: { r: ResumenLiq; hoy: string; hoja: (conIb
                 : <Boton variante="peligro" onClick={() => { void hacer({ t: 'corregirLiq', mes: r.mes, monitorId: r.monitorId, motivo }, { ok: 'Correccion registrada: torne a «barrada».' }).then(x => { if (x) setMotivo(''); }); }}>Corregir pagament</Boton>}
             </div>
           )}
-          {m.iban && <Boton variante="secundario" onClick={() => hoja(true)}><Landmark size={15} aria-hidden /> Fuelha damb IBAN</Boton>}
+          <div className="flex flex-wrap gap-2">
+            {m.iban && <Boton variante="secundario" onClick={() => hoja(true)}><Landmark size={15} aria-hidden /> Fuelha damb IBAN</Boton>}
+            <Boton variante="secundario" onClick={anual}><CalendarRange size={15} aria-hidden /> Resum anuau</Boton>
+          </div>
           {r.estado === 'Pagada' && <p className="text-xs text-suau">Corregir un pagament dèishe era liquidacion barrada e apunte er impòrt e era data anteriors.</p>}
           {r.liq?.correcciones.length ? (
             <ul className="text-xs text-suau">{r.liq.correcciones.map((c, i) => <li key={i}>Correccion {c.fecha} · {c.por} · abans {euros(c.totalAnterior)} pagat {c.fechaPagoAnterior ?? '—'} · {c.motivo}</li>)}</ul>

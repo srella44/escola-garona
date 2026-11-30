@@ -50,7 +50,8 @@ type HorarioDe = Horario & { actividadId: string };
 
 const DESCS: Desc<unknown>[] = [
   d<Monitor>({
-    tabla: 'monitors', lista: s => s.monitores, clave: x => x.id, donde: x => ({ id: x.id }), borrar: 'prohibido', idNuevo: x => x.id,
+    // Solo la regla `eliminarMonitor` (sin ninguna historia) lo quita; la ruta borra antes su acceso.
+    tabla: 'monitors', lista: s => s.monitores, clave: x => x.id, donde: x => ({ id: x.id }), borrar: 'borrar', idNuevo: x => x.id,
     fila: (x, c) => ({
       nom: x.nombre, usuari: x.usuario, rol: x.rol, actiu: bit(x.activo), tarifa_hora: x.tarifaHora,
       ...(c.ibanes.has(x.id) ? { iban_cifrat: c.ibanes.get(x.id)!.cifrat, iban_mascara: c.ibanes.get(x.id)!.mascara } : {}),
@@ -58,7 +59,7 @@ const DESCS: Desc<unknown>[] = [
   }),
   d<Actividad>({
     tabla: 'activitats', lista: s => s.actividades, clave: x => x.id, donde: x => ({ id: x.id }), borrar: 'prohibido', idNuevo: x => x.id,
-    fila: x => ({ nom: x.nombre, grup: x.grupo, franja: x.franja, estat: x.estado, inici: x.inicio, fi: x.fin, tipus_tarifa: x.tipoTarifa, tarifa: x.tarifa }),
+    fila: x => ({ nom: x.nombre, grup: x.grupo, franja: x.franja, estat: x.estado, inici: x.inicio, fi: x.fin, tipus_tarifa: x.tipoTarifa, tarifa: x.tarifa, descripcio: x.descripcion ?? '' }),
   }),
   d<HorarioDe>({
     tabla: 'horaris', lista: s => s.actividades.flatMap(a => a.horarios.map(h => ({ ...h, actividadId: a.id }))), clave: x => `${x.actividadId}|${x.desde}`,
@@ -135,6 +136,7 @@ const DESCS: Desc<unknown>[] = [
       tipus: x.actividadId === SOCIO_ID ? 'quota' : x.actividadId === PACK_ID ? 'pack' : 'activitat',
       activitat_id: x.actividadId === SOCIO_ID || x.actividadId === PACK_ID ? null : x.actividadId, inscripcio_id: x.inscripcionId,
       periode: x.periodo, etiqueta: x.etiqueta, original: x.original, import: x.importe, exempt: bit(x.exento), saldat: bit(x.saldat), anullat: bit(x.anulado), motiu: x.motivo,
+      saldat_motiu: x.motivoSaldat ?? '',
     }),
   }),
   d<Cobro>({
@@ -150,7 +152,7 @@ const DESCS: Desc<unknown>[] = [
   }),
   d<Prueba>({
     tabla: 'proves', lista: s => s.pruebas, clave: x => x.id, donde: x => ({ id: x.id }), borrar: 'prohibido', idNuevo: x => x.id,
-    fila: x => ({ sessio_id: x.sesionId, activitat_id: x.actividadId, alumne_id: x.alumnoId, data: x.fecha, monitor_id: x.monitorId, estat: x.estado }),
+    fila: x => ({ sessio_id: x.sesionId, activitat_id: x.actividadId, alumne_id: x.alumnoId, data: x.fecha, monitor_id: x.monitorId, estat: x.estado, inscripcio_id: x.inscripcionId ?? null }),
   }),
 ];
 

@@ -68,7 +68,7 @@ describe('IBAN para pagar', () => {
     // La pantalla de pagos trae la identidad de la AEE para la cabecera de los documentos.
     t.sql(`INSERT INTO parametres (clau, valor) VALUES ('aee.entitat_nif', 'G00000000')`);
     const liq = await t.pedir('GET', '/api/admin/liquidacions?mes=2026-10', undefined, { cookie: adm });
-    expect(liq.datos.entitat).toEqual({ nombre: 'AEE Escòla Garona', nif: 'G00000000' });
+    expect(liq.datos.entitat).toEqual({ nombre: 'AEE Escòla Garona', nif: 'G00000000', direccion: '' });
   });
 });
 

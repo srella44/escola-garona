@@ -180,3 +180,24 @@ export function activarTemporadaPreparada(s: EstadoAee, nueva: Temporada, p: Pla
   return bien(anotar({ ...s, temporada, actividades, asignaciones, tarifas }, actor.nombre, 'Temporada activada', detalle),
     [`${temporada.nombre} ei era temporada activa.`, ...avisos].join(' '));
 }
+
+/** Lo que se conserva al descartar una temporada preparada (lo dice la hoja antes de confirmar). */
+export interface ConservaDescarte { nonLectius: number; documento: string | null }
+
+/**
+ * «Descartar» la temporada preparada en «Nau cors» (antes de activarla): se tira el plan y la
+ * temporada deja de existir para la app (en D1 queda marcada como descartada: los documentos nunca
+ * se borran). La temporada activa no cambia en nada. Los días no lectivos marcados en sus fechas
+ * (posteriores a la activa) se conservan: sirven si se vuelve a preparar.
+ */
+export function descartarTemporadaPreparada(s: EstadoAee, preparada: Pick<Temporada, 'id' | 'nombre' | 'inicio' | 'fin'>, actor: Actor, conserva: ConservaDescarte): Resultado {
+  if (!actor.admin) return fallo(SOLO_ADMIN);
+  if (preparada.id === s.temporada.id) return fallo('Era temporada activa non se pòt descartar.');
+  if (preparada.inicio <= s.temporada.fin) return fallo('Sonque se pòt descartar ua temporada preparada (dempús dera activa).');
+  const extra = [
+    conserva.nonLectius ? `${conserva.nonLectius} dia(s) non lectiu(s) conservat(s)` : '',
+    conserva.documento ? `calendari «${conserva.documento}» conservat` : '',
+  ].filter(Boolean).join(' · ');
+  return bien(anotar(s, actor.nombre, 'Temporada preparada descartada', `${preparada.nombre} · ${preparada.inicio}→${preparada.fin}${extra ? ` · ${extra}` : ''} (activa: ${s.temporada.nombre})`),
+    `${preparada.nombre} descartada. Era temporada activa non a cambiat.`);
+}

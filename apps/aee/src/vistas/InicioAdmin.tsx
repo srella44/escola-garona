@@ -7,7 +7,7 @@ import {
   MESES, euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, resumenesMes, tareasAdmin,
 } from '@garona/reglas-aee';
 import { useNav } from '../App';
-import { Avatar, Boton, Saludo, TXT_LIQ } from '../ui';
+import { Avatar, Boton, Etiqueta, Saludo, TXT_LIQ } from '../ui';
 import { MiClaseAdmin } from './Ara';
 import { ChipFecha } from './comun';
 import { HojaCrubar } from './VistaFamilias';
@@ -105,33 +105,42 @@ function InicioAdminIn() {
         </>
       ),
     },
-    t.pruebas.length > 0 && {
+    (t.pruebas.length > 0 || t.pruebasRevisadas.length > 0) && {
       id: 'proves', icono: UserPlus, etiqueta: 'Alumnes a pròva',
-      titulo: `Respondre ${pl(t.pruebas.length, 'alumne', 'alumnes')} a pròva`,
+      // Las pendientes son la tarea; las revisadas (ya vistas, esperan a la familia) van debajo, sin contar.
+      titulo: t.pruebas.length
+        ? `Respondre ${pl(t.pruebas.length, 'alumne', 'alumnes')} a pròva`
+        : `${pl(t.pruebasRevisadas.length, 'pròva revisada', 'pròves revisades')} en espèra`,
       detalle: t.pruebas.length === 1
         ? `${alumno(t.pruebas[0].alumnoId)?.nombre ?? ''} · ${corto(nombreActividad(estado, t.pruebas[0].actividadId))}`
-        : enLinea(t.pruebas.map(p => alumno(p.alumnoId)?.nombre ?? '')),
+        : t.pruebas.length ? enLinea(t.pruebas.map(p => alumno(p.alumnoId)?.nombre ?? ''))
+          : enLinea(t.pruebasRevisadas.map(p => alumno(p.alumnoId)?.nombre ?? '')),
       panel: (
-        <ul className="divide-y divide-linha">
-          {t.pruebas.map(p => {
-            const a = alumno(p.alumnoId);
-            const frec = frecuenciasDisponibles(estado, p.actividadId)[0];
-            const inicio = `${p.fecha.slice(0, 7)}-01` < estado.temporada.inicio ? estado.temporada.inicio : `${p.fecha.slice(0, 7)}-01`;
-            return (
-              <li key={p.id} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:grid-cols-[auto_1fr_auto]">
-                <Avatar nombre={a?.nombre ?? '?'} tono="marca" />
-                <span className="min-w-0">
-                  <span className="block font-semibold">{a?.nombre} <span className="font-normal text-suau">· {a?.clase}</span></span>
-                  <span className="block text-xs text-suau">{nombreActividad(estado, p.actividadId)} · {fechaTxt(p.fecha)} · avís de {nombreMonitor(estado, p.monitorId)}</span>
-                </span>
-                <span className="col-start-2 flex gap-1.5 sm:col-start-3">
-                  <Boton variante="secundario" className="px-3" onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Descartat' }, { texto: 'Pròva descartada.' })}>Descartar</Boton>
-                  <Boton className="px-3" disabled={!frec} onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Inscrit', inscripcio: { alumnoId: p.alumnoId, actividadId: p.actividadId, frecuencia: frec, inicio, exento: false, motivo: '' } }, { texto: 'Inscrit definitivament.' })}>Inscriuer</Boton>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <ul className="divide-y divide-linha">
+            {[...t.pruebas, ...t.pruebasRevisadas].map(p => {
+              const a = alumno(p.alumnoId);
+              const frec = frecuenciasDisponibles(estado, p.actividadId)[0];
+              const inicio = `${p.fecha.slice(0, 7)}-01` < estado.temporada.inicio ? estado.temporada.inicio : `${p.fecha.slice(0, 7)}-01`;
+              const revisada = p.estado === 'Revisat';
+              return (
+                <li key={p.id} data-prova={p.id} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:grid-cols-[auto_1fr_auto]">
+                  <Avatar nombre={a?.nombre ?? '?'} tono="marca" />
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{a?.nombre} <span className="font-normal text-suau">· {a?.clase}</span>{revisada && <> <Etiqueta tono="info">Revisada</Etiqueta></>}</span>
+                    <span className="block text-xs text-suau">{nombreActividad(estado, p.actividadId)} · {fechaTxt(p.fecha)} · avís de {nombreMonitor(estado, p.monitorId)}</span>
+                  </span>
+                  <span className="col-start-2 flex flex-wrap gap-1.5 sm:col-start-3">
+                    {!revisada && <Boton variante="secundario" className="px-3" aria-label={`Marcar revisada era pròva de ${a?.nombre ?? ''}`} onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Revisat' }, { texto: 'Pròva revisada: demore en espèra dera familha.' })}>Revisat</Boton>}
+                    <Boton variante="secundario" className="px-3" onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Descartat' }, { texto: 'Pròva descartada.' })}>Descartar</Boton>
+                    <Boton className="px-3" disabled={!frec} onClick={() => hacer({ t: 'revisarPrueba', id: p.id, decisio: 'Inscrit', inscripcio: { alumnoId: p.alumnoId, actividadId: p.actividadId, frecuencia: frec, inicio, exento: false, motivo: '' } }, { texto: 'Inscrit definitivament.' })}>Inscriuer</Boton>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="border-t border-linha px-4 py-2 text-xs text-suau">«Revisat»: ja l’as vista e demores era respòsta dera familha. Inscriuer o descartar quan se sabe.</p>
+        </>
       ),
     },
     t.extras.length > 0 && {

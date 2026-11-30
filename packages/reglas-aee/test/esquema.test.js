@@ -53,6 +53,23 @@ describe('esquema D1 de la AEE', () => {
     falla(`INSERT INTO preparacio_temporada (temporada_id, pla) VALUES ('nada', '{}')`);
   });
 
+  it('migración 0005: motivo de saldado, descripción, temporada descartada (nunca activa ni preparable)', () => {
+    const { db, run, falla } = base();
+    run(`UPDATE activitats SET descripcio = 'Descripcion ficticia' WHERE id = 'a1'`);
+    falla(`UPDATE activitats SET descripcio = ? WHERE id = 'a1'`, 'x'.repeat(2001));
+    run(`INSERT INTO temporades (id, nom, inici, fi, estat, config) VALUES ('t2', 'Curs 2', '2027-09-13', '2028-06-22', 'Arxivada', '{}')`);
+    run(`INSERT INTO preparacio_temporada (temporada_id, pla) VALUES ('t2', '{}')`);
+    run(`DELETE FROM preparacio_temporada WHERE temporada_id = 't2'`);
+    run(`UPDATE temporades SET descartada = 1 WHERE id = 't2'`);
+    falla(`INSERT INTO preparacio_temporada (temporada_id, pla) VALUES ('t2', '{}')`);
+    run(`UPDATE temporades SET estat = 'Arxivada' WHERE id = 't1'`);
+    falla(`UPDATE temporades SET estat = 'Activa' WHERE id = 't2'`);
+    run(`UPDATE temporades SET estat = 'Activa' WHERE id = 't1'`);
+    falla(`UPDATE temporades SET descartada = 1 WHERE id = 't1'`);
+    const cols = db.prepare(`SELECT name FROM pragma_table_info('conceptes')`).all().map(r => r.name);
+    expect(cols).toContain('saldat_motiu');
+  });
+
   it('una sesión por actividad, fecha y plaza; las extras por clave', () => {
     const { run, falla } = base();
     sesion(run, 'a1|2026-11-03|p1', '2026-11-03', 1);

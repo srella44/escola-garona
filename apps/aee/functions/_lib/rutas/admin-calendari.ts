@@ -27,7 +27,7 @@ const aMeta = (r: Record<string, unknown>): MetaDocumento => ({
 /** GET /api/admin/calendari?temporada=<id>: temporadas, la elegida (por defecto la activa), su calendario y sus días no lectivos. */
 async function calendari(ctx: Ctx) {
   const c = await Carga.abrir(ctx);
-  const temporadas = (await filas(ctx.db, `SELECT id, nom, inici, fi, estat FROM temporades ORDER BY inici DESC`))
+  const temporadas = (await filas(ctx.db, `SELECT id, nom, inici, fi, estat FROM temporades WHERE descartada = 0 ORDER BY inici DESC`))
     .map(r => ({ id: String(r.id), nombre: String(r.nom), inicio: String(r.inici), fin: String(r.fi), estado: String(r.estat) }));
   const id = ctx.url.searchParams.get('temporada') || c.temporada.id;
   const sel = temporadas.find(t => t.id === id);
@@ -75,7 +75,7 @@ async function subir(ctx: Ctx, b: Cuerpo) {
   const bytes = deBase64(texto(b, 'contingut', { max: MAX_CUERPO }));
   const e = validarDocumento({ nombre: nom, mime, bytes });
   if (e) throw new ErrorApi(e.includes('massa gran') ? 413 : 422, e.includes('massa gran') ? 'massa_gran' : 'regla', e);
-  const t = await fila(ctx.db, `SELECT id, nom FROM temporades WHERE id = ?`, temporadaId);
+  const t = await fila(ctx.db, `SELECT id, nom FROM temporades WHERE id = ? AND descartada = 0`, temporadaId);
   if (!t) throw noTrobat('Temporada non trobada.');
   const u = ctx.usuario!;
   const id = ctx.uuid();
@@ -171,7 +171,7 @@ async function eliminar(ctx: Ctx) {
 async function fechasTemporada(ctx: Ctx, b: Cuerpo) {
   const inici = fecha(b, 'inici');
   const fi = fecha(b, 'fi');
-  const r = await fila(ctx.db, `SELECT * FROM temporades WHERE id = ?`, ctx.params.id);
+  const r = await fila(ctx.db, `SELECT * FROM temporades WHERE id = ? AND descartada = 0`, ctx.params.id);
   if (!r) throw noTrobat('Temporada non trobada.');
   const t = aTemporada(r);
   const c = await Carga.abrir(ctx);

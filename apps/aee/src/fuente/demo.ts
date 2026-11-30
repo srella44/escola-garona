@@ -3,12 +3,13 @@ import {
   avanzarLiquidaciones, baixaInscripcion, buscarParaPrueba, cambiarEstadoLiquidacion, cambiarHorario, cambiarPin, cambiarSocio, cobrarConceptos,
   corregirHora, corregirLiquidacionPagada, crearAlumno, csvCrubaments, eliminarAjuste, eliminarAlumno, eliminarInscripcion, eliminarSubstitucionTemporal,
   esAdminRol, esMonitorQueImparte, finalizarAsignacion, generarCodigoActivacion, generarSesiones, guardarActividad, guardarConfigTemporada, guardarLista,
-  guardarMonitor, guardarObservaciones, guardarSubstitucionTemporal, guardarTarifa, iniciarSesion, inscribir, marcarSesion, monitor, normalizar,
+  guardarMonitor, guardarObservaciones, guardarSubstitucionTemporal, iniciarSesion, inscribir, marcarSesion, monitor, normalizar,
   registrarClaseExtra, registrarCobro, resolverClaseExtra, retirarPrueba, revelarIban, revisarPrueba, sellarRegistro, validarSubstituciones,
   activarTemporadaPreparada, copiarIban, csvActividades, csvAsistencia, csvLiquidaciones, csvMonitores, csvRegistro, csvSesiones, editarAlumno,
   editarInscripcion, importarAlumnos, mesesEntre, planTemporadaInicial, preverImportacion, resumenPlanTemporada, revelarIbanesMes, validarNuevaTemporada,
-  validarPlanTemporada, monitoresConImporte,
-  type Actor, type EstadoAee, type Monitor, type PlanTemporada, type Resultado, type Temporada,
+  validarPlanTemporada, monitoresConImporte, saldarConcepto, guardarTarifasTemporada, eliminarMonitor, duplicarActividad, descartarTemporadaPreparada,
+  guardarEntidad, ENTIDAD_AEE_DEFECTO,
+  type Actor, type EntidadAee, type EstadoAee, type Monitor, type PlanTemporada, type Resultado, type Temporada,
 } from '@garona/reglas-aee';
 import { AHORA_DEMO, CODIGO_DEMO, PIN_DEMO, estadoInicial } from '@garona/reglas-aee/semilla';
 import { ErrorFuente, type Accion, type Fuente, type Instantanea, type MetaDocumento, type Pantalla, type Perfil, type ResultadoAccion } from './tipos';
@@ -50,13 +51,22 @@ export function crearFuenteDemo(): Fuente {
   // Calendarios subidos: solo en memoria (se pierden al recargar), como el resto de la demo.
   const documentos: (MetaDocumento & { temporadaId: string; blob: Blob; url: string })[] = [];
   const meta = ({ temporadaId: _t, blob: _b, url: _u, ...m }: (typeof documentos)[number]): MetaDocumento => m;
+  const conservaDe = (tp: Temporada) => ({
+    nonLectius: estado.noLectivos.filter(n => n.fecha >= tp.inicio && n.fecha <= tp.fin).length,
+    documento: documentos.find(d => d.temporadaId === tp.id && d.actual)?.nom ?? null,
+  });
   const extraDe = (p?: Pantalla): Record<string, unknown> => {
+    if (p?.p === 'liquidacions' || p?.p === 'entitat') return { entitat: entidad, defecte: ENTIDAD_AEE_DEFECTO };
+    if (p?.p === 'anual') return { entitat: entidad, hasta: AHORA_DEMO.fecha };
+    if (p?.p === 'familhes' || p?.p === 'familha') {
+      return { temporades: cerradas.map(c => ({ id: c.temporada.id, nombre: c.temporada.nombre, inicio: c.temporada.inicio, fin: c.temporada.fin })), soloLectura: !!p.temporadaId };
+    }
     if (p?.p === 'nauCors') {
       if (!preparada) return { preparada: null };
       const tp = preparada.temporada;
       return {
         preparada: {
-          temporada: tp, plan: preparada.plan, resumen: resumenPlanTemporada(estado, preparada.plan, tp),
+          temporada: tp, plan: preparada.plan, resumen: resumenPlanTemporada(estado, preparada.plan, tp), conserva: conservaDe(tp),
           error: validarNuevaTemporada(estado, tp) ?? validarPlanTemporada(estado, preparada.plan),
           calendari: {
             nonLectius: estado.noLectivos.filter(n => n.fecha >= tp.inicio && n.fecha <= tp.fin).length,
@@ -81,10 +91,17 @@ export function crearFuenteDemo(): Fuente {
   const temporadasDemo = () => [
     ...(preparada ? [{ id: preparada.temporada.id, nombre: preparada.temporada.nombre, inicio: preparada.temporada.inicio, fin: preparada.temporada.fin, estado: 'Arxivada' }] : []),
     { id: estado.temporada.id, nombre: estado.temporada.nombre, inicio: estado.temporada.inicio, fin: estado.temporada.fin, estado: 'Activa' },
-    ...cerradas.map(t => ({ id: t.id, nombre: t.nombre, inicio: t.inicio, fin: t.fin, estado: 'Arxivada' })),
+    ...cerradas.map(({ temporada: t }) => ({ id: t.id, nombre: t.nombre, inicio: t.inicio, fin: t.fin, estado: 'Arxivada' })),
   ];
-  const cerradas: Temporada[] = [];
-  const instantaneaDemo = (p?: Pantalla): Instantanea => ({ estado, ahora: AHORA_DEMO, versiones: {}, extra: extraDe(p) });
+  // Temporadas cerradas con lo económico de cada una (en la API se queda en D1 con su temporada): «Familhes» las enseña en solo lectura.
+  const cerradas: ({ temporada: Temporada } & Pick<EstadoAee, 'conceptos' | 'cobros' | 'inscripciones' | 'socios' | 'tarifas'>)[] = [];
+  // Identidad de la AEE en los documentos (en la API, `parametres`).
+  let entidad: EntidadAee = { ...ENTIDAD_AEE_DEFECTO };
+  const instantaneaDemo = (p?: Pantalla): Instantanea => {
+    const pasada = (p?.p === 'familhes' || p?.p === 'familha') && p.temporadaId ? cerradas.find(c => c.temporada.id === p.temporadaId) : undefined;
+    const e = pasada ? { ...estado, ...pasada } : estado;
+    return { estado: e, ahora: AHORA_DEMO, versiones: {}, extra: extraDe(p) };
+  };
 
   const adminDemo = () => {
     const a = actor(true);
@@ -201,17 +218,37 @@ export function crearFuenteDemo(): Fuente {
         const nueva = r.estado.temporada.id;
         const conceptos = r.estado.conceptos.filter(c => c.temporadaId === nueva);
         const ids = new Set(conceptos.map(c => c.id));
-        cerradas.unshift(s.temporada);
+        const vieja = s.temporada.id;
+        const deVieja = r.estado.conceptos.filter(c => c.temporadaId === vieja);
+        const idsVieja = new Set(deVieja.map(c => c.id));
+        cerradas.unshift({
+          temporada: s.temporada, conceptos: deVieja, cobros: r.estado.cobros.filter(c => idsVieja.has(c.conceptoId)),
+          inscripciones: r.estado.inscripciones.filter(i => i.temporadaId === vieja), socios: r.estado.socios.filter(x => x.temporadaId === vieja),
+          tarifas: r.estado.tarifas.filter(x => x.temporadaId === vieja),
+        });
         preparada = null;
         return aplicar({ ...r, estado: {
           ...r.estado, conceptos, cobros: r.estado.cobros.filter(c => ids.has(c.conceptoId)), inscripciones: r.estado.inscripciones.filter(i => i.temporadaId === nueva),
           socios: r.estado.socios.filter(x => x.temporadaId === nueva),
         } });
       }
-      case 'tarifas': {
-        let r: Resultado = { ok: true, estado: s, aviso: 'Sense cambis.' };
-        for (const c of a.cambios) if (r.ok) r = guardarTarifa(r.estado, a.actividadId, c.frecuencia, c.importe, adm());
+      case 'nauCorsDescartar': {
+        if (preparada?.temporada.id !== a.id) throw new ErrorFuente(404, 'Temporada preparada non trobada.');
+        const r = descartarTemporadaPreparada(s, preparada.temporada, adm(), conservaDe(preparada.temporada));
+        if (r.ok) preparada = null;
         return aplicar(r);
+      }
+      case 'saldar': return aplicar(saldarConcepto(s, a.id, a.saldat, a.motivo, adm()));
+      case 'tarifasTemporada': return aplicar(guardarTarifasTemporada(s, a.config, a.cambios, adm()));
+      case 'eliminarMonitor': return aplicar(eliminarMonitor(s, a.id, adm()));
+      case 'duplicarActividad': {
+        const r = duplicarActividad(s, a.id, a.nombre, adm(), AHORA_DEMO.fecha);
+        return aplicar(r, r.ok ? { actividad: r.estado.actividades.at(-1) } : {});
+      }
+      case 'entidad': {
+        const r = guardarEntidad(s, entidad, a.datos, adm());
+        if (r.ok && r.entidad) entidad = r.entidad;
+        return aplicar(r, { entitat: entidad });
       }
     }
   }

@@ -16,6 +16,8 @@ export interface Actividad {
   inicio: string | null; fin: string | null;
   horarios: Horario[];
   tipoTarifa: TipoTarifa;
+  /** Descripción para la administración y las familias (opcional; estados antiguos no la traen). */
+  descripcion?: string;
   /** €/hora (tipo «activitat») o € por clase (tipo «fix»), en céntimos. null = pendiente. */
   tarifa: number | null;
 }
@@ -102,6 +104,8 @@ export interface Concepto {
   temporadaId: string; alumnoId: string; actividadId: string; inscripcionId: string | null;
   periodo: string; etiqueta: string; original: number; importe: number;
   exento: boolean; saldat: boolean; anulado: boolean; motivo: string;
+  /** Motivo de «Deishar saldat» (vacío si no está saldado). */
+  motivoSaldat?: string;
 }
 export type Metodo = 'Efectiu' | 'Transferéncia' | 'D’auti';
 export interface Cobro { id: string; clave: string; conceptoId: string; alumnoId: string; fecha: string; metodo: Metodo; importe: number; anulado: boolean; motivo: string }
@@ -139,7 +143,11 @@ export interface Credencial {
 
 /** Alumno «a pròva» en una sesión: no crea inscripción ni cuota; avisa a la administración. */
 export type EstadoPrueba = 'Pendent' | 'Revisat' | 'Inscrit' | 'Descartat' | 'Anullada';
-export interface Prueba { id: string; sesionId: string; actividadId: string; alumnoId: string; fecha: string; monitorId: string; estado: EstadoPrueba }
+export interface Prueba {
+  id: string; sesionId: string; actividadId: string; alumnoId: string; fecha: string; monitorId: string; estado: EstadoPrueba;
+  /** Inscripción creada al responder «Inscrit» (en D1, `proves.inscripcio_id`). */
+  inscripcionId?: string | null;
+}
 
 /**
  * Estado sobre el que trabajan las reglas. La demo lo tiene entero en memoria;

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Download, Plus } from 'lucide-react';
+import { Copy, Download, Plus } from 'lucide-react';
 import {
-  DIAS_CORTOS, TIPO_TARIFA_TXT, aCentimos, candidatosSubstitucion, centimosATexto, euros,
-  horarioVigente, horasTxt, minutosEntre, nombreMonitor, type Actividad, type Franja,
+  DIAS_CORTOS, MAX_DESCRIPCION, TIPO_TARIFA_TXT, aCentimos, candidatosSubstitucion, centimosATexto, euros,
+  horarioVigente, horasTxt, minutosEntre, nombreCopia, nombreMonitor, type Actividad, type Franja,
   type TipoTarifa, type DatosActividad,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
@@ -24,6 +24,7 @@ function VistaActividadesIn() {
   const [editar, setEditar] = useState<Actividad | 'naua' | null>(null);
   const [horario, setHorario] = useState<Actividad | null>(null);
   const [asignar, setAsignar] = useState<Actividad | null>(null);
+  const [duplicar, setDuplicar] = useState<Actividad | null>(null);
   const lista = estado.actividades.filter(a => filtro === 'toti' || a.estado === 'Activa');
   const nActivas = estado.actividades.filter(a => a.estado === 'Activa').length;
 
@@ -51,6 +52,7 @@ function VistaActividadesIn() {
                     : sinTarifa ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : undefined} />
               {ab && (
                 <div role="region" aria-label={a.nombre} className="space-y-3 border-t border-linha bg-fons/50 px-4 py-3 text-sm">
+                  {a.descripcion && <p className="whitespace-pre-line text-tinta" data-testid={`descripcio-${a.id}`}>{a.descripcion}</p>}
                   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
                     <dt className="text-suau">Grop</dt><dd>{a.grupo} · {a.franja}</dd>
                     {h && <><dt className="text-suau">Orari</dt><dd>{h.dias.map(d => DIAS_CORTOS[d]).join(', ')} · {h.inicio}–{h.fin} · {horasTxt(minutosEntre(h.inicio, h.fin))}</dd></>}
@@ -68,10 +70,11 @@ function VistaActividadesIn() {
                   </dl>
                   {!asig.length && <p><Etiqueta tono="avis">Pendent d’assignar</Etiqueta></p>}
                   {a.horarios.length > 1 && <p className="text-xs text-suau">Orari istoric: {a.horarios.map(x => `des de ${x.desde}: ${x.inicio}–${x.fin}`).join(' · ')}</p>}
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <Boton variante="secundario" className="px-2" onClick={() => setEditar(a)}>Editar</Boton>
                     <Boton variante="secundario" className="px-2" onClick={() => setHorario(a)}>Orari</Boton>
                     <Boton variante="secundario" className="px-2" onClick={() => setAsignar(a)}>Monitors</Boton>
+                    <Boton variante="secundario" className="px-2" onClick={() => setDuplicar(a)}><Copy size={15} aria-hidden /> Duplicar</Boton>
                   </div>
                 </div>
               )}
@@ -82,7 +85,34 @@ function VistaActividadesIn() {
       {editar && <EditarActividad a={editar === 'naua' ? null : editar} cerrar={() => setEditar(null)} />}
       {horario && <CambiarHorario a={horario} cerrar={() => setHorario(null)} />}
       {asignar && <Asignaciones a={asignar} cerrar={() => setAsignar(null)} />}
+      {duplicar && <DuplicarActividad a={duplicar} cerrar={() => setDuplicar(null)} abrir={id => { setDuplicar(null); setFiltro('toti'); setAbierta(id); }} />}
     </div>
+  );
+}
+
+/** «Duplicar»: misma actividad (datos, descripción y horario vigente) sin monitores; se le pone nombre antes. */
+function DuplicarActividad({ a, cerrar, abrir }: { a: Actividad; cerrar: () => void; abrir: (id: string) => void }) {
+  const { estado, ahora, hacer } = useDatos();
+  const [nombre, setNombre] = useState(() => nombreCopia(estado, a.nombre));
+  const [enviando, setEnviando] = useState(false);
+  const h = horarioVigente(a, ahora.fecha) ?? a.horarios.at(-1);
+  const crear = async () => {
+    setEnviando(true);
+    const r = await hacer({ t: 'duplicarActividad', id: a.id, nombre });
+    setEnviando(false);
+    const nueva = r?.datos.actividad as { id?: string } | undefined;
+    if (r) { if (nueva?.id) abrir(nueva.id); else cerrar(); }
+  };
+  return (
+    <Modal titulo={`Duplicar · ${a.nombre}`} onCerrar={cerrar} pie={<Boton disabled={!nombre.trim() || enviando} onClick={() => void crear()}>{enviando ? 'Sauvant…' : 'Duplicar'}</Boton>}>
+      <div className="grid gap-3">
+        <Campo etiqueta="Nòm dera activitat naua" value={nombre} onChange={e => setNombre(e.target.value)} />
+        <ul className="space-y-1 rounded-xl bg-fons px-3 py-2 text-sm">
+          <li>Se còpien: grop, franja, tarifa{a.descripcion ? ', descripcion' : ''} e er orari{h ? ` (${h.dias.map(d => DIAS_CORTOS[d]).join(', ')} · ${h.inicio}–${h.fin})` : ''}.</li>
+          <li><b>Sense monitors</b>: non aurà sessions enquia que n’assignes un.</li>
+        </ul>
+      </div>
+    </Modal>
   );
 }
 
@@ -91,7 +121,7 @@ function EditarActividad({ a, cerrar }: { a: Actividad | null; cerrar: () => voi
   const [f, setF] = useState({
     nombre: a?.nombre ?? '', grupo: a?.grupo ?? '', franja: a?.franja ?? 'Primària' as Franja, estado: a?.estado ?? 'Activa' as Actividad['estado'],
     tipoTarifa: a?.tipoTarifa ?? 'monitor' as TipoTarifa, tarifa: centimosATexto(a?.tarifa ?? null), inicio: a?.inicio ?? '', fin: a?.fin ?? '',
-    dias: [1] as number[], hInicio: '16:30', hFin: '17:30',
+    dias: [1] as number[], hInicio: '16:30', hFin: '17:30', descripcion: a?.descripcion ?? '',
   });
   const guardar = () => {
     const tarifa = f.tarifa.trim() ? aCentimos(f.tarifa) : null;
@@ -99,7 +129,7 @@ function EditarActividad({ a, cerrar }: { a: Actividad | null; cerrar: () => voi
     const d: DatosActividad = {
       id: a?.id, nombre: f.nombre, grupo: f.grupo, franja: f.franja, estado: f.estado, tipoTarifa: f.tipoTarifa,
       tarifa: f.tipoTarifa === 'monitor' ? null : tarifa, inicio: f.inicio || null, fin: f.fin || null,
-      horario: a ? undefined : { desde: estado.temporada.inicio, dias: f.dias, inicio: f.hInicio, fin: f.hFin },
+      horario: a ? undefined : { desde: estado.temporada.inicio, dias: f.dias, inicio: f.hInicio, fin: f.hFin }, descripcion: f.descripcion,
     };
     void hacer({ t: 'guardarActividad', datos: d }, { ok: a ? 'Activitat sauvada.' : 'Activitat creada.' }).then(r => { if (r) cerrar(); });
   };
@@ -114,6 +144,12 @@ function EditarActividad({ a, cerrar }: { a: Actividad | null; cerrar: () => voi
         {f.tipoTarifa !== 'monitor' && <Campo etiqueta={f.tipoTarifa === 'activitat' ? 'Tarifa (€/ora)' : 'Impòrt per classa (€)'} inputMode="decimal" value={f.tarifa} onChange={e => setF({ ...f, tarifa: e.target.value })} />}
         <Campo etiqueta="Data d’inici (opcionau)" type="date" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} />
         <Campo etiqueta="Data de fin (opcionau)" type="date" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} />
+        <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-suau sm:col-span-2">
+          Descripcion (opcionau)
+          <textarea rows={3} maxLength={MAX_DESCRIPCION} value={f.descripcion} onChange={e => setF({ ...f, descripcion: e.target.value })}
+            className="min-h-11 min-w-0 rounded-xl border border-linha bg-superficie px-3 py-2 text-base font-medium text-tinta outline-none focus:border-tinta sm:text-sm" />
+          <span className="text-right font-normal">{f.descripcion.length}/{MAX_DESCRIPCION}</span>
+        </label>
       </div>
       {!a && <DiasHoras dias={f.dias} inicio={f.hInicio} fin={f.hFin} cambio={(dias, hInicio, hFin) => setF({ ...f, dias, hInicio, hFin })} />}
       {a && <p className="mt-3 text-xs text-suau">Er orari se cambie damb «Orari» e ua data d’efècte.</p>}

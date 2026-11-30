@@ -61,20 +61,30 @@ export function retirarPrueba(s: EstadoAee, sesionId: string, alumnoId: string, 
     asistencias: s.asistencias.filter(a => !(a.sesionId === sesionId && a.alumnoId === alumnoId)),
   }, actor.nombre, 'Pròva retirada', alumno(s, alumnoId)?.nombre ?? ''));
 }
-/** Revisión de una prueba por la administración. «Inscrit» crea la inscripción con las reglas normales. */
+/**
+ * Revisión de una prueba por la administración (como en Zite): Pendent → Revisat (vista; se espera
+ * la respuesta de la familia), Inscrit (crea la inscripción con las reglas normales y la enlaza) o
+ * Descartat. Una revisada todavía se puede inscribir o descartar; una inscrita o anulada ya no cambia.
+ */
 export function revisarPrueba(s: EstadoAee, pruebaId: string, decision: 'Revisat' | 'Descartat' | 'Inscrit', actor: Actor, inscripcion?: DatosInscripcion): Resultado {
   if (!actor.admin) return fallo(SOLO_ADMIN);
   const pr = s.pruebas.find(x => x.id === pruebaId);
   if (!pr || pr.estado === 'Anullada' || pr.estado === 'Inscrit') return fallo('Aguesta pròva ja non se pòt cambiar.');
+  if (pr.estado === decision) return fallo(decision === 'Revisat' ? 'Aguesta pròva ja ei revisada.' : 'Aguesta pròva ja ei descartada.');
+  if (decision === 'Revisat' && pr.estado !== 'Pendent') return fallo('Sonque se pòt marcar coma revisada ua pròva pendenta.');
   let estado = s;
+  let inscripcionId: string | null = pr.inscripcionId ?? null;
   if (decision === 'Inscrit') {
     if (!inscripcion) return fallo('Manquen es donades dera inscripcion.');
+    if (inscripcion.alumnoId !== pr.alumnoId) return fallo('Era inscripcion a d’èster der alumne dera pròva.');
     const r = inscribir(s, inscripcion, actor);
     if (!r.ok) return r;
     estado = r.estado;
+    inscripcionId = estado.inscripciones.find(i => !s.inscripciones.some(x => x.id === i.id))?.id ?? null;
   }
-  return bien(anotar({ ...estado, pruebas: estado.pruebas.map(x => (x.id === pr.id ? { ...x, estado: decision } : x)) }, actor.nombre,
-    `Pròva: ${decision}`, `${alumno(s, pr.alumnoId)?.nombre} · ${nombreActividad(s, pr.actividadId)}`));
+  const txt = { Revisat: 'revisada', Descartat: 'descartada', Inscrit: 'inscrit' }[decision];
+  return bien(anotar({ ...estado, pruebas: estado.pruebas.map(x => (x.id === pr.id ? { ...x, estado: decision, inscripcionId } : x)) }, actor.nombre,
+    `Pròva: ${decision}`, `${alumno(s, pr.alumnoId)?.nombre} · ${nombreActividad(s, pr.actividadId)} · ${pr.fecha} (${pr.estado} → ${txt})`));
 }
 
 export function guardarLista(s: EstadoAee, sesionId: string, cambios: Record<string, EstadoAsistencia>, actor: Actor, ahora: Ahora): Resultado {

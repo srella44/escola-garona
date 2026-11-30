@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Copy, Download, Eye, EyeOff, Plus } from 'lucide-react';
+import { Copy, Download, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
 import {
-  aCentimos, accesoPendiente, centimosATexto, enmascararIban, euros, formatearIban, nombreActividad, normalizar, type Monitor, type Rol,
+  aCentimos, accesoPendiente, centimosATexto, enmascararIban, euros, formatearIban, historiaMonitor, nombreActividad, normalizar, textoHistoriaMonitor,
+  tieneHistoriaMonitor, type HistoriaMonitor, type Monitor, type Rol,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
+import { useNav } from '../App';
 import { fuente } from '../fuente';
 import { Avatar, Boton, Buscador, Cabecera, Campo, Etiqueta, Fila, Lista, MenuMas, Modal, Segmentado, Selector, Vacio } from '../ui';
 import { copiarTexto } from '../util';
@@ -25,6 +27,7 @@ function VistaMonitoresIn() {
   const [texto, setTexto] = useState('');
   const [hoja, setHoja] = useState<string | null>(null);
   const [editar, setEditar] = useState<Monitor | 'nau' | null>(null);
+  const [abierta, setAbierta] = useState<string | null>(null);
   const lista = estado.monitores.filter(m => (pestana === 'actius') === m.activo)
     .filter(m => !texto || normalizar(`${m.nombre} ${m.usuario}`).includes(normalizar(texto)));
   const actsDe = (id: string) => [...new Set(estado.asignaciones.filter(a => a.monitorId === id && (a.hasta === null || a.hasta >= ahora.fecha)).map(a => a.actividadId))];
@@ -41,19 +44,32 @@ function VistaMonitoresIn() {
       <Buscador etiqueta="Cercar monitor" placeholder="Cercar monitor" valor={texto} onCambio={setTexto} />
       <Segmentado etiqueta="Estat" ocultarEtiqueta valor={pestana} onCambio={setPestana}
         opciones={[{ v: 'actius', t: 'Actius', sub: String(nAct) }, { v: 'desactivadi', t: 'Desactivadi', sub: String(estado.monitores.length - nAct) }]} />
-      <Lista etiqueta={`${lista.length} monitors`}>
+      {/* Una línea por monitor (también a 390 px); actividades, rol y acceso, al desplegar. */}
+      <Lista etiqueta={`${lista.length} monitors`} testid="lista-monitors">
         {lista.map(x => {
           const acts = cortos(actsDe(x.id).map(a => nombreActividad(estado, a)));
           const bloqueado = cred(x.id)?.bloqueado;
           const pendiente = accesoPendiente(estado, x.id);
+          const ab = abierta === x.id;
           return (
             <li key={x.id}>
-              <Fila onClick={() => setHoja(x.id)} ancla={<Avatar nombre={x.nombre} tono="marca" />} titulo={x.nombre}
-                detalle={<>
-                  {x.rol === 'Administrador AEE' ? 'Administracion' : acts.length ? acts.join(', ') : 'Sense activitats'}
-                  {(bloqueado || pendiente) && <span className="mt-1 flex flex-wrap gap-1">{bloqueado ? <Etiqueta tono="error">Blocat</Etiqueta> : <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta>}</span>}
-                </>}
-                derecha={x.rol === 'Administrador AEE' ? undefined : x.tarifaHora === null ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : <b className="text-sm">{euros(x.tarifaHora)}/h</b>} />
+              <Fila onClick={() => setAbierta(ab ? null : x.id)} abierta={ab} ancla={<Avatar nombre={x.nombre} tono="marca" />}
+                titulo={<span className="block truncate">{x.nombre}</span>}
+                derecha={bloqueado ? <Etiqueta tono="error">Blocat</Etiqueta>
+                  : x.rol === 'Administrador AEE' ? <span className="text-xs text-suau">Admin.</span>
+                    : x.tarifaHora === null ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : <b className="text-sm">{euros(x.tarifaHora)}/h</b>} />
+              {ab && (
+                <div className="space-y-2 border-t border-linha bg-fons/50 px-4 py-2.5 text-sm">
+                  <p className="text-suau">
+                    {x.rol === 'Administrador AEE' ? 'Administracion' : acts.length ? acts.join(', ') : 'Sense activitats'} · {x.usuario}
+                  </p>
+                  {(bloqueado || pendiente) && <p className="flex flex-wrap gap-1">{bloqueado ? <Etiqueta tono="error">Blocat per intents</Etiqueta> : <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta>}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <Boton variante="fila" onClick={() => setHoja(x.id)}>Veir fiche</Boton>
+                    <Boton variante="secundario" onClick={() => setEditar(x)}>Editar</Boton>
+                  </div>
+                </div>
+              )}
             </li>
           );
         })}
@@ -66,13 +82,38 @@ function VistaMonitoresIn() {
 }
 
 function HojaMonitor({ m, acts, editar, cerrar }: { m: Monitor; acts: string[]; editar: () => void; cerrar: () => void }) {
-  const { estado, hacer, avisar, fallo } = useDatos();
+  const { estado, hacer, avisar, fallo, extra } = useDatos();
+  const { yo } = useNav();
   const [verIban, setVerIban] = useState<string | null>(null);
   const [codigo, setCodigo] = useState<string | null>(null);
+  const [confirmar, setConfirmar] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const bloqueado = estado.credenciales.find(c => c.monitorId === m.id)?.bloqueado;
+  // API: historia en toda la base (todas las temporadas y lo registrado por la persona); demo: en el estado.
+  const historia = (extra.historia as Record<string, HistoriaMonitor> | undefined)?.[m.id] ?? historiaMonitor(estado, m.id);
+  const conHistoria = tieneHistoriaMonitor(historia);
   const generar = () => {
     void hacer({ t: 'codigo', monitorId: m.id }, { silencio: true }).then(r => { if (r) setCodigo(String(r.datos.codi)); });
   };
+  const eliminar = async () => {
+    setEnviando(true);
+    const r = await hacer({ t: 'eliminarMonitor', id: m.id }, { ok: `${m.nombre} eliminat.` });
+    setEnviando(false);
+    if (r) cerrar();
+  };
+  const desactivar = () => void hacer({ t: 'guardarMonitor', datos: { id: m.id, nombre: m.nombre, usuario: m.usuario, rol: m.rol, activo: false, tarifaHora: m.tarifaHora, iban: '' } }, { ok: `${m.nombre} desactivat: ja non pòt entrar.` });
+  // Confirmar en la misma hoja (nunca una ventana encima de otra), diciendo exactamente qué se pierde.
+  if (confirmar) {
+    return (
+      <Modal titulo={`Eliminar ${m.nombre}?`} onCerrar={() => setConfirmar(false)}
+        pie={<>
+          <Boton variante="secundario" onClick={() => setConfirmar(false)}>Tornar</Boton>
+          <Boton variante="peligro" disabled={enviando} onClick={() => void eliminar()}>{enviando ? 'Eliminant…' : 'Eliminar'}</Boton>
+        </>}>
+        <p className="text-sm">Se tiren eth monitor <b>{m.nombre}</b>, eth sòn usuari (<b>{m.usuario}</b>) e eth sòn accès. Non a cap istoria (ni sessions, ni assignacions, ni pagaments). <b>Aquerò non se pòt desfèr</b>; quedarà en registre de cambis.</p>
+      </Modal>
+    );
+  }
   return (
     <Modal titulo={m.nombre} onCerrar={cerrar}
       pie={<>
@@ -126,6 +167,22 @@ function HojaMonitor({ m, acts, editar, cerrar }: { m: Monitor; acts: string[]; 
           <dd>{acts.map(a => nombreActividad(estado, a)).join(', ') || '—'}</dd>
         </div>
       </dl>
+
+      {m.id !== yo.id && (
+        <section aria-label="Eliminar o desactivar" className="mt-4 rounded-2xl border border-linha p-3 text-sm" data-testid="eliminar-monitor">
+          {conHistoria ? (
+            <>
+              <p className="text-suau">Non se pòt eliminar: a istoria (<b className="text-tinta">{textoHistoriaMonitor(historia)}</b>). Se pòt desactivar: ja non podrà entrar e se consèrve tot.</p>
+              {m.activo && <Boton variante="secundario" className="mt-2" onClick={desactivar}>Desactivar</Boton>}
+            </>
+          ) : (
+            <>
+              <p className="text-suau">Sense cap istoria (ni sessions, ni assignacions, ni pagaments): se pòt eliminar dera tot.</p>
+              <Boton variante="borrar" className="mt-2" onClick={() => setConfirmar(true)}><Trash2 size={15} aria-hidden /> Eliminar monitor…</Boton>
+            </>
+          )}
+        </section>
+      )}
     </Modal>
   );
 }

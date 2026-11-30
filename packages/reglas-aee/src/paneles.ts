@@ -151,6 +151,8 @@ export function tareasAdmin(s: EstadoAee, ahora: Ahora) {
   const substituciones = s.sesiones.filter(x => pagoSesion(s, x).estado === 'pendent-validacion');
   const extras = s.sesiones.filter(x => pagoSesion(s, x).estado === 'pendent-aprovacion');
   const pruebas: Prueba[] = s.pruebas.filter(p => p.estado === 'Pendent');
+  // Revisadas: ya vistas, esperan la respuesta de la familia (se listan aparte, sin contar como tarea nueva).
+  const pruebasRevisadas: Prueba[] = s.pruebas.filter(p => p.estado === 'Revisat').sort((a, b) => b.fecha.localeCompare(a.fecha));
   const listasHoy = s.sesiones.filter(x => x.fecha === ahora.fecha && viva(x) && estadoLista(s, x, ahora) === 'Lista pendenta');
   const configuracion: string[] = [];
   const sinTarifa = s.monitores.filter(m => m.activo && m.rol !== 'Administrador AEE' && m.tarifaHora === null);
@@ -158,7 +160,7 @@ export function tareasAdmin(s: EstadoAee, ahora: Ahora) {
   for (const a of s.actividades.filter(x => x.estado === 'Activa' && !asignacionesVigentes(s, x.id, ahora.fecha).length)) configuracion.push(`${a.nombre}: sense monitor assignat.`);
   configuracion.push(...revisarTarifas(s));
   return {
-    substituciones, extras, pruebas, listasHoy, configuracion,
+    substituciones, extras, pruebas, pruebasRevisadas, listasHoy, configuracion,
     liquidaciones: liquidacionesPorHacer(s, ahora),
     familias: familiasConDeuda(s, ahora),
   };

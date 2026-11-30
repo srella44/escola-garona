@@ -68,6 +68,7 @@ export function VistaDocumento({ doc, cerrar }: { doc: DocumentoPago; cerrar: ()
           <div className="min-w-0 text-right text-xs text-suau sm:text-sm">
             <p className="font-bold text-tinta">{doc.entidad.nombre}</p>
             {doc.entidad.nif && <p>NIF {doc.entidad.nif}</p>}
+            {doc.entidad.direccion && <p>{doc.entidad.direccion}</p>}
             <p>{doc.temporada}</p>
           </div>
         </header>

@@ -41,6 +41,18 @@ export async function temporadaActiva(db: D1Database): Promise<Temporada> {
   return aTemporada(r);
 }
 
+/** Temporadas anteriores (cerradas): ni la activa, ni la preparada en «Nau cors», ni las descartadas. */
+export async function temporadasPasadas(db: D1Database): Promise<{ id: string; nombre: string; inicio: string; fin: string }[]> {
+  return (await filas(db, `SELECT id, nom, inici, fi FROM temporades
+    WHERE estat = 'Arxivada' AND descartada = 0 AND id NOT IN (SELECT temporada_id FROM preparacio_temporada) ORDER BY inici DESC`))
+    .map(r => ({ id: String(r.id), nombre: String(r.nom), inicio: String(r.inici), fin: String(r.fi) }));
+}
+export async function temporadaPasada(db: D1Database, id: string): Promise<Temporada> {
+  const r = await fila(db, `SELECT * FROM temporades WHERE id = ? AND estat = 'Arxivada' AND descartada = 0 AND id NOT IN (SELECT temporada_id FROM preparacio_temporada)`, id);
+  if (!r) throw new ErrorApi(404, 'no_trobat', 'Temporada non trobada.');
+  return aTemporada(r);
+}
+
 type Colecciones = Omit<EstadoAee, 'temporada' | 'registro' | 'credenciales' | 'secuencia' | 'generarId' | 'intentosUsuarios'>;
 type Clave = keyof Colecciones;
 const CLAVE: { [K in Clave]: (x: Colecciones[K][number]) => string } = {
@@ -65,8 +77,12 @@ export class Carga {
 
   get db() { return this.ctx.db; }
 
-  static async abrir(ctx: Ctx): Promise<Carga> {
-    const c = new Carga(ctx, await temporadaActiva(ctx.db));
+  /**
+   * Con `temporadaId`, el estado se carga sobre una temporada ANTERIOR (solo lectura: «Familhes»
+   * de temporadas pasadas); las preparadas y las descartadas no valen.
+   */
+  static async abrir(ctx: Ctx, op: { temporadaId?: string | null } = {}): Promise<Carga> {
+    const c = new Carga(ctx, op.temporadaId ? await temporadaPasada(ctx.db, op.temporadaId) : await temporadaActiva(ctx.db));
     const horarios = await filas(ctx.db, `SELECT * FROM horaris ORDER BY activitat_id, desde`);
     for (const a of await filas(ctx.db, `SELECT * FROM activitats`)) {
       c.poner('actividades', [aActividad(a, horarios.filter(h => h.activitat_id === a.id).map(aHorario))]);
@@ -198,8 +214,9 @@ export class Carga {
     this.poner('pruebas', (await filasEn(this.db, `SELECT * FROM proves WHERE sessio_id IN (?#)`, sesionIds)).map(aPrueba));
     return this;
   }
+  /** Pruebas por responder: pendientes y revisadas (esperan la respuesta de la familia). */
   async pruebasPendientes() {
-    const ps = (await filas(this.db, `SELECT * FROM proves WHERE estat = 'Pendent' ORDER BY creat`)).map(aPrueba);
+    const ps = (await filas(this.db, `SELECT * FROM proves WHERE estat IN ('Pendent', 'Revisat') ORDER BY creat`)).map(aPrueba);
     this.poner('pruebas', ps);
     return ps;
   }
@@ -248,6 +265,17 @@ export class Carga {
     const rs = await filas(this.db, `SELECT a.* FROM assistencia a JOIN sessions s ON s.id = a.sessio_id WHERE a.alumne_id = ? AND s.data BETWEEN ? AND ?`, alumnoId, desde, hasta);
     this.poner('asistencias', rs.map(aAsistencia));
     await this.sesionesIds(rs.map(r => String(r.sessio_id)));
+    return this;
+  }
+  /** Inscripciones vivas de la temporada que importan al cambiar el pack: las de pack y las de estas actividades. */
+  async inscripcionesPack(actividadIds: string[]) {
+    const t = this.temporada.id;
+    const rs = actividadIds.length
+      ? await filasEn(this.db, `SELECT * FROM inscripcions WHERE temporada_id = ? AND estat = 'Actiu' AND (pack = 1 OR activitat_id IN (?#))`, actividadIds, t)
+      : await filas(this.db, `SELECT * FROM inscripcions WHERE temporada_id = ? AND estat = 'Actiu' AND pack = 1`, t);
+    const ins = rs.map(aInscripcion);
+    this.poner('inscripciones', ins);
+    await this.alumnosIds(ins.map(i => i.alumnoId));
     return this;
   }
   async tarifas() {

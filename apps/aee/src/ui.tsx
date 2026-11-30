@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, MoreHorizontal, Search, X, type LucideIcon } from 'lucide-react';
 import type { EstadoLiq } from '@garona/reglas-aee';
 import type { Aviso } from './datos';
@@ -129,7 +130,9 @@ export function Modal({ titulo, children, onCerrar, completo = false, pie }: { t
     ref.current?.focus();
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar.current(); };
     document.addEventListener('keydown', tecla);
-    return () => { document.removeEventListener('keydown', tecla); previo?.focus?.(); };
+    // El aviso (Toast) se pinta dentro de la hoja, encima de su barra de acciones (`data-aviso-hoja`).
+    window.dispatchEvent(new Event(EVENTO_HOJA));
+    return () => { document.removeEventListener('keydown', tecla); previo?.focus?.(); window.setTimeout(() => window.dispatchEvent(new Event(EVENTO_HOJA)), 0); };
   }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-tinta/55 sm:items-center sm:p-4" onClick={onCerrar}>
@@ -142,6 +145,8 @@ export function Modal({ titulo, children, onCerrar, completo = false, pie }: { t
           <button aria-label="Barrar" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-fons" onClick={onCerrar}><X size={20} /></button>
         </div>
         <div className={`min-h-0 flex-1 overflow-y-auto px-5 py-4 ${pie ? '' : 'pb-[max(1rem,env(safe-area-inset-bottom))]'}`}>{children}</div>
+        {/* Sitio del aviso con la hoja abierta: entre el contenido y la barra, nunca encima del título ni de las acciones. */}
+        <div data-aviso-hoja className="shrink-0 px-3 empty:hidden [&:not(:empty)]:pb-2" />
         {/* Barra de acción fija al pie de la hoja (formularios): siempre al alcance del pulgar. */}
         {pie && <div className="flex shrink-0 gap-2 border-t border-linha bg-superficie px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>*]:min-h-12 [&>*]:flex-1">{pie}</div>}
       </div>
@@ -372,16 +377,49 @@ export function PasosLiq({ estado, compacto = false }: { estado: EstadoLiq; comp
   );
 }
 
-/** Aviso inferior con «Desfèr» cuando la acción se puede deshacer (principio 7). */
+const EVENTO_HOJA = 'aee:hoja';
+/** Hoja abierta (la última) donde va el aviso; null si no hay ninguna. */
+function useSitioHoja(): HTMLElement | null {
+  const [sitio, setSitio] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const mirar = () => {
+      const xs = document.querySelectorAll<HTMLElement>('[data-aviso-hoja]');
+      setSitio(xs.length ? xs[xs.length - 1] : null);
+    };
+    mirar();
+    window.addEventListener(EVENTO_HOJA, mirar);
+    return () => window.removeEventListener(EVENTO_HOJA, mirar);
+  }, []);
+  return sitio?.isConnected ? sitio : null;
+}
+
+/**
+ * Aviso con «Desfèr» cuando la acción se puede deshacer (principio 7). Abajo, encima de la barra de
+ * navegación; con una hoja abierta, DENTRO de la hoja, justo encima de su barra de acciones: así nunca
+ * tapa el título ni los botones de la hoja.
+ */
 export function Toast({ aviso, deshacer, cerrar, conNav }: { aviso: Aviso | null; deshacer: () => void; cerrar: () => void; conNav: boolean }) {
+  const hoja = useSitioHoja();
   if (!aviso) return null;
-  return (
-    <div role="status" className={`aviso fixed inset-x-4 z-[60] mx-auto flex max-w-md items-center gap-2 rounded-2xl py-1.5 pl-4 pr-1.5 text-sm font-semibold shadow-lg ${conNav ? 'bottom-24 lg:bottom-4' : 'bottom-24'} ${aviso.tipo === 'ok' ? 'bg-bosc text-white' : 'bg-error text-white'}`}>
+  const dentro = (
+    <>
       {aviso.tipo === 'ok' && <Check size={16} className="shrink-0 text-bosc-clar" aria-hidden />}
       <span className="min-w-0 flex-1 py-1.5">{aviso.texto}</span>
       {aviso.deshacer
         ? <button className="min-h-11 shrink-0 rounded-xl px-3 font-bold text-acent underline-offset-2 hover:underline" onClick={deshacer}>Desfèr</button>
         : <button aria-label="Barrar avís" className="grid size-11 shrink-0 place-items-center rounded-xl" onClick={cerrar}><X size={16} /></button>}
+    </>
+  );
+  const color = aviso.tipo === 'ok' ? 'bg-bosc text-white' : 'bg-error text-white';
+  if (hoja) {
+    return createPortal(
+      <div role="status" className={`aviso flex items-center gap-2 rounded-2xl py-1.5 pl-4 pr-1.5 text-sm font-semibold shadow ${color}`}>{dentro}</div>,
+      hoja,
+    );
+  }
+  return (
+    <div role="status" className={`aviso fixed inset-x-4 z-[60] mx-auto flex max-w-md items-center gap-2 rounded-2xl py-1.5 pl-4 pr-1.5 text-sm font-semibold shadow-lg ${conNav ? 'bottom-24 lg:bottom-4' : 'bottom-24'} ${color}`}>
+      {dentro}
     </div>
   );
 }

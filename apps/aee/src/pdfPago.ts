@@ -65,9 +65,10 @@ export async function pdfDocumento(d: DocumentoPago): Promise<Uint8Array> {
   const anchoLogo = (logo.width / logo.height) * altoLogo;
   page.drawImage(logo, { x: M, y: y - altoLogo, width: anchoLogo, height: altoLogo });
   texto(d.entidad.nombre, A4[0] - M, y - 12, { size: 11, bold: true, derecha: true });
-  if (d.entidad.nif) texto(`NIF ${d.entidad.nif}`, A4[0] - M, y - 25, { color: suau, derecha: true });
-  texto(d.temporada, A4[0] - M, y - (d.entidad.nif ? 38 : 25), { color: suau, derecha: true });
-  y -= altoLogo + 22;
+  // Debajo del nombre: NIF, dirección (recortada al ancho que deja el logo) y temporada.
+  const lineasCab = [d.entidad.nif ? `NIF ${d.entidad.nif}` : '', d.entidad.direccion ? recortar(d.entidad.direccion, ancho - anchoLogo - 20, 9) : '', d.temporada].filter(Boolean);
+  lineasCab.forEach((l, i) => texto(l, A4[0] - M, y - 25 - i * 13, { color: suau, derecha: true }));
+  y -= Math.max(altoLogo, 12 + lineasCab.length * 13) + 22;
   texto(d.titulo, M, y, { size: 18, bold: true });
   y -= 18;
   texto(d.subtitulo, M, y, { size: 12, color: suau });

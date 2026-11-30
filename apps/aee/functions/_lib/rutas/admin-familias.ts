@@ -1,10 +1,10 @@
 import {
   ajustarConcepto, anularConcepto, anularCobros, archivarAlumno, baixaInscripcion, cambiarSocio, claveAlumno, cobrarConceptos, conceptosPendientes,
   crearAlumno, deudaVencida, editarAlumno, editarInscripcion, eliminarAlumno, eliminarInscripcion, esSocio, estadoPagoAlumno, inscribir, normalizar,
-  registrarCobro, resumenCobros, saldoConcepto,
+  registrarCobro, resumenCobros, saldarConcepto, saldoConcepto,
 } from '@garona/reglas-aee';
 import { instantanea } from '../instantanea';
-import { Carga, fila, filas } from '../carga';
+import { Carga, fila, filas, temporadasPasadas } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { aAlumno } from '../filas';
 import { booleano, entero, enteroONulo, fecha, invalid, json, lista, noTrobat, regla, texto, uno, type Cuerpo } from '../http';
@@ -22,9 +22,19 @@ const POR_PAGINA = 100;
  */
 async function listar(ctx: Ctx) {
   const sp = ctx.url.searchParams;
-  const c = await Carga.abrir(ctx);
-  const w: string[] = ['archivat = ?'];
-  const p: (string | number)[] = [sp.get('arxivats') === '1' ? 1 : 0];
+  // `temporada`: una temporada anterior, solo lectura (el alumnado que tuvo algo en ella, también archivado).
+  const temporadaId = sp.get('temporada') || null;
+  const c = await Carga.abrir(ctx, { temporadaId });
+  const w: string[] = [];
+  const p: (string | number)[] = [];
+  if (temporadaId) {
+    w.push(`id IN (SELECT alumne_id FROM conceptes WHERE temporada_id = ? UNION SELECT alumne_id FROM inscripcions WHERE temporada_id = ? AND estat <> 'Anullada'
+      UNION SELECT alumne_id FROM socis WHERE temporada_id = ?)`);
+    p.push(c.temporada.id, c.temporada.id, c.temporada.id);
+  } else {
+    w.push('archivat = ?');
+    p.push(sp.get('arxivats') === '1' ? 1 : 0);
+  }
   const q = normalizar(sp.get('q') ?? '').slice(0, 60);
   if (q) { w.push(`clau_nom LIKE ? ESCAPE '\\'`); p.push(`%${q.replace(/[\\%_]/g, x => `\\${x}`)}%`); }
   const classe = sp.get('classe');
@@ -44,7 +54,7 @@ async function listar(ctx: Ctx) {
   await c.finanzasTemporada();
   await c.familias(alumnos.map(a => a.id));
   const s = c.estado();
-  const activos = s.alumnos.filter(a => !a.archivado);
+  const activos = s.alumnos.filter(a => !a.archivado || temporadaId);
   const cuentas = {
     deute: activos.filter(a => deudaVencida(s, a.id, ctx.ahora) > 0).length,
     socis: Number((await fila(ctx.db, `SELECT count(*) AS n FROM socis x JOIN alumnes a ON a.id = x.alumne_id WHERE x.temporada_id = ? AND x.soci = 1 AND a.archivat = 0`, c.temporada.id))?.n ?? 0),
@@ -59,14 +69,15 @@ async function listar(ctx: Ctx) {
   const grops = (await filas(ctx.db, `SELECT DISTINCT classe FROM alumnes WHERE archivat = 0 ORDER BY classe`)).map(r => String(r.classe));
   return json({
     total, pagina, porPagina: POR_PAGINA, mas: (pagina + 1) * POR_PAGINA < total, alumnes: filasOut, ids: alumnos.map(a => a.id),
-    resumen: resumenCobros(s), vencido, cuentas, grops, ...instantanea(c, ctx.usuario!),
+    resumen: resumenCobros(s), vencido, cuentas, grops, temporades: await temporadasPasadas(ctx.db), soloLectura: !!temporadaId, ...instantanea(c, ctx.usuario!),
   });
 }
 
 /** GET /api/admin/familhes/:id: ficha con socio, inscripciones, cargos con saldo, pagos, asistencia y pruebas. */
 async function ficha(ctx: Ctx) {
   const id = ctx.params.id;
-  const c = await Carga.abrir(ctx);
+  const temporadaId = ctx.url.searchParams.get('temporada') || null;
+  const c = await Carga.abrir(ctx, { temporadaId });
   await c.alumnosIds([id]);
   if (!c.estado().alumnos.some(a => a.id === id)) throw noTrobat('Alumne non trobat.');
   await c.familias([id]);
@@ -86,7 +97,7 @@ async function ficha(ctx: Ctx) {
     pendientes: conceptosPendientes(s, id, ctx.ahora).map(x => ({ id: x.c.id, etiqueta: x.c.etiqueta, pendiente: x.pendiente })),
     cobros: s.cobros, resumen: resumenCobros(s, id), deuda: deudaVencida(s, id, ctx.ahora),
     asistencia: Object.fromEntries(asist.map(r => [String(r.estat), Number(r.n)])),
-    pruebas: s.pruebas, historia, ...nombres(s), ...instantanea(c, ctx.usuario!),
+    pruebas: s.pruebas, historia, soloLectura: !!temporadaId, ...nombres(s), ...instantanea(c, ctx.usuario!),
   });
 }
 
@@ -304,7 +315,20 @@ async function concepto(ctx: Ctx, b: Cuerpo, anular: boolean) {
   return json({ ok: true, aviso: r.aviso ?? null });
 }
 
+/** POST /api/admin/conceptes/:id/saldar {saldat, motiu}: «Deishar saldat» (o tornar-lo a dubrir) con motivo; los pagos no se tocan. */
+async function saldar(ctx: Ctx, b: Cuerpo) {
+  const saldat = booleano(b, 'saldat');
+  const motiu = texto(b, 'motiu', { max: 300 });
+  const c = await Carga.abrir(ctx);
+  const [k] = await c.conceptosIds([ctx.params.id]);
+  if (!k || k.temporadaId !== c.temporada.id) throw noTrobat('Crubament non trobat.');
+  const u = ctx.usuario!;
+  const { r } = await ejecutar(c, s => saldarConcepto(s, k.id, saldat, motiu, actorDe(u, true)), { actor: quien(u), entidad: ['alumne', k.alumnoId] });
+  return json({ ok: true, aviso: r.aviso ?? null });
+}
+
 export const RUTAS_FAMILIAS: Ruta[] = [
+  { m: 'POST', p: '/api/admin/conceptes/:id/saldar', a: 'admin', f: saldar },
   { m: 'GET', p: '/api/admin/familhes', a: 'admin', f: listar },
   { m: 'GET', p: '/api/admin/familhes/:id', a: 'admin', f: ficha },
   { m: 'POST', p: '/api/admin/alumnes', a: 'admin', f: crear },

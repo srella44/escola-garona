@@ -1,5 +1,6 @@
 import {
-  anadirAjuste, avanzarLiquidaciones, cambiarEstadoLiquidacion, copiarIban, corregirLiquidacionPagada, eliminarAjuste, ENTIDAD_AEE_DEFECTO, guardarMonitor,
+  anadirAjuste, avanzarLiquidaciones, cambiarEstadoLiquidacion, copiarIban, corregirLiquidacionPagada, eliminarAjuste, eliminarMonitor, ENTIDAD_AEE_DEFECTO,
+  guardarEntidad, guardarMonitor, mesesEntre, minF, type HistoriaMonitor,
   guardarObservaciones, monitoresConImporte, resumenesMes, revelarIban, revelarIbanesMes, type DatosMonitor, type EntidadAee, type EstadoLiq, type Rol,
 } from '@garona/reglas-aee';
 import { generarCodigo } from '../acceso';
@@ -27,6 +28,7 @@ async function listar(ctx: Ctx) {
   const asig = await filas(ctx.db, `SELECT monitor_id, activitat_id, placa, desde, fins FROM assignacions WHERE fins IS NULL OR fins >= ?`, ctx.ahora.fecha);
   const c = await Carga.abrir(ctx);
   await c.asignacionesVigentesDesde(ctx.ahora.fecha);
+  const historia = await historiasEnBase(ctx.db);
   // Estado de acceso para la interfaz, sin hashes ni códigos: «•» solo dice que hay PIN o código.
   const credenciales: Credencial[] = rs.map(r => ({
     monitorId: String(r.id), pin: Number(r.activat) === 1 ? '•' : null, codigoActivacion: r.codi_caduca && String(r.codi_caduca) > ctx.instante ? '•' : null,
@@ -43,7 +45,57 @@ async function listar(ctx: Ctx) {
       },
       actividades: asig.filter(a => a.monitor_id === r.id).map(a => ({ id: a.activitat_id, plaza: a.placa, desde: a.desde, hasta: a.fins })),
     })),
+    // Historia en TODA la base: sin nada, se puede eliminar; con algo, solo desactivar (y se dice por qué).
+    historia: Object.fromEntries(rs.map(r => [String(r.id), historia(String(r.id))])),
   });
+}
+
+/**
+ * Lo que tiene cada monitor en la base (todas las temporadas), con consultas agrupadas (tablas
+ * pequeñas). `otros`: pagos, ajustes, listas o documentos registrados por esa persona.
+ */
+async function historiasEnBase(db: D1Database): Promise<(id: string) => HistoriaMonitor> {
+  const cuenta = async (sql: string) => new Map((await filas(db, sql)).map(r => [String(r.id), Number(r.n)]));
+  const [asig, ses, tit, subs, sust, liq, aj, pr, otros] = await Promise.all([
+    cuenta(`SELECT monitor_id AS id, count(*) AS n FROM assignacions GROUP BY monitor_id`),
+    cuenta(`SELECT monitor_id AS id, count(*) AS n FROM sessions GROUP BY monitor_id`),
+    cuenta(`SELECT titular_id AS id, count(*) AS n FROM sessions WHERE titular_id <> monitor_id GROUP BY titular_id`),
+    cuenta(`SELECT titular_id AS id, count(*) AS n FROM substitucions_temporals GROUP BY titular_id`),
+    cuenta(`SELECT substitut_id AS id, count(*) AS n FROM substitucions_temporals GROUP BY substitut_id`),
+    cuenta(`SELECT monitor_id AS id, count(*) AS n FROM liquidacions GROUP BY monitor_id`),
+    cuenta(`SELECT monitor_id AS id, count(*) AS n FROM ajustos GROUP BY monitor_id`),
+    cuenta(`SELECT monitor_id AS id, count(*) AS n FROM proves GROUP BY monitor_id`),
+    cuenta(`SELECT id, sum(n) AS n FROM (
+      SELECT actor_id AS id, count(*) AS n FROM cobraments WHERE actor_id IS NOT NULL GROUP BY actor_id
+      UNION ALL SELECT actor_id, count(*) FROM ajustos WHERE actor_id IS NOT NULL GROUP BY actor_id
+      UNION ALL SELECT monitor_id, count(*) FROM assistencia WHERE monitor_id IS NOT NULL GROUP BY monitor_id
+      UNION ALL SELECT pujat_per, count(*) FROM documents WHERE pujat_per IS NOT NULL GROUP BY pujat_per) GROUP BY id`),
+  ]);
+  const n = (m: Map<string, number>, id: string) => m.get(id) ?? 0;
+  return id => ({
+    asignaciones: n(asig, id), sesiones: n(ses, id) + n(tit, id), substituciones: n(subs, id) + n(sust, id), liquidaciones: n(liq, id),
+    ajustes: n(aj, id), pruebas: n(pr, id), otros: n(otros, id),
+  });
+}
+
+/**
+ * POST /api/admin/monitors/:id/eliminar: solo sin NINGUNA historia en la base (regla `eliminarMonitor`);
+ * si la tiene, 422 con la explicación (solo se puede desactivar). En el mismo lote se borran antes su
+ * credencial y sus sesiones de navegador.
+ */
+async function eliminar(ctx: Ctx) {
+  const id = ctx.params.id;
+  const c = await Carga.abrir(ctx);
+  if (!c.estado().monitores.some(m => m.id === id)) throw noTrobat('Monitor non trobat.');
+  const h = (await historiasEnBase(ctx.db))(id);
+  const u = ctx.usuario!;
+  const db = ctx.db;
+  await ejecutar(c, s => eliminarMonitor(s, id, actorDe(u, true), h), {
+    actor: quien(u), entidad: ['monitor', id],
+    // Antes de borrar la fila del monitor (claves foráneas): su acceso.
+    guardas: [db.prepare(`DELETE FROM sessions_auth WHERE monitor_id = ?`).bind(id), db.prepare(`DELETE FROM credencials WHERE monitor_id = ?`).bind(id)],
+  });
+  return json({ ok: true });
 }
 
 /** POST /api/admin/monitors {id?, nom, usuari, rol, actiu, tarifaHora, iban?}: IBAN validado (módulo 97) y cifrado al guardar. */
@@ -87,11 +139,60 @@ async function copiado(ctx: Ctx) {
   return json({ ok: true });
 }
 
-/** Identidad de la AEE para los documentos (parámetros opcionales `aee.entitat_nom` y `aee.entitat_nif`). */
+/** Identidad de la AEE para los documentos (parámetros opcionales `aee.entitat_nom`, `aee.entitat_nif` y `aee.entitat_adreca`). */
 export async function entidad(db: D1Database): Promise<EntidadAee> {
-  const rs = await filas(db, `SELECT clau, valor FROM parametres WHERE clau IN ('aee.entitat_nom', 'aee.entitat_nif')`);
+  const rs = await filas(db, `SELECT clau, valor FROM parametres WHERE clau IN ('aee.entitat_nom', 'aee.entitat_nif', 'aee.entitat_adreca')`);
   const v = (k: string) => String(rs.find(r => r.clau === k)?.valor ?? '').trim();
-  return { nombre: v('aee.entitat_nom') || ENTIDAD_AEE_DEFECTO.nombre, nif: v('aee.entitat_nif') };
+  return { nombre: v('aee.entitat_nom') || ENTIDAD_AEE_DEFECTO.nombre, nif: v('aee.entitat_nif'), direccion: v('aee.entitat_adreca') };
+}
+
+/** GET /api/admin/entitat: identidad que sale en los documentos. */
+async function verEntidad(ctx: Ctx) {
+  const c = await Carga.abrir(ctx);
+  return json({ entitat: await entidad(ctx.db), defecte: ENTIDAD_AEE_DEFECTO, ...instantanea(c, ctx.usuario!) });
+}
+
+/**
+ * POST /api/admin/entitat {nom, nif, adreca}: solo administración, validada en la regla (NIF con su
+ * control) y con el antes y el después en el registro. Un campo vacío quita el parámetro.
+ */
+async function guardarEntidadRuta(ctx: Ctx, b: Cuerpo) {
+  const d = { nombre: texto(b, 'nom', { max: 200 }), nif: texto(b, 'nif', { opcional: true, max: 30 }), direccion: texto(b, 'adreca', { opcional: true, max: 400 }) };
+  const antes = await entidad(ctx.db);
+  const c = await Carga.abrir(ctx);
+  const u = ctx.usuario!;
+  const r = guardarEntidad(c.estado(), antes, d, actorDe(u, true));
+  if (!r.ok) throw regla(r.mensaje);
+  const e = r.entidad!;
+  if (!r.estado.registro.length) return json({ ok: true, aviso: r.aviso ?? null, entitat: e });
+  const db = ctx.db;
+  const poner = (clau: string, valor: string) => (valor
+    ? db.prepare(`INSERT INTO parametres (clau, valor) VALUES (?, ?) ON CONFLICT (clau) DO UPDATE SET valor = excluded.valor, modificat = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`).bind(clau, valor)
+    : db.prepare(`DELETE FROM parametres WHERE clau = ?`).bind(clau));
+  await db.batch([
+    poner('aee.entitat_nom', e.nombre === ENTIDAD_AEE_DEFECTO.nombre ? '' : e.nombre), poner('aee.entitat_nif', e.nif), poner('aee.entitat_adreca', e.direccion ?? ''),
+    anotacion(db, quien(u), r.estado.registro[0].accion, r.estado.registro[0].detalle, ['parametres', 'aee.entitat']),
+  ]);
+  return json({ ok: true, aviso: r.aviso ?? null, entitat: e });
+}
+
+/**
+ * GET /api/admin/anual?monitor=: lo que necesitan los resúmenes anuales de la temporada activa (el de un
+ * monitor o el general), calculados en el navegador con las reglas (`documentoAnualMonitor`,
+ * `documentoAnualGeneral`): sus sesiones hasta hoy (filtradas por monitor si se pide), las
+ * liquidaciones y ajustes de los meses de la temporada y la identidad de la AEE.
+ */
+async function anual(ctx: Ctx) {
+  const monitorId = ctx.url.searchParams.get('monitor') || undefined;
+  await generarPendientes(ctx);
+  const c = await Carga.abrir(ctx);
+  if (monitorId && !c.estado().monitores.some(m => m.id === monitorId)) throw noTrobat('Monitor non trobat.');
+  const hasta = minF(c.temporada.fin, ctx.ahora.fecha);
+  if (hasta >= c.temporada.inicio) {
+    await c.sesionesRango(c.temporada.inicio, hasta, monitorId ? { deMonitor: monitorId } : {});
+    await c.liquidacionesMeses(mesesEntre(c.temporada.inicio, hasta), monitorId);
+  }
+  return json({ ...instantanea(c, ctx.usuario!), entitat: await entidad(ctx.db), hasta });
 }
 
 /* ---------- Liquidaciones ---------- */
@@ -218,6 +319,10 @@ export const RUTAS_MONITORES: Ruta[] = [
   { m: 'GET', p: '/api/admin/monitors', a: 'admin', f: listar },
   { m: 'POST', p: '/api/admin/monitors', a: 'admin', f: guardar },
   { m: 'POST', p: '/api/admin/monitors/:id/iban', a: 'admin', f: revelar },
+  { m: 'POST', p: '/api/admin/monitors/:id/eliminar', a: 'admin', f: eliminar },
+  { m: 'GET', p: '/api/admin/entitat', a: 'admin', f: verEntidad },
+  { m: 'POST', p: '/api/admin/entitat', a: 'admin', f: guardarEntidadRuta },
+  { m: 'GET', p: '/api/admin/anual', a: 'admin', f: anual },
   { m: 'POST', p: '/api/admin/monitors/:id/iban/copiat', a: 'admin', f: copiado },
   { m: 'POST', p: '/api/admin/monitors/:id/codi', a: 'admin', f: ctx => generarCodigo(ctx, ctx.params.id) },
   { m: 'POST', p: '/api/admin/liquidacions/ibans', a: 'admin', f: ibanesMes },

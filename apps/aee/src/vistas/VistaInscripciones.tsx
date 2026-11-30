@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
 import {
-  PACK_ID, aCentimos, alumno, centimosATexto, euros, frecuenciasDisponibles, minF,
+  PACK_ID, aCentimos, alumno, centimosATexto, conflictosPack, euros, frecuenciasDisponibles, minF,
   nombreActividad, normalizar, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, type ConfigTemporada, type EstadoAee,
   type Frecuencia,
 } from '@garona/reglas-aee';
@@ -132,53 +132,96 @@ export function NuevaInscripcion({ alumnoId, titulo = 'Inscripcion naua', cerrar
   );
 }
 
+/**
+ * «Tarifes dera temporada» con UN solo guardado (barra fija al pie): cuota de socio, precio por curso
+ * esperado, el pack (nombre, precio y actividades incluidas) y las tarifas familiares de cada
+ * actividad. Todo o nada en el servidor; si una actividad nueva del pack choca con alguien que ya
+ * tiene el pack e inscripción aparte, se rechaza diciendo quién.
+ */
 export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
   const { estado, hacer, avisar } = useDatos();
   const c = estado.temporada.config;
-  const [f, setF] = useState({ cuota: centimosATexto(c.cuotaSocio), pack: centimosATexto(c.precioPack), anual: centimosATexto(c.anualEsperado) });
+  const [f, setF] = useState({ cuota: centimosATexto(c.cuotaSocio), anual: centimosATexto(c.anualEsperado), pack: centimosATexto(c.precioPack), etiqueta: c.etiquetaPack });
+  const [incluye, setIncluye] = useState<string[]>(c.packIncluye);
   const [t, setT] = useState<Record<string, string>>({});
+  const [enviando, setEnviando] = useState(false);
   const activas = estado.actividades.filter(a => a.estado === 'Activa');
-  const guardar = () => {
-    const cuotaSocio = aCentimos(f.cuota); const precioPack = aCentimos(f.pack); const anualEsperado = aCentimos(f.anual);
-    if (cuotaSocio === null || precioPack === null || anualEsperado === null) return avisar('error', 'Impòrts non valids.');
-    const nueva: ConfigTemporada = { ...c, cuotaSocio, precioPack, anualEsperado };
-    void hacer({ t: 'configTemporada', config: nueva }, { ok: 'Configuracion sauvada. S’aplique as inscripcions naues.' });
+  const paraPack = estado.actividades.filter(a => a.estado !== 'Arxivada');
+  const valor = (id: string, fr: 'Mensuau' | 'Annau') => t[`${id}|${fr}`] ?? centimosATexto(tarifaDe(estado, id, fr));
+  const cambios: { actividadId: string; frecuencia: 'Mensuau' | 'Annau'; importe: number | null }[] = [];
+  let invalido = '';
+  for (const a of activas) {
+    for (const fr of ['Mensuau', 'Annau'] as const) {
+      const txt = t[`${a.id}|${fr}`];
+      if (txt === undefined) continue;
+      const v = txt.trim() ? aCentimos(txt) : null;
+      if (txt.trim() && (v === null || v <= 0)) { invalido = `${a.nombre}: impòrt non valid.`; continue; }
+      if (v !== tarifaDe(estado, a.id, fr)) cambios.push({ actividadId: a.id, frecuencia: fr, importe: v });
+    }
+  }
+  const cuotaSocio = aCentimos(f.cuota); const anualEsperado = aCentimos(f.anual); const precioPack = aCentimos(f.pack);
+  if (cuotaSocio === null || anualEsperado === null || precioPack === null) invalido = 'Impòrts non valids.';
+  if (!incluye.length) invalido = 'Eth pack a d’incloure almens ua activitat.';
+  const config: ConfigTemporada = { ...c, cuotaSocio: cuotaSocio ?? 0, anualEsperado: anualEsperado ?? 0, precioPack: precioPack ?? 0, etiquetaPack: f.etiqueta.trim(), packIncluye: incluye };
+  const cambiaConfig = JSON.stringify(config) !== JSON.stringify(c);
+  const n = cambios.length + (cambiaConfig ? 1 : 0);
+  // En la demo (estado completo) se ve antes; en la API lo dice el servidor al guardar.
+  const conflictos = conflictosPack(estado, incluye);
+  const guardar = async () => {
+    if (invalido) return avisar('error', invalido);
+    setEnviando(true);
+    const r = await hacer({ t: 'tarifasTemporada', config, cambios });
+    setEnviando(false);
+    if (r) cerrar();
   };
+  const alternar = (id: string) => setIncluye(xs => (xs.includes(id) ? xs.filter(x => x !== id) : [...xs, id]));
   return (
-    <Modal titulo={`Tarifes · ${estado.temporada.nombre}`} onCerrar={cerrar}>
-      <p className="mb-3 text-sm text-suau">Es prètzi son configuracion dera temporada (non i a impòrts fixi en còdi). Cambiar-les non recalcule es inscripcions ja hètes.</p>
-      <div className="grid grid-cols-3 gap-2">
+    <Modal titulo={`Tarifes · ${estado.temporada.nombre}`} onCerrar={cerrar} completo
+      pie={<Boton disabled={!n || enviando} onClick={() => void guardar()}>{enviando ? 'Sauvant…' : n ? `Sauvar (${n} cambi${n === 1 ? '' : 's'})` : 'Sense cambis'}</Boton>}>
+      <p className="mb-3 text-sm text-suau">Es prètzi son configuracion dera temporada. Cambiar-les non recalcule es inscripcions ja hètes.</p>
+      <div className="grid grid-cols-2 gap-2">
         <Campo etiqueta="Quòta sòci (€)" inputMode="decimal" value={f.cuota} onChange={e => setF({ ...f, cuota: e.target.value })} />
-        <Campo etiqueta="Pack (€)" inputMode="decimal" value={f.pack} onChange={e => setF({ ...f, pack: e.target.value })} />
         <Campo etiqueta="Per cors esperat (€)" inputMode="decimal" value={f.anual} onChange={e => setF({ ...f, anual: e.target.value })} />
       </div>
-      <Boton className="mt-3 w-full" variante="secundario" onClick={guardar}>Sauvar configuracion</Boton>
-      <h3 className="rotul-seccio mb-1 mt-6">Tarifes per activitat</h3>
+      <h3 className="rotul-seccio mb-1 mt-5">Pack</h3>
+      <div className="grid grid-cols-[1fr_7rem] gap-2">
+        <Campo etiqueta="Nòm deth pack" value={f.etiqueta} onChange={e => setF({ ...f, etiqueta: e.target.value })} />
+        <Campo etiqueta="Prètz (€)" inputMode="decimal" value={f.pack} onChange={e => setF({ ...f, pack: e.target.value })} />
+      </div>
+      <fieldset className="mt-2" data-testid="pack-activitats">
+        <legend className="mb-1 text-xs font-semibold text-suau">Activitats incluses</legend>
+        <ul className="divide-y divide-linha rounded-xl border border-linha">
+          {paraPack.map(a => (
+            <li key={a.id}>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 text-sm">
+                <input type="checkbox" className="size-5 shrink-0 accent-[var(--color-bosc)]" checked={incluye.includes(a.id)} onChange={() => alternar(a.id)} />
+                <span className="min-w-0 flex-1 font-semibold">{a.nombre}</span>
+                {a.estado !== 'Activa' && <Etiqueta>{a.estado}</Etiqueta>}
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      {conflictos.length > 0 && (
+        <p role="alert" className="mt-2 rounded-xl bg-error-suau px-3 py-2 text-sm font-semibold text-error">
+          Damb eth pack e inscrit a part: {conflictos.map(x => `${x.alumno} (${x.actividad})`).join(', ')}. Da de baisha aquera inscripcion abans d’apondre era activitat ath pack.
+        </p>
+      )}
+      <h3 className="rotul-seccio mb-1 mt-5">Tarifes per activitat</h3>
       <ul className="divide-y divide-linha">
         {activas.map(a => (
-          <li key={a.id} className="py-3">
-            <p className="text-sm font-semibold">{a.nombre} <span className="text-xs text-suau">· {a.franja}</span></p>
-            <div className="mt-1 grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-              {(['Mensuau', 'Annau'] as const).map(fr => {
-                const k = `${a.id}|${fr}`;
-                return <Campo key={fr} etiqueta={fr === 'Mensuau' ? 'Per mes (€)' : 'Per cors (€)'} inputMode="decimal"
-                  value={t[k] ?? centimosATexto(tarifaDe(estado, a.id, fr))} onChange={e => setT({ ...t, [k]: e.target.value })} />;
-              })}
-              <Boton variante="secundario" onClick={() => {
-                const cambios: { frecuencia: 'Mensuau' | 'Annau'; importe: number | null }[] = [];
-                for (const fr of ['Mensuau', 'Annau'] as const) {
-                  const k = `${a.id}|${fr}`;
-                  if (t[k] === undefined) continue;
-                  const v = t[k].trim() ? aCentimos(t[k]) : null;
-                  if (t[k].trim() && v === null) return avisar('error', 'Impòrt non valid.');
-                  cambios.push({ frecuencia: fr, importe: v });
-                }
-                void hacer({ t: 'tarifas', actividadId: a.id, cambios });
-              }}>Sauvar</Boton>
+          <li key={a.id} className="py-2.5">
+            <p className="text-sm font-semibold">{a.nombre} <span className="text-xs font-normal text-suau">· {a.franja}</span></p>
+            <div className="mt-1 grid grid-cols-2 gap-2">
+              {(['Mensuau', 'Annau'] as const).map(fr => (
+                <Campo key={fr} etiqueta={fr === 'Mensuau' ? 'Per mes (€)' : 'Per cors (€)'} inputMode="decimal" placeholder="—"
+                  value={valor(a.id, fr)} onChange={e => setT({ ...t, [`${a.id}|${fr}`]: e.target.value })} />
+              ))}
             </div>
           </li>
         ))}
       </ul>
+      {invalido && n > 0 && <p role="alert" className="mt-2 text-sm font-semibold text-error">{invalido}</p>}
     </Modal>
   );
 }

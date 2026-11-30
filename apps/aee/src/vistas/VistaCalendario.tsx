@@ -144,18 +144,21 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
           </div>
         )} />
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
-        {/* Documento: encima y plegable en el móvil; al lado y fijo en escritorio. */}
-        <section aria-label="Calendari dera escòla" className="overflow-hidden rounded-2xl border border-linha bg-superficie lg:sticky lg:top-6">
-          <button type="button" className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left lg:pointer-events-none" aria-expanded={verDoc} onClick={() => setVerDoc(v => !v)}>
+      {/*
+        Documento: encima y plegable en el móvil; al lado y fijo de 1024 a 1279 px; desde 1280 px, una cabecera
+        compacta plegable encima y los meses en DOS columnas con celdas de 44 px (la página es la mitad de larga).
+      */}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start xl:grid-cols-1">
+        <section aria-label="Calendari dera escòla" className="overflow-hidden rounded-2xl border border-linha bg-superficie lg:sticky lg:top-6 xl:static">
+          <button type="button" className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left lg:pointer-events-none xl:pointer-events-auto" aria-expanded={verDoc} onClick={() => setVerDoc(v => !v)}>
             <FileText size={18} className="shrink-0 text-bosc" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold">Calendari dera escòla</span>
               <span className="block break-all text-xs text-suau">{documento ? `${documento.nom} · ${kb(documento.mida)} · ${documento.pujatPer}` : 'Encara non pujat'}</span>
             </span>
-            <ChevronDown size={18} className={`shrink-0 text-suau transition lg:hidden ${verDoc ? 'rotate-180' : ''}`} aria-hidden />
+            <ChevronDown size={18} className={`shrink-0 text-suau transition lg:hidden xl:block ${verDoc ? 'rotate-180' : ''}`} aria-hidden />
           </button>
-          <div className={`${verDoc ? 'block' : 'hidden'} border-t border-linha p-4 lg:block`}>
+          <div className={`${verDoc ? 'block' : 'hidden lg:block xl:hidden'} border-t border-linha p-4 xl:[&>*]:mx-auto xl:[&>*]:max-w-2xl`}>
             <Documento temporadaId={sel.id} documento={documento} anteriores={anteriores} temporada={sel} onLectura={setLectura} onSubido={id => { recien.current = id; }} />
           </div>
         </section>
@@ -182,7 +185,7 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
                 : modo === 'interval' ? 'Toca eth prumèr e eth darrèr dia: totes es dies laborables d’en miei seràn non lectius damb eth motiu.'
                   : 'Toca un dia entà marcar-lo o desmarcar-lo. Damb eth ratolin, arrossega (o majuscules + clic) entà un interval.'}
             </p>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 xl:gap-x-8" data-testid="meses-calendari">
               {meses.map(m => (
                 <Mes key={m} mes={m} hoy={ahora.fecha} enTemporada={enTemporada} efectivo={efectivo} pend={pend} ancla={modo === 'interval' ? ancla : null} enArrastre={enArrastre}
                   onClic={clic} onArrastre={f => setArrastre({ a: f, b: f })} />
