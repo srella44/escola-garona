@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { ChevronRight, Download, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
+import { ChevronRight, Download, Plus, SlidersHorizontal } from 'lucide-react';
 import {
   PACK_ID, alumno, esSocio, euros, nombreActividad, normalizar, resumenCobros, conceptosPendientes, deudaVencida, type Metodo,
 } from '@garona/reglas-aee';
 import { ConPantalla, idPeticion, useDatos, useRetardado } from '../datos';
 import { fuente } from '../fuente';
 import { useNav } from '../App';
-import { Avatar, Boton, Buscador, Campo, Modal, Pildora, Segmentado, Selector, Vacio } from '../ui';
+import { Avatar, Boton, Buscador, Cabecera, Campo, Lista, Modal, Segmentado, Selector, Vacio } from '../ui';
 import { FichaAlumno, NuevoAlumno } from './VistaAlumnado';
-import { ConfigTarifas, VistaInscripciones } from './VistaInscripciones';
+import { VistaInscripciones } from './VistaInscripciones';
 
 type Filtro = 'toti' | 'deute' | 'socis' | 'archivadi';
 
@@ -23,13 +23,19 @@ export function VistaFamilias() {
   const [filtro, setFiltro] = useState<Filtro>(params.filtro === 'deute' ? 'deute' : 'toti');
   const [texto, setTexto] = useState('');
   const [pagina, setPagina] = useState(0);
+  const [nuevo, setNuevo] = useState(false);
+  const [nueva, setNueva] = useState(false);
   const q = useRetardado(texto.trim());
   if (ficha) return <ConPantalla p={{ p: 'familha', id: ficha }}><FichaAlumno alumnoId={ficha} volver={() => setFicha(null)} /></ConPantalla>;
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Segmentado etiqueta="" valor={pestana} onCambio={setPestana} opciones={[{ v: 'familhes', t: 'Familhes' }, { v: 'inscripcions', t: 'Inscripcions' }]} />
+    <div className="mx-auto max-w-3xl space-y-3">
+      {/* La acción principal cambia con la pestaña: alumno nuevo o inscripción nueva. */}
+      <Cabecera titulo="Familhes" accion={pestana === 'familhes'
+        ? <Boton className="px-3" onClick={() => setNuevo(true)}><Plus size={16} aria-hidden /> Alumne</Boton>
+        : <Boton className="px-3" onClick={() => setNueva(true)}><Plus size={16} aria-hidden /> Inscripcion</Boton>} />
+      <Segmentado etiqueta="Veir" ocultarEtiqueta valor={pestana} onCambio={setPestana} opciones={[{ v: 'familhes', t: 'Alumnes' }, { v: 'inscripcions', t: 'Inscripcions' }]} />
       {pestana === 'inscripcions'
-        ? <ConPantalla p={{ p: 'inscripcions' }}><VistaInscripciones abrirFicha={setFicha} /></ConPantalla>
+        ? <ConPantalla p={{ p: 'inscripcions' }}><VistaInscripciones abrirFicha={setFicha} nueva={nueva} setNueva={setNueva} /></ConPantalla>
         : (
           // En la API la lista se filtra y pagina en el servidor (q, filtro, página); en la demo, aquí.
           <ConPantalla p={{ p: 'familhes', q: q || undefined, filtro: filtro === 'toti' ? undefined : filtro, pagina: pagina || undefined }} mantener>
@@ -37,11 +43,15 @@ export function VistaFamilias() {
               pagina={pagina} setPagina={setPagina} abrir={setFicha} />
           </ConPantalla>
         )}
+      {nuevo && <NuevoAlumno cerrar={() => setNuevo(false)} abrir={setFicha} />}
     </div>
   );
 }
 
 interface Paginacion { total: number; mas: boolean; porPagina: number }
+
+/** «Pack de psicomotricitat (dus dies)» → «Pack psicomotricitat»; «Psicomotricitat · deluns» → «Psicomotricitat». */
+const actCorta = (n: string) => n.split(' ·')[0].replace(/^Pack de /, 'Pack ').replace(/ \(.*\)$/, '');
 
 function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, abrir }: {
   filtro: Filtro; setFiltro: (f: Filtro) => void; texto: string; setTexto: (t: string) => void; pagina: number; setPagina: (n: number) => void; abrir: (id: string) => void;
@@ -50,8 +60,6 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
   const [mas, setMas] = useState(false);
   const [f, setF] = useState({ act: 'toti', grop: 'toti' });
   const [crubar, setCrubar] = useState<string | null>(null);
-  const [nuevo, setNuevo] = useState(false);
-  const [tarifas, setTarifas] = useState(false);
   // API: solo la página que ha mandado el servidor (con sus totales); demo: todo el estado.
   const ids = extra.ids as string[] | undefined;
   const base = ids ? ids.map(id => estado.alumnos.find(a => a.id === id)!).filter(Boolean) : estado.alumnos;
@@ -74,69 +82,71 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
   const exportar = () => { fuente.exportarCsv(lista.map(x => x.a.id)).catch(() => {}); };
   const grupos = (extra.grops as string[] | undefined) ?? [...new Set(estado.alumnos.map(a => a.clase))].sort();
   const pag = ids ? { total: Number(extra.total), mas: !!extra.mas, porPagina: Number(extra.porPagina) } as Paginacion : null;
-  const setFicha = abrir;
+  const nFiltros = (f.act !== 'toti' ? 1 : 0) + (f.grop !== 'toti' ? 1 : 0) + (filtro === 'archivadi' ? 1 : 0);
 
   return (
-        <>
-          <section aria-label="Crubaments dera temporada" className="rounded-2xl bg-superficie p-4 ring-1 ring-linha">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <p><span className="text-2xl font-extrabold text-error">{euros(vencido)}</span> <span className="text-sm font-semibold text-suau">de deute vençut</span></p>
-              <p className="text-sm text-suau">Crubat <b className="text-tinta">{euros(r.cobrado)}</b> de {euros(r.previsto)} previstes</p>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-fons" role="progressbar" aria-label="Crubat dera temporada" aria-valuenow={Math.round((r.cobrado / Math.max(1, r.previsto)) * 100)} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded-full bg-ok" style={{ width: `${(r.cobrado / Math.max(1, r.previsto)) * 100}%` }} />
-            </div>
-          </section>
+    <>
+      <section aria-label="Crubaments dera temporada" className="rounded-2xl border border-linha bg-superficie p-4">
+        <p><span className="text-2xl font-bold tracking-tight">{euros(vencido)}</span> <span className="text-sm text-suau">de deute vençut</span></p>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-fons" role="progressbar" aria-label="Crubat dera temporada" aria-valuenow={Math.round((r.cobrado / Math.max(1, r.previsto)) * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-ok" style={{ width: `${(r.cobrado / Math.max(1, r.previsto)) * 100}%` }} />
+        </div>
+        <p className="mt-1.5 text-sm text-suau">Crubat <b className="text-tinta">{euros(r.cobrado)}</b> de {euros(r.previsto)} previstes</p>
+      </section>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-48 flex-1"><Buscador etiqueta="Cercar familha" placeholder="Cercar per nòm o grop" valor={texto} onCambio={setTexto} /></div>
-            <Boton onClick={() => setNuevo(true)}><Plus size={16} /> Alumne</Boton>
-          </div>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-            <Pildora activa={filtro === 'toti'} onClick={() => setFiltro('toti')}>Toti</Pildora>
-            <Pildora activa={filtro === 'deute'} tono="error" onClick={() => setFiltro('deute')}>Damb deute · {cuenta.deute}</Pildora>
-            <Pildora activa={filtro === 'socis'} onClick={() => setFiltro('socis')}>Sòcis · {cuenta.socis}</Pildora>
-            <Pildora activa={filtro === 'archivadi'} onClick={() => setFiltro('archivadi')}>Archivadi · {cuenta.archivadi}</Pildora>
-            <Pildora activa={mas || f.act !== 'toti' || f.grop !== 'toti'} onClick={() => setMas(!mas)}><SlidersHorizontal size={15} /> Mès</Pildora>
-          </div>
-          {mas && (
-            <div className="grid gap-2 rounded-2xl bg-superficie p-3 ring-1 ring-linha sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
-              <Selector etiqueta="Activitat" valor={f.act} onCambio={v => setF({ ...f, act: v })} opciones={[{ v: 'toti', t: 'Totes' }, { v: PACK_ID, t: nombreActividad(estado, PACK_ID) }, ...estado.actividades.map(a => ({ v: a.id, t: a.nombre }))]} />
-              <Selector etiqueta="Grop" valor={f.grop} onCambio={v => setF({ ...f, grop: v })} opciones={[{ v: 'toti', t: 'Toti' }, ...grupos.map(g => ({ v: g, t: g }))]} />
-              <Boton variante="secundario" onClick={exportar}><Download size={16} /> CSV</Boton>
-              <Boton variante="secundario" onClick={() => setTarifas(true)}><Settings2 size={16} /> Tarifes</Boton>
-            </div>
-          )}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1"><Buscador etiqueta="Cercar familha" placeholder="Cercar per nòm o grop" valor={texto} onCambio={setTexto} /></div>
+        <button type="button" onClick={() => setMas(!mas)} aria-expanded={mas} aria-controls="filtres-familhes"
+          className={`relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold ${mas ? 'border-tinta/40 bg-fons' : 'border-linha bg-superficie hover:bg-fons'}`}>
+          <SlidersHorizontal size={16} aria-hidden /> Filtres{nFiltros > 0 && <span className="rounded-full bg-bosc px-1.5 text-[11px] font-bold text-white">{nFiltros}</span>}
+        </button>
+      </div>
+      {mas && (
+        <div id="filtres-familhes" className="grid gap-3 rounded-2xl border border-linha bg-superficie p-3 sm:grid-cols-2">
+          <Selector etiqueta="Activitat" valor={f.act} onCambio={v => setF({ ...f, act: v })} opciones={[{ v: 'toti', t: 'Totes' }, { v: PACK_ID, t: nombreActividad(estado, PACK_ID) }, ...estado.actividades.map(a => ({ v: a.id, t: a.nombre }))]} />
+          <Selector etiqueta="Grop" valor={f.grop} onCambio={v => setF({ ...f, grop: v })} opciones={[{ v: 'toti', t: 'Toti' }, ...grupos.map(g => ({ v: g, t: g }))]} />
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
+            <input type="checkbox" className="size-5 accent-[var(--color-bosc)]" checked={filtro === 'archivadi'} onChange={e => setFiltro(e.target.checked ? 'archivadi' : 'toti')} />
+            Sonque archivadi ({cuenta.archivadi})
+          </label>
+          <Boton variante="secundario" onClick={exportar}><Download size={16} aria-hidden /> Exportar CSV</Boton>
+        </div>
+      )}
+      {filtro !== 'archivadi' && (
+        <Segmentado etiqueta="Filtre" ocultarEtiqueta valor={filtro} onCambio={setFiltro}
+          opciones={[{ v: 'toti', t: 'Toti' }, { v: 'deute', t: 'Damb deute', sub: String(cuenta.deute) }, { v: 'socis', t: 'Sòcis', sub: String(cuenta.socis) }]} />
+      )}
 
-          <ul className="divide-y divide-linha overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha" aria-label={`${lista.length} familhes`}>
-            {lista.map(({ a, deuda, socio, acts }) => (
-              <li key={a.id} className="flex min-h-16 items-center gap-3 pl-4 pr-2">
-                <button onClick={() => setFicha(a.id)} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 text-left">
-                  <Avatar nombre={a.nombre} tono={deuda ? 'marca' : 'neutro'} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{a.nombre}</span>
-                    <span className="block truncate text-xs text-suau">{a.clase} · {acts.length ? acts.map(id => nombreActividad(estado, id).split(' ·')[0].replace(/^Pack de /, 'Pack ')).join(', ') : 'sense activitats'}{socio ? ' · sòci' : ''}</span>
-                  </span>
-                  {deuda > 0 ? <span className="shrink-0 text-sm font-bold text-error">{euros(deuda)}</span> : <span className="shrink-0 text-xs font-bold text-ok">Ath dia</span>}
-                </button>
-                {deuda > 0 && !a.archivado
-                  ? <Boton className="shrink-0 px-3" onClick={() => setCrubar(a.id)}>Crubar</Boton>
-                  : <ChevronRight size={18} className="mr-2 shrink-0 text-suau" aria-hidden />}
-              </li>
-            ))}
-          </ul>
-          {!lista.length && <Vacio>Cap familha damb aguesti filtres.</Vacio>}
-          {pag && (pag.mas || pagina > 0) && (
-            <div className="flex items-center justify-between gap-2 text-sm text-suau">
-              <Boton variante="secundario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anteriors</Boton>
-              <span>{pagina * pag.porPagina + 1}–{Math.min(pag.total, (pagina + 1) * pag.porPagina)} de {pag.total}</span>
-              <Boton variante="secundario" disabled={!pag.mas} onClick={() => setPagina(pagina + 1)}>Seguents</Boton>
-            </div>
-          )}
-          {crubar && <HojaCrubar alumnoId={crubar} cerrar={() => setCrubar(null)} />}
-          {nuevo && <NuevoAlumno cerrar={() => setNuevo(false)} abrir={setFicha} />}
-          {tarifas && <ConPantalla p={{ p: 'temporada' }}><ConfigTarifas cerrar={() => setTarifas(false)} /></ConPantalla>}
-        </>
+      <Lista etiqueta={`${lista.length} familhes`}>
+        {lista.map(({ a, deuda, socio, acts }) => (
+          <li key={a.id} className="flex items-center gap-1 pr-3">
+            <button onClick={() => abrir(a.id)} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-left">
+              <Avatar nombre={a.nombre} tono="marca" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold leading-snug">{a.nombre}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-suau">
+                  {deuda > 0 && <b className="text-tinta">{euros(deuda)} · </b>}
+                  {a.clase} · {acts.length ? [...new Set(acts.map(id => actCorta(nombreActividad(estado, id))))].join(', ') : 'sense activitats'}{socio ? ' · sòci' : ''}
+                </span>
+              </span>
+              {deuda === 0 && <span className="shrink-0 text-xs font-bold text-ok">Ath dia</span>}
+            </button>
+            {deuda > 0 && !a.archivado
+              ? <Boton variante="fila" className="shrink-0 px-3" aria-label={`Crubar ${euros(deuda)} a ${a.nombre}`} onClick={() => setCrubar(a.id)}>Crubar</Boton>
+              : <ChevronRight size={18} className="shrink-0 text-suau" aria-hidden />}
+          </li>
+        ))}
+        {!lista.length && <li><Vacio>Cap familha damb aguesti filtres.</Vacio></li>}
+      </Lista>
+      {pag && (pag.mas || pagina > 0) && (
+        <div className="flex items-center justify-between gap-2 text-sm text-suau">
+          <Boton variante="secundario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anteriors</Boton>
+          <span>{pagina * pag.porPagina + 1}–{Math.min(pag.total, (pagina + 1) * pag.porPagina)} de {pag.total}</span>
+          <Boton variante="secundario" disabled={!pag.mas} onClick={() => setPagina(pagina + 1)}>Seguents</Boton>
+        </div>
+      )}
+      {crubar && <HojaCrubar alumnoId={crubar} cerrar={() => setCrubar(null)} />}
+    </>
   );
 }
 
@@ -177,8 +187,9 @@ function HojaCrubarIn({ alumnoId, cerrar }: { alumnoId: string; cerrar: () => vo
   };
 
   return (
-    <Modal titulo={`Crubar · ${a?.nombre ?? ''}`} onCerrar={cerrar}>
-      <ul className="divide-y divide-linha rounded-2xl ring-1 ring-linha">
+    <Modal titulo={`Crubar · ${a?.nombre ?? ''}`} onCerrar={cerrar}
+      pie={<Boton className="text-base" disabled={!total} aria-busy={enviando} onClick={() => { if (!enviando) void crubar(); }}>{enviando ? 'Sauvant…' : `Crubar ${euros(total)}`}</Boton>}>
+      <ul className="divide-y divide-linha rounded-2xl border border-linha">
         {visibles.map(({ c, pendiente }) => (
           <li key={c.id}>
             <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2">
@@ -195,14 +206,13 @@ function HojaCrubarIn({ alumnoId, cerrar }: { alumnoId: string; cerrar: () => vo
         {!visibles.length && <li className="px-3 py-3 text-sm text-suau">Non i a arren vençut per crubar.</li>}
       </ul>
       {nFuturos > 0 && !futuros && (
-        <button className="mt-1 min-h-11 text-sm font-semibold text-bosc" onClick={() => setFuturos(true)}>Mostrar es mesi a vier ({nFuturos})</button>
+        <button className="mt-1 min-h-11 rounded-xl px-1 text-sm font-semibold text-bosc hover:underline" onClick={() => setFuturos(true)}>Mostrar es mesi a vier ({nFuturos})</button>
       )}
       <div className="mt-3 grid gap-3">
         <Segmentado etiqueta="Metòde" valor={metodo} onCambio={setMetodo} opciones={METODOS} />
         <Campo etiqueta="Data" type="date" value={fecha} onChange={e => setFecha(e.target.value)} />
       </div>
       <p className="mt-2 text-xs text-suau">Entà un pagament parciau, obrís era ficha dera familha.</p>
-      <Boton className="mt-4 min-h-12 w-full text-base" disabled={!total} aria-busy={enviando} onClick={() => { if (!enviando) void crubar(); }}>{enviando ? 'Sauvant…' : `Crubar ${euros(total)}`}</Boton>
     </Modal>
   );
 }

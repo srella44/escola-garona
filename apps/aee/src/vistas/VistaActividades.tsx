@@ -1,71 +1,80 @@
 import { useState } from 'react';
-import { CalendarClock, Pencil, Plus, UserPlus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import {
   DIAS_CORTOS, TIPO_TARIFA_TXT, aCentimos, candidatosSubstitucion, centimosATexto, euros,
   horarioVigente, horasTxt, minutosEntre, nombreMonitor, type Actividad, type Franja,
   type TipoTarifa, type DatosActividad,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
-import { Boton, Campo, Etiqueta, Modal, Selector, Tarjeta } from '../ui';
+import { Boton, Cabecera, Campo, Etiqueta, Fila, Lista, Modal, Segmentado, Selector } from '../ui';
 
 export function VistaActividades() {
   return <ConPantalla p={{ p: 'activitats' }}><VistaActividadesIn /></ConPantalla>;
 }
 
+/**
+ * Actividades: una fila por actividad (días, hora y monitores); al tocarla se despliega debajo el
+ * detalle (grupo, tarifa, plazas con sus fechas) y sus tres acciones. Nada de tarjetas con botones.
+ */
 function VistaActividadesIn() {
   const { estado, ahora } = useDatos();
   const [filtro, setFiltro] = useState<'Activa' | 'toti'>('Activa');
+  const [abierta, setAbierta] = useState<string | null>(null);
   const [editar, setEditar] = useState<Actividad | 'naua' | null>(null);
   const [horario, setHorario] = useState<Actividad | null>(null);
   const [asignar, setAsignar] = useState<Actividad | null>(null);
   const lista = estado.actividades.filter(a => filtro === 'toti' || a.estado === 'Activa');
+  const nActivas = estado.actividades.filter(a => a.estado === 'Activa').length;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-extrabold">Activitats</h1>
-        <div className="flex items-end gap-2">
-          <Selector etiqueta="Estat" valor={filtro} onCambio={setFiltro} opciones={[{ v: 'Activa', t: 'Actives' }, { v: 'toti', t: 'Totes' }]} />
-          <Boton onClick={() => setEditar('naua')}><Plus size={16} /> Activitat naua</Boton>
-        </div>
-      </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+    <div className="mx-auto max-w-3xl space-y-3">
+      <Cabecera titulo="Activitats" accion={<Boton className="px-3" onClick={() => setEditar('naua')}><Plus size={16} aria-hidden /> Activitat</Boton>} />
+      <Segmentado etiqueta="Estat" ocultarEtiqueta valor={filtro} onCambio={setFiltro}
+        opciones={[{ v: 'Activa', t: 'Actives', sub: String(nActivas) }, { v: 'toti', t: 'Totes', sub: String(estado.actividades.length) }]} />
+      <Lista>
         {lista.map(a => {
           const h = horarioVigente(a, ahora.fecha);
           const asig = estado.asignaciones.filter(x => x.actividadId === a.id).sort((x, y) => x.plaza - y.plaza || x.desde.localeCompare(y.desde));
+          const vigentes = asig.filter(x => !x.hasta || x.hasta >= ahora.fecha);
+          const ab = abierta === a.id;
+          const sinTarifa = a.tipoTarifa !== 'monitor' && a.tarifa === null;
           return (
-            <Tarjeta key={a.id}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h2 className="font-bold">{a.nombre}</h2>
-                  <p className="text-sm text-suau">{a.grupo} · {a.franja}</p>
+            <li key={a.id}>
+              <Fila onClick={() => setAbierta(ab ? null : a.id)} abierta={ab} titulo={a.nombre}
+                detalle={`${h ? `${h.dias.map(d => DIAS_CORTOS[d]).join(', ')} · ${h.inicio}–${h.fin}` : 'Sense orari'} · ${vigentes.length ? vigentes.map(x => nombreMonitor(estado, x.monitorId)).join(', ') : 'sense monitor'}`}
+                derecha={a.estado !== 'Activa' ? <Etiqueta>{a.estado}</Etiqueta>
+                  : !vigentes.length ? <Etiqueta tono="avis">Sense monitor</Etiqueta>
+                    : sinTarifa ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : undefined} />
+              {ab && (
+                <div role="region" aria-label={a.nombre} className="space-y-3 border-t border-linha bg-fons/50 px-4 py-3 text-sm">
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                    <dt className="text-suau">Grop</dt><dd>{a.grupo} · {a.franja}</dd>
+                    {h && <><dt className="text-suau">Orari</dt><dd>{h.dias.map(d => DIAS_CORTOS[d]).join(', ')} · {h.inicio}–{h.fin} · {horasTxt(minutosEntre(h.inicio, h.fin))}</dd></>}
+                    <dt className="text-suau">Tarifa</dt>
+                    <dd>{TIPO_TARIFA_TXT[a.tipoTarifa]}{a.tipoTarifa !== 'monitor' && <> · {a.tarifa === null ? <Etiqueta tono="avis">Pendent</Etiqueta> : `${euros(a.tarifa)}${a.tipoTarifa === 'activitat' ? '/h' : ' per classa'}`}</>}</dd>
+                    {asig.map(x => (
+                      <div key={x.id} className="contents">
+                        <dt className="text-suau">Plaça {x.plaza}</dt>
+                        <dd className={x.hasta && x.hasta < ahora.fecha ? 'text-suau' : ''}>
+                          <b>{nombreMonitor(estado, x.monitorId)}</b> · des de {x.desde}{x.hasta ? ` enquia ${x.hasta}` : ''}
+                          {x.hasta && x.hasta < ahora.fecha && <> <Etiqueta>Finalizada</Etiqueta></>}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {!asig.length && <p><Etiqueta tono="avis">Pendent d’assignar</Etiqueta></p>}
+                  {a.horarios.length > 1 && <p className="text-xs text-suau">Orari istoric: {a.horarios.map(x => `des de ${x.desde}: ${x.inicio}–${x.fin}`).join(' · ')}</p>}
+                  <div className="grid grid-cols-3 gap-2">
+                    <Boton variante="secundario" className="px-2" onClick={() => setEditar(a)}>Editar</Boton>
+                    <Boton variante="secundario" className="px-2" onClick={() => setHorario(a)}>Orari</Boton>
+                    <Boton variante="secundario" className="px-2" onClick={() => setAsignar(a)}>Monitors</Boton>
+                  </div>
                 </div>
-                <Etiqueta tono={a.estado === 'Activa' ? 'ok' : 'neutro'}>{a.estado}</Etiqueta>
-              </div>
-              {h && <p className="mt-2 text-sm"><b>{h.dias.map(d => DIAS_CORTOS[d]).join(', ')}</b> · {h.inicio}–{h.fin} · {horasTxt(minutosEntre(h.inicio, h.fin))}</p>}
-              {a.horarios.length > 1 && (
-                <p className="text-xs text-suau">Orari istoric: {a.horarios.map(x => `des de ${x.desde}: ${x.inicio}–${x.fin}`).join(' · ')}</p>
               )}
-              <p className="mt-1 text-sm">{TIPO_TARIFA_TXT[a.tipoTarifa]}{a.tipoTarifa !== 'monitor' && <> · {a.tarifa === null ? <Etiqueta tono="avis">Pendent</Etiqueta> : `${euros(a.tarifa)}${a.tipoTarifa === 'activitat' ? '/h' : ' per classa'}`}</>}</p>
-              <ul className="mt-2 space-y-1 text-sm">
-                {asig.map(x => (
-                  <li key={x.id} className="flex flex-wrap items-center gap-x-2 rounded-lg bg-fons px-2 py-1">
-                    <span className="font-semibold">Plaça {x.plaza}: {nombreMonitor(estado, x.monitorId)}</span>
-                    <span className="text-xs text-suau">des de {x.desde}{x.hasta ? ` enquia ${x.hasta}` : ''}</span>
-                    {x.hasta && x.hasta < ahora.fecha && <Etiqueta>Finalizada</Etiqueta>}
-                  </li>
-                ))}
-                {!asig.length && <li><Etiqueta tono="avis">Pendent d’assignar</Etiqueta></li>}
-              </ul>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Boton variante="secundario" onClick={() => setEditar(a)}><Pencil size={15} /> Editar</Boton>
-                <Boton variante="secundario" onClick={() => setHorario(a)}><CalendarClock size={15} /> Cambiar orari</Boton>
-                <Boton variante="secundario" onClick={() => setAsignar(a)}><UserPlus size={15} /> Monitors</Boton>
-              </div>
-            </Tarjeta>
+            </li>
           );
         })}
-      </div>
+      </Lista>
       {editar && <EditarActividad a={editar === 'naua' ? null : editar} cerrar={() => setEditar(null)} />}
       {horario && <CambiarHorario a={horario} cerrar={() => setHorario(null)} />}
       {asignar && <Asignaciones a={asignar} cerrar={() => setAsignar(null)} />}
@@ -91,7 +100,7 @@ function EditarActividad({ a, cerrar }: { a: Actividad | null; cerrar: () => voi
     void hacer({ t: 'guardarActividad', datos: d }, { ok: a ? 'Activitat sauvada.' : 'Activitat creada.' }).then(r => { if (r) cerrar(); });
   };
   return (
-    <Modal titulo={a ? `Editar · ${a.nombre}` : 'Activitat naua'} onCerrar={cerrar}>
+    <Modal titulo={a ? `Editar · ${a.nombre}` : 'Activitat naua'} onCerrar={cerrar} pie={<Boton onClick={guardar}>Sauvar</Boton>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo etiqueta="Nòm" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
         <Campo etiqueta="Grop" value={f.grupo} onChange={e => setF({ ...f, grupo: e.target.value })} />
@@ -103,8 +112,7 @@ function EditarActividad({ a, cerrar }: { a: Actividad | null; cerrar: () => voi
         <Campo etiqueta="Data de fin (opcionau)" type="date" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} />
       </div>
       {!a && <DiasHoras dias={f.dias} inicio={f.hInicio} fin={f.hFin} cambio={(dias, hInicio, hFin) => setF({ ...f, dias, hInicio, hFin })} />}
-      {a && <p className="mt-3 text-xs text-suau">Er orari se cambie damb «Cambiar orari» e ua data d’efècte.</p>}
-      <Boton className="mt-4 w-full" onClick={guardar}>Sauvar</Boton>
+      {a && <p className="mt-3 text-xs text-suau">Er orari se cambie damb «Orari» e ua data d’efècte.</p>}
     </Modal>
   );
 }
@@ -116,8 +124,8 @@ function DiasHoras({ dias, inicio, fin, cambio }: { dias: number[]; inicio: stri
         <p className="mb-1 text-xs font-semibold text-suau">Dies</p>
         <div className="flex flex-wrap gap-1.5">
           {[1, 2, 3, 4, 5].map(d => (
-            <button key={d} onClick={() => cambio(dias.includes(d) ? dias.filter(x => x !== d) : [...dias, d].sort(), inicio, fin)}
-              className={`min-h-11 min-w-11 rounded-xl text-sm font-bold ${dias.includes(d) ? 'bg-bosc text-white' : 'bg-fons text-suau'}`}>{DIAS_CORTOS[d]}</button>
+            <button key={d} type="button" aria-pressed={dias.includes(d)} onClick={() => cambio(dias.includes(d) ? dias.filter(x => x !== d) : [...dias, d].sort(), inicio, fin)}
+              className={`min-h-11 min-w-12 rounded-xl border text-sm font-bold ${dias.includes(d) ? 'border-bosc bg-bosc text-white' : 'border-linha bg-superficie text-tinta hover:bg-fons'}`}>{DIAS_CORTOS[d]}</button>
           ))}
         </div>
       </div>
@@ -134,11 +142,11 @@ function CambiarHorario({ a, cerrar }: { a: Actividad; cerrar: () => void }) {
   const h = horarioVigente(a, ahora.fecha) ?? a.horarios.at(-1) ?? { dias: [1], inicio: '16:30', fin: '17:30', desde: ahora.fecha };
   const [f, setF] = useState({ desde: ahora.fecha, dias: h.dias, inicio: h.inicio, fin: h.fin });
   return (
-    <Modal titulo={`Cambiar orari · ${a.nombre}`} onCerrar={cerrar}>
+    <Modal titulo={`Cambiar orari · ${a.nombre}`} onCerrar={cerrar}
+      pie={<Boton onClick={() => hacer({ t: 'horario', id: a.id, ...f }, { ok: 'Orari cambiat.' }).then(r => { if (r) cerrar(); })}>Sauvar orari</Boton>}>
       <p className="text-sm text-suau">Era session se identifique per activitat, data e plaça, non pera ora. Es sessions intactes des mesi dubèrts s’actualizen sense duplicar-se; es des mesi barradi non se tòquen.</p>
       <Campo className="mt-3" etiqueta="A partir deth dia" type="date" value={f.desde} onChange={e => setF({ ...f, desde: e.target.value })} />
       <DiasHoras dias={f.dias} inicio={f.inicio} fin={f.fin} cambio={(dias, inicio, fin) => setF({ ...f, dias, inicio, fin })} />
-      <Boton className="mt-4 w-full" onClick={() => hacer({ t: 'horario', id: a.id, ...f }, { ok: 'Orari cambiat.' }).then(r => { if (r) cerrar(); })}>Sauvar orari</Boton>
     </Modal>
   );
 }
@@ -149,33 +157,33 @@ function Asignaciones({ a, cerrar }: { a: Actividad; cerrar: () => void }) {
   const [f, setF] = useState({ monitorId: '', plaza: '1', desde: ahora.fecha, hasta: '' });
   const [fin, setFin] = useState<Record<string, string>>({});
   return (
-    <Modal titulo={`Monitors · ${a.nombre}`} onCerrar={cerrar}>
+    <Modal titulo={`Monitors · ${a.nombre}`} onCerrar={cerrar}
+      pie={<Boton disabled={!f.monitorId}
+        onClick={() => hacer({ t: 'asignar', datos: { actividadId: a.id, monitorId: f.monitorId, plaza: Number(f.plaza), desde: f.desde, hasta: f.hasta || null } }, { ok: 'Monitor assignat.' })}>
+        Assignar
+      </Boton>}>
       <p className="mb-3 text-sm text-suau">Cada plaça a un monitor titular damb datas de vigéncia. Damb dues places, cada monitor cobre es sues sessions.</p>
-      <ul className="space-y-2">
+      <ul className="divide-y divide-linha rounded-2xl border border-linha">
         {asig.map(x => (
-          <li key={x.id} className="rounded-xl bg-fons p-2 text-sm">
+          <li key={x.id} className="px-4 py-2.5 text-sm">
             <p className="font-semibold">Plaça {x.plaza}: {nombreMonitor(estado, x.monitorId)}</p>
             <p className="text-xs text-suau">des de {x.desde}{x.hasta ? ` enquia ${x.hasta}` : ' · sense fin'}</p>
             {!x.hasta && (
-              <div className="mt-1 flex items-end gap-2">
-                <Campo etiqueta="Finalizar eth dia" type="date" value={fin[x.id] ?? ''} onChange={e => setFin({ ...fin, [x.id]: e.target.value })} />
+              <div className="mt-2 flex items-end gap-2">
+                <Campo className="flex-1" etiqueta="Finalizar eth dia" type="date" value={fin[x.id] ?? ''} onChange={e => setFin({ ...fin, [x.id]: e.target.value })} />
                 <Boton variante="secundario" disabled={!fin[x.id]} onClick={() => hacer({ t: 'finalizarAsignacion', id: x.id, fins: fin[x.id] }, { ok: 'Assignacion finalizada.' })}>Finalizar</Boton>
               </div>
             )}
           </li>
         ))}
       </ul>
-      <h3 className="mb-2 mt-4 text-sm font-bold">Assignar monitor</h3>
+      <h3 className="rotul-seccio mb-2 mt-5">Assignar monitor</h3>
       <div className="grid gap-2 sm:grid-cols-2">
         <Selector etiqueta="Monitor" valor={f.monitorId} onCambio={v => setF({ ...f, monitorId: v })} opciones={[{ v: '', t: 'Tria…' }, ...candidatosSubstitucion(estado, '').map(m => ({ v: m.id, t: m.nombre }))]} />
         <Selector etiqueta="Plaça" valor={f.plaza} onCambio={v => setF({ ...f, plaza: v })} opciones={['1', '2', '3'].map(v => ({ v, t: `Plaça ${v}` }))} />
         <Campo etiqueta="Des de" type="date" value={f.desde} onChange={e => setF({ ...f, desde: e.target.value })} />
         <Campo etiqueta="Enquia (opcionau)" type="date" value={f.hasta} onChange={e => setF({ ...f, hasta: e.target.value })} />
       </div>
-      <Boton className="mt-3 w-full" disabled={!f.monitorId}
-        onClick={() => hacer({ t: 'asignar', datos: { actividadId: a.id, monitorId: f.monitorId, plaza: Number(f.plaza), desde: f.desde, hasta: f.hasta || null } }, { ok: 'Monitor assignat.' })}>
-        Assignar
-      </Boton>
     </Modal>
   );
 }

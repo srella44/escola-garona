@@ -56,6 +56,11 @@ body {
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--color-bosc); outline-offset: 2px; }
+/* Filas de lista (dentro de tarjetas con las esquinas recortadas): el foco va por dentro, con un
+   anillo verde y otro blanco para que se vea también sobre los botones verdes. */
+li > button:focus-visible, li > a:focus-visible, [role="menu"] > button:focus-visible {
+  outline: none; box-shadow: inset 0 0 0 2px var(--color-bosc), inset 0 0 0 4px #fff;
+}
 
 /* Botón principal grande de una pantalla (verde, como el resto de botones). */
 .accion { background: var(--color-bosc); color: #fff; font-size: 18px; font-weight: 800; }
@@ -77,3 +82,6 @@ button:disabled { cursor: not-allowed; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) { .segment { transition: none; } .segment:active:not(:disabled) { transform: none; } }
 .group:hover .accion-dia { background: #e35d2a; }
+
+/* Con una hoja abierta, el aviso sube arriba para no tapar su barra de acciones. */
+body:has([aria-modal="true"]) .aviso { top: max(0.75rem, env(safe-area-inset-top)); bottom: auto; }

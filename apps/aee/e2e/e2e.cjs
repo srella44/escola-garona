@@ -126,9 +126,11 @@ async function soloUnNaranja(page) {
   const dia = await page.locator('[data-accion-dia]').filter({ visible: true }).count();
   if (dia !== 1) throw new Error(`acción del día visible: ${dia}`);
 }
-/** Abre una fila de «Per hèr» y devuelve su lista desplegada. */
+/** Abre una fila de «Per hèr» (tras «Veir totes» si no está entre las 4 primeras) y devuelve su lista desplegada. */
 async function tarea(page, fila, region) {
-  await page.getByTestId('per-her').getByRole('button', { name: fila }).click();
+  const boton = page.getByTestId('per-her').getByRole('button', { name: fila });
+  if (!await boton.count()) await page.getByTestId('per-her').getByRole('button', { name: /^Veir totes \(\d+\)/ }).click();
+  await boton.click();
   return page.getByRole('region', { name: region });
 }
 
@@ -176,6 +178,7 @@ async function monitor(browser, ancho) {
   await paso(`${ancho} monitor · marcar una sustitución`, async () => {
     await irA(page, ancho, 'Es mies classes');
     await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
+    await soloUnNaranja(page);
     await captura('mes');
     const filas = page.locator('section', { has: page.locator('h2', { hasText: /^Sessions/ }) }).locator('li > button');
     const n = await filas.count();
@@ -248,8 +251,23 @@ async function administracion(browser, ancho) {
   await paso(`${ancho} admin · entrar e «Inici»`, async () => {
     await entrar(page, 'admin.demo', PIN);
     await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
-    // «Per hèr»: una fila por tipo de tarea, cada una una sola vez; las cifras del mes, en una línea.
-    const filas = await page.getByTestId('per-her').locator(':scope > li > button').allInnerTexts();
+    // «Per hèr»: las 4 tareas más importantes y «Veir totes (N)» despliega el resto.
+    const perHer = page.getByTestId('per-her');
+    const tareas = perHer.locator(':scope > li > button:not([aria-expanded]), :scope > li > button[aria-controls]');
+    const veirTotes = perHer.getByRole('button', { name: /^Veir totes \((\d+)\)/ });
+    // La semilla tiene más de 4 tipos de tarea: «Veir totes» tiene que estar.
+    if (!await veirTotes.count()) throw new Error('sin «Veir totes (N)»');
+    {
+      const n = Number((await veirTotes.innerText()).match(/\((\d+)\)/)[1]);
+      if (await tareas.count() !== 4) throw new Error(`antes de «Veir totes»: ${await tareas.count()} filas`);
+      await veirTotes.click();
+      if (await tareas.count() !== n) throw new Error(`«Veir totes (${n})» muestra ${await tareas.count()}`);
+      await perHer.getByRole('button', { name: 'Veir mens' }).waitFor();
+    }
+    // Una fila por tipo de tarea, cada una una sola vez; segunda línea en UNA línea; las cifras del mes, en una línea.
+    const filas = await tareas.allInnerTexts();
+    const altas = await perHer.locator(':scope > li > button span.truncate').evaluateAll(xs => xs.filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent));
+    if (altas.length) throw new Error(`segunda línea cortada: ${altas.join(' | ')}`);
     const tipos = filas.map(f => f.split('\n')[0].replace(/\d+([,.]\d+)?/g, '#'));
     if (new Set(tipos).size !== tipos.length) throw new Error(`tareas repetidas: ${tipos.join(' | ')}`);
     if (!filas.some(f => /^Validar \d+ substitucion/.test(f))) throw new Error(`sin «Validar»: ${tipos.join(' | ')}`);
@@ -347,8 +365,9 @@ async function administracion(browser, ancho) {
   });
   await paso(`${ancho} admin · exportar CSV`, async () => {
     await irA(page, ancho, 'Familhes');
-    await page.getByRole('main').getByRole('button', { name: /^Mès$/ }).click();
-    const [descarga] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV' }).click()]);
+    await soloUnNaranja(page);
+    await page.getByRole('main').getByRole('button', { name: /^Filtres/ }).click();
+    const [descarga] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar CSV' }).click()]);
     const f = path.join(CAPTURAS, `${ancho}-crubaments.csv`);
     await descarga.saveAs(f);
     const t = fs.readFileSync(f, 'utf8');
@@ -362,20 +381,23 @@ async function administracion(browser, ancho) {
     };
     await page.getByRole('main').getByRole('button', { name: 'Inscripcions' }).click();
     await sinError('inscripcions');
-    await page.getByRole('main').getByRole('button', { name: 'Familhes', exact: true }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Alumnes', exact: true }).click();
     await page.getByRole('main').getByRole('button', { name: /Exemple/ }).first().click();
     await page.getByRole('heading', { name: /Exemple/ }).waitFor();
     await sinError('ficha');
+    await soloUnNaranja(page);
     await captura('ficha');
     await irA(page, ancho, 'Sessions');
     await page.getByRole('button', { name: /^Per resòlver/ }).waitFor();
     await sinError('sessions');
+    await soloUnNaranja(page);
     await captura('sessions');
-    for (const [t, re] of [['Activitats', /Activitats/], ['Substitucions', /Substitucions temporaus/], ['Assistencia', /Assisténcia/], ['Informes', /Informes/]]) {
+    for (const [t, re, titulo] of [['Activitats', /Activitats/, /^Activitats$/], ['Substitucions', /Substitucions temporaus/, /^Substitucions$/], ['Assistencia', /Assisténcia/, /^Assisténcia$/], ['Informes', /Informes/, /^Informes$/], ['Monitors', /^Monitors/, /^Monitors$/], ['Pagaments', /^Pagaments/, /^Pagaments$/]]) {
       await irA(page, ancho, 'Mès');
       await page.getByRole('main').getByRole('button', { name: re }).first().click();
-      await page.getByRole('heading', { name: re }).first().waitFor();
+      await page.getByRole('heading', { level: 1, name: titulo }).waitFor();
       await sinError(t);
+      await soloUnNaranja(page);
     }
     await captura('informes');
     await irA(page, ancho, 'Mès');
@@ -387,11 +409,14 @@ async function administracion(browser, ancho) {
     await irA(page, ancho, 'Mès');
     await page.getByRole('main').getByRole('button', { name: /Calendari escolar/ }).click();
     await page.getByRole('heading', { name: 'Calendari escolar' }).waitFor();
+    await soloUnNaranja(page);
     await captura('calendari-vuet');
     // PDF FICTICIO con la estructura de la plantilla de la escuela, para el curso de la semilla (2026/27).
     await page.getByTestId('fichèr-calendari').setInputFiles({ name: 'calendari-ficticiu.pdf', mimeType: 'application/pdf', buffer: pdfCalendariFicticiu(2026) });
     await aviso(page, /Calendari escolar pujat/);
-    if (ancho < 1024) await page.getByRole('button', { name: /Calendari dera escòla/ }).click();
+    // En el móvil el documento va plegado (sale abierto mientras no hay ninguno subido).
+    const doc = page.getByRole('button', { name: /Calendari dera escòla/ });
+    if (ancho < 1024 && await doc.getAttribute('aria-expanded') === 'false') await doc.click();
     await page.getByTestId('visor-pdf').locator('canvas').first().waitFor();
     // Interpretado y marcado solo (sin guardar): Nadau (12 laborables), 17/02 y Setmana Santa (3), todo futuro.
     const interp = page.getByRole('region', { name: 'Calendari interpretat' });
@@ -439,13 +464,13 @@ async function administracion(browser, ancho) {
     await aviso(page, /Dates dera temporada/);
     await page.getByText(/7 oct\. 2026 – 6 jun\. 2027/).first().waitFor();
     // El fichero solo lo sirve la API a la administración (con sesión).
-    const doc = await page.evaluate(async () => {
+    const fichero = await page.evaluate(async () => {
       const r = await fetch('/api/admin/calendari');
       const j = await r.json();
       const f = await fetch(`/api/admin/documents/${j.documento.id}`);
       return { tipo: f.headers.get('Content-Type'), inicio: new TextDecoder().decode((await f.arrayBuffer()).slice(0, 5)) };
     });
-    if (doc.tipo !== 'application/pdf' || doc.inicio !== '%PDF-') throw new Error(`document: ${JSON.stringify(doc)}`);
+    if (fichero.tipo !== 'application/pdf' || fichero.inicio !== '%PDF-') throw new Error(`document: ${JSON.stringify(fichero)}`);
     await page.evaluate(() => window.scrollTo(0, 0));
     await captura('calendari');
   });

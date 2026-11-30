@@ -1,100 +1,118 @@
 import { useState } from 'react';
-import { Eye, EyeOff, KeyRound, Pencil, Plus } from 'lucide-react';
+import { Eye, EyeOff, Plus } from 'lucide-react';
 import {
   aCentimos, accesoPendiente, centimosATexto, enmascararIban, euros, formatearIban, nombreActividad, normalizar, type Monitor, type Rol,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
 import { fuente } from '../fuente';
-import { Avatar, Boton, Buscador, Campo, Etiqueta, Modal, Pildora, Selector } from '../ui';
+import { Avatar, Boton, Buscador, Cabecera, Campo, Etiqueta, Fila, Lista, Modal, Segmentado, Selector, Vacio } from '../ui';
 
-/** Monitores: lista buscable (estado de acceso y tarifa a la vista); IBAN, código y edición en una hoja. */
+/**
+ * Monitores: lista buscable (estado de acceso y tarifa a la vista); en una hoja, el IBAN (oculto
+ * hasta pedirlo), las actividades y las acciones (editar, código de acceso, que se ve en la misma hoja).
+ */
 export function VistaMonitores() {
   return <ConPantalla p={{ p: 'monitors' }}><VistaMonitoresIn /></ConPantalla>;
 }
 
+/** Nombres de actividad sin repetir («Psicomotricitat · deluns» y «· dijaus» → «Psicomotricitat»). */
+const cortos = (xs: string[]) => [...new Set(xs.map(x => x.split(' · ')[0]))];
+
 function VistaMonitoresIn() {
-  const { estado, ahora, hacer, avisar, fallo } = useDatos();
+  const { estado, ahora } = useDatos();
   const [pestana, setPestana] = useState<'actius' | 'desactivadi'>('actius');
   const [texto, setTexto] = useState('');
   const [hoja, setHoja] = useState<string | null>(null);
-  const [verIban, setVerIban] = useState<string | null>(null);
   const [editar, setEditar] = useState<Monitor | 'nau' | null>(null);
-  const [codigo, setCodigo] = useState<{ nombre: string; usuario: string; codigo: string } | null>(null);
   const lista = estado.monitores.filter(m => (pestana === 'actius') === m.activo)
     .filter(m => !texto || normalizar(`${m.nombre} ${m.usuario}`).includes(normalizar(texto)));
   const actsDe = (id: string) => [...new Set(estado.asignaciones.filter(a => a.monitorId === id && (a.hasta === null || a.hasta >= ahora.fecha)).map(a => a.actividadId))];
   const m = hoja ? estado.monitores.find(x => x.id === hoja) : undefined;
   const cred = (id: string) => estado.credenciales.find(c => c.monitorId === id);
+  const nAct = estado.monitores.filter(x => x.activo).length;
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-48 flex-1"><Buscador etiqueta="Cercar monitor" placeholder="Cercar monitor" valor={texto} onCambio={setTexto} /></div>
-        <Boton onClick={() => setEditar('nau')}><Plus size={16} /> Monitor</Boton>
-      </div>
-      <div className="flex gap-2">
-        <Pildora activa={pestana === 'actius'} onClick={() => setPestana('actius')}>Actius</Pildora>
-        <Pildora activa={pestana === 'desactivadi'} onClick={() => setPestana('desactivadi')}>Desactivadi</Pildora>
-      </div>
-      <ul className="divide-y divide-linha overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha">
+      <Cabecera titulo="Monitors" accion={<Boton className="px-3" onClick={() => setEditar('nau')}><Plus size={16} aria-hidden /> Monitor</Boton>} />
+      <Buscador etiqueta="Cercar monitor" placeholder="Cercar monitor" valor={texto} onCambio={setTexto} />
+      <Segmentado etiqueta="Estat" ocultarEtiqueta valor={pestana} onCambio={setPestana}
+        opciones={[{ v: 'actius', t: 'Actius', sub: String(nAct) }, { v: 'desactivadi', t: 'Desactivadi', sub: String(estado.monitores.length - nAct) }]} />
+      <Lista etiqueta={`${lista.length} monitors`}>
         {lista.map(x => {
-          const acts = actsDe(x.id);
+          const acts = cortos(actsDe(x.id).map(a => nombreActividad(estado, a)));
+          const bloqueado = cred(x.id)?.bloqueado;
+          const pendiente = accesoPendiente(estado, x.id);
           return (
             <li key={x.id}>
-              <button onClick={() => { setHoja(x.id); setVerIban(null); }} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
-                <Avatar nombre={x.nombre} tono="marca" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{x.nombre}</span>
-                  <span className="block truncate text-xs text-suau">{x.rol === 'Administrador AEE' ? 'Administracion' : acts.length ? acts.map(a => nombreActividad(estado, a)).join(' · ') : 'Sense activitats'}</span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  {x.rol !== 'Administrador AEE' && (x.tarifaHora === null ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : <span className="text-sm font-bold">{euros(x.tarifaHora)}/h</span>)}
-                  {cred(x.id)?.bloqueado ? <Etiqueta tono="error">Blocat</Etiqueta> : accesoPendiente(estado, x.id) && <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta>}
-                </span>
-              </button>
+              <Fila onClick={() => setHoja(x.id)} ancla={<Avatar nombre={x.nombre} tono="marca" />} titulo={x.nombre}
+                detalle={<>
+                  {x.rol === 'Administrador AEE' ? 'Administracion' : acts.length ? acts.join(', ') : 'Sense activitats'}
+                  {(bloqueado || pendiente) && <span className="mt-1 flex flex-wrap gap-1">{bloqueado ? <Etiqueta tono="error">Blocat</Etiqueta> : <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta>}</span>}
+                </>}
+                derecha={x.rol === 'Administrador AEE' ? undefined : x.tarifaHora === null ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : <b className="text-sm">{euros(x.tarifaHora)}/h</b>} />
             </li>
           );
         })}
-      </ul>
-      {m && !editar && !codigo && (
-        <Modal titulo={m.nombre} onCerrar={() => setHoja(null)}>
-          <p className="text-sm text-suau">{m.usuario} · {m.rol}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {accesoPendiente(estado, m.id) ? <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta> : <Etiqueta tono="ok">Accès actiu</Etiqueta>}
-            {cred(m.id)?.bloqueado && <Etiqueta tono="error">Blocat per intents</Etiqueta>}
-            {m.rol !== 'Administrador AEE' && <Etiqueta tono={m.tarifaHora === null ? 'avis' : 'ok'}>{m.tarifaHora === null ? 'Tarifa pendenta' : `${euros(m.tarifaHora)}/h`}</Etiqueta>}
-          </div>
-          {m.rol !== 'Administrador AEE' && (
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-fons px-3 py-1">
-              <span className="min-w-0 flex-1 truncate font-mono text-sm" data-testid={`iban-${m.id}`}>{verIban ? formatearIban(verIban) : enmascararIban(m.iban)}</span>
-              {m.iban && (
-                <button className="grid size-11 shrink-0 place-items-center rounded-full text-bosc hover:bg-superficie" aria-label={verIban ? 'Amagar er IBAN' : 'Mostrar er IBAN'}
-                  onClick={() => {
-                    if (verIban) return setVerIban(null);
-                    fuente.revelarIban(m.id).then(v => { setVerIban(v); avisar('ok', 'IBAN consultat: queda en registre de cambis.'); }).catch(fallo);
-                  }}>
-                  {verIban ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              )}
-            </div>
-          )}
-          <p className="mt-3 text-sm"><span className="text-suau">Activitats:</span> {actsDe(m.id).map(a => nombreActividad(estado, a)).join(' · ') || '—'}</p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <Boton variante="secundario" onClick={() => setEditar(m)}><Pencil size={15} /> Editar</Boton>
-            <Boton variante="secundario" onClick={() => {
-              void hacer({ t: 'codigo', monitorId: m.id }, { silencio: true }).then(r => { if (r) setCodigo({ nombre: m.nombre, usuario: m.usuario, codigo: String(r.datos.codi) }); });
-            }}><KeyRound size={15} /> Còdi d’accès</Boton>
-          </div>
-        </Modal>
-      )}
-      {codigo && (
-        <Modal titulo={`Còdi d’accès · ${codigo.nombre}`} onCerrar={() => setCodigo(null)}>
-          <p className="text-sm text-suau">Balha aguest còdi d’un sol usatge a {codigo.nombre} (usuari <b>{codigo.usuario}</b>). Damb eth, triarà un PIN naut. Eth PIN anterior ja non vau. Non se tornarà a mostrar.</p>
-          <p className="my-4 text-center font-mono text-4xl font-extrabold tracking-[0.3em] text-bosc">{codigo.codigo}</p>
-        </Modal>
-      )}
+        {!lista.length && <li><Vacio>Cap monitor.</Vacio></li>}
+      </Lista>
+      {m && !editar && <HojaMonitor m={m} acts={actsDe(m.id)} editar={() => setEditar(m)} cerrar={() => setHoja(null)} />}
       {editar && <EditarMonitor m={editar === 'nau' ? null : editar} cerrar={() => setEditar(null)} />}
     </div>
+  );
+}
+
+function HojaMonitor({ m, acts, editar, cerrar }: { m: Monitor; acts: string[]; editar: () => void; cerrar: () => void }) {
+  const { estado, hacer, avisar, fallo } = useDatos();
+  const [verIban, setVerIban] = useState<string | null>(null);
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const bloqueado = estado.credenciales.find(c => c.monitorId === m.id)?.bloqueado;
+  const generar = () => {
+    void hacer({ t: 'codigo', monitorId: m.id }, { silencio: true }).then(r => { if (r) setCodigo(String(r.datos.codi)); });
+  };
+  return (
+    <Modal titulo={m.nombre} onCerrar={cerrar}
+      pie={<>
+        <Boton variante="secundario" onClick={editar}>Editar</Boton>
+        <Boton variante="secundario" onClick={generar}>{codigo ? 'Còdi nau' : 'Còdi d’accès'}</Boton>
+      </>}>
+      <p className="text-sm text-suau">{m.usuario} · {m.rol}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {accesoPendiente(estado, m.id) ? <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta> : <Etiqueta tono="ok">Accès actiu</Etiqueta>}
+        {bloqueado && <Etiqueta tono="error">Blocat per intents</Etiqueta>}
+        {m.rol !== 'Administrador AEE' && <Etiqueta tono={m.tarifaHora === null ? 'avis' : 'ok'}>{m.tarifaHora === null ? 'Tarifa pendenta' : `${euros(m.tarifaHora)}/h`}</Etiqueta>}
+      </div>
+
+      {codigo && (
+        <section aria-label="Còdi d’accès" className="mt-4 rounded-2xl bg-bosc-suau p-4">
+          <p className="text-center font-mono text-4xl font-extrabold tracking-[0.3em] text-bosc" data-testid="codi-acces">{codigo}</p>
+          <p className="mt-2 text-sm text-tinta">Balha aguest còdi d’un sol usatge a {m.nombre} (usuari <b>{m.usuario}</b>). Damb eth, triarà un PIN naut. Eth PIN anterior ja non vau. Non se tornarà a mostrar.</p>
+        </section>
+      )}
+
+      <dl className="mt-4 divide-y divide-linha rounded-2xl border border-linha text-sm">
+        {m.rol !== 'Administrador AEE' && (
+          <div className="flex min-h-14 items-center gap-2 py-1.5 pl-4 pr-1">
+            <div className="min-w-0 flex-1">
+              <dt className="text-xs text-suau">IBAN</dt>
+              <dd className="whitespace-nowrap font-mono text-[13px] sm:text-sm" data-testid={`iban-${m.id}`}>{verIban ? formatearIban(verIban) : enmascararIban(m.iban)}</dd>
+            </div>
+            {m.iban && (
+              <button className="grid size-11 shrink-0 place-items-center rounded-full text-bosc hover:bg-fons" aria-label={verIban ? 'Amagar er IBAN' : 'Mostrar er IBAN'}
+                onClick={() => {
+                  if (verIban) return setVerIban(null);
+                  fuente.revelarIban(m.id).then(v => { setVerIban(v); avisar('ok', 'IBAN consultat: queda en registre de cambis.'); }).catch(fallo);
+                }}>
+                {verIban ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="px-4 py-2.5">
+          <dt className="text-xs text-suau">Activitats</dt>
+          <dd>{acts.map(a => nombreActividad(estado, a)).join(', ') || '—'}</dd>
+        </div>
+      </dl>
+    </Modal>
   );
 }
 
@@ -108,7 +126,7 @@ function EditarMonitor({ m, cerrar }: { m: Monitor | null; cerrar: () => void })
       .then(r => { if (r) cerrar(); });
   };
   return (
-    <Modal titulo={m ? `Editar · ${m.nombre}` : 'Monitor nau'} onCerrar={cerrar}>
+    <Modal titulo={m ? `Editar · ${m.nombre}` : 'Monitor nau'} onCerrar={cerrar} pie={<Boton onClick={guardar}>Sauvar</Boton>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo etiqueta="Nòm" value={f.nombre} onChange={e => {
           const nombre = e.target.value;
@@ -118,11 +136,10 @@ function EditarMonitor({ m, cerrar }: { m: Monitor | null; cerrar: () => void })
         <Selector etiqueta="Ròtle" valor={f.rol} onCambio={v => setF({ ...f, rol: v })} opciones={(['Monitor', 'Administrador AEE + Monitor', 'Administrador AEE'] as const).map(v => ({ v, t: v }))} />
         <Campo etiqueta="Tarifa (€/ora)" inputMode="decimal" placeholder="Pendenta" value={f.tarifa} onChange={e => setF({ ...f, tarifa: e.target.value })} />
         <Campo className="sm:col-span-2" etiqueta="IBAN (vuet = mantier)" placeholder={m?.iban ? enmascararIban(m.iban) : 'ES00 0000 0000 0000 0000 0000'} value={f.iban} onChange={e => setF({ ...f, iban: e.target.value })} />
-        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold sm:col-span-2">
-          <input type="checkbox" className="size-5" checked={f.activo} onChange={e => setF({ ...f, activo: e.target.checked })} /> Actiu
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold sm:col-span-2">
+          <input type="checkbox" className="size-5 accent-[var(--color-bosc)]" checked={f.activo} onChange={e => setF({ ...f, activo: e.target.checked })} /> Actiu
         </label>
       </div>
-      <Boton className="mt-4 w-full" onClick={guardar}>Sauvar</Boton>
     </Modal>
   );
 }

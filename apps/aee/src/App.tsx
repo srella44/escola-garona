@@ -58,14 +58,8 @@ const ITEMS: Record<'monitor' | 'admin', { v: Vista; t: string; icono: LucideIco
     { v: 'sessions', t: 'Sessions', icono: CalendarDays }, { v: 'mas', t: 'Mès', icono: Menu },
   ],
 };
-const TITULOS: Record<Vista, string> = {
-  ara: 'Inici', mes: 'Es mies classes', inici: 'Inici', familhes: 'Familhes', sessions: 'Sessions', pagaments: 'Pagaments', mas: 'Mès',
-  monitors: 'Monitors', activitats: 'Activitats', substitucions: 'Substitucions temporaus', informes: 'Informes', assistencia: 'Assisténcia', registre: 'Registre de cambis', calendari: 'Calendari escolar',
-};
 /** Pantallas de «Mès» que marcan «Mès» en la navegación. */
 const DE_MAS: Vista[] = ['pagaments', 'monitors', 'activitats', 'substitucions', 'informes', 'assistencia', 'registre', 'calendari'];
-/** Pantallas sin título propio: el marco les pone el título grande (como «Convocatòries» en Mister). */
-const CON_TITULO: Vista[] = ['familhes', 'sessions', 'pagaments', 'mas', 'mes'];
 const ROL_TXT = { Monitor: 'Monitor', 'Administrador AEE': 'Administracion', 'Administrador AEE + Monitor': 'Administracion e monitor' } as const;
 
 /** Curso escolar de hoy («Curs 2026/27»): de setembre a agost. */
@@ -213,7 +207,6 @@ function Marco() {
 
         <div className="min-w-0 flex-1">
           <main key={visita} className="mx-auto min-w-0 max-w-5xl px-4 pb-8 pt-5 lg:px-8 lg:pb-10 lg:pt-8">
-            {CON_TITULO.includes(actual) && <h1 className="mb-4 text-2xl font-bold tracking-tight">{TITULOS[actual]}</h1>}
             {actual === 'ara' && <Ara />}
             {actual === 'mes' && <MonMes key={yo.id} />}
             {actual === 'inici' && <InicioAdmin />}

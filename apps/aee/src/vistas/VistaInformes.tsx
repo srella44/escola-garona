@@ -1,17 +1,23 @@
 import { useState } from 'react';
 import { ConPantalla, hoyInicial, useDatos } from '../datos';
 import { euros, horasTxt, informeMes, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, resumenCobros, saldoConcepto } from '@garona/reglas-aee';
-import { Etiqueta, Kpi, Selector, Tabla, Tarjeta } from '../ui';
+import { Cabecera, Fila, Lista, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
 
-/** Informes simples en pantalla (la app real genera además PDF y CSV). */
+/**
+ * Informes simples en pantalla (la app real genera además PDF y CSV): el mes por actividad y por
+ * monitor, y los cobros de la temporada. Filas (nombre + detalle + cifra), nunca tablas que se
+ * desplazan de lado en el móvil.
+ */
 export function VistaInformes() {
   const [mes, setMes] = useState(() => mesDe(hoyInicial()));
   return <ConPantalla p={{ p: 'informes', mes }} mantener><VistaInformesIn mes={mes} setMes={setMes} /></ConPantalla>;
 }
 
+const pct = (a: number, t: number) => (t ? `${Math.round((a / t) * 100)} %` : '—');
+
 function VistaInformesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void }) {
   const { estado, ahora } = useDatos();
-  const meses = mesesEntre(estado.temporada.inicio, ahora.fecha).reverse();
+  const meses = mesesEntre(estado.temporada.inicio, ahora.fecha);
   const inf = informeMes(estado, mes);
   const cobros = resumenCobros(estado);
   const porActividadCobros = new Map<string, { previsto: number; cobrado: number; pendiente: number }>();
@@ -22,64 +28,66 @@ function VistaInformesIn({ mes, setMes }: { mes: string; setMes: (m: string) => 
     f.previsto += s.esperado; f.cobrado += s.pagado; f.pendiente += s.pendiente;
     porActividadCobros.set(c.actividadId, f);
   }
+  const costeMes = inf.porActividad.reduce((t, f) => t + f.importe, 0);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-extrabold">Informes</h1>
-        <div className="w-48"><Selector etiqueta="Mes" valor={mes} onCambio={setMes} opciones={meses.map(m => ({ v: m, t: mesTxt(m) }))} /></div>
+    <div className="mx-auto max-w-5xl space-y-3">
+      <Cabecera titulo="Informes" />
+      <div className="max-w-sm"><SelectorMes mes={mes} meses={meses} onCambio={setMes} texto={mesTxt} /></div>
+
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+        <Seccion titulo={`Per activitat · ${euros(costeMes)}`}>
+          <ul className="divide-y divide-linha">
+            {inf.porActividad.map(f => {
+              const tot = f.presentes + f.ausentes;
+              return (
+                <li key={f.actividadId}>
+                  <Fila titulo={nombreActividad(estado, f.actividadId)}
+                    detalle={`${f.sesiones} sessions · ${horasTxt(f.minutos)}${f.anuladas ? ` · ${f.anuladas} anullades` : ''} · assisténcia ${pct(f.presentes, tot)}`}
+                    derecha={<b className="text-sm">{euros(f.importe)}</b>} />
+                </li>
+              );
+            })}
+          </ul>
+          {!inf.porActividad.length && <Vacio>Cap session aguest mes.</Vacio>}
+        </Seccion>
+
+        <Seccion titulo="Per monitor">
+          <ul className="divide-y divide-linha">
+            {inf.porMonitor.map(r => (
+              <li key={r.monitorId}>
+                <Fila titulo={nombreMonitor(estado, r.monitorId)}
+                  detalle={<>
+                    <span className="block">{r.sesiones} sessions{r.cedidas ? ` (+${r.cedidas} cedides)` : ''} · {horasTxt(r.minutos)}{r.ajustes ? ` · ajustaments ${euros(r.ajustes)}` : ''}</span>
+                    <span className="mt-1 block"><PasosLiq estado={r.estado} compacto /></span>
+                  </>}
+                  derecha={<b className="text-sm">{euros(r.total)}</b>} />
+              </li>
+            ))}
+          </ul>
+          {!inf.porMonitor.length && <Vacio>Cap liquidacion aguest mes.</Vacio>}
+        </Seccion>
       </div>
-      <Tarjeta>
-        <h2 className="mb-2 font-bold">Mensuau generau AEE · {mesTxt(mes)}</h2>
-        <Tabla cabecera={['Activitat', 'Sessions', 'Ores', 'Cost monitors', 'Anullades', 'Assisténcia']}>
-          {inf.porActividad.map(f => {
-            const tot = f.presentes + f.ausentes;
-            return (
-              <tr key={f.actividadId}>
-                <td className="px-2 py-2 font-semibold">{nombreActividad(estado, f.actividadId)}</td>
-                <td className="px-2 py-2">{f.sesiones}</td>
-                <td className="px-2 py-2">{horasTxt(f.minutos)}</td>
-                <td className="px-2 py-2">{euros(f.importe)}</td>
-                <td className="px-2 py-2">{f.anuladas}</td>
-                <td className="px-2 py-2">{tot ? `${Math.round((f.presentes / tot) * 100)} % (${f.presentes}/${tot})` : '—'}</td>
-              </tr>
-            );
-          })}
-        </Tabla>
-      </Tarjeta>
-      <Tarjeta>
-        <h2 className="mb-2 font-bold">Mensuau per monitor · {mesTxt(mes)}</h2>
-        <Tabla cabecera={['Monitor', 'Sessions', 'Ores', 'Ajustaments', 'Totau', 'Estat']}>
-          {inf.porMonitor.map(r => (
-            <tr key={r.monitorId}>
-              <td className="px-2 py-2 font-semibold">{nombreMonitor(estado, r.monitorId)}</td>
-              <td className="px-2 py-2">{r.sesiones}{r.cedidas ? <span className="text-xs text-suau"> (+{r.cedidas} cedides)</span> : null}</td>
-              <td className="px-2 py-2">{horasTxt(r.minutos)}</td>
-              <td className="px-2 py-2">{euros(r.ajustes)}</td>
-              <td className="px-2 py-2 font-bold">{euros(r.total)}</td>
-              <td className="px-2 py-2"><Etiqueta tono={r.estado === 'Pagada' ? 'ok' : r.estado === 'Borrador' ? 'neutro' : 'avis'}>{r.estado}</Etiqueta></td>
-            </tr>
-          ))}
-        </Tabla>
-      </Tarjeta>
-      <div className="grid grid-cols-3 gap-2">
-        <Kpi titulo="Famílhes: previst" valor={euros(cobros.previsto)} />
-        <Kpi titulo="Crubat" valor={euros(cobros.cobrado)} tono="ok" />
-        <Kpi titulo="Pendent" valor={euros(cobros.pendiente)} tono="avis" />
-      </div>
-      <Tarjeta>
-        <h2 className="mb-2 font-bold">Crubaments per activitat · {estado.temporada.nombre}</h2>
-        <Tabla cabecera={['Concèpte', 'Previst', 'Crubat', 'Pendent']}>
-          {[...porActividadCobros].map(([id, f]) => (
-            <tr key={id}>
-              <td className="px-2 py-2 font-semibold">{nombreActividad(estado, id)}</td>
-              <td className="px-2 py-2">{euros(f.previsto)}</td>
-              <td className="px-2 py-2">{euros(f.cobrado)}</td>
-              <td className="px-2 py-2">{euros(f.pendiente)}</td>
-            </tr>
-          ))}
-        </Tabla>
-      </Tarjeta>
+
+      <Seccion titulo={`Crubaments · ${estado.temporada.nombre}`} sinTarjeta>
+        <div className="space-y-3">
+          <section aria-label="Crubaments dera temporada" className="rounded-2xl border border-linha bg-superficie p-4">
+            <p><span className="text-2xl font-bold tracking-tight">{euros(cobros.cobrado)}</span> <span className="text-sm text-suau">crubats de {euros(cobros.previsto)}</span></p>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-fons" aria-hidden>
+              <div className="h-full rounded-full bg-ok" style={{ width: `${(cobros.cobrado / Math.max(1, cobros.previsto)) * 100}%` }} />
+            </div>
+            <p className="mt-1.5 text-sm text-suau">Pendent: <b className="text-tinta">{euros(cobros.pendiente)}</b></p>
+          </section>
+          <Lista etiqueta="Crubaments per activitat">
+            {[...porActividadCobros].map(([id, f]) => (
+              <li key={id}>
+                <Fila titulo={nombreActividad(estado, id)} detalle={`Crubat ${euros(f.cobrado)} de ${euros(f.previsto)}`}
+                  derecha={f.pendiente ? <span className="text-sm"><b>{euros(f.pendiente)}</b><span className="block text-xs text-suau">pendent</span></span> : <span className="text-xs font-bold text-ok">Crubat</span>} />
+              </li>
+            ))}
+          </Lista>
+        </div>
+      </Seccion>
     </div>
   );
 }

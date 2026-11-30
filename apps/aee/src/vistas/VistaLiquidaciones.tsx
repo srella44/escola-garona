@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Check, ChevronDown, Landmark, Lock, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Lock, Trash2, X } from 'lucide-react';
 import {
   aCentimos, euros, fechaTxt, formatearIban, horasTxt, mesDe, mesTxt, mesesEntre, monitor, nombreActividad, nombreMonitor, pagoSesion,
   resumenesMes, type EstadoLiq, type ResumenLiq,
@@ -7,7 +7,7 @@ import {
 import { ConPantalla, hoyInicial, useDatos } from '../datos';
 import { fuente } from '../fuente';
 import { useNav } from '../App';
-import { Boton, Campo, Etiqueta, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
+import { Boton, Cabecera, Campo, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
 import { ChipFecha } from './comun';
 
 const bloqueos = (r: ResumenLiq) => [r.pendientes ? `${r.pendientes} per resòlver` : '', r.sinTarifa ? `${r.sinTarifa} sense tarifa` : ''].filter(Boolean);
@@ -35,20 +35,25 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
   const total = rs.reduce((t, r) => t + r.total, 0);
   const pagado = por('Pagada').reduce((t, r) => t + r.total, 0);
   const pendientes = estado.sesiones.filter(x => mesDe(x.fecha) === mes && ['pendent-validacion', 'pendent-aprovacion'].includes(pagoSesion(estado, x).estado));
+  // Solo el primer paso por hacer lleva el botón verde; los demás, neutros.
+  const hechos = [!pendientes.length, !por('Borrador').length, !por('Enviada').length && !por('Borrador').length];
+  const actual = hechos.indexOf(false) === -1 ? 4 : hechos.indexOf(false) + 1;
+  const v = (n: number) => (n === actual ? 'primario' : 'secundario');
   const avanzar = (ids: string[], destino: EstadoLiq, op: { fechaPago?: string } = {}) =>
     void hacer({ t: 'avanzarLiq', mes, ids, destino, ...op }, { ok: 'Fèt.' });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-3xl space-y-3">
+      <Cabecera titulo="Pagaments" />
       <SelectorMes mes={mes} meses={meses} onCambio={m => { setMes(m); setAbierto(null); }} texto={mesTxt} />
 
-      <section aria-label="Resum deth mes" className="rounded-2xl bg-superficie p-4 ring-1 ring-linha">
+      <section aria-label="Resum deth mes" className="rounded-2xl border border-linha bg-superficie p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <p><span className="text-2xl font-extrabold">{euros(total)}</span> <span className="text-sm font-semibold text-suau">· {horasTxt(rs.reduce((t, r) => t + r.minutos, 0))}</span></p>
+          <p><span className="text-2xl font-bold tracking-tight">{euros(total)}</span> <span className="text-sm font-semibold text-suau">· {horasTxt(rs.reduce((t, r) => t + r.minutos, 0))}</span></p>
           <p className="text-sm text-suau"><b className="text-ok">{por('Pagada').length} de {rs.length}</b> pagades · {euros(total - pagado)} per pagar</p>
         </div>
         <div className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden>
-          {rs.map(r => <span key={r.monitorId} className={`flex-1 ${r.estado === 'Pagada' ? 'bg-ok' : r.estado === 'Revisada' ? 'bg-marca' : r.estado === 'Enviada' ? 'bg-marca-clar' : 'bg-linha'}`} />)}
+          {rs.map(r => <span key={r.monitorId} className={`flex-1 ${r.estado === 'Pagada' ? 'bg-ok' : r.estado === 'Revisada' ? 'bg-bosc' : r.estado === 'Enviada' ? 'bg-bosc-clar' : 'bg-linha'}`} />)}
         </div>
       </section>
 
@@ -58,15 +63,15 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
             {pendientes.length > 0 && (
               <ul className="mt-2 space-y-1.5">
                 {pendientes.map(x => (
-                  <li key={x.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-fons px-2 py-1.5">
+                  <li key={x.id} className="grid grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-2 rounded-xl bg-fons p-2 sm:grid-cols-[auto_1fr_auto]">
                     <ChipFecha fecha={x.fecha} semana />
-                    <span className="min-w-0 flex-1 text-sm"><b>{nombreActividad(estado, x.actividadId)}</b><span className="block text-xs text-suau">{x.aprobacion ? `${x.tipo} de ${nombreMonitor(estado, x.monitorId)}` : `${nombreMonitor(estado, x.monitorId)} per ${nombreMonitor(estado, x.titularId)}`}</span></span>
+                    <span className="min-w-0 text-sm"><b className="leading-snug">{nombreActividad(estado, x.actividadId)}</b><span className="block text-xs leading-snug text-suau">{x.aprobacion ? `${x.tipo} de ${nombreMonitor(estado, x.monitorId)}` : `${nombreMonitor(estado, x.monitorId)} per ${nombreMonitor(estado, x.titularId)}`}</span></span>
                     {x.aprobacion
-                      ? <span className="flex gap-1.5">
-                        <Boton variante="secundario" className="px-3" aria-label="Refusar" onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: false }, { texto: 'Classa extra refusada.' })}><X size={16} /></Boton>
-                        <Boton className="px-3" onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: true }, { texto: 'Classa extra aprovada.' })}>Aprovar</Boton>
+                      ? <span className="col-start-2 flex gap-1.5 sm:col-start-3">
+                        <Boton variante="secundario" className="px-3" aria-label={`Refusar ${nombreActividad(estado, x.actividadId)} ${x.fecha}`} onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: false }, { texto: 'Classa extra refusada.' })}><X size={16} aria-hidden /> Refusar</Boton>
+                        <Boton variante="fila" className="px-3" onClick={() => hacer({ t: 'resolverExtras', ids: [x.id], aprovar: true }, { texto: 'Classa extra aprovada.' })}>Aprovar</Boton>
                       </span>
-                      : <Boton className="px-3" onClick={() => hacer({ t: 'validar', ids: [x.id] }, { texto: 'Substitucion validada.' })}>Validar</Boton>}
+                      : <span className="col-start-2 flex sm:col-start-3"><Boton variante="fila" className="px-4" onClick={() => hacer({ t: 'validar', ids: [x.id] }, { texto: 'Substitucion validada.' })}>Validar</Boton></span>}
                   </li>
                 ))}
               </ul>
@@ -74,18 +79,18 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
           </Paso>
           <Paso n={2} hecho={!por('Borrador').length} titulo="Enviar a cada monitor"
             detalle={por('Borrador').length ? `${por('Borrador').length} en borrador. En enviar, eth monitor ja non pòt cambiar es sues sessions.` : 'Totes enviades.'}>
-            {por('Borrador').length > 0 && <Boton className="mt-2" onClick={() => avanzar(por('Borrador').map(r => r.monitorId), 'Enviada')}>Enviar {por('Borrador').length}</Boton>}
+            {por('Borrador').length > 0 && <Boton variante={v(2)} className="mt-2" onClick={() => avanzar(por('Borrador').map(r => r.monitorId), 'Enviada')}>Enviar {por('Borrador').length}</Boton>}
           </Paso>
           <Paso n={3} hecho={!por('Enviada').length && !por('Borrador').length} titulo="Revisar e barrar impòrts"
             detalle={por('Enviada').length ? `${listas.length} ${listas.length === 1 ? 'prèsta' : 'prèstes'}${por('Enviada').length - listas.length ? `, ${por('Enviada').length - listas.length} blocades (vé es motius dejós)` : ''}. Barrar congèle er impòrt.` : por('Borrador').length ? 'Prumèr, enviar.' : 'Totes barrades.'}>
-            {listas.length > 0 && <Boton className="mt-2" onClick={() => avanzar(listas.map(r => r.monitorId), 'Revisada')}><Lock size={15} /> Barrar {listas.length}</Boton>}
+            {listas.length > 0 && <Boton variante={v(3)} className="mt-2" onClick={() => avanzar(listas.map(r => r.monitorId), 'Revisada')}><Lock size={15} /> Barrar {listas.length}</Boton>}
           </Paso>
           <Paso n={4} hecho={rs.length > 0 && por('Pagada').length === rs.length} titulo="Pagar"
             detalle={por('Revisada').length ? `${por('Revisada').length} barrades per pagar · ${euros(por('Revisada').reduce((t, r) => t + r.total, 0))}` : por('Pagada').length === rs.length && rs.length ? 'Totes pagades.' : 'Quan siguen barrades.'}>
             {por('Revisada').length > 0 && (
               <div className="mt-2 flex flex-wrap items-end gap-2">
                 <Campo etiqueta="Data de pagament" type="date" value={fechaPago} onChange={e => setFechaPago(e.target.value)} />
-                <Boton onClick={() => avanzar(por('Revisada').map(r => r.monitorId), 'Pagada', { fechaPago })}>Marcar {por('Revisada').length} coma pagades</Boton>
+                <Boton variante={v(4)} onClick={() => avanzar(por('Revisada').map(r => r.monitorId), 'Pagada', { fechaPago })}>Marcar {por('Revisada').length} coma pagades</Boton>
               </div>
             )}
           </Paso>
@@ -101,7 +106,7 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
               <li key={r.monitorId}>
                 <button className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons" aria-expanded={ab} onClick={() => setAbierto(ab ? null : r.monitorId)}>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{nombreMonitor(estado, r.monitorId)}</span>
+                    <span className="block font-semibold">{nombreMonitor(estado, r.monitorId)}</span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-suau">
                       <PasosLiq estado={r.estado} compacto />
                       <span>{r.sesiones} ses. · {horasTxt(r.minutos)}</span>
@@ -109,7 +114,7 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
                     </span>
                   </span>
                   <span className="shrink-0 font-bold">{euros(r.total)}{r.congelado && <Lock size={12} className="ml-1 inline text-suau" aria-label="barrat" />}</span>
-                  <ChevronDown size={16} className={`shrink-0 text-suau transition ${ab ? 'rotate-180' : ''}`} aria-hidden />
+                  <ChevronDown size={18} className={`shrink-0 text-suau transition motion-reduce:transition-none ${ab ? 'rotate-180' : ''}`} aria-hidden />
                 </button>
                 {ab && <DetalleLiq r={r} hoy={ahora.fecha} />}
               </li>
@@ -154,27 +159,30 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
 
   return (
     <div className="space-y-3 border-t border-linha bg-fons/60 px-4 py-3">
-      <table className="w-full text-sm">
-        <tbody className="divide-y divide-linha">
-          {r.lineas.map(l => (
-            <tr key={l.actividadId}><td className="py-1.5">{nombreActividad(estado, l.actividadId)}</td><td className="py-1.5 text-right text-suau">{l.sesiones} s · {horasTxt(l.minutos)}</td><td className="w-24 py-1.5 text-right font-semibold">{euros(l.importe)}</td></tr>
-          ))}
-          {ajustes.map(a => (
-            <tr key={a.id}><td className="py-1.5">Ajustament: {a.motivo}</td><td className="py-1.5 text-right">
-              {!r.congelado && <button aria-label={`Eliminar ajustament ${a.motivo}`} className="inline-grid size-11 place-items-center rounded-full text-error" onClick={() => hacer({ t: 'eliminarAjuste', id: a.id }, { ok: 'Ajustament eliminat.' })}><Trash2 size={15} /></button>}
-            </td><td className="py-1.5 text-right font-semibold">{euros(a.importe)}</td></tr>
-          ))}
-          {r.congelado && r.ajustes !== 0 && !ajustes.length && <tr><td className="py-1.5">Ajustaments</td><td /><td className="py-1.5 text-right font-semibold">{euros(r.ajustes)}</td></tr>}
-          <tr className="font-bold"><td className="py-1.5">Totau</td><td /><td className="py-1.5 text-right">{euros(r.total)}</td></tr>
-        </tbody>
-      </table>
+      <ul className="divide-y divide-linha overflow-hidden rounded-xl border border-linha bg-superficie text-sm">
+        {r.lineas.map(l => (
+          <li key={l.actividadId} className="flex min-h-11 items-center gap-2 px-3 py-1.5">
+            <span className="min-w-0 flex-1 leading-snug">{nombreActividad(estado, l.actividadId)}<span className="block text-xs text-suau">{l.sesiones} sessions · {horasTxt(l.minutos)}</span></span>
+            <b className="shrink-0">{euros(l.importe)}</b>
+          </li>
+        ))}
+        {ajustes.map(a => (
+          <li key={a.id} className="flex min-h-11 items-center gap-2 py-1 pl-3 pr-1">
+            <span className="min-w-0 flex-1 leading-snug">Ajustament: {a.motivo}</span>
+            <b className="shrink-0">{euros(a.importe)}</b>
+            {!r.congelado && <button aria-label={`Eliminar ajustament ${a.motivo}`} className="grid size-11 shrink-0 place-items-center rounded-full text-error hover:bg-error-suau" onClick={() => hacer({ t: 'eliminarAjuste', id: a.id }, { ok: 'Ajustament eliminat.' })}><Trash2 size={15} aria-hidden /></button>}
+          </li>
+        ))}
+        {r.congelado && r.ajustes !== 0 && !ajustes.length && <li className="flex min-h-11 items-center px-3"><span className="flex-1">Ajustaments</span><b>{euros(r.ajustes)}</b></li>}
+        <li className="flex min-h-11 items-center bg-fons px-3 font-bold"><span className="flex-1">Totau</span>{euros(r.total)}</li>
+      </ul>
       {r.sinTarifa > 0 && <p className="flex gap-2 rounded-xl bg-avis-suau px-3 py-2 text-sm text-avis"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> {r.sinTarifa} session(s) sense tarifa: non comptades enquia configurar era tarifa deth monitor o dera activitat.</p>}
       {r.cedidas > 0 && <p className="text-xs text-suau">{r.cedidas} session(s) cedides a substituts.</p>}
       {r.liq?.fechaPago && <p className="text-sm font-semibold text-ok">Pagat eth {fechaTxt(r.liq.fechaPago)}.</p>}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-superficie px-3 py-1 ring-1 ring-linha">
-        <Landmark size={16} className="text-suau" aria-hidden />
-        <span className="min-w-0 flex-1 truncate font-mono text-sm" data-testid={`iban-liq-${m.id}`}>{!m.iban ? 'Sense IBAN' : iban ? formatearIban(iban) : 'IBAN amagat'}</span>
+      <div className="flex min-h-11 items-center gap-2 rounded-xl border border-linha bg-superficie py-0.5 pl-3 pr-1 text-sm">
+        <span className="shrink-0 text-suau">IBAN</span>
+        <span className={`min-w-0 flex-1 break-all ${iban ? 'font-mono' : 'text-suau'}`} data-testid={`iban-liq-${m.id}`}>{!m.iban ? 'Sense IBAN' : iban ? formatearIban(iban) : 'amagat'}</span>
         {m.iban && <Boton variante="suave" className="px-3" onClick={mostrarIban}>{iban ? 'Amagar' : 'Mostrar'}</Boton>}
       </div>
 
@@ -185,14 +193,14 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
           <Campo etiqueta="Data de pagament" type="date" value={fechaPago} onChange={e => setFechaPago(e.target.value)} />
           <Boton className="self-end" onClick={() => ir('Pagada', { fechaPago })}>Marcar coma pagada</Boton>
         </>}
-        <Boton variante="suave" onClick={() => setMas(!mas)} aria-expanded={mas}>{mas ? 'Mens accions' : 'Mès accions'}</Boton>
+        <Boton variante="secundario" onClick={() => setMas(!mas)} aria-expanded={mas}>{mas ? 'Mens accions' : 'Mès accions'} <ChevronDown size={16} aria-hidden className={`transition motion-reduce:transition-none ${mas ? 'rotate-180' : ''}`} /></Boton>
       </div>
 
       {mas && (
-        <div className="space-y-3 rounded-xl bg-superficie p-3 ring-1 ring-linha">
+        <div className="space-y-3 rounded-xl border border-linha bg-superficie p-3">
           {!r.congelado && (
-            <div className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
-              <Campo etiqueta="Ajustament: motiu" value={aj.motivo} onChange={e => setAj({ ...aj, motivo: e.target.value })} />
+            <div className="grid grid-cols-[1fr_auto] items-end gap-2 sm:grid-cols-[1fr_7rem_auto]">
+              <Campo className="col-span-2 sm:col-span-1" etiqueta="Ajustament: motiu" value={aj.motivo} onChange={e => setAj({ ...aj, motivo: e.target.value })} />
               <Campo etiqueta="± €" inputMode="decimal" value={aj.importe} onChange={e => setAj({ ...aj, importe: e.target.value })} />
               <Boton variante="secundario" onClick={() => {
                 const importe = aCentimos(aj.importe);
@@ -219,7 +227,7 @@ function DetalleLiq({ r, hoy }: { r: ResumenLiq; hoy: string }) {
           ) : null}
         </div>
       )}
-      {r.estado !== 'Borrador' && <p className="text-xs text-suau"><Etiqueta tono="neutro">Manada eth {r.liq?.fechaEnvio ? fechaTxt(r.liq.fechaEnvio) : '—'}</Etiqueta></p>}
+      {r.estado !== 'Borrador' && <p className="text-xs text-suau">Manada eth {r.liq?.fechaEnvio ? fechaTxt(r.liq.fechaEnvio) : '—'}.</p>}
     </div>
   );
 }

@@ -29,6 +29,36 @@ interface Tarea {
 }
 
 const pl = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+/** Filas de «Per hèr» visibles antes de «Veir totes». */
+const VISIBLES = 4;
+/** Nombre corto de una actividad («Psicomotricitat · dijaus» → «Psicomotricitat»). */
+const corto = (n: string) => n.split(' · ')[0];
+const nom = (n: string) => n.split(' ')[0];
+/**
+ * Nombres en una sola línea corta: los que caben en `max` letras y «e N mès»
+ * («Escacs, Psicomotricitat e 2 mès»). Los nombres no se repiten.
+ */
+function enLinea(xs: string[], max = 30): string {
+  const u = [...new Set(xs)];
+  const dentro: string[] = [];
+  for (const x of u) {
+    if (dentro.length && [...dentro, x].join(', ').length > max) break;
+    dentro.push(x);
+  }
+  // Lo que queda fuera se cuenta en elementos (no en nombres distintos): «4 classes: Escacs e 3 mès».
+  const resto = xs.filter(x => !dentro.includes(x)).length;
+  if (resto) return `${dentro.join(', ')} e ${resto} mès`;
+  return dentro.length > 1 ? `${dentro.slice(0, -1).join(', ')} e ${dentro.at(-1)}` : (dentro[0] ?? '');
+}
+
+/** «octobre e noveme 2026» (o con los años si cambian). */
+function mesesEnLinea(ms: string[]): string {
+  if (ms.length === 1) return mesTxt(ms[0]);
+  const anys = new Set(ms.map(m => m.slice(0, 4)));
+  if (anys.size > 1) return ms.map(mesTxt).join(' e ');
+  const nombres = ms.map(m => MESES[Number(m.slice(5, 7)) - 1]);
+  return `${nombres.slice(0, -1).join(', ')} e ${nombres.at(-1)} ${ms[0].slice(0, 4)}`;
+}
 
 function InicioAdminIn() {
   const { estado, ahora, hacer, extra } = useDatos();
@@ -36,6 +66,7 @@ function InicioAdminIn() {
   const t = tareasAdmin(estado, ahora);
   const [abierta, setAbierta] = useState<string | null>(null);
   const [crubar, setCrubar] = useState<string | null>(null);
+  const [totes, setTotes] = useState(false);
   const mes = mesDe(ahora.fecha);
   const rs = resumenesMes(estado, mes);
   const deuda = t.familias.reduce((n, f) => n + f.pendiente, 0);
@@ -49,7 +80,9 @@ function InicioAdminIn() {
     t.substituciones.length > 0 && {
       id: 'subs', icono: UserRoundCog, etiqueta: 'Substitucions per validar',
       titulo: `Validar ${pl(t.substituciones.length, 'substitucion', 'substitucions')}`,
-      detalle: `${nombreMonitor(estado, t.substituciones[0].monitorId)} per ${nombreMonitor(estado, t.substituciones[0].titularId)} · ${nombreActividad(estado, t.substituciones[0].actividadId)}${t.substituciones.length > 1 ? ` · e ${t.substituciones.length - 1} mès` : ''}`,
+      detalle: t.substituciones.length === 1
+        ? `${nom(nombreMonitor(estado, t.substituciones[0].monitorId))} per ${nom(nombreMonitor(estado, t.substituciones[0].titularId))} · ${corto(nombreActividad(estado, t.substituciones[0].actividadId))}`
+        : enLinea(t.substituciones.map(x => corto(nombreActividad(estado, x.actividadId)))),
       panel: (
         <>
           <ul className="divide-y divide-linha">
@@ -75,7 +108,9 @@ function InicioAdminIn() {
     t.pruebas.length > 0 && {
       id: 'proves', icono: UserPlus, etiqueta: 'Alumnes a pròva',
       titulo: `Respondre ${pl(t.pruebas.length, 'alumne', 'alumnes')} a pròva`,
-      detalle: `${alumno(t.pruebas[0].alumnoId)?.nombre ?? ''} · ${nombreActividad(estado, t.pruebas[0].actividadId)}${t.pruebas.length > 1 ? ` · e ${t.pruebas.length - 1} mès` : ''}`,
+      detalle: t.pruebas.length === 1
+        ? `${alumno(t.pruebas[0].alumnoId)?.nombre ?? ''} · ${corto(nombreActividad(estado, t.pruebas[0].actividadId))}`
+        : enLinea(t.pruebas.map(p => alumno(p.alumnoId)?.nombre ?? '')),
       panel: (
         <ul className="divide-y divide-linha">
           {t.pruebas.map(p => {
@@ -102,7 +137,9 @@ function InicioAdminIn() {
     t.extras.length > 0 && {
       id: 'extres', icono: CalendarPlus, etiqueta: 'Classes extra per aprovar',
       titulo: `Aprovar ${pl(t.extras.length, 'classa extra', 'classes extra')}`,
-      detalle: `${nombreMonitor(estado, t.extras[0].monitorId)} · ${nombreActividad(estado, t.extras[0].actividadId)} · ${t.extras[0].tipo}${t.extras.length > 1 ? ` · e ${t.extras.length - 1} mès` : ''}`,
+      detalle: t.extras.length === 1
+        ? `${nom(nombreMonitor(estado, t.extras[0].monitorId))} · ${corto(nombreActividad(estado, t.extras[0].actividadId))} · ${t.extras[0].tipo}`
+        : enLinea(t.extras.map(x => corto(nombreActividad(estado, x.actividadId)))),
       panel: (
         <ul className="divide-y divide-linha">
           {t.extras.map(x => (
@@ -124,7 +161,7 @@ function InicioAdminIn() {
     nPagos > 0 && {
       id: 'pagaments', icono: Wallet, etiqueta: 'Pagaments des monitors',
       titulo: `Revisar ${pl(nPagos, 'pagament', 'pagaments')}`,
-      detalle: `Monitors · ${t.liquidaciones.map(l => mesTxt(l.mes)).join(' · ')}`,
+      detalle: `Monitors · ${mesesEnLinea(t.liquidaciones.map(l => l.mes))}`,
       ...(t.liquidaciones.length === 1
         ? { ir: () => ir('pagaments', { mes: t.liquidaciones[0].mes }) }
         : {
@@ -152,7 +189,7 @@ function InicioAdminIn() {
     t.familias.length > 0 && {
       id: 'deute', icono: HandCoins, etiqueta: 'Familhes damb deute',
       titulo: `Crubar ${pl(t.familias.length, 'familha', 'familhes')} · ${euros(deuda)}`,
-      detalle: t.familias.slice(0, 2).map(f => f.alumno.nombre).join(', ') + (t.familias.length > 2 ? ` e ${t.familias.length - 2} mès` : ''),
+      detalle: enLinea(t.familias.map(f => f.alumno.nombre)),
       panel: (
         <>
           <ul className="divide-y divide-linha">
@@ -160,7 +197,7 @@ function InicioAdminIn() {
               <li key={a.id} className="flex min-h-14 items-center gap-3 px-4 py-2">
                 <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => ir('familhes', { alumnoId: a.id })}>
                   <span className="block font-semibold">{a.nombre}</span>
-                  <span className="block text-xs text-suau">{a.clase} · <b className="text-error">{euros(pendiente)}</b></span>
+                  <span className="block text-xs text-suau">{a.clase} · <b className="text-tinta">{euros(pendiente)}</b></span>
                 </button>
                 <Boton className="shrink-0 px-3" onClick={() => setCrubar(a.id)}>Crubar</Boton>
               </li>
@@ -175,7 +212,9 @@ function InicioAdminIn() {
     listasHoy.length > 0 && {
       id: 'listes', icono: ClipboardList, etiqueta: 'Listes d’aué sense passar',
       titulo: listasHoy.length === 1 ? '1 lista d’aué sense passar' : `${listasHoy.length} listes d’aué sense passar`,
-      detalle: listasHoy.slice(0, 2).map(x => `${nombreActividad(estado, x.actividadId)} (${nombreMonitor(estado, x.monitorId).split(' ')[0]})`).join(', ') + (listasHoy.length > 2 ? ` e ${listasHoy.length - 2} mès` : ''),
+      detalle: listasHoy.length === 1
+        ? `${corto(nombreActividad(estado, listasHoy[0].actividadId))} · ${nombreMonitor(estado, listasHoy[0].monitorId)}`
+        : `${pl(listasHoy.length, 'classa', 'classes')}: ${enLinea(listasHoy.map(x => corto(nombreActividad(estado, x.actividadId))), 24)}`,
       panel: (
         <ul className="divide-y divide-linha">
           {listasHoy.map(x => (
@@ -196,7 +235,7 @@ function InicioAdminIn() {
     t.configuracion.length > 0 && {
       id: 'config', icono: Settings2, etiqueta: 'Configuracion per acabar',
       titulo: `${pl(t.configuracion.length, 'configuracion', 'configuracions')} per acabar`,
-      detalle: t.configuracion[0] + (t.configuracion.length > 1 ? ` E ${t.configuracion.length - 1} mès.` : ''),
+      detalle: t.configuracion.length === 1 ? t.configuracion[0].replace(/\.$/, '') : enLinea(t.configuracion.map(c => c.split(':')[0])),
       panel: (
         <ul className="divide-y divide-linha text-sm">
           {t.configuracion.map(c => (
@@ -212,10 +251,12 @@ function InicioAdminIn() {
     },
     extra.calendariPendent === true && {
       id: 'calendari', icono: CalendarRange, titulo: 'Pujar eth calendari escolar',
-      detalle: 'Entà marcar es dies non lectius dera temporada.', ir: () => ir('calendari'),
+      detalle: 'Es dies non lectius dera temporada', ir: () => ir('calendari'),
     },
   ];
   const lista = tareas.filter((x): x is Tarea => !!x);
+  // Las 4 más importantes (en este orden); el resto, tras «Veir totes (N)».
+  const vistas = totes ? lista : lista.slice(0, VISIBLES);
   const sesiones = rs.reduce((n, r) => n + r.sesiones, 0);
 
   return (
@@ -228,7 +269,7 @@ function InicioAdminIn() {
       <section aria-labelledby="per-her" className="space-y-1">
         <h2 id="per-her" className="rotul-seccio flex min-h-10 items-center px-1">Per hèr</h2>
         <ul className="divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-superficie" data-testid="per-her">
-          {lista.map(x => {
+          {vistas.map(x => {
             const abierto = abierta === x.id;
             return (
               <li key={x.id}>
@@ -238,7 +279,7 @@ function InicioAdminIn() {
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-bosc-suau text-bosc"><x.icono size={19} aria-hidden /></span>
                   <span className="min-w-0 flex-1">
                     <b className="block text-[15px] leading-snug">{x.titulo}</b>
-                    {x.detalle && <span className="mt-0.5 block text-xs leading-snug text-suau">{x.detalle}</span>}
+                    {x.detalle && <span className="mt-0.5 block truncate text-xs leading-snug text-suau">{x.detalle}</span>}
                   </span>
                   {x.panel
                     ? <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`} />
@@ -250,6 +291,15 @@ function InicioAdminIn() {
               </li>
             );
           })}
+          {lista.length > VISIBLES && (
+            <li>
+              <button type="button" onClick={() => setTotes(!totes)} aria-expanded={totes}
+                className="flex min-h-12 w-full items-center justify-center gap-1 text-sm font-semibold text-bosc hover:bg-fons">
+                {totes ? 'Veir mens' : `Veir totes (${lista.length})`}
+                <ChevronDown size={16} aria-hidden className={`transition-transform motion-reduce:transition-none ${totes ? 'rotate-180' : ''}`} />
+              </button>
+            </li>
+          )}
           {!lista.length && (
             <li className="flex min-h-14 items-center px-4 py-3 font-bold text-ok">Tot en orde ✓</li>
           )}

@@ -1,20 +1,24 @@
 import { useState } from 'react';
-import { AlertTriangle, Plus, Settings2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown } from 'lucide-react';
 import {
   PACK_ID, aCentimos, alumno, centimosATexto, euros, frecuenciasDisponibles, minF,
   nombreActividad, normalizar, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, type ConfigTemporada, type EstadoAee,
   type Frecuencia,
 } from '@garona/reglas-aee';
 import { ConPantalla, idPeticion, useDatos } from '../datos';
-import { Boton, Buscador, Campo, Etiqueta, Modal, Seccion, Segmentado, Selector } from '../ui';
+import { Boton, Buscador, Campo, Etiqueta, Fila, Modal, Seccion, Segmentado, Selector, Vacio } from '../ui';
 
-/** Inscripciones agrupadas por actividad (filas, no tabla con scroll lateral); alta en hoja inferior. */
-export function VistaInscripciones({ abrirFicha }: { abrirFicha: (alumnoId: string) => void }) {
+/**
+ * Inscripciones agrupadas por actividad (filas, no tabla con scroll lateral). El alta va en una
+ * hoja (la abre el botón de la cabecera de «Familhes»). Si hay tarifas por revisar, una línea las
+ * despliega y abre la configuración.
+ */
+export function VistaInscripciones({ abrirFicha, nueva, setNueva }: { abrirFicha: (alumnoId: string) => void; nueva: boolean; setNueva: (v: boolean) => void }) {
   const { estado } = useDatos();
   const [filtro, setFiltro] = useState('toti');
   const [texto, setTexto] = useState('');
   const [config, setConfig] = useState(false);
-  const [nueva, setNueva] = useState(false);
+  const [verProblemas, setVerProblemas] = useState(false);
   const problemas = revisarTarifas(estado);
   const opcionesAct = opcionesActividad(estado);
   const ins = estado.inscripciones
@@ -24,18 +28,26 @@ export function VistaInscripciones({ abrirFicha }: { abrirFicha: (alumnoId: stri
   const grupos = opcionesAct.map(o => ({ ...o, filas: ins.filter(i => i.actividadId === o.v) })).filter(g => g.filas.length);
 
   return (
-    <div className="space-y-4">
+    <>
       {problemas.length > 0 && (
-        <div className="rounded-2xl bg-avis-suau px-4 py-3 text-sm text-avis">
-          <p className="flex items-center gap-2 font-bold"><AlertTriangle size={16} aria-hidden /> Revisar tarifes · {problemas.length}</p>
-          <ul className="mt-1 list-disc pl-5">{problemas.map(p => <li key={p}>{p}</li>)}</ul>
-        </div>
+        <section aria-label="Revisar tarifes" className="overflow-hidden rounded-2xl border border-linha bg-superficie">
+          <button type="button" onClick={() => setVerProblemas(!verProblemas)} aria-expanded={verProblemas}
+            className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-fons">
+            <AlertTriangle size={16} className="shrink-0 text-avis" aria-hidden />
+            <b className="min-w-0 flex-1">Revisar tarifes · {problemas.length}</b>
+            <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition motion-reduce:transition-none ${verProblemas ? 'rotate-180' : ''}`} />
+          </button>
+          {verProblemas && (
+            <div className="border-t border-linha bg-fons/50 px-4 py-3 text-sm">
+              <ul className="list-disc space-y-0.5 pl-5 text-suau">{problemas.map(p => <li key={p}>{p}</li>)}</ul>
+              <Boton variante="secundario" className="mt-3" onClick={() => setConfig(true)}>Tarifes dera temporada</Boton>
+            </div>
+          )}
+        </section>
       )}
-      <div className="grid gap-2 sm:grid-cols-[1fr_14rem_auto_auto] sm:items-end">
+      <div className="grid gap-2 sm:grid-cols-[1fr_16rem]">
         <Buscador etiqueta="Cercar alumne" placeholder="Cercar alumne" valor={texto} onCambio={setTexto} />
-        <Selector etiqueta="" valor={filtro} onCambio={setFiltro} opciones={[{ v: 'toti', t: 'Totes es activitats' }, ...opcionesAct]} />
-        <Boton variante="secundario" onClick={() => setConfig(true)}><Settings2 size={16} /> Tarifes</Boton>
-        <Boton onClick={() => setNueva(true)}><Plus size={16} /> Inscripcion</Boton>
+        <Selector etiqueta="Activitat" ocultarEtiqueta valor={filtro} onCambio={setFiltro} opciones={[{ v: 'toti', t: 'Totes es activitats' }, ...opcionesAct]} />
       </div>
       {grupos.map(g => (
         <Seccion key={g.v} titulo={g.t} n={g.filas.filter(i => i.estado === 'Actiu').length}>
@@ -45,31 +57,28 @@ export function VistaInscripciones({ abrirFicha }: { abrirFicha: (alumnoId: stri
               const pend = cs.reduce((t, c) => t + c.pendiente, 0);
               return (
                 <li key={i.id}>
-                  <button onClick={() => abrirFicha(i.alumnoId)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
-                    <span className="min-w-0 flex-1">
-                      <span className={`block truncate font-semibold ${i.estado === 'Baixa' ? 'text-suau line-through' : ''}`}>{alumno(estado, i.alumnoId)?.nombre}</span>
-                      <span className="block truncate text-xs text-suau">{i.frecuencia === 'Mensuau' ? 'Per mes' : i.frecuencia === 'Annau' ? 'Per cors' : 'Pack'} · {i.exento ? 'exempta' : euros(i.importe)}{i.estado === 'Baixa' ? ` · baisha eth ${i.fin}` : ''}</span>
-                    </span>
-                    {pend > 0 ? <span className="shrink-0 text-xs font-bold text-avis">pend. {euros(pend)}</span> : <Etiqueta tono={i.estado === 'Actiu' ? 'ok' : 'neutro'}>{i.estado === 'Actiu' ? 'Pagat' : 'Baisha'}</Etiqueta>}
-                  </button>
+                  <Fila onClick={() => abrirFicha(i.alumnoId)} tachado={i.estado === 'Baixa'} titulo={alumno(estado, i.alumnoId)?.nombre}
+                    detalle={`${i.frecuencia === 'Mensuau' ? 'Per mes' : i.frecuencia === 'Annau' ? 'Per cors' : 'Pack'} · ${i.exento ? 'exempta' : euros(i.importe)}${i.estado === 'Baixa' ? ` · baisha eth ${i.fin}` : ''}`}
+                    derecha={pend > 0 ? <span className="text-sm"><b>{euros(pend)}</b><span className="block text-xs text-suau">pendent</span></span>
+                      : <Etiqueta tono={i.estado === 'Actiu' ? 'ok' : 'neutro'}>{i.estado === 'Actiu' ? 'Pagat' : 'Baisha'}</Etiqueta>} />
                 </li>
               );
             })}
           </ul>
         </Seccion>
       ))}
-      {!grupos.length && <p className="text-sm text-suau">Cap inscripcion.</p>}
-      {nueva && <Modal titulo="Inscripcion naua" onCerrar={() => setNueva(false)}><NuevaInscripcion hecho={() => setNueva(false)} /></Modal>}
+      {!grupos.length && <div className="rounded-2xl border border-linha bg-superficie"><Vacio>Cap inscripcion.</Vacio></div>}
+      {nueva && <NuevaInscripcion cerrar={() => setNueva(false)} />}
       {config && <ConPantalla p={{ p: 'temporada' }}><ConfigTarifas cerrar={() => setConfig(false)} /></ConPantalla>}
-    </div>
+    </>
   );
 }
 
 const opcionesActividad = (estado: EstadoAee) =>
   [{ v: PACK_ID, t: estado.temporada.config.etiquetaPack }, ...estado.actividades.filter(a => a.estado === 'Activa').map(a => ({ v: a.id, t: a.nombre }))];
 
-/** Formulario de alta (en hoja). Con `alumnoId` viene de la ficha y no pregunta el alumno. */
-export function NuevaInscripcion({ alumnoId, hecho }: { alumnoId?: string; hecho: () => void }) {
+/** Alta en una hoja, con «Inscriuer» fijo al pie. Con `alumnoId` viene de la ficha y no pregunta el alumno. */
+export function NuevaInscripcion({ alumnoId, titulo = 'Inscripcion naua', cerrar }: { alumnoId?: string; titulo?: string; cerrar: () => void }) {
   const { estado, ahora, hacer, avisar } = useDatos();
   const [peticio] = useState(idPeticion);
   const [enviando, setEnviando] = useState(false);
@@ -86,7 +95,16 @@ export function NuevaInscripcion({ alumnoId, hecho }: { alumnoId?: string; hecho
   const n = frecuencia && f.inicio && fin >= f.inicio ? planCargos(f.inicio, fin, frecuencia).length : 0;
   const importe = f.exento ? 0 : f.importe.trim() ? aCentimos(f.importe) : estandar;
 
+  const inscribir = async () => {
+    if (importe === null) return avisar('error', 'Impòrt non valid.');
+    setEnviando(true);
+    const r = await hacer({ t: 'inscribir', peticio, datos: { alumnoId: f.alumnoId, actividadId: f.actividadId, frecuencia, inicio: f.inicio, fin: f.fin || undefined, importe, exento: f.exento, motivo: f.motivo } }, { ok: 'Inscrit.' });
+    setEnviando(false);
+    if (r) cerrar();
+  };
+
   return (
+    <Modal titulo={titulo} onCerrar={cerrar} pie={<Boton disabled={!frecuencia || enviando} onClick={() => void inscribir()}>Inscriuer</Boton>}>
     <div className="grid gap-3">
       {!alumnoId && <Selector etiqueta="Alumne (sonque non archivadi)" valor={f.alumnoId} onCambio={v => setF({ ...f, alumnoId: v })} opciones={alumnos.map(a => ({ v: a.id, t: `${a.nombre} · ${a.clase}` }))} />}
       <Selector etiqueta="Activitat" valor={f.actividadId} onCambio={v => setF({ ...f, actividadId: v, frecuencia: '' })} opciones={opcionesAct} />
@@ -100,26 +118,17 @@ export function NuevaInscripcion({ alumnoId, hecho }: { alumnoId?: string; hecho
         <Campo etiqueta="Baisha (opcionau)" type="date" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} />
       </div>
       {!adaptar
-        ? <button type="button" className="min-h-11 justify-self-start text-sm font-semibold text-bosc" onClick={() => setAdaptar(true)}>Tarifa adaptada o exempcion…</button>
+        ? <button type="button" className="min-h-11 justify-self-start rounded-xl px-1 text-sm font-semibold text-bosc hover:underline" onClick={() => setAdaptar(true)}>Tarifa adaptada o exempcion…</button>
         : <>
           <Campo etiqueta="Tarifa adaptada (€, opcionau)" inputMode="decimal" placeholder={centimosATexto(estandar)} value={f.importe} disabled={f.exento} onChange={e => setF({ ...f, importe: e.target.value })} />
-          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={f.exento} onChange={e => setF({ ...f, exento: e.target.checked })} /> Exempta</label>
+          <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" className="size-5 accent-[var(--color-bosc)]" checked={f.exento} onChange={e => setF({ ...f, exento: e.target.checked })} /> Exempta</label>
           <Campo etiqueta="Motiu (obligatòri se exempta o adaptada)" value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />
         </>}
       {frecuencia && importe !== null && (
         <p className="rounded-xl bg-bosc-suau px-3 py-2 text-sm text-bosc">Se crearàn <b>{n} crubament{n === 1 ? '' : 's'} de {euros(importe)}</b> = {euros(importe * n)}</p>
       )}
-      <Boton className="min-h-12 w-full" disabled={!frecuencia || enviando}
-        onClick={async () => {
-          if (importe === null) return avisar('error', 'Impòrt non valid.');
-          setEnviando(true);
-          const r = await hacer({ t: 'inscribir', peticio, datos: { alumnoId: f.alumnoId, actividadId: f.actividadId, frecuencia, inicio: f.inicio, fin: f.fin || undefined, importe, exento: f.exento, motivo: f.motivo } }, { ok: 'Inscrit.' });
-          setEnviando(false);
-          if (r) hecho();
-        }}>
-        Inscriuer
-      </Boton>
     </div>
+    </Modal>
   );
 }
 
@@ -143,11 +152,11 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
         <Campo etiqueta="Pack (€)" inputMode="decimal" value={f.pack} onChange={e => setF({ ...f, pack: e.target.value })} />
         <Campo etiqueta="Per cors esperat (€)" inputMode="decimal" value={f.anual} onChange={e => setF({ ...f, anual: e.target.value })} />
       </div>
-      <Boton className="mt-2 w-full" variante="secundario" onClick={guardar}>Sauvar configuracion</Boton>
-      <h3 className="mb-1 mt-4 text-sm font-bold">Tarifes per activitat</h3>
+      <Boton className="mt-3 w-full" variante="secundario" onClick={guardar}>Sauvar configuracion</Boton>
+      <h3 className="rotul-seccio mb-1 mt-6">Tarifes per activitat</h3>
       <ul className="divide-y divide-linha">
         {activas.map(a => (
-          <li key={a.id} className="py-2">
+          <li key={a.id} className="py-3">
             <p className="text-sm font-semibold">{a.nombre} <span className="text-xs text-suau">· {a.franja}</span></p>
             <div className="mt-1 grid grid-cols-[1fr_1fr_auto] items-end gap-2">
               {(['Mensuau', 'Annau'] as const).map(fr => {

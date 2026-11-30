@@ -9,8 +9,8 @@ import { ConPantalla, useApp, useDatos } from '../datos';
 import { fuente } from '../fuente';
 import type { EfecteNoLectius, MetaDocumento, TemporadaResumen } from '../fuente/tipos';
 import { abrirPdf, interpretarPdf, pdfDisponible, pintarPagina, textoPdf } from '../pdf';
-import { Boton, Campo, Modal, Segmentado, Selector } from '../ui';
-import { fechaCorta } from './comun';
+import { Boton, Cabecera, Campo, Modal, Segmentado, Selector } from '../ui';
+import { ChipFecha, fechaCorta } from './comun';
 
 /*
  * «Calendari escolar» (administración, a cada cambio de curso): el calendario de la escuela
@@ -52,7 +52,8 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
   const [lectura, setLectura] = useState<Lectura | null>(null);
   // Recién subido en esta visita: su propuesta se marca sola (sin guardar) para revisarla.
   const recien = useRef<string | null>(null);
-  const [verDoc, setVerDoc] = useState(false);
+  // Sin calendario subido, el bloque sale abierto: subirlo es lo primero que hay que hacer.
+  const [verDoc, setVerDoc] = useState(!documento);
 
   const base = useMemo(() => new Map(noLectivos.map(n => [n.fecha, n.motivo])), [noLectivos]);
   const efectivo = (f: string): string | null => (pend.has(f) ? pend.get(f)! : base.get(f) ?? null);
@@ -132,28 +133,23 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
   const listaEfectiva = [...new Set([...base.keys(), ...pend.keys()])].sort().map(f => ({ fecha: f, motivo: efectivo(f) })).filter(x => x.motivo !== null) as NoLectivo[];
 
   return (
-    <div className="space-y-4 pb-24 lg:pb-0">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-extrabold">Calendari escolar</h1>
-          <p className="text-sm text-suau">{sel.nombre} · {fechaCorta(sel.inicio)} {sel.inicio.slice(0, 4)} – {fechaCorta(sel.fin)} {sel.fin.slice(0, 4)}</p>
-        </div>
-        {temporadas.length > 1 && (
-          <div className="w-full sm:w-64">
-            <Selector etiqueta="Temporada" valor={sel.id} onCambio={id => { if (!pend.size || id === sel.id) setTemporadaId(id); }}
+    <div className={`space-y-3 ${pend.size ? 'pb-24 lg:pb-0' : ''}`}>
+      <Cabecera titulo="Calendari escolar" sub={`${sel.nombre} · ${fechaCorta(sel.inicio)} ${sel.inicio.slice(0, 4)} – ${fechaCorta(sel.fin)} ${sel.fin.slice(0, 4)}`}
+        accion={temporadas.length > 1 && (
+          <div className="w-56">
+            <Selector etiqueta="Temporada" ocultarEtiqueta valor={sel.id} onCambio={id => { if (!pend.size || id === sel.id) setTemporadaId(id); }}
               opciones={temporadas.map(t => ({ v: t.id, t: `${t.nombre}${t.estado === 'Activa' ? ' (activa)' : ''}` }))} />
           </div>
-        )}
-      </div>
+        )} />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         {/* Documento: encima y plegable en el móvil; al lado y fijo en escritorio. */}
-        <section aria-label="Calendari dera escòla" className="overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha lg:sticky lg:top-20">
+        <section aria-label="Calendari dera escòla" className="overflow-hidden rounded-2xl border border-linha bg-superficie lg:sticky lg:top-6">
           <button type="button" className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left lg:pointer-events-none" aria-expanded={verDoc} onClick={() => setVerDoc(v => !v)}>
             <FileText size={18} className="shrink-0 text-bosc" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold">Calendari dera escòla</span>
-              <span className="block truncate text-xs text-suau">{documento ? `${documento.nom} · ${kb(documento.mida)} · ${documento.pujatPer}` : 'Encara non pujat'}</span>
+              <span className="block break-all text-xs text-suau">{documento ? `${documento.nom} · ${kb(documento.mida)} · ${documento.pujatPer}` : 'Encara non pujat'}</span>
             </span>
             <ChevronDown size={18} className={`shrink-0 text-suau transition lg:hidden ${verDoc ? 'rotate-180' : ''}`} aria-hidden />
           </button>
@@ -162,7 +158,7 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
           </div>
         </section>
 
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-3">
           {lectura?.propuesta && (
             <Interpretacion p={lectura.propuesta} efectivo={efectivo} hoy={ahora.fecha} sel={sel} enTemporada={enTemporada}
               aplicar={pasados => aplicarPropuesta(lectura.propuesta!, pasados)} marcar={xs => ponerVarios(xs)}
@@ -172,7 +168,7 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
             <Sugerencias lista={lectura.sugerencias} efectivo={efectivo} marcar={s => poner(s.dias, s.etiqueta)} />
           )}
 
-          <section aria-label="Dies non lectius" className="space-y-3 rounded-2xl bg-superficie p-4 ring-1 ring-linha">
+          <section aria-label="Dies non lectius" className="space-y-3 rounded-2xl border border-linha bg-superficie p-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Segmentado etiqueta="En tocar un dia" valor={modo} onCambio={v => { setModo(v); setAncla(null); }}
                 opciones={[{ v: 'dia', t: 'Dia' }, { v: 'interval', t: 'Interval' }]} />
@@ -184,7 +180,7 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
                 : modo === 'interval' ? 'Toca eth prumèr e eth darrèr dia: totes es dies laborables d’en miei seràn non lectius damb eth motiu.'
                   : 'Toca un dia entà marcar-lo o desmarcar-lo. Damb eth ratolin, arrossega (o majuscules + clic) entà un interval.'}
             </p>
-            <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
               {meses.map(m => (
                 <Mes key={m} mes={m} hoy={ahora.fecha} enTemporada={enTemporada} efectivo={efectivo} pend={pend} ancla={modo === 'interval' ? ancla : null} enArrastre={enArrastre}
                   onClic={clic} onArrastre={f => setArrastre({ a: f, b: f })} />
@@ -194,14 +190,15 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
 
           <InicioUso actual={(extra.inicioUso as string | null) ?? null} />
 
-          <section aria-label="Lista de dies non lectius" className="overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha">
-            <h2 className="border-b border-linha px-4 py-2 text-sm font-bold">Dies non lectius <span className="ml-1 rounded-full bg-fons px-2 py-0.5 text-xs text-suau">{listaEfectiva.length}</span></h2>
-            <ul className="divide-y divide-linha text-sm">
+          <section aria-label="Lista de dies non lectius" className="space-y-1">
+            <h2 className="rotul-seccio flex min-h-10 items-center px-1">Dies non lectius<span className="ml-1.5 rounded-full bg-bosc px-2 py-0.5 text-[11px] font-bold tracking-normal text-white">{listaEfectiva.length}</span></h2>
+            <ul className="divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-superficie text-sm">
               {agrupar(listaEfectiva).map(g => (
-                <li key={g.desde} className="flex min-h-11 items-center gap-2 px-4 py-1">
+                <li key={g.desde} className="flex min-h-14 items-center gap-3 py-2 pl-4 pr-2">
+                  <ChipFecha fecha={g.desde} />
                   <span className="min-w-0 flex-1">
-                    <b>{g.desde === g.hasta ? fechaTxt(g.desde) : `${fechaCorta(g.desde)} – ${fechaCorta(g.hasta)}`}</b> · {g.motivo}
-                    {g.fechas.some(f => pend.has(f)) && <span className="ml-1 text-xs font-bold text-bosc">(sense sauvar)</span>}
+                    <b className="block leading-snug">{g.desde === g.hasta ? fechaTxt(g.desde) : `${fechaCorta(g.desde)} – ${fechaCorta(g.hasta)}`}</b>
+                    <span className="block text-xs leading-snug text-suau">{g.motivo}{g.fechas.some(f => pend.has(f)) && <b className="text-bosc"> · sense sauvar</b>}</span>
                   </span>
                   {g.desde === g.hasta && !pend.has(g.desde) && base.has(g.desde) && (
                     <button aria-label={`Tirar ${fechaTxt(g.desde)}`} className="grid size-11 shrink-0 place-items-center rounded-full text-suau hover:bg-fons" onClick={() => void quitar({ fecha: g.desde, motivo: g.motivo })}><X size={16} /></button>
@@ -216,16 +213,17 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
 
       {pend.size > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 px-4 lg:sticky lg:bottom-4 lg:px-0">
-          <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-bosc p-2 pl-4 text-white shadow-lg lg:max-w-none">
+          <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl border border-linha bg-superficie p-2 pl-4 shadow-lg lg:max-w-none">
             <span className="min-w-0 flex-1 text-sm font-semibold">{pend.size} cambi(s) sense sauvar</span>
-            <button className="min-h-11 rounded-xl px-3 text-sm font-semibold text-white/85 hover:bg-white/10" onClick={() => { setPend(new Map()); setAncla(null); }}>Desfèr</button>
-            <Boton className="bg-acent text-tinta hover:bg-acent/90" onClick={() => void revisar()}>Revisar e sauvar</Boton>
+            <Boton variante="secundario" className="px-3" onClick={() => { setPend(new Map()); setAncla(null); }}>Desfèr</Boton>
+            <Boton className="px-3" onClick={() => void revisar()}>Revisar e sauvar</Boton>
           </div>
         </div>
       )}
 
       {prevision && (
-        <Modal titulo="Sauvar dies non lectius" onCerrar={() => setPrevision(null)}>
+        <Modal titulo="Sauvar dies non lectius" onCerrar={() => setPrevision(null)}
+          pie={<><Boton variante="secundario" onClick={() => setPrevision(null)}>Tornar</Boton><Boton onClick={() => void confirmar()}>Confirmar</Boton></>}>
           <ul className="space-y-1.5 text-sm">
             {prevision.anadits > 0 && <li><b>{prevision.anadits}</b> dia(s) non lectiu(s) naui</li>}
             {prevision.tirats > 0 && <li><b>{prevision.tirats}</b> dia(s) que tornen a èster lectius</li>}
@@ -236,10 +234,6 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
           </p>
           {prevision.senseTocar > 0 && <p className="mt-2 text-xs text-suau">{prevision.senseTocar} session(s) non se tòquen: mes ja barrat o modificades a man.</p>}
           <p className="mt-2 text-xs text-suau">Es sessions futures se generaràn ja damb eth calendari naut.</p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <Boton variante="secundario" onClick={() => setPrevision(null)}>Tornar</Boton>
-            <Boton onClick={() => void confirmar()}>Confirmar</Boton>
-          </div>
         </Modal>
       )}
     </div>
@@ -251,11 +245,11 @@ function InicioUso({ actual }: { actual: string | null }) {
   const { hacer } = useDatos();
   const [v, setV] = useState(actual ?? '');
   return (
-    <section aria-label="Data d’inici d’usatge dera app" className="space-y-2 rounded-2xl bg-superficie p-4 ring-1 ring-linha">
-      <h2 className="text-sm font-bold">Data d’inici d’usatge dera app</h2>
+    <section aria-label="Data d’inici d’usatge dera app" className="space-y-2 rounded-2xl border border-linha bg-superficie p-4">
+      <h2 className="font-bold">Data d’inici d’usatge dera app</h2>
       <p className="text-xs text-suau">Abans d’aguesta data era app non crea sessions (es qu’existissen non se tòquen). {actual ? `Ara: ${fechaTxt(actual)}.` : 'Ara: sense data (des der inici dera temporada).'}</p>
       <div className="flex flex-wrap items-end gap-2">
-        <Campo etiqueta="Data" type="date" value={v} onChange={e => setV(e.target.value)} className="w-44" />
+        <Campo etiqueta="Data" type="date" value={v} onChange={e => setV(e.target.value)} className="min-w-44 flex-1 sm:flex-none" />
         <Boton variante="secundario" disabled={!v || v === actual} onClick={() => void hacer({ t: 'inicioUso', fecha: v }, { ok: 'Data d’inici d’usatge sauvada.' })}>Sauvar</Boton>
         {actual && <Boton variante="suave" onClick={() => { setV(''); void hacer({ t: 'inicioUso', fecha: null }, { ok: 'Data d’inici d’usatge tirada.' }); }}>Tirar</Boton>}
       </div>
@@ -305,7 +299,7 @@ function Mes({ mes, hoy, enTemporada, efectivo, pend, ancla, enArrastre, onClic,
               onClick={e => onClic(f, e.shiftKey)}
               className={`relative grid h-11 touch-manipulation select-none place-items-center rounded-lg text-sm ring-1 ${tono} ${cambio ? 'ring-2 ring-bosc' : 'ring-linha'} ${marcado ? 'outline-2 outline-offset-1 outline-info' : ''} ${f === hoy ? 'underline decoration-2 underline-offset-4' : ''}`}>
               <span className={cambio && m === null ? 'line-through' : ''}>{n}</span>
-              {cambio && <span aria-hidden className={`absolute right-1 top-1 size-1.5 rounded-full ${m === null ? 'bg-suau' : 'bg-marca'}`} />}
+              {cambio && <span aria-hidden className={`absolute right-1 top-1 size-1.5 rounded-full ${m === null ? 'bg-suau' : 'bg-bosc'}`} />}
             </button>
           );
         })}
@@ -334,7 +328,7 @@ function Interpretacion({ p, efectivo, hoy, sel, enTemporada, aplicar, marcar, f
   const dubtosos = agrupar(p.dubtosos.filter(x => enTemporada(x.fecha)));
   const otrasFechas = p.aee && (p.aee.inicio !== sel.inicio || p.aee.fin !== sel.fin);
   return (
-    <section aria-label="Calendari interpretat" className="overflow-hidden rounded-2xl bg-bosc-suau ring-1 ring-bosc/30">
+    <section aria-label="Calendari interpretat" className="overflow-hidden rounded-2xl border border-bosc/30 bg-bosc-suau">
       <button type="button" className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left" aria-expanded={ver} onClick={() => setVer(v => !v)}>
         <Lightbulb size={18} className="shrink-0 text-bosc" aria-hidden />
         <span className="min-w-0 flex-1 text-sm font-bold text-bosc">
@@ -395,17 +389,17 @@ function Interpretacion({ p, efectivo, hoy, sel, enTemporada, aplicar, marcar, f
 function Sugerencias({ lista, efectivo, marcar }: { lista: SugerenciaFecha[]; efectivo: (f: string) => string | null; marcar: (s: SugerenciaFecha) => void }) {
   const [ver, setVer] = useState(true);
   return (
-    <section aria-label="Dates trobades en calendari" className="overflow-hidden rounded-2xl bg-info-suau ring-1 ring-info/30">
+    <section aria-label="Dates trobades en calendari" className="overflow-hidden rounded-2xl border border-bosc/30 bg-bosc-suau">
       <button type="button" className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left" aria-expanded={ver} onClick={() => setVer(v => !v)}>
-        <Lightbulb size={18} className="shrink-0 text-info" aria-hidden />
-        <span className="min-w-0 flex-1 text-sm font-bold text-info">
+        <Lightbulb size={18} className="shrink-0 text-bosc" aria-hidden />
+        <span className="min-w-0 flex-1 text-sm font-bold text-bosc">
           {lista.length ? `${lista.length} data(s) trobada(s) en PDF: suggeriments` : 'Cap data legibla en PDF'}
           <span className="block text-xs font-semibold">Era plantilla deth calendari dera escòla non s’a reconeishut: sonque es dates deth tèxte.</span>
         </span>
-        <ChevronDown size={18} className={`shrink-0 text-info transition ${ver ? 'rotate-180' : ''}`} aria-hidden />
+        <ChevronDown size={18} className={`shrink-0 text-bosc transition ${ver ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {ver && (
-        <div className="border-t border-info/20 bg-superficie">
+        <div className="border-t border-bosc/20 bg-superficie">
           <ul className="divide-y divide-linha text-sm">
             {lista.map(s => {
               const fet = s.dias.every(f => efectivo(f) !== null);
@@ -413,7 +407,7 @@ function Sugerencias({ lista, efectivo, marcar }: { lista: SugerenciaFecha[]; ef
                 <li key={`${s.desde}|${s.hasta}`} className="flex min-h-12 items-center gap-2 px-4 py-1.5">
                   <span className="min-w-0 flex-1">
                     <b>{s.desde === s.hasta ? fechaTxt(s.desde) : `${fechaCorta(s.desde)} – ${fechaCorta(s.hasta)}`}</b>
-                    <span className="block truncate text-xs text-suau">{s.etiqueta}{s.dias.length > 1 ? ` · ${s.dias.length} dies laborables` : ''}</span>
+                    <span className="block text-xs text-suau">{s.etiqueta}{s.dias.length > 1 ? ` · ${s.dias.length} dies laborables` : ''}</span>
                   </span>
                   {fet ? <span className="shrink-0 text-xs font-bold text-ok">Marcat</span>
                     : <Boton variante="secundario" className="shrink-0 px-3" aria-label={`Marcar ${s.desde}${s.hasta !== s.desde ? ` – ${s.hasta}` : ''}`} onClick={() => marcar(s)}>Marcar</Boton>}
@@ -463,7 +457,7 @@ function Documento({ temporadaId, documento, anteriores, temporada, onLectura, o
         <>
           <Vista documento={documento} temporada={temporada} onLectura={onLectura} />
           <div className="flex flex-wrap gap-2">
-            <a href={fuente.urlDocumento(documento.id)} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-bosc ring-1 ring-linha hover:bg-fons">
+            <a href={fuente.urlDocumento(documento.id)} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-linha bg-superficie px-4 text-sm font-semibold text-tinta hover:bg-fons">
               <ExternalLink size={16} aria-hidden /> Daurir
             </a>
             <Boton variante="secundario" disabled={subiendo} onClick={() => input.current?.click()}><Upload size={16} /> {subiendo ? 'Pujant…' : 'Cambiar'}</Boton>
