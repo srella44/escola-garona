@@ -71,7 +71,12 @@ export type Accion =
   | { t: 'anularCobros'; ids: string[]; motivo: string }
   | { t: 'ajustarConcepto'; id: string; importe: number; exento: boolean; motivo: string }
   | { t: 'anularConcepto'; id: string; motivo: string }
-  | { t: 'guardarMonitor'; datos: DatosMonitor }
+  /** `pin`: el PIN de quien guarda, obligatorio si se pone o cambia un IBAN (reautenticación, ADR 0008). */
+  | { t: 'guardarMonitor'; datos: DatosMonitor; pin?: string }
+  /** Quitar antes de tiempo el bloqueo temporal de una cuenta. */
+  | { t: 'desbloquear'; monitorId: string }
+  /** El monitor ha leído el aviso del cambio de su IBAN. */
+  | { t: 'avisoIbanVisto' }
   | { t: 'codigo'; monitorId: string }
   | { t: 'avanzarLiq'; mes: string; ids: string[]; destino: EstadoLiq; fechaPago?: string }
   | { t: 'estadoLiq'; mes: string; monitorId: string; destino: EstadoLiq; fechaPago?: string; motivo?: string; versio?: number }

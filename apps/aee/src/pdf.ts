@@ -13,6 +13,7 @@ export async function abrirPdf(datos: ArrayBuffer): Promise<PDFDocumentProxy | n
   if (import.meta.env.MODE === 'demo') return null;
   const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  // pdfjs 6 no usa `eval`/`new Function` (la CSP del sitio no lo permite) y su worker es un fichero de /assets (mismo origen).
   return pdfjs.getDocument({ data: new Uint8Array(datos) }).promise;
 }
 

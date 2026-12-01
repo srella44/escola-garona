@@ -30,6 +30,8 @@ export async function hmac(clave: string, t: string): Promise<string> {
 
 /** PBKDF2-SHA256 de un PIN o código, con sal propia y el «pebre» (secreto fuera de D1). */
 export async function derivar(valor: string, salHex: string, pebre: string, iteraciones = ITERACIONES): Promise<string> {
+  // B1: sin pebre (secreto ausente) nunca se deriva: si no, valdría la cadena «undefined».
+  if (typeof pebre !== 'string' || !pebre.trim()) throw new Error('Manca eth secret PIN_PEBRE.');
   const k = await crypto.subtle.importKey('raw', te.encode(`${valor}\u0000${pebre}`), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: deHex(salHex), iterations: iteraciones }, k, 256);
   return hex(bits);
@@ -58,17 +60,25 @@ async function claveIban(b64clave: string): Promise<CryptoKey> {
   if (raw.length !== 32) throw new Error('IBAN_CLAU a d’èster 32 bytes en base64.');
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
-/** AES-GCM 256: base64(iv ‖ texto cifrado). */
-export async function cifrarIban(iban: string, b64clave: string): Promise<string> {
+/** Prefijo de los IBAN cifrados con datos asociados (el id del monitor). Sin él: formato antiguo, sin AAD. */
+const V2 = 'v2:';
+/** Datos asociados de AES-GCM: el id del monitor. Un `iban_cifrat` copiado a otro monitor ya no se descifra. */
+const aad = (monitorId: string) => te.encode(`aee-iban:${monitorId}`);
+
+/** AES-GCM 256: `v2:` + base64(iv ‖ texto cifrado), con el id del monitor como datos asociados (AAD). */
+export async function cifrarIban(iban: string, b64clave: string, monitorId: string): Promise<string> {
   const iv = aleatorio(12);
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await claveIban(b64clave), te.encode(iban)));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(monitorId) }, await claveIban(b64clave), te.encode(iban)));
   const out = new Uint8Array(iv.length + ct.length);
   out.set(iv); out.set(ct, iv.length);
-  return b64(out);
+  return V2 + b64(out);
 }
-export async function descifrarIban(cifrado: string, b64clave: string): Promise<string> {
-  const raw = deB64(cifrado);
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, await claveIban(b64clave), raw.slice(12));
+/** Descifra los dos formatos: `v2:` (con AAD = id del monitor) y el antiguo, sin AAD (escrituras anteriores). */
+export async function descifrarIban(cifrado: string, b64clave: string, monitorId: string): Promise<string> {
+  const v2 = cifrado.startsWith(V2);
+  const raw = deB64(v2 ? cifrado.slice(V2.length) : cifrado);
+  const alg = v2 ? { name: 'AES-GCM', iv: raw.slice(0, 12), additionalData: aad(monitorId) } : { name: 'AES-GCM', iv: raw.slice(0, 12) };
+  const pt = await crypto.subtle.decrypt(alg, await claveIban(b64clave), raw.slice(12));
   return new TextDecoder().decode(pt);
 }
 /** IBAN español con dígitos de control correctos (módulo 97). */

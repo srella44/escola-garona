@@ -31,11 +31,13 @@ export function plantilla(s: EstadoAee, ses: Sesion): { alumno: Alumno; estado: 
     .map(a => ({ alumno: a, estado: previas.find(p => p.alumnoId === a.id)?.estado ?? 'Pendent', prueba: pruebas.has(a.id) }));
 }
 
-/** Busca alumnado para una prueba: mínimo 2 letras, solo activos y no archivados, máximo 8 resultados. */
+/** Búsqueda «a pròva»: mínimo de letras y máximo de resultados (no se puede recorrer el censo con 2 letras). */
+export const BUSQUEDA_PRUEBA = { minLetras: 3, max: 10 };
+/** Busca alumnado para una prueba: mínimo 3 letras, solo activos y no archivados, máximo 10 resultados. */
 export function buscarParaPrueba(s: EstadoAee, ses: Sesion, texto: string): Alumno[] {
-  if (normalizar(texto).length < 2) return [];
+  if (normalizar(texto).length < BUSQUEDA_PRUEBA.minLetras) return [];
   const ya = new Set(plantilla(s, ses).map(p => p.alumno.id));
-  return s.alumnos.filter(a => a.estado === 'Actiu' && !a.archivado && !ya.has(a.id) && normalizar(a.nombre).includes(normalizar(texto))).slice(0, 8);
+  return s.alumnos.filter(a => a.estado === 'Actiu' && !a.archivado && !ya.has(a.id) && normalizar(a.nombre).includes(normalizar(texto))).slice(0, BUSQUEDA_PRUEBA.max);
 }
 
 export function anadirPrueba(s: EstadoAee, sesionId: string, alumnoId: string, actor: Actor, ahora: Ahora): Resultado {

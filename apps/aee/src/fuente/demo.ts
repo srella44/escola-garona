@@ -3,7 +3,7 @@ import {
   avanzarLiquidaciones, baixaInscripcion, buscarParaPrueba, cambiarEstadoLiquidacion, cambiarHorario, cambiarPin, cambiarSocio, cobrarConceptos,
   corregirHora, corregirLiquidacionPagada, crearAlumno, csvCrubaments, eliminarAjuste, eliminarAlumno, eliminarInscripcion, eliminarSubstitucionTemporal,
   esAdminRol, esMonitorQueImparte, finalizarAsignacion, generarCodigoActivacion, generarSesiones, guardarActividad, guardarConfigTemporada, guardarLista,
-  guardarMonitor, guardarObservaciones, guardarSubstitucionTemporal, iniciarSesion, inscribir, marcarSesion, monitor, normalizar,
+  desbloquearCuenta, guardarMonitor, guardarObservaciones, guardarSubstitucionTemporal, iniciarSesion, inscribir, marcarSesion, monitor, normalizar,
   registrarClaseExtra, registrarCobro, resolverClaseExtra, retirarPrueba, revelarIban, revisarPrueba, sellarRegistro, validarSubstituciones,
   activarTemporadaPreparada, copiarIban, csvActividades, csvAsistencia, csvLiquidaciones, csvMonitores, csvRegistro, csvSesiones, editarAlumno,
   editarInscripcion, importarAlumnos, mesesEntre, planTemporadaInicial, preverImportacion, resumenPlanTemporada, revelarIbanesMes, validarNuevaTemporada,
@@ -167,6 +167,8 @@ export function crearFuenteDemo(): Fuente {
       case 'ajustarConcepto': return aplicar(ajustarConcepto(s, a.id, { importe: a.importe, exento: a.exento }, a.motivo, adm()));
       case 'anularConcepto': return aplicar(anularConcepto(s, a.id, a.motivo, adm()));
       case 'guardarMonitor': return aplicar(guardarMonitor(s, a.datos, adm()));
+      case 'desbloquear': return aplicar(desbloquearCuenta(s, a.monitorId, adm()));
+      case 'avisoIbanVisto': return aplicar({ ok: true, estado: s });
       case 'codigo': {
         const codi = String(100000 + Math.floor(Math.random() * 900000));
         return aplicar(generarCodigoActivacion(s, a.monitorId, codi, adm(), instante()), { codi });

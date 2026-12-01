@@ -189,6 +189,12 @@ async function monitor(browser, ancho) {
     await soloUnNaranja(page);
     await captura('mes');
     const filas = page.locator('section', { has: page.locator('h2', { hasText: /^Sessions/ }) }).locator('li > button');
+    // El primer día de mes (hora de Madrid) aún no hay sesiones: se mira el mes anterior.
+    if (!await filas.count()) {
+      await page.getByRole('button', { name: 'Mes anterior' }).click();
+      await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
+      await filas.first().waitFor({ timeout: 5000 }).catch(() => undefined);
+    }
     const n = await filas.count();
     let hecho = false;
     for (let i = n - 1; i >= 0 && !hecho; i--) {
@@ -963,6 +969,12 @@ async function funcions(browser, ancho) {
       sh('npm run db:seed --silent');
       const srv = await arrancarServidor();
       try {
+        await paso(`${ancho} cabeceras de seguretat (CSP estricta, sense marcs, nosniff)`, async () => {
+          const r = await fetch(BASE);
+          const csp = r.headers.get('content-security-policy') || '';
+          for (const d of ["default-src 'self'", "script-src 'self'", "frame-ancestors 'none'"]) if (!csp.includes(d)) throw new Error(`CSP sense «${d}»: ${csp}`);
+          if (r.headers.get('x-content-type-options') !== 'nosniff' || r.headers.get('referrer-policy') !== 'no-referrer') throw new Error('cabeceras');
+        });
         await monitor(browser, ancho);
         await administracion(browser, ancho);
         await conflicto(browser, ancho);

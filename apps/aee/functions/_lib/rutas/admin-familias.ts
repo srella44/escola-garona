@@ -140,6 +140,7 @@ async function cobroParcial(ctx: Ctx, b: Cuerpo) {
   const c = await Carga.abrir(ctx);
   const [k] = await c.conceptosIds([d.conceptoId]);
   if (!k) throw noTrobat('Crubament non trobat.');
+  soloTemporadaActiva(c, [k]);
   // Pagos de la temporada con la misma clave (idempotencia en la regla).
   const previo = await fila(ctx.db, `SELECT concepte_id FROM cobraments WHERE clau = ?`, `${c.temporada.id}|${d.requestId}`);
   if (previo && String(previo.concepte_id) !== d.conceptoId) throw regla('Peticion repetida damb donades diferentes.');
@@ -285,6 +286,7 @@ async function crubar(ctx: Ctx, b: Cuerpo) {
   const c = await Carga.abrir(ctx);
   const cs = await c.conceptosIds(ids);
   if (cs.length !== ids.length) throw noTrobat('Crubament non trobat.');
+  soloTemporadaActiva(c, cs);
   const u = ctx.usuario!;
   const { r } = await ejecutar(c, s => cobrarConceptos(s, d, actorDe(u, true)), { actor: quien(u), entidad: ['alumne', cs[0].alumnoId] });
   return json({ ok: true, aviso: r.aviso ?? null, cobraments: r.cobroIds });
@@ -297,6 +299,7 @@ async function anularCobrosRuta(ctx: Ctx, b: Cuerpo) {
   const c = await Carga.abrir(ctx);
   const cb = await c.cobrosIds(ids);
   if (cb.length !== ids.length) throw noTrobat('Pagament non trobat.');
+  soloTemporadaActiva(c, c.estado().conceptos.filter(k => cb.some(x => x.conceptoId === k.id)));
   const u = ctx.usuario!;
   await ejecutar(c, s => anularCobros(s, ids, motiu, actorDe(u, true)), { actor: quien(u), entidad: ['alumne', cb[0].alumnoId] });
   return json({ ok: true, aviso: `${ids.length} pagament(s) anullat(s).` });
@@ -307,12 +310,21 @@ async function concepto(ctx: Ctx, b: Cuerpo, anular: boolean) {
   const c = await Carga.abrir(ctx);
   const [k] = await c.conceptosIds([ctx.params.id]);
   if (!k) throw noTrobat('Crubament non trobat.');
+  soloTemporadaActiva(c, [k]);
   const u = ctx.usuario!;
   const act = actorDe(u, true);
   const { r } = await ejecutar(c, s => (anular ? anularConcepto(s, k.id, motiu, act)
     : ajustarConcepto(s, k.id, { importe: b.exempt === true ? 0 : entero(b, 'import', { min: 0, max: 9_999_999 }), exento: booleano(b, 'exempt', false) }, motiu, act)),
   { actor: quien(u), entidad: ['alumne', k.alumnoId] });
   return json({ ok: true, aviso: r.aviso ?? null });
+}
+
+/**
+ * Cargos y pagos de temporadas pasadas: solo lectura (M5). Las fichas de temporadas anteriores enseñan
+ * sus cargos, pero cobrar, ajustar, anular o deshacer pagos solo vale en la temporada activa.
+ */
+function soloTemporadaActiva(c: Carga, cs: { temporadaId: string }[]) {
+  if (cs.some(k => k.temporadaId !== c.temporada.id)) throw regla('Aguest crubament ei d’ua temporada passada: sonque de lectura.');
 }
 
 /** POST /api/admin/conceptes/:id/saldar {saldat, motiu}: «Deishar saldat» (o tornar-lo a dubrir) con motivo; los pagos no se tocan. */

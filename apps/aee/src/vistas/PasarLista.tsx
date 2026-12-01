@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, CheckCheck, Circle, Clock, Trash2, Undo2, UserCheck, UserPlus, Users, X } from 'lucide-react';
-import { fechaTxt, nombreActividad, nombreMonitor, plantilla, puedePasarLista, type EstadoAsistencia, type Actor } from '@garona/reglas-aee';
+import { BUSQUEDA_PRUEBA, fechaTxt, nombreActividad, nombreMonitor, plantilla, puedePasarLista, type EstadoAsistencia, type Actor } from '@garona/reglas-aee';
 import { useDatos, useRetardado } from '../datos';
 import { fuente } from '../fuente';
 import { BarraApilada, Boton, Buscador, ChipFosc, Etiqueta, Modal, Tarjeta, TarjetaFosca } from '../ui';
@@ -197,7 +197,7 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
       {prueba && (
         <Modal titulo="Alumne a pròva" onCerrar={() => { setPrueba(false); setBusca(''); }}>
           <p className="mb-3 text-sm text-suau">Aguesta pròva non cree ua inscripcion ne ua quòta. Era administracion ne recebrà un avís.</p>
-          <Buscador etiqueta="Cercar alumne" placeholder="Nòm (minim 2 letres)" valor={busca} onCambio={setBusca} />
+          <Buscador etiqueta="Cercar alumne" placeholder={`Nòm (minim ${BUSQUEDA_PRUEBA.minLetras} letres)`} valor={busca} onCambio={setBusca} />
           <ResultadosPrueba sesionId={ses.id} q={busca} elegir={a => hacer({ t: 'prova', id: ses.id, alumneId: a, retirar: false }).then(r => { if (r) { setPrueba(false); setBusca(''); } })} />
         </Modal>
       )}
@@ -211,7 +211,7 @@ function ResultadosPrueba({ sesionId, q, elegir }: { sesionId: string; q: string
   const [res, setRes] = useState<{ id: string; nombre: string; clase: string }[]>([]);
   useEffect(() => {
     let vivo = true;
-    if (qr.length < 2) { setRes([]); return; }
+    if (qr.length < BUSQUEDA_PRUEBA.minLetras) { setRes([]); return; }
     fuente.buscarPrueba(sesionId, qr).then(r => { if (vivo) setRes(r); }).catch(() => { if (vivo) setRes([]); });
     return () => { vivo = false; };
   }, [sesionId, qr]);
@@ -224,7 +224,7 @@ function ResultadosPrueba({ sesionId, q, elegir }: { sesionId: string; q: string
                 </button>
               </li>
             ))}
-            {qr.length >= 2 && !res.length && <li className="px-1 py-2 text-sm text-suau">Cap alumne trobat.</li>}
+            {qr.length >= BUSQUEDA_PRUEBA.minLetras && !res.length && <li className="px-1 py-2 text-sm text-suau">Cap alumne trobat.</li>}
           </ul>
   );
 }

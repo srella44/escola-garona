@@ -18,3 +18,17 @@ migrations_dir = "../../migrations/aee"
 #   ARRENCADA_CLAU  TEMPORAL: solo para crear las primeras cuentas de administración; borrarlo justo después.
 # En local van en apps/aee/.dev.vars (ignorado por git; plantilla en .dev.vars.example).
 # Variable opcional (no secreta): ORIGENS = orígenes extra permitidos en peticiones que cambian datos.
+
+# Previsualizaciones (M4, ADR 0008): NUNCA la D1 de producción. En Pages, sin `[env.preview]` las
+# previsualizaciones heredan los enlaces de arriba (la base real). Están DESACTIVADAS en el proyecto
+# (Settings › Builds › Branch control › Preview branch: None; ver docs/despliegue-aee.md). Si algún día
+# se activan: crear una D1 aparte (`npx wrangler d1 create aee-preview`, solo datos ficticios), poner
+# aquí su id en lugar del marcador y secretos de previsualización DISTINTOS de los de producción.
+# Con el marcador, un despliegue de previsualización no puede enlazar ninguna base.
+[env.preview]
+
+[[env.preview.d1_databases]]
+binding = "AEE"
+database_name = "aee-preview"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../migrations/aee"

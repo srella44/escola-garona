@@ -28,7 +28,8 @@ Promise<{ r: Extract<T, { ok: true }>; g: ResultadoGuardar; estado: EstadoAee }>
   const antes = carga.estado();
   const r = fn(antes);
   if (!r.ok) throw regla(r.mensaje);
-  const g = await guardar(carga, antes, r.estado, op);
+  const extra = op.despues ? [...(op.extra ?? []), ...op.despues(r.estado)] : op.extra;
+  const g = await guardar(carga, antes, r.estado, { ...op, extra });
   return { r: r as Extract<T, { ok: true }>, g, estado: r.estado };
 }
 

@@ -24,7 +24,7 @@ import { conflicte } from './http';
  */
 
 type Modo = 'normal' | 'generacio' | 'migracio';
-interface Ctx { modo: Modo; uuid: () => string; ibanes: Map<string, { cifrat: string; mascara: string }>; actorId: string | null; versiones: Map<string, number> }
+interface Ctx { modo: Modo; uuid: () => string; instante: string; ibanes: Map<string, { cifrat: string; mascara: string }>; actorId: string | null; versiones: Map<string, number> }
 type Borrado = 'borrar' | 'prohibido' | ((x: never) => Fila);
 
 interface Desc<T> {
@@ -54,7 +54,8 @@ const DESCS: Desc<unknown>[] = [
     tabla: 'monitors', lista: s => s.monitores, clave: x => x.id, donde: x => ({ id: x.id }), borrar: 'borrar', idNuevo: x => x.id,
     fila: (x, c) => ({
       nom: x.nombre, usuari: x.usuario, rol: x.rol, actiu: bit(x.activo), tarifa_hora: x.tarifaHora,
-      ...(c.ibanes.has(x.id) ? { iban_cifrat: c.ibanes.get(x.id)!.cifrat, iban_mascara: c.ibanes.get(x.id)!.mascara } : {}),
+      // IBAN nuevo o cambiado: cifrado, máscara, instante del cambio y aviso pendiente para el monitor (M3).
+      ...(c.ibanes.has(x.id) ? { iban_cifrat: c.ibanes.get(x.id)!.cifrat, iban_mascara: c.ibanes.get(x.id)!.mascara, ...(c.modo === 'migracio' ? {} : { iban_canviat: c.instante, iban_avis: 1 }) } : {}),
     }),
   }),
   d<Actividad>({
@@ -165,6 +166,8 @@ export interface OpcionesGuardar {
   modo?: Modo;
   /** Sentencias que van en el mismo lote, después de los cambios (revocar sesiones, parámetros…). */
   extra?: D1PreparedStatement[];
+  /** Como `extra`, pero construidas con el estado que devuelve la regla (p. ej. el id de una fila nueva). */
+  despues?: (estado: EstadoAee) => D1PreparedStatement[];
   /** Guardas al principio del lote (p. ej. versión de la lista). */
   guardas?: D1PreparedStatement[];
   /**
@@ -192,10 +195,11 @@ export async function guardar(carga: Carga, antes: EstadoAee, despues: EstadoAee
   const previos = new Map(antes.monitores.map(m => [m.id, m.iban]));
   for (const m of despues.monitores) {
     if (m.iban && m.iban !== previos.get(m.id) && /^ES\d{22}$/.test(m.iban)) {
-      ibanes.set(m.id, { cifrat: await cifrarIban(m.iban, carga.ctx.env.IBAN_CLAU), mascara: enmascararIban(m.iban) });
+      ibanes.set(m.id, { cifrat: await cifrarIban(m.iban, carga.ctx.env.IBAN_CLAU, m.id), mascara: enmascararIban(m.iban) });
     }
   }
-  const c: Ctx = { modo, uuid: carga.ctx.uuid, ibanes, actorId: op.actor.id, versiones: carga.versiones };
+  const c: Ctx = { modo, uuid: carga.ctx.uuid, instante: carga.ctx.instante, ibanes, actorId: op.actor.id, versiones: carga.versiones };
+  const cAntes: Ctx = { ...c, ibanes: new Map() };
   const guardas: D1PreparedStatement[] = [...(op.guardas ?? [])];
   const altas: D1PreparedStatement[] = [];
   const bajas: D1PreparedStatement[] = [];
@@ -228,7 +232,8 @@ export async function guardar(carga: Carga, antes: EstadoAee, despues: EstadoAee
           .bind(...Object.values(cols)));
         continue;
       }
-      if (igual(desc.fila(p, c), f)) continue;
+      // La fila anterior, sin los IBAN nuevos (si no, un cambio SOLO de IBAN parecería «sin cambios»).
+      if (igual(desc.fila(p, cAntes), f)) continue;
       if (desc.actualizables) for (const k2 of Object.keys(f)) if (!desc.actualizables.includes(k2)) delete f[k2];
       const w = desc.donde(x);
       const ver = desc.version ? carga.versiones.get(desc.version(x)) : undefined;

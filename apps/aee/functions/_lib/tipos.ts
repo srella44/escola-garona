@@ -35,6 +35,8 @@ export interface Usuario {
 export interface Opciones {
   reloj?: () => Date;
   uuid?: () => string;
+  /** Número aleatorio en [0, 1) (purgas oportunistas); las pruebas lo fijan. */
+  azar?: () => number;
 }
 
 export interface Ctx {
@@ -47,6 +49,7 @@ export interface Ctx {
   /** Hora de negocio (Europe/Madrid). */
   ahora: Ahora;
   uuid: () => string;
+  azar: () => number;
   usuario: Usuario | null;
   params: Record<string, string>;
 }

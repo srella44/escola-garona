@@ -20,6 +20,8 @@ export async function montar(op: { sembrar?: boolean } = {}) {
   const db = crearD1();
   const env: Env = { AEE: db, IBAN_CLAU, PIN_PEBRE: 'pebre-de-proves', IP_CLAU: 'ip-de-proves' };
   const reloj = { instante: INSTANTE_DEMO };
+  /** Valor de `azar` (purgas oportunistas): 1 = nunca; 0 = siempre. */
+  const azar = { valor: 1 };
   let n = 0;
   const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 
@@ -35,7 +37,7 @@ export async function montar(op: { sembrar?: boolean } = {}) {
     if (o.cookie) h.set('Cookie', `__Host-aee=${o.cookie}`);
     h.set('CF-Connecting-IP', o.ip ?? '203.0.113.7');
     const res = await manejar(new Request(ORIGEN + ruta, { method: metodo, headers: h, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) }), env,
-      { reloj: () => new Date(reloj.instante), uuid });
+      { reloj: () => new Date(reloj.instante), uuid, azar: () => azar.valor });
     const tipo = res.headers.get('Content-Type') ?? '';
     return { estado: res.status, datos: tipo.includes('json') ? await res.json() : await res.text(), cabeceras: res.headers };
   }
@@ -48,7 +50,7 @@ export async function montar(op: { sembrar?: boolean } = {}) {
   }
 
   const sql = (q: string, ...p: unknown[]) => db.db.prepare(q).all(...p);
-  return { db, env, reloj, pedir, entrar, sql };
+  return { db, env, reloj, azar, pedir, entrar, sql };
 }
 
 export function cookieDe(r: Respuesta): string {

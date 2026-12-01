@@ -1,6 +1,6 @@
-import { comprobarCsrf, usuarioDeSesion } from './acceso';
+import { comprobarCsrf, limitarPeticionesAcceso, secretosListos, usuarioDeSesion } from './acceso';
 import type { Acceso, Ruta } from './comun';
-import { ErrorApi, errorDeBase, leerCuerpo, MSG, noAutenticat, prohibit, respuestaError } from './http';
+import { ErrorApi, errorDeBase, invalid, leerCuerpo, MSG, noAutenticat, prohibit, respuestaError } from './http';
 import { ahoraMadrid } from './tiempo';
 import type { Ctx, Env, Opciones } from './tipos';
 import { RUTAS_ACCESO } from './rutas/acceso';
@@ -45,16 +45,30 @@ export async function manejar(req: Request, env: Env, op: Opciones = {}): Promis
   const momento = (op.reloj ?? (() => new Date()))();
   const ctx: Ctx = {
     req, env, db: env.AEE, url, instante: momento.toISOString(), ahora: ahoraMadrid(momento),
-    uuid: op.uuid ?? (() => crypto.randomUUID()), usuario: null, params: {},
+    uuid: op.uuid ?? (() => crypto.randomUUID()), azar: op.azar ?? Math.random, usuario: null, params: {},
   };
+  // B1: sin los secretos (PIN_PEBRE, IP_CLAU, IBAN_CLAU) la API no hace nada (ni acceso, ni datos): falla cerrada.
+  if (!secretosListos(env)) {
+    console.error('AEE API: manca un secret (PIN_PEBRE, IP_CLAU o IBAN_CLAU). Era API non arrenca.');
+    return respuestaError(new ErrorApi(500, 'intern', MSG.intern));
+  }
   try {
+    // M6: límite global de peticiones de acceso por IP (o prefijo /64) y minuto, antes de nada más.
+    if (url.pathname.startsWith('/api/acceso/')) await limitarPeticionesAcceso(ctx);
     const metodo = req.method === 'HEAD' ? 'GET' : req.method;
     const coinciden = COMPILADAS.filter(c => c.re.test(url.pathname) && (!c.r.activa || c.r.activa(env)));
     if (!coinciden.length) throw new ErrorApi(404, 'no_trobat', 'Aguesta adreça dera API non existís.');
     const c = coinciden.find(x => x.r.m === metodo);
     if (!c) throw new ErrorApi(405, 'metode', 'Metòde non permetut.', { Allow: [...new Set(coinciden.map(x => x.r.m))].join(', ') });
     const m = c.re.exec(url.pathname)!;
-    c.nombres.forEach((n, i) => { ctx.params[n] = decodeURIComponent(m[i + 1]); });
+    // B6: un «%» mal formado en la ruta es un error de quien pide (400), no del servidor.
+    c.nombres.forEach((n, i) => {
+      try {
+        ctx.params[n] = decodeURIComponent(m[i + 1]);
+      } catch {
+        throw invalid('Adreça non valida.');
+      }
+    });
     if (metodo !== 'GET') comprobarCsrf(ctx);
     ctx.usuario = await usuarioDeSesion(ctx);
     autorizar(c.r.a, ctx);

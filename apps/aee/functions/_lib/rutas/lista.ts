@@ -1,9 +1,10 @@
 import {
-  anadirPrueba, buscarParaPrueba, estadoLista, guardarLista, normalizar, plantilla, puedePasarLista, retirarPrueba, type EstadoAsistencia, type Sesion,
+  anadirPrueba, BUSQUEDA_PRUEBA, buscarParaPrueba, estadoLista, guardarLista, normalizar, plantilla, puedePasarLista, retirarPrueba, type EstadoAsistencia, type Sesion,
 } from '@garona/reglas-aee';
 import { Carga, filas } from '../carga';
 import { ejecutar, quien, type Ruta } from '../comun';
 import { generarPendientes } from '../generacion';
+import { anotacion } from '../guardar';
 import { instantanea } from '../instantanea';
 import { conflicte, invalid, json, noTrobat, prohibit, texto, type Cuerpo } from '../http';
 import { actorDe, type Ctx } from '../tipos';
@@ -64,16 +65,22 @@ async function sauvar(ctx: Ctx, b: Cuerpo) {
   return json({ ok: true, aviso: 'Lista sauvada.', ...respuesta(ctx, c2, ses2, c2.versionLista.get(ses2.id) ?? '') });
 }
 
-/** GET /api/lista/:id/cerca?q=: alumnado para «a pròva» (≥ 2 letras, activos, máx. 8). */
+/**
+ * GET /api/lista/:id/cerca?q=: alumnado para «a pròva» (B8): mínimo 3 letras, activos, máx. 10, solo nombre
+ * y grupo. Cada búsqueda queda en el registro (quién, qué sesión, qué texto y cuántos resultados).
+ */
 async function cerca(ctx: Ctx) {
   const q = normalizar(ctx.url.searchParams.get('q') ?? '').slice(0, 60);
-  if (q.length < 2) return json({ alumnes: [] });
+  if (q.length < BUSQUEDA_PRUEBA.minLetras) return json({ alumnes: [] });
   const [c, ses] = await cargar(ctx);
   const patron = `%${q.replace(/[\\%_]/g, x => `\\${x}`)}%`;
   const candidatos = await filas(ctx.db, `SELECT * FROM alumnes WHERE estat = 'Actiu' AND archivat = 0 AND clau_nom LIKE ? ESCAPE '\\' ORDER BY nom LIMIT 50`, patron);
   await c.alumnosIds(candidatos.map(r => String(r.id)));
   const s = c.estado();
-  return json({ alumnes: buscarParaPrueba(s, ses, q).map(a => ({ id: a.id, nombre: a.nombre, clase: a.clase })) });
+  const alumnes = buscarParaPrueba(s, ses, q).map(a => ({ id: a.id, nombre: a.nombre, clase: a.clase }));
+  const u = ctx.usuario!;
+  await anotacion(ctx.db, quien(u), 'Cèrca d’alumne a pròva', `«${q}» · ${alumnes.length} resultat(s)`, ['sessio', ses.id]).run();
+  return json({ alumnes });
 }
 
 const prova = (retirar: boolean) => async (ctx: Ctx, b: Cuerpo) => {

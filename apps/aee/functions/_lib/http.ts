@@ -30,7 +30,8 @@ export const conflicte = (m = MSG.conflicte) => new ErrorApi(409, 'conflicte', m
 /** Una regla del paquete ha rechazado la operación (mensaje de la regla). */
 export const regla = (m: string) => new ErrorApi(422, 'regla', m);
 
-const SIN_CACHE = { 'Cache-Control': 'no-store' };
+/** Respuestas de la API: sin caché, sin «sniffing» y sin poder pintarse como página ni enmarcarse. */
+const SIN_CACHE = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" };
 
 export function json(datos: unknown, estado = 200, cabeceras: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(datos), { status: estado, headers: { 'Content-Type': 'application/json; charset=utf-8', ...SIN_CACHE, ...cabeceras } });
@@ -46,6 +47,9 @@ const ERRORES_BD: [RegExp, number, string, string][] = [
   [/malformed JSON/i, 409, 'conflicte', MSG.conflicte],
   [/mes barrat/, 409, 'mes_barrat', 'Eth mes ja ei barrat (Revisada o Pagada).'],
   [/supèra eth pendent/, 409, 'conflicte', 'Er impòrt supère eth pendent.'],
+  [/supèra eth pagat/, 409, 'conflicte', 'Aguest crubament a pagaments: er impòrt non pòt quedar per dejós de çò que s’a pagat.'],
+  [/crubament barrat/, 409, 'conflicte', 'Aguest crubament ja non admet pagaments (anullat, exempt o saldat).'],
+  [/liquidacions: barrada/, 409, 'mes_barrat', 'Aguesta liquidacion ja ei barrada.'],
   [/transicion non permetuda/, 409, 'conflicte', 'Transicion non permetuda.'],
   [/sonque se pòden anullar|se anullen|sonque se pòt apondre|non s'esborren|sonque se pòt esborrar/, 409, 'conflicte', 'Aguesta dada non se pòt modificar ne esborrar.'],
   [/solape/, 409, 'conflicte', 'Se solape damb ua auta dada.'],
@@ -65,11 +69,36 @@ export function errorDeBase(e: unknown): ErrorApi | null {
 
 export type Cuerpo = Record<string, unknown>;
 
+/**
+ * Cuerpo JSON con un máximo de `max` caracteres. El límite se aplica MIENTRAS se lee (B7): con o sin
+ * `Content-Length` (cuerpo por trozos), en cuanto llegan más de `max * 4` bytes (lo más que ocupan
+ * `max` caracteres en UTF-8) se corta la lectura y se responde 413.
+ */
 export async function leerCuerpo(req: Request, max = 100_000): Promise<Cuerpo> {
+  const maxBytes = max * 4;
   const largo = Number(req.headers.get('Content-Length') ?? 0);
-  if (largo > max * 4) throw new ErrorApi(413, 'massa_gran', 'Peticion massa grana.');
-  const texto = await req.text();
-  if (texto.length > max) throw new ErrorApi(413, 'massa_gran', 'Peticion massa grana.');
+  if (largo > maxBytes) throw massaGran();
+  let texto = '';
+  if (req.body) {
+    const lector = req.body.getReader();
+    const trozos: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await lector.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await lector.cancel().catch(() => undefined);
+        throw massaGran();
+      }
+      trozos.push(value);
+    }
+    const todo = new Uint8Array(total);
+    let o = 0;
+    for (const t of trozos) { todo.set(t, o); o += t.byteLength; }
+    texto = new TextDecoder().decode(todo);
+  }
+  if (texto.length > max) throw massaGran();
   if (!texto) return {};
   try {
     const v = JSON.parse(texto) as unknown;
@@ -79,6 +108,7 @@ export async function leerCuerpo(req: Request, max = 100_000): Promise<Cuerpo> {
     throw invalid('JSON non valid.');
   }
 }
+const massaGran = () => new ErrorApi(413, 'massa_gran', 'Peticion massa grana.');
 
 export const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 export const RE_MES = /^\d{4}-(0[1-9]|1[0-2])$/;

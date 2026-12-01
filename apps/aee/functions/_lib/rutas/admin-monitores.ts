@@ -1,9 +1,9 @@
 import {
-  anadirAjuste, avanzarLiquidaciones, cambiarEstadoLiquidacion, copiarIban, corregirLiquidacionPagada, eliminarAjuste, eliminarMonitor, ENTIDAD_AEE_DEFECTO,
+  anadirAjuste, avanzarLiquidaciones, enmascararIban, cambiarEstadoLiquidacion, copiarIban, corregirLiquidacionPagada, eliminarAjuste, eliminarMonitor, ENTIDAD_AEE_DEFECTO,
   guardarEntidad, guardarMonitor, mesesEntre, minF, type HistoriaMonitor,
   guardarObservaciones, monitoresConImporte, resumenesMes, revelarIban, revelarIbanesMes, type DatosMonitor, type EntidadAee, type EstadoLiq, type Rol,
 } from '@garona/reglas-aee';
-import { generarCodigo } from '../acceso';
+import { cerrarReautenticacion, desbloquear, generarCodigo, verificarPinPropio } from '../acceso';
 import { generarPendientes } from '../generacion';
 import { Carga, fila, filas, filasEn } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
@@ -32,7 +32,9 @@ async function listar(ctx: Ctx) {
   // Estado de acceso para la interfaz, sin hashes ni códigos: «•» solo dice que hay PIN o código.
   const credenciales: Credencial[] = rs.map(r => ({
     monitorId: String(r.id), pin: Number(r.activat) === 1 ? '•' : null, codigoActivacion: r.codi_caduca && String(r.codi_caduca) > ctx.instante ? '•' : null,
-    codigoCaduca: r.codi_caduca ? String(r.codi_caduca) : null, intentos: Number(r.intents), bloqueado: Number(r.bloquejada) === 1,
+    codigoCaduca: r.codi_caduca ? String(r.codi_caduca) : null, intentos: Number(r.intents),
+    // «Blocat» = sin poder intentar AHORA (bloqueo temporal vigente; los permanentes ya no existen, ADR 0008).
+    bloqueado: Number(r.bloquejada) === 1 || (!!r.bloquejat_fins && String(r.bloquejat_fins) > ctx.instante),
     bloqueadoHasta: r.bloquejat_fins ? String(r.bloquejat_fins) : null,
   }));
   return json({
@@ -98,24 +100,47 @@ async function eliminar(ctx: Ctx) {
   return json({ ok: true });
 }
 
-/** POST /api/admin/monitors {id?, nom, usuari, rol, actiu, tarifaHora, iban?}: IBAN validado (módulo 97) y cifrado al guardar. */
+/**
+ * POST /api/admin/monitors {id?, nom, usuari, rol, actiu, tarifaHora, iban?, pin?}: IBAN validado (módulo 97)
+ * y cifrado al guardar. Cambiar (o poner) un IBAN exige el PIN actual de quien lo hace (reautenticación,
+ * mismos contadores que el acceso; M3), deja el antes y el después enmascarados en el registro y un aviso
+ * para el monitor en su app («Eth tòn IBAN a cambiat…») hasta que lo lea.
+ */
 async function guardar(ctx: Ctx, b: Cuerpo) {
-  const iban = texto(b, 'iban', { opcional: true, max: 40 }).replace(/\s/g, '').toUpperCase();
+  let iban = texto(b, 'iban', { opcional: true, max: 40 }).replace(/\s/g, '').toUpperCase();
   if (iban && !ibanValido(iban)) throw regla('IBAN non valid (ES + 22 chifres damb dígits de contròl corrèctes).');
+  const id = texto(b, 'id', { opcional: true, max: 100 }) || undefined;
+  const u = ctx.usuario!;
+  // El mismo IBAN que ya tenía no es un cambio (ni pide PIN ni avisa).
+  const previo = id ? await fila(ctx.db, `SELECT iban_cifrat, iban_mascara FROM monitors WHERE id = ?`, id) : null;
+  if (iban && previo?.iban_cifrat && await descifrarIban(String(previo.iban_cifrat), ctx.env.IBAN_CLAU, id!).then(x => x === iban, () => false)) iban = '';
   const d: DatosMonitor = {
-    id: texto(b, 'id', { opcional: true, max: 100 }) || undefined, nombre: texto(b, 'nom', { max: 120 }), usuario: texto(b, 'usuari', { max: 40 }),
+    id, nombre: texto(b, 'nom', { max: 120 }), usuario: texto(b, 'usuari', { max: 40 }),
     rol: uno(b, 'rol', ROLES) as Rol, activo: booleano(b, 'actiu', true), tarifaHora: enteroONulo(b, 'tarifaHora'), iban,
   };
   const c = await Carga.abrir(ctx);
   const antes = c.estado().monitores.find(m => m.id === d.id);
   if (d.id && !antes) throw noTrobat('Monitor non trobat.');
-  const u = ctx.usuario!;
+  // Reautenticación ANTES de tocar nada (un PIN erróneo cuenta como fallo de acceso).
+  const reaut = iban ? await verificarPinPropio(ctx, u, texto(b, 'pin', { opcional: true, max: 12 }), 'Entà cambiar un IBAN cau eth tòn PIN actuau (non ei corrècte).') : null;
   // Desactivar a alguien cierra sus sesiones abiertas en el mismo lote.
   const extra = antes?.activo && !d.activo ? [ctx.db.prepare(`UPDATE sessions_auth SET revocada = 1 WHERE monitor_id = ? AND revocada = 0`).bind(d.id!)] : [];
-  const { estado } = await ejecutar(c, s => guardarMonitor(s, d, actorDe(u, true)), { actor: quien(u), entidad: ['monitor', d.id ?? null], extra });
+  const { estado } = await ejecutar(c, s => guardarMonitor(s, d, actorDe(u, true)), {
+    actor: quien(u), entidad: ['monitor', d.id ?? null], extra,
+    despues: (st) => {
+      if (!reaut) return [];
+      const m = d.id ? st.monitores.find(x => x.id === d.id)! : st.monitores.at(-1)!;
+      const viejo = previo?.iban_mascara ? String(previo.iban_mascara) : 'sense IBAN';
+      return [...cerrarReautenticacion(ctx, u.id, reaut),
+        anotacion(ctx.db, quien(u), 'IBAN cambiat', `${m.nombre} · ${viejo} → ${enmascararIban(iban)}`, ['monitor', m.id])];
+    },
+  });
   const m = d.id ? estado.monitores.find(x => x.id === d.id)! : estado.monitores.at(-1)!;
   return json({ ok: true, monitor: { id: m.id, nombre: m.nombre, usuario: m.usuario } }, d.id ? 200 : 201);
 }
+
+/** POST /api/admin/monitors/:id/desblocar: quitar antes de tiempo el bloqueo temporal de una cuenta (registro). */
+const desblocar = (ctx: Ctx) => desbloquear(ctx, ctx.params.id);
 
 /** POST /api/admin/monitors/:id/iban: descifra el IBAN para la administración; queda «IBAN consultat» en el registro. */
 async function revelar(ctx: Ctx) {
@@ -126,7 +151,7 @@ async function revelar(ctx: Ctx) {
   const row = await fila(ctx.db, `SELECT nom, iban_cifrat FROM monitors WHERE id = ?`, ctx.params.id);
   if (!row?.iban_cifrat) throw regla('Aguest monitor non a IBAN.');
   await anotacion(ctx.db, quien(u), 'IBAN consultat', String(row.nom), ['monitor', ctx.params.id]).run();
-  return json({ iban: await descifrarIban(String(row.iban_cifrat), ctx.env.IBAN_CLAU) });
+  return json({ iban: await descifrarIban(String(row.iban_cifrat), ctx.env.IBAN_CLAU, ctx.params.id) });
 }
 
 /** POST /api/admin/monitors/:id/iban/copiat: el IBAN ya consultado se ha copiado (queda en el registro). */
@@ -197,6 +222,26 @@ async function anual(ctx: Ctx) {
 
 /* ---------- Liquidaciones ---------- */
 
+/**
+ * B3: al pasar a Revisada se congela la instantánea calculada con las sesiones y ajustes LEÍDOS. Firma
+ * de lo que entra en el cálculo de cada monitor (número, versiones y último cambio de sus sesiones del
+ * mes; número e importe de sus ajustes), leída ANTES de cargar; en el lote, una guarda por monitor:
+ * si algo cambió entre medias, el lote entero se anula (409) y no se congela nada desfasado.
+ */
+const FIRMA_MES = `(SELECT count(*) || ':' || coalesce(sum(versio), 0) || ':' || coalesce(max(modificat), '') FROM sessions
+    WHERE data BETWEEN ? AND ? AND (monitor_id = ? OR titular_id = ?)) || '|' ||
+  (SELECT count(*) || ':' || coalesce(sum(import), 0) FROM ajustos WHERE monitor_id = ? AND mes = ?)`;
+async function guardasRevisada(ctx: Ctx, mes: string, ids: string[], desti: EstadoLiq): Promise<D1PreparedStatement[]> {
+  if (desti !== 'Revisada') return [];
+  const p = (id: string) => [`${mes}-01`, finDeMes(mes), id, id, id, mes];
+  const out: D1PreparedStatement[] = [];
+  for (const id of ids) {
+    const r = await fila(ctx.db, `SELECT ${FIRMA_MES} AS f`, ...p(id));
+    out.push(ctx.db.prepare(`SELECT json(CASE WHEN ${FIRMA_MES} = ? THEN '1' ELSE 'conflicte' END)`).bind(...p(id), String(r?.f ?? '')));
+  }
+  return out;
+}
+
 async function cargarMes(ctx: Ctx, mes: string) {
   const c = await Carga.abrir(ctx);
   await c.sesionesRango(`${mes}-01`, finDeMes(mes));
@@ -236,7 +281,7 @@ async function ibanesMes(ctx: Ctx, b: Cuerpo) {
   if (!r.ok) throw regla(r.mensaje);
   const rs = await filasEn(ctx.db, `SELECT id, iban_cifrat FROM monitors WHERE iban_cifrat IS NOT NULL AND id IN (?#)`, ids);
   const ibanes: Record<string, string> = {};
-  for (const x of rs) ibanes[String(x.id)] = await descifrarIban(String(x.iban_cifrat), ctx.env.IBAN_CLAU);
+  for (const x of rs) ibanes[String(x.id)] = await descifrarIban(String(x.iban_cifrat), ctx.env.IBAN_CLAU, String(x.id));
   await anotacion(ctx.db, quien(u), r.estado.registro[0].accion, r.estado.registro[0].detalle, ['liquidacio', mes]).run();
   return json({ ibanes });
 }
@@ -249,9 +294,10 @@ async function avanzar(ctx: Ctx, b: Cuerpo) {
   const ids = lista(b, 'monitors');
   const desti = uno(b, 'desti', ESTADOS);
   const fechaPago = texto(b, 'dataPagament', { opcional: true, max: 10 }) || undefined;
+  const guardas = await guardasRevisada(ctx, mes, ids, desti);
   const c = await cargarMes(ctx, mes);
   const u = ctx.usuario!;
-  const { r } = await ejecutar(c, s => avanzarLiquidaciones(s, mes, ids, desti, actorDe(u, true), { fechaPago, hoy: ctx.ahora.fecha }), { actor: quien(u), entidad: ['liquidacio', mes] });
+  const { r } = await ejecutar(c, s => avanzarLiquidaciones(s, mes, ids, desti, actorDe(u, true), { fechaPago, hoy: ctx.ahora.fecha }), { actor: quien(u), entidad: ['liquidacio', mes], guardas });
   return json({ ok: true, aviso: r.aviso ?? null, saltades: (r as { saltadas?: unknown[] }).saltadas ?? [] });
 }
 
@@ -261,13 +307,14 @@ async function estat(ctx: Ctx, b: Cuerpo) {
   const monitorId = texto(b, 'monitorId', { max: 100 });
   const desti = uno(b, 'desti', ESTADOS);
   const op = { fechaPago: texto(b, 'dataPagament', { opcional: true, max: 10 }) || undefined, motivo: texto(b, 'motiu', { opcional: true, max: 300 }) || undefined, hoy: ctx.ahora.fecha };
+  const guardas = await guardasRevisada(ctx, mes, [monitorId], desti);
   const c = await cargarMes(ctx, mes);
   // Versión que tenía la pantalla (opcional): si otra persona movió esta liquidación entre medias, 409.
   if (b.versio !== undefined && b.versio !== null && c.versiones.get(`l:${monitorId}|${mes}`) !== entero(b, 'versio', { min: 0 })) {
     throw conflicte('Aguesta liquidacion a cambiat dempús que la dubrisses: torna a cargar.');
   }
   const u = ctx.usuario!;
-  const { r } = await ejecutar(c, s => cambiarEstadoLiquidacion(s, monitorId, mes, desti, actorDe(u, true), op), { actor: quien(u), entidad: ['liquidacio', `${monitorId}|${mes}`] });
+  const { r } = await ejecutar(c, s => cambiarEstadoLiquidacion(s, monitorId, mes, desti, actorDe(u, true), op), { actor: quien(u), entidad: ['liquidacio', `${monitorId}|${mes}`], guardas });
   return json({ ok: true, aviso: r.aviso ?? null });
 }
 
@@ -325,6 +372,7 @@ export const RUTAS_MONITORES: Ruta[] = [
   { m: 'GET', p: '/api/admin/anual', a: 'admin', f: anual },
   { m: 'POST', p: '/api/admin/monitors/:id/iban/copiat', a: 'admin', f: copiado },
   { m: 'POST', p: '/api/admin/monitors/:id/codi', a: 'admin', f: ctx => generarCodigo(ctx, ctx.params.id) },
+  { m: 'POST', p: '/api/admin/monitors/:id/desblocar', a: 'admin', f: desblocar },
   { m: 'POST', p: '/api/admin/liquidacions/ibans', a: 'admin', f: ibanesMes },
   { m: 'GET', p: '/api/admin/liquidacions', a: 'admin', f: ver },
   { m: 'POST', p: '/api/admin/liquidacions/avancar', a: 'admin', f: avanzar },

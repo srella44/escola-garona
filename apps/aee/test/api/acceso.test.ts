@@ -44,25 +44,34 @@ describe('entrar', () => {
     expect(t.sql(`SELECT intents, bloquejada FROM credencials WHERE monitor_id = 'm-jep'`)[0]).toEqual({ intents: 0, bloquejada: 0 });
   });
 
-  it('bloqueo al 10.º fallo hasta que la administración genera un código nuevo; el código desbloquea', async () => {
+  it('bloqueos temporales crecientes (nunca permanentes, ADR 0008); un código nuevo también desbloquea', async () => {
     const t = await montar();
+    // Cada intento justo al acabar el bloqueo anterior: 10 fallos → 1 h de bloqueo.
     for (let i = 1; i <= 10; i++) {
+      const fin = t.sql(`SELECT bloquejat_fins FROM credencials WHERE monitor_id = 'm-marta'`)[0].bloquejat_fins as string | null;
+      if (fin && fin > t.reloj.instante) t.reloj.instante = fin;
       expect((await entrarCon(t, 'marta.sola', '1357', `192.0.2.${i}`)).estado).toBe(401);
-      t.reloj.instante = sumarMin(t.reloj.instante, 1.1);
     }
-    expect(t.sql(`SELECT intents, bloquejada FROM credencials WHERE monitor_id = 'm-marta'`)[0]).toEqual({ intents: 10, bloquejada: 1 });
-    t.reloj.instante = sumarMin(t.reloj.instante, 600);
+    const cred0 = t.sql(`SELECT intents, bloquejada, bloquejat_fins FROM credencials WHERE monitor_id = 'm-marta'`)[0];
+    expect(cred0).toEqual({ intents: 10, bloquejada: 0, bloquejat_fins: sumarMin(t.reloj.instante, 60) });
+    t.reloj.instante = sumarMin(t.reloj.instante, 30);
     const r = await entrarCon(t, 'marta.sola', PIN_DEMO);
     expect(r.estado).toBe(429);
     expect(r.datos.missatge).toBe(MENSAJE_BLOQUEO);
     expect(t.sql(`SELECT accio FROM registre WHERE entitat_id = 'm-marta'`).map(x => x.accio)).toContain('Compde blocat');
+    // Pasada la hora, el PIN correcto entra (no hay bloqueo permanente) y los contadores vuelven a cero.
+    t.reloj.instante = sumarMin(t.reloj.instante, 31);
+    expect((await entrarCon(t, 'marta.sola', PIN_DEMO)).estado).toBe(200);
+    expect(t.sql(`SELECT intents, bloquejada, bloquejat_fins FROM credencials WHERE monitor_id = 'm-marta'`)[0]).toEqual({ intents: 0, bloquejada: 0, bloquejat_fins: null });
 
+    // Un código nuevo de la administración también desbloquea (y anula el PIN).
+    for (let i = 0; i < 3; i++) await entrarCon(t, 'marta.sola', '1357', `192.0.2.${50 + i}`);
     const admin = await t.entrar('admin.demo');
     const cod = await t.pedir('POST', '/api/admin/monitors/m-marta/codi', {}, { cookie: admin });
     expect(cod.estado).toBe(200);
     expect(cod.datos.codi).toMatch(/^\d{6}$/);
     const cred = t.sql(`SELECT * FROM credencials WHERE monitor_id = 'm-marta'`)[0];
-    expect(cred).toMatchObject({ pin_hash: null, bloquejada: 0, intents: 0 });
+    expect(cred).toMatchObject({ pin_hash: null, bloquejada: 0, intents: 0, bloquejat_fins: null });
     expect(String(cred.codi_activacio_hash)).not.toContain(cod.datos.codi);
     // El PIN anterior ya no vale; el código sí.
     expect((await entrarCon(t, 'marta.sola', PIN_DEMO)).estado).toBe(401);
@@ -187,30 +196,30 @@ describe('CSRF', () => {
 describe('sin enumeración de usuarios (fase 4)', () => {
   it('pausa y bloqueo con los mismos estados y mensajes exista o no el usuario', async () => {
     const t = await montar();
-    const secuencia = async (usuari: string) => {
+    const secuencia = async (usuari: string, tabla: string, clave: string) => {
       const out: [number, string][] = [];
-      for (let i = 0; i < 11; i++) {
+      for (let i = 0; i < 12; i++) {
         const r = await entrarCon(t, usuari, '1357', `192.0.2.${(i % 200) + 1}`);
         out.push([r.estado, r.datos.missatge]);
-        // Reintento inmediato tras cada 3.er fallo: responde la pausa.
-        if ((i + 1) % 3 === 0 && i < 9) {
-          const p = await entrarCon(t, usuari, '1357', `198.51.100.${i}`);
-          out.push([p.estado, p.datos.missatge]);
-        }
-        t.reloj.instante = sumarMin(t.reloj.instante, 1.1);
+        // Reintento inmediato: responde el bloqueo (si lo hay), igual exista o no el usuario.
+        const p = await entrarCon(t, usuari, '1357', `198.51.100.${i}`);
+        out.push([p.estado, p.datos.missatge]);
+        const fin = (t.sql(`SELECT bloquejat_fins FROM ${tabla} WHERE ${clave}`)[0]?.bloquejat_fins ?? null) as string | null;
+        t.reloj.instante = fin && fin > t.reloj.instante ? fin : sumarMin(t.reloj.instante, 0.5);
       }
       return out;
     };
-    const real = await secuencia('jep.calvet');
+    const real = await secuencia('jep.calvet', 'credencials', `monitor_id = 'm-jep'`);
     expect(real[0]).toEqual([401, ERROR_ACCESO]);
     expect(real).toContainEqual([429, MENSAJE_PAUSA]);
     expect(real.at(-1)).toEqual([429, MENSAJE_BLOQUEO]);
-    expect(await secuencia('ningun.usuari')).toEqual(real);
-    expect(await secuencia('quim.rius')).toEqual(real); // existe, sin PIN (código pendiente)
+    expect(await secuencia('ningun.usuari', 'intents_usuari', '1 = 1')).toEqual(real);
+    expect(await secuencia('quim.rius', 'credencials', `monitor_id = 'm-quim'`)).toEqual(real); // existe, sin PIN (código pendiente)
     // El usuario inexistente no se guarda en claro.
     const fantasmas = t.sql(`SELECT usuari_hmac, intents, bloquejada FROM intents_usuari`);
     expect(fantasmas).toHaveLength(1);
-    expect(fantasmas[0]).toMatchObject({ intents: 10, bloquejada: 1 });
+    expect(fantasmas[0].bloquejada).toBe(0);
+    expect(fantasmas[0].intents).toBe(t.sql(`SELECT intents FROM credencials WHERE monitor_id = 'm-jep'`)[0].intents);
     expect(String(fantasmas[0].usuari_hmac)).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(fantasmas)).not.toContain('ningun');
   });

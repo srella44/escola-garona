@@ -8,7 +8,7 @@ import {
 import { ConPantalla, hoyInicial, useDatos } from '../datos';
 import { useNav } from '../App';
 import { Boton, Cabecera, Campo, Etiqueta, Modal, PasosLiq, Seccion, Segmentado, Selector, SelectorMes, Vacio } from '../ui';
-import { ChipFecha } from './comun';
+import { AvisoIban, ChipFecha } from './comun';
 
 const EXPLICA: Record<EstadoLiq, string> = {
   Borrador: 'Encara pòs corregir es tues sessions d’aguest mes.',
@@ -42,6 +42,7 @@ function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void })
     <div className="mx-auto max-w-2xl space-y-3">
       <Cabecera titulo="Es mies classes"
         accion={!bloqueado && <Boton className="px-3" onClick={() => setExtra(true)}><Plus size={16} aria-hidden /> Classa extra</Boton>} />
+      <AvisoIban />
       <SelectorMes mes={mes} meses={meses} onCambio={setMes} texto={mesTxt} />
 
       <section aria-label="Resum deth mes" className="rounded-2xl border border-linha bg-superficie p-4">

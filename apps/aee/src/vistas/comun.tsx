@@ -1,4 +1,5 @@
 import { DIAS_CORTOS, MESES, diaSemana } from '@garona/reglas-aee';
+import { useDatos } from '../datos';
 
 /** «Dj 26» */
 export const diaCorto = (f: string) => `${DIAS_CORTOS[diaSemana(f)]} ${Number(f.slice(8, 10))}`;
@@ -18,5 +19,23 @@ export function ChipFecha({ fecha, hoy = false, semana = false }: { fecha: strin
         <span className={`mt-0.5 block text-[10px] font-bold uppercase ${hoy ? 'text-white/80' : 'text-suau'}`}>{pie}</span>
       </span>
     </span>
+  );
+}
+
+/**
+ * Aviso al monitor de que su IBAN ha cambiado (lo cambia la administración, con su PIN; ADR 0008): se
+ * enseña en «Ara» y «Eth mèn mes» hasta que lo marca como leído. Si no reconoce el cambio, que lo diga.
+ */
+export function AvisoIban() {
+  const { extra, hacer } = useDatos();
+  const aviso = extra.avisoIban as { fecha: string } | null | undefined;
+  if (!aviso) return null;
+  const f = new Intl.DateTimeFormat('ca-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'numeric', year: 'numeric' }).format(new Date(aviso.fecha));
+  return (
+    <div role="alert" data-testid="avis-iban" className="flex flex-wrap items-center gap-3 rounded-2xl border border-avis bg-avis-suau px-4 py-3 text-sm">
+      <p className="min-w-0 flex-1"><b>Eth tòn IBAN a cambiat eth {f}.</b> Se non ac as demanat tu, avisa ara administracion dera AEE.</p>
+      <button type="button" className="min-h-11 rounded-xl border border-linha bg-superficie px-4 font-semibold hover:bg-fons"
+        onClick={() => void hacer({ t: 'avisoIbanVisto' }, { silencio: true })}>D’acòrd</button>
+    </div>
   );
 }

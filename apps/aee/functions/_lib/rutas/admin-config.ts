@@ -250,7 +250,7 @@ async function csv(ctx: Ctx) {
   const u = ctx.usuario!;
   await anotacion(ctx.db, quien(u), 'Exportacion CSV', `Crubaments · ${c.temporada.nombre}`, ['temporada', c.temporada.id]).run();
   return new Response(csvCrubaments(c.estado()), {
-    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="crubaments-${c.temporada.id}.csv"`, 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="crubaments-${c.temporada.id}.csv"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
   });
 }
 

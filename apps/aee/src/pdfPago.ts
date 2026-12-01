@@ -7,6 +7,9 @@
 import type { DocumentoPago, TablaDoc } from '@garona/reglas-aee';
 import logoAee from '../public/logo-aee.png?inline';
 
+/** Bytes de una URL `data:…;base64,…`. */
+const bytesDeDataUrl = (u: string) => Uint8Array.from(atob(u.slice(u.indexOf(',') + 1)), c => c.charCodeAt(0));
+
 const A4: [number, number] = [595.28, 841.89];
 const M = 42;
 /** Lo que la letra estándar (WinAnsi) no tiene: se cambia por lo más parecido. */
@@ -21,7 +24,8 @@ export async function pdfDocumento(d: DocumentoPago): Promise<Uint8Array> {
   pdf.setProducer('AEE Escòla Garona');
   const f = await pdf.embedFont(StandardFonts.Helvetica);
   const fb = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await pdf.embedPng(await (await fetch(logoAee)).arrayBuffer());
+  // El logo va dentro del paquete como `data:` (?inline): se decodifica aquí, sin `fetch` (la CSP solo deja `connect-src 'self'`).
+  const logo = await pdf.embedPng(bytesDeDataUrl(logoAee));
   const posibles = new Set(f.getCharacterSet());
   const limpio = (t: string) => [...t].map(ch => (posibles.has(ch.codePointAt(0)!) ? ch : EQUIV[ch] ?? '?')).join('');
   const tinta = rgb(0.09, 0.14, 0.12);

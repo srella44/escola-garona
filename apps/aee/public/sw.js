@@ -5,7 +5,7 @@
  * La página se pide primero a la red (así nunca se queda una versión vieja tras publicar); la copia
  * guardada solo se usa sin conexión. Cambiar VERSION borra las copias anteriores.
  */
-const VERSION = 'aee-carcasa-v1';
+const VERSION = 'aee-carcasa-v2';
 const CARCASA = ['/', '/logo-aee.png', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET') return;
   const url = new URL(r.url);
-  // Otros orígenes (letra de Google) y la API: el navegador, sin pasar por aquí.
+  // Otros orígenes y la API: el navegador, sin pasar por aquí.
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   if (r.mode === 'navigate') {

@@ -33,6 +33,18 @@ function comprobarVersion(c: Carga, ses: Sesion, b: Cuerpo) {
 }
 const versionDe = (c: Carga, id: string) => (c.versiones.get(`s:${id}`) ?? 0) + 1;
 
+/**
+ * B3: un monitor no cambia sesiones de un mes que ya ha enviado (Enviada, Revisada o Pagada). La regla
+ * lo decide con el estado leído; esta guarda lo vuelve a comprobar DENTRO del lote (transacción): si la
+ * administración ha movido la liquidación entre medias, el lote entero se anula (409). La
+ * administración sí puede corregir un mes Enviado (máquina de estados); los meses Revisada/Pagada ya
+ * los protegen los triggers de D1.
+ */
+const guardaMesNoEnviado = (ctx: Ctx, admin: boolean, monitorId: string, fecha: string) => (admin ? [] : [
+  ctx.db.prepare(`SELECT json(CASE WHEN EXISTS (SELECT 1 FROM liquidacions WHERE monitor_id = ? AND mes = ? AND estat <> 'Borrador') THEN 'mes enviat' ELSE '1' END)`)
+    .bind(monitorId, mesDe(fecha)),
+]);
+
 export const marcar = (admin: boolean) => async (ctx: Ctx, b: Cuerpo) => {
   const accio = uno(b, 'accio', ['normal', 'substitut', 'anullada'] as const);
   const substitut = texto(b, 'substitutId', { opcional: true, max: 100 }) || undefined;
@@ -49,7 +61,7 @@ export const marcar = (admin: boolean) => async (ctx: Ctx, b: Cuerpo) => {
     if (x.inicio === h.inici && x.fin === h.fi) return r1;
     const r2 = corregirHora(r1.estado, ses.id, h.inici, h.fi, act);
     return r2.ok ? { ...r2, aviso: r1.aviso ?? r2.aviso } : r2;
-  }, { actor: quien(u), entidad: ['sessio', ses.id] });
+  }, { actor: quien(u), entidad: ['sessio', ses.id], guardas: guardaMesNoEnviado(ctx, admin, u.id, ses.fecha) });
   return json({ ok: true, aviso: r.aviso ?? null, sesion: estado.sesiones.find(x => x.id === ses.id), versio: versionDe(c, ses.id) });
 };
 
@@ -59,7 +71,9 @@ export const hora = (admin: boolean) => async (ctx: Ctx, b: Cuerpo) => {
   const [c, ses] = await cargarSesion(ctx, admin);
   comprobarVersion(c, ses, b);
   const u = ctx.usuario!;
-  const { r, estado } = await ejecutar(c, s => corregirHora(s, ses.id, inici, fi, actorDe(u, admin)), { actor: quien(u), entidad: ['sessio', ses.id] });
+  const { r, estado } = await ejecutar(c, s => corregirHora(s, ses.id, inici, fi, actorDe(u, admin)), {
+    actor: quien(u), entidad: ['sessio', ses.id], guardas: guardaMesNoEnviado(ctx, admin, u.id, ses.fecha),
+  });
   return json({ ok: true, aviso: r.aviso ?? null, sesion: estado.sesiones.find(x => x.id === ses.id), versio: versionDe(c, ses.id) });
 };
 
@@ -75,7 +89,9 @@ export const extra = (admin: boolean) => async (ctx: Ctx, b: Cuerpo) => {
   await c.calendario(datos.fecha, datos.fecha);
   await c.sesionesRango(datos.fecha, datos.fecha, { actividadId: datos.actividadId });
   await c.liquidacionesMeses([mesDe(datos.fecha)], datos.monitorId);
-  const { r, estado } = await ejecutar(c, s => registrarClaseExtra(s, datos, actorDe(u, admin), ctx.ahora), { actor: quien(u), entidad: ['sessio', null] });
+  const { r, estado } = await ejecutar(c, s => registrarClaseExtra(s, datos, actorDe(u, admin), ctx.ahora), {
+    actor: quien(u), entidad: ['sessio', null], guardas: guardaMesNoEnviado(ctx, admin, u.id, datos.fecha),
+  });
   const nueva = estado.sesiones.find(x => x.plaza === null && x.fecha === datos.fecha && x.actividadId === datos.actividadId && !c.versiones.has(`s:${x.id}`));
   return json({ ok: true, aviso: r.aviso ?? null, sesion: nueva ?? null }, 201);
 };

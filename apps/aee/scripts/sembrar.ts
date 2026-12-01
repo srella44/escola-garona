@@ -19,7 +19,7 @@ export async function sembrar(env: Env, op: { instante: string; uuid: () => stri
     .bind(s.temporada.id, s.temporada.nombre, s.temporada.inicio, s.temporada.fin, JSON.stringify(s.temporada.config)).run();
   const origen = op.origen ?? 'https://aee.exemple.test';
   const ctx: Ctx = {
-    req: new Request(origen), env, db, url: new URL(origen), instante: op.instante, ahora: ahoraMadrid(new Date(op.instante)), uuid: op.uuid, usuario: null, params: {},
+    req: new Request(origen), env, db, url: new URL(origen), instante: op.instante, ahora: ahoraMadrid(new Date(op.instante)), uuid: op.uuid, azar: () => 1, usuario: null, params: {},
   };
   const carga = await Carga.abrir(ctx);
   await guardar(carga, carga.estado(), { ...s, registro: [] }, { actor: { id: null, nombre: 'Semilla' }, modo: 'migracio', accion: 'Carga de proves' });

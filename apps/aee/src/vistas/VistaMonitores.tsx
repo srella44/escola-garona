@@ -124,6 +124,11 @@ function HojaMonitor({ m, acts, editar, cerrar }: { m: Monitor; acts: string[]; 
       <div className="mt-2 flex flex-wrap gap-1.5">
         {accesoPendiente(estado, m.id) ? <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta> : <Etiqueta tono="ok">Accès actiu</Etiqueta>}
         {bloqueado && <Etiqueta tono="error">Blocat per intents</Etiqueta>}
+        {bloqueado && (
+          <Boton variante="secundario" className="min-h-8 px-3 py-0 text-xs" onClick={() => void hacer({ t: 'desbloquear', monitorId: m.id }, { ok: `${m.nombre}: compde desblocat.` })}>
+            Desblocar
+          </Boton>
+        )}
         {m.rol !== 'Administrador AEE' && <Etiqueta tono={m.tarifaHora === null ? 'avis' : 'ok'}>{m.tarifaHora === null ? 'Tarifa pendenta' : `${euros(m.tarifaHora)}/h`}</Etiqueta>}
       </div>
 
@@ -189,11 +194,14 @@ function HojaMonitor({ m, acts, editar, cerrar }: { m: Monitor; acts: string[]; 
 
 function EditarMonitor({ m, cerrar }: { m: Monitor | null; cerrar: () => void }) {
   const { hacer, avisar } = useDatos();
-  const [f, setF] = useState({ nombre: m?.nombre ?? '', usuario: m?.usuario ?? '', rol: m?.rol ?? 'Monitor' as Rol, activo: m?.activo ?? true, tarifa: centimosATexto(m?.tarifaHora ?? null), iban: '' });
+  const [f, setF] = useState({ nombre: m?.nombre ?? '', usuario: m?.usuario ?? '', rol: m?.rol ?? 'Monitor' as Rol, activo: m?.activo ?? true, tarifa: centimosATexto(m?.tarifaHora ?? null), iban: '', pin: '' });
+  // Cambiar o poner un IBAN pide el PIN de quien lo hace (ADR 0008): el monitor recibe un aviso en su app.
+  const conIban = fuente.modo !== 'demo' && f.iban.trim() !== '';
   const guardar = () => {
     const tarifa = f.tarifa.trim() ? aCentimos(f.tarifa) : null;
     if (f.tarifa.trim() && tarifa === null) return avisar('error', 'Tarifa non valida.');
-    void hacer({ t: 'guardarMonitor', datos: { id: m?.id, nombre: f.nombre, usuario: f.usuario, rol: f.rol, activo: f.activo, tarifaHora: tarifa, iban: f.iban.replace(/\s/g, '').toUpperCase() } }, { ok: 'Monitor sauvat.' })
+    if (conIban && !/^\d{4}$/.test(f.pin)) return avisar('error', 'Entà cambiar er IBAN cau eth tòn PIN.');
+    void hacer({ t: 'guardarMonitor', datos: { id: m?.id, nombre: f.nombre, usuario: f.usuario, rol: f.rol, activo: f.activo, tarifaHora: tarifa, iban: f.iban.replace(/\s/g, '').toUpperCase() }, pin: conIban ? f.pin : undefined }, { ok: 'Monitor sauvat.' })
       .then(r => { if (r) cerrar(); });
   };
   return (
@@ -207,6 +215,10 @@ function EditarMonitor({ m, cerrar }: { m: Monitor | null; cerrar: () => void })
         <Selector etiqueta="Ròtle" valor={f.rol} onCambio={v => setF({ ...f, rol: v })} opciones={(['Monitor', 'Administrador AEE + Monitor', 'Administrador AEE'] as const).map(v => ({ v, t: v }))} />
         <Campo etiqueta="Tarifa (€/ora)" inputMode="decimal" placeholder="Pendenta" value={f.tarifa} onChange={e => setF({ ...f, tarifa: e.target.value })} />
         <Campo className="sm:col-span-2" etiqueta="IBAN (vuet = mantier)" placeholder={m?.iban ? enmascararIban(m.iban) : 'ES00 0000 0000 0000 0000 0000'} value={f.iban} onChange={e => setF({ ...f, iban: e.target.value })} />
+        {conIban && (
+          <Campo className="sm:col-span-2" etiqueta="Eth tòn PIN (entà cambiar er IBAN)" type="password" inputMode="numeric" autoComplete="off" maxLength={4}
+            value={f.pin} onChange={e => setF({ ...f, pin: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
+        )}
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold sm:col-span-2">
           <input type="checkbox" className="size-5 accent-[var(--color-bosc)]" checked={f.activo} onChange={e => setF({ ...f, activo: e.target.checked })} /> Actiu
         </label>

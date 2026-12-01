@@ -41,9 +41,15 @@ class Sentencia {
 }
 
 class BaseD1 {
-  constructor(db) { this.db = db; }
+  constructor(db) {
+    this.db = db;
+    // Pruebas de carreras: si existe, se espera ANTES de ejecutar cada lote (`batch`). Simula otra petición
+    // que escribe entre la lectura y el lote de esta (p. ej. un pago que llega mientras se anula el cargo).
+    this.antesDeLote = null;
+  }
   prepare(sql) { return new Sentencia(this, sql); }
   async batch(sentencias) {
+    if (this.antesDeLote) await this.antesDeLote(sentencias);
     this.db.exec('BEGIN');
     try {
       const out = sentencias.map(s => s.ejecutar());

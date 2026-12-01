@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { guardaVersion } from '../../functions/_lib/guardar';
-import { ibanFicticio, montar } from './ayuda';
+import { ibanFicticio, montar, PIN_DEMO } from './ayuda';
 
 const enc = encodeURIComponent;
 type T = Awaited<ReturnType<typeof montar>>;
@@ -220,8 +220,10 @@ describe('IBAN', () => {
     const t = await montar();
     const adm = await t.entrar('admin.demo');
     const iban = ibanFicticio(4242);
-    expect((await t.pedir('POST', '/api/admin/monitors', { nom: 'Monitor Ficticí', usuari: 'monitor.fictici', rol: 'Monitor', actiu: true, tarifaHora: 1500, iban: 'ES0000000000000000004242' }, { cookie: adm })).estado).toBe(422);
-    const c = await t.pedir('POST', '/api/admin/monitors', { nom: 'Monitor Ficticí', usuari: 'monitor.fictici', rol: 'Monitor', actiu: true, tarifaHora: 1500, iban }, { cookie: adm });
+    expect((await t.pedir('POST', '/api/admin/monitors', { nom: 'Monitor Ficticí', usuari: 'monitor.fictici', rol: 'Monitor', actiu: true, tarifaHora: 1500, iban: 'ES0000000000000000004242', pin: PIN_DEMO }, { cookie: adm })).estado).toBe(422);
+    // Poner un IBAN pide el PIN de quien lo hace (M3).
+    expect((await t.pedir('POST', '/api/admin/monitors', { nom: 'Monitor Ficticí', usuari: 'monitor.fictici', rol: 'Monitor', actiu: true, tarifaHora: 1500, iban }, { cookie: adm })).estado).toBe(422);
+    const c = await t.pedir('POST', '/api/admin/monitors', { nom: 'Monitor Ficticí', usuari: 'monitor.fictici', rol: 'Monitor', actiu: true, tarifaHora: 1500, iban, pin: PIN_DEMO }, { cookie: adm });
     expect(c.estado).toBe(201);
     const id = c.datos.monitor.id;
     const fila = t.sql(`SELECT iban_cifrat, iban_mascara FROM monitors WHERE id = ?`, id)[0];
@@ -236,7 +238,9 @@ describe('IBAN', () => {
     // Guardar sin IBAN lo conserva; dos cifrados del mismo IBAN no son iguales (IV aleatorio).
     await t.pedir('POST', '/api/admin/monitors', { id, nom: 'Monitor Ficticí', usuari: 'monitor.fictici', rol: 'Monitor', actiu: true, tarifaHora: 1600, iban: '' }, { cookie: adm });
     expect(t.sql(`SELECT iban_cifrat FROM monitors WHERE id = ?`, id)[0].iban_cifrat).toBe(fila.iban_cifrat);
-    await t.pedir('POST', '/api/admin/monitors', { id, nom: 'Monitor Ficticí', usuari: 'monitor.fictici', rol: 'Monitor', actiu: true, tarifaHora: 1600, iban }, { cookie: adm });
+    // El mismo IBAN otra vez no es un cambio: ni pide PIN ni vuelve a cifrar.
+    expect((await t.pedir('POST', '/api/admin/monitors', { id, nom: 'Monitor Ficticí', usuari: 'monitor.fictici', rol: 'Monitor', actiu: true, tarifaHora: 1600, iban }, { cookie: adm })).estado).toBe(200);
+    expect(t.sql(`SELECT iban_cifrat FROM monitors WHERE id = ?`, id)[0].iban_cifrat).toBe(fila.iban_cifrat);
     expect((await t.pedir('POST', `/api/admin/monitors/${id}/iban`, {}, { cookie: adm })).datos.iban).toBe(iban);
   });
 });

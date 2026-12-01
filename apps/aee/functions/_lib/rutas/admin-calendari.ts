@@ -95,11 +95,18 @@ async function documento(ctx: Ctx) {
   const bytes = aBytes(r.contingut);
   const nombre = String(r.nom);
   const ascii = nombre.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const mime = String(r.mime);
+  // B4: el fichero nunca corre como página del sitio. CSP `sandbox` (origen opaco, sin scripts) y nada
+  // que cargar; un PDF, además, se DESCARGA (attachment) en lugar de abrirse en una pestaña del propio
+  // origen (la app lo pinta con pdfjs a partir de los bytes); las imágenes se ven en <img>.
+  const disposicion = mime === 'application/pdf' ? 'attachment' : 'inline';
   return new Response(bytes, {
     headers: {
-      'Content-Type': String(r.mime), 'Content-Length': String(bytes.length),
-      'Content-Disposition': `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(nombre)}`,
+      'Content-Type': mime, 'Content-Length': String(bytes.length),
+      'Content-Disposition': `${disposicion}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(nombre)}`,
+      'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'self'",
       'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin',
+      'Referrer-Policy': 'no-referrer',
     },
   });
 }

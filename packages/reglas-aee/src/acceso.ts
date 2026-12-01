@@ -12,27 +12,69 @@ import type { Actor, Credencial, EstadoAee, Monitor, Resultado } from './tipos';
 
 export const ERROR_ACCESO = 'Usuari o PIN incorrècte.';
 export const ERROR_ACTIVACION = 'Usuari o còdi d’activacion incorrèctes.';
-export const MENSAJE_BLOQUEO = 'Massa intents. Demana un còdi d’accès naut ara administracion.';
+export const MENSAJE_BLOQUEO = 'Massa intents. Compde blocat temporauments: torna-i a ensajar mès tard o demana ajuda ara administracion.';
 export const MENSAJE_PAUSA = 'Massa intents. Torna-i a ensajar en quauqui minuts.';
 
+/** Escalón de bloqueo temporal: al llegar a `fallos` fallos seguidos, `minutos` sin poder intentar. */
+export interface EscalonBloqueo { fallos: number; minutos: number }
+
 export interface PoliticaAcceso {
-  /** Fallos seguidos que bloquean la cuenta hasta un código nuevo de la administración. */
-  maxIntentos: number;
-  /** Pausa temporal cada N fallos seguidos (antes del bloqueo); null = sin pausa. */
-  pausa: { cadaFallos: number; minutos: number } | null;
+  /**
+   * Bloqueos TEMPORALES crecientes (nunca permanentes, ADR 0008). Al llegar a cada `fallos`, la cuenta
+   * queda `minutos` sin poder intentar; desde el último escalón, cada fallo más dobla el bloqueo
+   * hasta `maxMinutos`. Solo un acierto, un código nuevo o el desbloqueo de la administración ponen
+   * los contadores a cero.
+   */
+  bloqueos: EscalonBloqueo[];
+  /** Tope de un bloqueo (minutos). */
+  maxMinutos: number;
   /** Horas de validez del código de activación. */
   horasCodigo: number;
-  /** Límite por IP: fallos (de cualquier usuario) en la ventana antes de rechazar sin mirar el PIN. */
-  ip: { ventanaMin: number; maxFallos: number };
+  /**
+   * Límites por IP (IPv6 por prefijo /64): fallos (de cualquier usuario) en la ventana antes de
+   * rechazar sin mirar el PIN, y peticiones por minuto a cualquier `/api/acceso/*`.
+   */
+  ip: { ventanaMin: number; maxFallos: number; maxPeticionesMinuto: number };
 }
 
-/** Política de la demo: bloqueo al 5.º fallo, sin pausas. */
-export const POLITICA_ACCESO: PoliticaAcceso = { maxIntentos: 5, pausa: null, horasCodigo: 72, ip: { ventanaMin: 15, maxFallos: 20 } };
+/** Política de la demo: bloqueo de 1 h al 5.º fallo (y doble en cada fallo más, hasta 24 h). */
+export const POLITICA_ACCESO: PoliticaAcceso = {
+  bloqueos: [{ fallos: 5, minutos: 60 }], maxMinutos: 24 * 60, horasCodigo: 72, ip: { ventanaMin: 15, maxFallos: 20, maxPeticionesMinuto: 120 },
+};
 /**
- * Política de producción (ADR 0005, decidida al cerrar la fase 2): pausa de 1 minuto cada
- * 3 fallos y bloqueo al 10.º hasta un código nuevo; 20 fallos por IP en 15 minutos.
+ * Política de producción (ADR 0005, cambiada en el ADR 0008: sin bloqueo permanente): 1 min al 3.er
+ * fallo, 5 min al 6.º, 15 min al 8.º, 60 min al 10.º y el doble en cada fallo más (2 h, 4 h, 8 h,
+ * 16 h) hasta 24 h; 20 fallos por IP en 15 minutos; 120 peticiones de acceso por IP y minuto.
  */
-export const POLITICA_ACCESO_PRODUCCION: PoliticaAcceso = { ...POLITICA_ACCESO, maxIntentos: 10, pausa: { cadaFallos: 3, minutos: 1 } };
+export const POLITICA_ACCESO_PRODUCCION: PoliticaAcceso = {
+  ...POLITICA_ACCESO,
+  bloqueos: [{ fallos: 3, minutos: 1 }, { fallos: 6, minutos: 5 }, { fallos: 8, minutos: 15 }, { fallos: 10, minutos: 60 }],
+};
+
+/**
+ * Tabla completa de bloqueos: los escalones y, después del último, los dobles hasta el tope. La última
+ * fila vale para ese número de fallos y para todos los siguientes. (El servidor la convierte en un
+ * `CASE` de SQL para reservar el intento y fijar el bloqueo en una sola sentencia atómica.)
+ */
+export function tablaBloqueos(p: PoliticaAcceso = POLITICA_ACCESO): EscalonBloqueo[] {
+  const t = [...p.bloqueos].sort((a, b) => a.fallos - b.fallos).map(x => ({ fallos: x.fallos, minutos: Math.min(x.minutos, p.maxMinutos) }));
+  if (!t.length) return [];
+  let ult = t[t.length - 1];
+  while (ult.minutos < p.maxMinutos) {
+    ult = { fallos: ult.fallos + 1, minutos: Math.min(ult.minutos * 2, p.maxMinutos) };
+    t.push(ult);
+  }
+  return t;
+}
+
+/** Minutos de bloqueo que fija el fallo número `intentos` (null = ninguno). */
+export function minutosBloqueo(intentos: number, p: PoliticaAcceso = POLITICA_ACCESO): number | null {
+  const t = tablaBloqueos(p);
+  if (!t.length) return null;
+  const ult = t[t.length - 1];
+  if (intentos >= ult.fallos) return ult.minutos;
+  return t.find(x => x.fallos === intentos)?.minutos ?? null;
+}
 
 export const RE_PIN = /^\d{4}$/;
 export const RE_CODIGO = /^\d{6}$/;
@@ -58,10 +100,17 @@ export function monitorPorUsuario(monitores: Monitor[], usuario: string): Monito
 
 export type Bloqueo = { bloqueado: false } | { bloqueado: true; mensaje: string; hasta: string | null };
 
-/** ¿Se puede intentar ahora? (Antes de mirar el PIN: un bloqueo no revela si el PIN era correcto.) */
+/**
+ * ¿Se puede intentar ahora? (Antes de mirar el PIN: un bloqueo no revela si el PIN era correcto.)
+ * `bloqueado` (bloqueo permanente) ya no lo pone ningún fallo (ADR 0008); se respeta por si queda alguno.
+ * Mensaje: «pausa» si quedan 15 minutos o menos; si no, «bloqueo temporal».
+ */
 export function estadoBloqueo(c: Pick<Credencial, 'bloqueado' | 'bloqueadoHasta'>, instante: string): Bloqueo {
   if (c.bloqueado) return { bloqueado: true, mensaje: MENSAJE_BLOQUEO, hasta: null };
-  if (c.bloqueadoHasta && instante < c.bloqueadoHasta) return { bloqueado: true, mensaje: MENSAJE_PAUSA, hasta: c.bloqueadoHasta };
+  if (c.bloqueadoHasta && instante < c.bloqueadoHasta) {
+    const largo = Date.parse(c.bloqueadoHasta) - Date.parse(instante) > 15 * 60_000;
+    return { bloqueado: true, mensaje: largo ? MENSAJE_BLOQUEO : MENSAJE_PAUSA, hasta: c.bloqueadoHasta };
+  }
   return { bloqueado: false };
 }
 
@@ -69,15 +118,22 @@ export type ContadoresAcceso = Pick<Credencial, 'intentos' | 'bloqueado' | 'bloq
 
 /**
  * Resultado de un intento ya verificado (`correcto` lo decide quien compara el
- * verificador). Acierto: contadores a cero. Fallo: suma uno, pausa cada
- * `pausa.cadaFallos` y bloqueo al llegar a `maxIntentos`.
+ * verificador). Acierto: contadores a cero. Fallo: suma uno y, si toca, bloqueo
+ * temporal (`minutosBloqueo`). Nunca deja la cuenta bloqueada para siempre.
  */
 export function aplicarIntento(c: ContadoresAcceso, correcto: boolean, instante: string, politica: PoliticaAcceso = POLITICA_ACCESO): ContadoresAcceso {
   if (correcto) return { intentos: 0, bloqueado: false, bloqueadoHasta: null };
   const intentos = c.intentos + 1;
-  const bloqueado = intentos >= politica.maxIntentos;
-  const pausa = !bloqueado && politica.pausa && intentos % politica.pausa.cadaFallos === 0 ? sumarMinutos(instante, politica.pausa.minutos) : c.bloqueadoHasta;
-  return { intentos, bloqueado, bloqueadoHasta: pausa };
+  const m = minutosBloqueo(intentos, politica);
+  return { intentos, bloqueado: false, bloqueadoHasta: m === null ? c.bloqueadoHasta : sumarMinutos(instante, m) };
+}
+
+/** La administración desbloquea antes de tiempo (queda en el registro). */
+export function desbloquearCuenta(s: EstadoAee, monitorId: string, actor: Actor): Resultado {
+  if (!actor.admin) return fallo(SOLO_ADMIN);
+  const m = monitor(s, monitorId);
+  if (!m) return fallo('Monitor non trobat.');
+  return bien(anotar(conCredencial(s, monitorId, { intentos: 0, bloqueado: false, bloqueadoHasta: null }), actor.nombre, 'Compde desblocat', m.nombre));
 }
 
 /** El código existe y no ha caducado (null = sin caducidad, solo en la demo). */

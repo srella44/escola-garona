@@ -37,7 +37,7 @@ describe('esquema D1 de la AEE', () => {
     const tablas = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all().map(r => r.name);
     expect(tablas).toEqual([
       'activitats', 'ajustos', 'alumnes', 'assignacions', 'assistencia', 'cobraments', 'conceptes', 'credencials', 'dies_non_lectius',
-      'documents', 'horaris', 'inscripcions', 'intents_ip', 'intents_usuari', 'liquidacions', 'monitors', 'parametres', 'preparacio_temporada', 'proves', 'registre', 'sessions', 'sessions_auth',
+      'documents', 'horaris', 'inscripcions', 'intents_ip', 'intents_usuari', 'liquidacions', 'monitors', 'parametres', 'peticions_ip', 'preparacio_temporada', 'proves', 'registre', 'sessions', 'sessions_auth',
       'socis', 'substitucions_temporals', 'tarifes', 'temporades',
     ]);
   });

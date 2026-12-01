@@ -864,7 +864,7 @@ export function registrador(real: D1Database): { db: D1Database; sentencias: str
 
 function contexto(env: Env, instante: string, ahora: Ahora | undefined, uuid: () => string): Ctx {
   const origen = 'https://migracio.invalid';
-  return { req: new Request(origen), env, db: env.AEE, url: new URL(origen), instante, ahora: ahora ?? ahoraMadrid(new Date(instante)), uuid, usuario: null, params: {} };
+  return { req: new Request(origen), env, db: env.AEE, url: new URL(origen), instante, ahora: ahora ?? ahoraMadrid(new Date(instante)), uuid, azar: () => 1, usuario: null, params: {} };
 }
 
 /**

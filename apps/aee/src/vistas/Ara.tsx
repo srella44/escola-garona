@@ -7,7 +7,7 @@ import {
 import { ConPantalla, useDatos } from '../datos';
 import { useNav } from '../App';
 import { ChipFosc, Estadistica, Etiqueta, Rotulo, Saludo, Seccion, TarjetaFosca, type Tono } from '../ui';
-import { ChipFecha } from './comun';
+import { AvisoIban, ChipFecha } from './comun';
 
 const FASE: Record<FaseClase, { t: (s: Sesion) => string; tono: Tono }> = {
   'en-curso': { t: s => `En cors · enquia ${s.fin}`, tono: 'ok' },
@@ -39,6 +39,7 @@ function AraIn() {
   return (
     <div className="mx-auto max-w-4xl space-y-3">
       <Saludo titulo={`Bon dia, ${yo.nombre.split(' ')[0]}`} sub={`${fechaTxt(ahora.fecha)} · ${ahora.hora}`} />
+      <AvisoIban />
       <BloqueAra lateral={<ResumenMesCorto />} />
       <Proximas />
     </div>

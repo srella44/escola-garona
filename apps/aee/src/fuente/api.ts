@@ -107,9 +107,11 @@ function peticion(a: Accion): [string, Datos] {
     case 'anularConcepto': return [`/api/admin/conceptes/${enc(a.id)}/anullar`, { motiu: a.motivo }];
     case 'guardarMonitor': {
       const m = a.datos;
-      return ['/api/admin/monitors', { id: m.id, nom: m.nombre, usuari: m.usuario, rol: m.rol, actiu: m.activo, tarifaHora: m.tarifaHora, iban: m.iban }];
+      return ['/api/admin/monitors', { id: m.id, nom: m.nombre, usuari: m.usuario, rol: m.rol, actiu: m.activo, tarifaHora: m.tarifaHora, iban: m.iban, pin: a.pin }];
     }
     case 'codigo': return [`/api/admin/monitors/${enc(a.monitorId)}/codi`, {}];
+    case 'desbloquear': return [`/api/admin/monitors/${enc(a.monitorId)}/desblocar`, {}];
+    case 'avisoIbanVisto': return ['/api/monitor/iban/vist', {}];
     case 'avanzarLiq': return ['/api/admin/liquidacions/avancar', { mes: a.mes, monitors: a.ids, desti: a.destino, dataPagament: a.fechaPago }];
     case 'estadoLiq': return ['/api/admin/liquidacions/estat', { mes: a.mes, monitorId: a.monitorId, desti: a.destino, dataPagament: a.fechaPago, motiu: a.motivo, versio: a.versio }];
     case 'corregirLiq': return ['/api/admin/liquidacions/corregir', { mes: a.mes, monitorId: a.monitorId, motiu: a.motivo }];

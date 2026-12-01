@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activarCuenta, aplicarIntento, cambiarPin, ERROR_ACCESO, ERROR_PIN_ACTUAL, MENSAJE_BLOQUEO, claveAlumno, codigoVigente, estadoBloqueo, generarCodigoActivacion, iniciarSesion, inicioVentanaIp, ipBloqueada,
+  activarCuenta, aplicarIntento, cambiarPin, contadoresDeUsuario, desbloquearCuenta, minutosBloqueo, tablaBloqueos, ERROR_ACCESO, ERROR_PIN_ACTUAL, MENSAJE_BLOQUEO, claveAlumno, codigoVigente, estadoBloqueo, generarCodigoActivacion, iniciarSesion, inicioVentanaIp, ipBloqueada,
   MENSAJE_PAUSA, POLITICA_ACCESO, POLITICA_ACCESO_PRODUCCION, revelarIban, sellarRegistro, sumarMinutos, validarPinNuevo,
   type ContadoresAcceso, type EstadoAee, type Resultado,
 } from '../src/index';
@@ -13,31 +13,52 @@ const ok = (r: Resultado): EstadoAee => {
 const cero: ContadoresAcceso = { intentos: 0, bloqueado: false, bloqueadoHasta: null };
 
 describe('decisiones de acceso (sin hash ni reloj)', () => {
-  it('cada fallo suma; el acierto pone los contadores a cero; bloqueo al 5.º', () => {
+  it('cada fallo suma; el acierto pone los contadores a cero; demo: bloqueo TEMPORAL de 1 h al 5.º', () => {
     let c = cero;
     for (let i = 1; i <= 4; i++) {
       c = aplicarIntento(c, false, INSTANTE_DEMO);
       expect(c).toMatchObject({ intentos: i, bloqueado: false, bloqueadoHasta: null });
     }
     expect(aplicarIntento(c, true, INSTANTE_DEMO)).toEqual(cero);
-    expect(aplicarIntento(c, false, INSTANTE_DEMO).bloqueado).toBe(true);
+    const b = aplicarIntento(c, false, INSTANTE_DEMO);
+    expect(b).toEqual({ intentos: 5, bloqueado: false, bloqueadoHasta: sumarMinutos(INSTANTE_DEMO, 60) });
+    expect(estadoBloqueo(b, sumarMinutos(INSTANTE_DEMO, 59)).bloqueado).toBe(true);
+    expect(estadoBloqueo(b, sumarMinutos(INSTANTE_DEMO, 60)).bloqueado).toBe(false);
   });
-  it('producción: pausa de un minuto cada 3 fallos y bloqueo al 10.º (ADR 0005)', () => {
+  it('producción (ADR 0008): 1 min al 3.º, 5 al 6.º, 15 al 8.º, 1 h al 10.º y el doble después, hasta 24 h; nunca permanente', () => {
+    expect(tablaBloqueos(POLITICA_ACCESO_PRODUCCION)).toEqual([
+      { fallos: 3, minutos: 1 }, { fallos: 6, minutos: 5 }, { fallos: 8, minutos: 15 }, { fallos: 10, minutos: 60 },
+      { fallos: 11, minutos: 120 }, { fallos: 12, minutos: 240 }, { fallos: 13, minutos: 480 }, { fallos: 14, minutos: 960 }, { fallos: 15, minutos: 1440 },
+    ]);
+    const esperado: Record<number, number | null> = { 1: null, 2: null, 3: 1, 4: null, 5: null, 6: 5, 7: null, 8: 15, 9: null, 10: 60, 11: 120, 14: 960, 15: 1440, 16: 1440, 500: 1440 };
+    for (const [n, m] of Object.entries(esperado)) expect(minutosBloqueo(Number(n), POLITICA_ACCESO_PRODUCCION)).toBe(m);
     let c = cero;
-    for (let i = 0; i < 3; i++) c = aplicarIntento(c, false, INSTANTE_DEMO, POLITICA_ACCESO_PRODUCCION);
-    expect(c.bloqueadoHasta).toBe(sumarMinutos(INSTANTE_DEMO, 1));
-    const b = estadoBloqueo({ bloqueado: false, bloqueadoHasta: c.bloqueadoHasta }, sumarMinutos(INSTANTE_DEMO, 0.5));
-    expect(b).toMatchObject({ bloqueado: true, mensaje: MENSAJE_PAUSA });
-    expect(estadoBloqueo({ bloqueado: false, bloqueadoHasta: c.bloqueadoHasta }, sumarMinutos(INSTANTE_DEMO, 1)).bloqueado).toBe(false);
-    for (let i = 4; i <= 9; i++) {
-      c = aplicarIntento(c, false, sumarMinutos(INSTANTE_DEMO, i), POLITICA_ACCESO_PRODUCCION);
+    let t = INSTANTE_DEMO;
+    for (let i = 1; i <= 30; i++) {
+      c = aplicarIntento(c, false, t, POLITICA_ACCESO_PRODUCCION);
       expect(c.bloqueado).toBe(false);
-      if (i % 3 === 0) expect(c.bloqueadoHasta).toBe(sumarMinutos(INSTANTE_DEMO, i + 1));
+      const m = minutosBloqueo(i, POLITICA_ACCESO_PRODUCCION);
+      if (m !== null) expect(c.bloqueadoHasta).toBe(sumarMinutos(t, m));
+      // Siguiente intento: justo al acabar el bloqueo.
+      if (c.bloqueadoHasta && c.bloqueadoHasta > t) t = c.bloqueadoHasta;
     }
-    c = aplicarIntento(c, false, INSTANTE_DEMO, POLITICA_ACCESO_PRODUCCION);
-    expect(c.intentos).toBe(10);
-    expect(c.bloqueado).toBe(true);
-    expect(estadoBloqueo(c, '2030-01-01T00:00:00.000Z').bloqueado).toBe(true);
+    // Tras 30 fallos sigue sin ser permanente: a las 24 h se puede volver a intentar.
+    expect(estadoBloqueo(c, sumarMinutos(t, -60))).toMatchObject({ bloqueado: true, mensaje: MENSAJE_BLOQUEO });
+    expect(estadoBloqueo(c, t).bloqueado).toBe(false);
+    // Pausa corta (≤ 15 min) → mensaje de pausa; más larga → bloqueo temporal.
+    const p3 = aplicarIntento({ intentos: 2, bloqueado: false, bloqueadoHasta: null }, false, INSTANTE_DEMO, POLITICA_ACCESO_PRODUCCION);
+    expect(estadoBloqueo(p3, sumarMinutos(INSTANTE_DEMO, 0.5))).toMatchObject({ bloqueado: true, mensaje: MENSAJE_PAUSA });
+    // Un bloqueo permanente antiguo (de antes de la migración 0006) se sigue respetando.
+    expect(estadoBloqueo({ bloqueado: true, bloqueadoHasta: null }, INSTANTE_DEMO)).toMatchObject({ bloqueado: true, mensaje: MENSAJE_BLOQUEO });
+  });
+  it('la administración desbloquea antes de tiempo (y queda en el registro)', () => {
+    let s = estadoInicial();
+    for (let i = 0; i < 5; i++) s = iniciarSesion(s, 'pau.arjo', '1111', INSTANTE_DEMO).estado;
+    expect(iniciarSesion(s, 'pau.arjo', PIN_DEMO, INSTANTE_DEMO).ok).toBe(false);
+    expect(desbloquearCuenta(s, 'm-pau', { id: 'm-pau', nombre: 'Pau', admin: false }).ok).toBe(false);
+    const d = ok(desbloquearCuenta(s, 'm-pau', ADMIN));
+    expect(d.registro[0]).toMatchObject({ accion: 'Compde desblocat' });
+    expect(iniciarSesion(d, 'pau.arjo', PIN_DEMO, INSTANTE_DEMO).ok).toBe(true);
   });
   it('durante la pausa ni el PIN correcto entra, y no cuenta como fallo', () => {
     let s = estadoInicial();
@@ -101,14 +122,17 @@ describe('sin enumeración: usuarios inexistentes cuentan igual (ADR 0005, fase 
     const P = POLITICA_ACCESO_PRODUCCION;
     const secuencia = (usuario: string) => {
       let s = estadoInicial();
+      let t = INSTANTE_DEMO;
       const out: string[] = [];
       for (let i = 0; i < 12; i++) {
-        // Un minuto y pico entre intentos: la pausa se acaba pero los fallos siguen sumando.
-        const r = iniciarSesion(s, usuario, '1111', sumarMinutos(INSTANTE_DEMO, i * 1.5), P);
+        const r = iniciarSesion(s, usuario, '1111', t, P);
         s = r.estado;
         out.push(r.ok ? 'ok' : r.mensaje);
-        // Reintento inmediato: durante la pausa responde la pausa (también para el inexistente).
-        if ((i + 1) % 3 === 0 && i < 9) out.push((iniciarSesion(s, usuario, '1111', sumarMinutos(INSTANTE_DEMO, i * 1.5 + 0.1), P) as { mensaje: string }).mensaje);
+        // Reintento inmediato: durante el bloqueo responde el bloqueo (también para el inexistente).
+        out.push((iniciarSesion(s, usuario, '1111', sumarMinutos(t, 0.1), P) as { mensaje: string }).mensaje);
+        // Siguiente intento cuando se acaba el bloqueo (o medio minuto después si no hay).
+        const hasta = contadoresDeUsuario(s, usuario).c.bloqueadoHasta;
+        t = hasta && hasta > t ? hasta : sumarMinutos(t, 0.5);
       }
       return out;
     };
@@ -116,7 +140,7 @@ describe('sin enumeración: usuarios inexistentes cuentan igual (ADR 0005, fase 
     expect(secuencia('nadie.existeix')).toEqual(real);
     expect(secuencia('quim.rius')).toEqual(real); // existe pero sin PIN (código pendiente)
     expect(real).toContain(MENSAJE_PAUSA);
-    expect(real.at(-1)).toBe(MENSAJE_BLOQUEO);
+    expect(real).toContain(MENSAJE_BLOQUEO);
     expect(real[0]).toBe(ERROR_ACCESO);
   });
   it('los contadores del inexistente van por usuario normalizado y no tocan las credenciales', () => {
