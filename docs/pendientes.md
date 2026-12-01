@@ -28,6 +28,7 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 - Scenaris, rúbrica rápida y 2.º trimestre (2026-11-29; el aranés se revisa al final del proyecto): «Pròxim pendent», «Avançar sol», «Tot eth blòc», «sonque es vuets», «mèdia», «Complèt», «Següent alumne pendent», «Non te demore cap alumne pendent en aguest trimèstre», «Un toc avalore; tornar a tocar desmèrque. Se sauve sol.», «Tèxte conjunt des mèstres de toti es scenaris der alumne: abans de barrar eth tòn torn, cau que i escrigues o corregisques.».
 - Scenaris: con 26 indicadores reales, comprobar en un móvil que el relleno por bloque y el plegado siguen siendo cómodos (la demo tiene 15).
 - Scenaris: confirmar si abrir/cerrar un turno al alumnado es solo de la dirección (la demo lo limita a la dirección) y el límite real de intentos de acceso del alumnado (por IP y por usuario en el servidor).
+- Scenaris: preguntar a la dirección si la web del alumnado se queda en `scenaris.escolagarona.com/alumnat` (una sola web, como está) o lleva una dirección propia y corta (p. ej. `triar.escolagarona.com`, otro CNAME hacia la misma app). Al usuario le da igual.
 
 ## Identidad
 - Colores y logos definitivos de cada biblioteca (`apps/biblioteca/src/temas.ts`) y de la AEE. Las demos usan escudos genéricos: los logos actuales contienen el nombre de una persona.
