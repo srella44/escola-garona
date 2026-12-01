@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
 import {
-  PACK_ID, aCentimos, alumno, centimosATexto, conflictosPack, euros, frecuenciasDisponibles, minF,
+  FRANJA_TXT, PACK_ID, aCentimos, alumno, centimosATexto, conflictosPack, euros, frecuenciasDisponibles, minF,
   nombreActividad, normalizar, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, type ConfigTemporada, type EstadoAee,
   type Frecuencia,
 } from '@garona/reglas-aee';
@@ -106,9 +106,9 @@ export function NuevaInscripcion({ alumnoId, titulo = 'Inscripcion naua', cerrar
   return (
     <Modal titulo={titulo} onCerrar={cerrar} pie={<Boton disabled={!frecuencia || enviando} onClick={() => void inscribir()}>Inscriuer</Boton>}>
     <div className="grid gap-3">
-      {!alumnoId && <Selector etiqueta="Alumne (sonque non archivadi)" valor={f.alumnoId} onCambio={v => setF({ ...f, alumnoId: v })} opciones={alumnos.map(a => ({ v: a.id, t: `${a.nombre} · ${a.clase}` }))} />}
+      {!alumnoId && <Selector etiqueta="Alumne (sonque es non archivadi)" valor={f.alumnoId} onCambio={v => setF({ ...f, alumnoId: v })} opciones={alumnos.map(a => ({ v: a.id, t: `${a.nombre} · ${a.clase}` }))} />}
       <Selector etiqueta="Activitat" valor={f.actividadId} onCambio={v => setF({ ...f, actividadId: v, frecuencia: '' })} opciones={opcionesAct} />
-      {f.actividadId === PACK_ID && <p className="text-xs text-suau">Inclou: {estado.temporada.config.packIncluye.map(id => nombreActividad(estado, id)).join(', ')}</p>}
+      {f.actividadId === PACK_ID && <p className="text-xs text-suau">Includís: {estado.temporada.config.packIncluye.map(id => nombreActividad(estado, id)).join(', ')}</p>}
       {frecs.length > 1
         ? <Segmentado etiqueta="Periodicitat" valor={frecuencia ?? frecs[0]} onCambio={v => setF({ ...f, frecuencia: v })}
             opciones={frecs.map(x => ({ v: x, t: `${x === 'Mensuau' ? 'Per mes' : x === 'Annau' ? 'Per cors' : 'Pack'} · ${euros(tarifaDe(estado, f.actividadId, x))}` }))} />
@@ -161,7 +161,7 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
   }
   const cuotaSocio = aCentimos(f.cuota); const anualEsperado = aCentimos(f.anual); const precioPack = aCentimos(f.pack);
   if (cuotaSocio === null || anualEsperado === null || precioPack === null) invalido = 'Impòrts non valids.';
-  if (!incluye.length) invalido = 'Eth pack a d’incloure almens ua activitat.';
+  if (!incluye.length) invalido = 'Eth pack a d’includir aumens ua activitat.';
   const config: ConfigTemporada = { ...c, cuotaSocio: cuotaSocio ?? 0, anualEsperado: anualEsperado ?? 0, precioPack: precioPack ?? 0, etiquetaPack: f.etiqueta.trim(), packIncluye: incluye };
   const cambiaConfig = JSON.stringify(config) !== JSON.stringify(c);
   const n = cambios.length + (cambiaConfig ? 1 : 0);
@@ -178,9 +178,9 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
   return (
     <Modal titulo={`Tarifes · ${estado.temporada.nombre}`} onCerrar={cerrar} completo
       pie={<Boton disabled={!n || enviando} onClick={() => void guardar()}>{enviando ? 'Sauvant…' : n ? `Sauvar (${n} cambi${n === 1 ? '' : 's'})` : 'Sense cambis'}</Boton>}>
-      <p className="mb-3 text-sm text-suau">Es prètzi son configuracion dera temporada. Cambiar-les non recalcule es inscripcions ja hètes.</p>
+      <p className="mb-3 text-sm text-suau">Es prètzi formen part dera configuracion dera temporada. Cambiar-les non recalcule es inscripcions ja hètes.</p>
       <div className="grid grid-cols-2 gap-2">
-        <Campo etiqueta="Quòta sòci (€)" inputMode="decimal" value={f.cuota} onChange={e => setF({ ...f, cuota: e.target.value })} />
+        <Campo etiqueta="Quòta de sòci (€)" inputMode="decimal" value={f.cuota} onChange={e => setF({ ...f, cuota: e.target.value })} />
         <Campo etiqueta="Per cors esperat (€)" inputMode="decimal" value={f.anual} onChange={e => setF({ ...f, anual: e.target.value })} />
       </div>
       <h3 className="rotul-seccio mb-1 mt-5">Pack</h3>
@@ -211,7 +211,7 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
       <ul className="divide-y divide-linha">
         {activas.map(a => (
           <li key={a.id} className="py-2.5">
-            <p className="text-sm font-semibold">{a.nombre} <span className="text-xs font-normal text-suau">· {a.franja}</span></p>
+            <p className="text-sm font-semibold">{a.nombre} <span className="text-xs font-normal text-suau">· {FRANJA_TXT[a.franja]}</span></p>
             <div className="mt-1 grid grid-cols-2 gap-2">
               {(['Mensuau', 'Annau'] as const).map(fr => (
                 <Campo key={fr} etiqueta={fr === 'Mensuau' ? 'Per mes (€)' : 'Per cors (€)'} inputMode="decimal" placeholder="—"

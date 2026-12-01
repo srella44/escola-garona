@@ -142,8 +142,8 @@ export function preverImportacion(s: EstadoAee, filas: FilaImportacion[], op: Op
   const inscribirDesde = op.inscribirDesde && esFecha(op.inscribirDesde) ? op.inscribirDesde : null;
   return filas.slice(0, MAX_FILAS_IMPORTACION).map((f, i) => {
     const base = { ...f, n: i + 1, alumnoId: null, actividadId: null, inscribir: false };
-    if (!f.nombre) return { ...base, estado: 'error' as const, mensaje: 'Manca eth nòm.' };
-    if (!f.clase) return { ...base, estado: 'error' as const, mensaje: 'Manca eth grop.' };
+    if (!f.nombre) return { ...base, estado: 'error' as const, mensaje: 'Manque eth nòm.' };
+    if (!f.clase) return { ...base, estado: 'error' as const, mensaje: 'Manque eth grop.' };
     if (f.nombre.length > 120 || f.clase.length > 40) return { ...base, estado: 'error' as const, mensaje: 'Tèxte massa long.' };
     const clave = claveAlumno(f.nombre, f.clase);
     if (vistas.has(clave)) return { ...base, estado: 'repetit' as const, mensaje: 'Repetit en fichèr: s’ignòre.' };
@@ -161,7 +161,7 @@ export function preverImportacion(s: EstadoAee, filas: FilaImportacion[], op: Op
       const yaInscrito = !!actividadId && s.inscripciones.some(x => x.alumnoId === prev.id && x.actividadId === actividadId && x.temporadaId === s.temporada.id && x.estado === 'Actiu');
       return {
         ...base, alumnoId: prev.id, actividadId, inscribir: inscribirFila && !yaInscrito && !prev.archivado, estado: 'existent' as const,
-        mensaje: prev.archivado ? 'Ja existís (archivat): non se tòque.' : yaInscrito ? 'Ja existís e ja ei inscrit.' : inscribirFila ? 'Ja existís: sonque se inscriu.' : 'Ja existís: s’ignòre.',
+        mensaje: prev.archivado ? 'Ja existís (archivat): non se tòque.' : yaInscrito ? 'Ja existís e ja ei inscrit.' : inscribirFila ? 'Ja existís: sonque s’inscriu.' : 'Ja existís: s’ignòre.',
       };
     }
     return { ...base, actividadId, inscribir: inscribirFila, estado: 'crear' as const, mensaje: inscribirFila ? `Alumne nau + ${nombreActividad(s, actividadId!)}` : 'Alumne nau' };

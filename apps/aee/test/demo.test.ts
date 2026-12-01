@@ -113,9 +113,9 @@ describe('fuente demo', () => {
     expect(prev[0].estado).toBe('crear');
     await f.hacer({ t: 'importar', filas: [{ nombre: 'Nina Provatèra', clase: '3au B', nivel: '3au', actividad: '' }], inscribirDesde: null, peticio: 'demo-imp-1' });
     const reg = f.leerYa!({ p: 'inici' }).estado.registro.map(r => r.accion);
-    expect(reg).toEqual(expect.arrayContaining(['Fiche d’alumne modificada', 'IBAN copiat', 'IBAN consultat (resum de transferéncies)', 'Importacion d’alumnes']));
+    expect(reg).toEqual(expect.arrayContaining(['Ficha d’alumne modificada', 'IBAN copiat', 'IBAN consultat (resum de transferéncies)', 'Importacion d’alumnes']));
     // «Nau cors»
-    await f.hacer({ t: 'nauCorsCrear', datos: { nombre: 'Curs 2027/28', inicio: '2027-09-13', fin: '2028-06-20' } });
+    await f.hacer({ t: 'nauCorsCrear', datos: { nombre: 'Cors 2027/28', inicio: '2027-09-13', fin: '2028-06-20' } });
     const p = f.leerYa!({ p: 'nauCors' }).extra.preparada as { temporada: { id: string }; error: string | null };
     expect(p.error).toBeNull();
     const cal = f.leerYa!({ p: 'calendari', temporadaId: p.temporada.id }).extra;
@@ -123,7 +123,7 @@ describe('fuente demo', () => {
     await f.hacer({ t: 'noLectivos', cambios: [{ fecha: '2027-10-12', motivo: 'Hèsta (demo)' }] });
     await f.hacer({ t: 'nauCorsActivar', id: p.temporada.id });
     const s = f.leerYa!({ p: 'inici' }).estado;
-    expect(s.temporada.nombre).toBe('Curs 2027/28');
+    expect(s.temporada.nombre).toBe('Cors 2027/28');
     expect(s.inscripciones).toEqual([]);
     expect(f.leerYa!({ p: 'nauCors' }).extra.preparada).toBeNull();
   });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { History, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
-  aCentimos, centimosATexto, esSocio, euros, frecuenciasDisponibles, historiaAlumno, historialAsistenciaAlumno, nombreActividad, NIVELES, preverEdicionInscripcion,
+  ESTADO_ALTA_TXT, aCentimos, centimosATexto, esSocio, euros, frecuenciasDisponibles, historiaAlumno, historialAsistenciaAlumno, nombreActividad, NIVELES, preverEdicionInscripcion,
   pruebasDeAlumno, resumenCobros, saldoConcepto, deudaVencida, tarifaDe,
   type Alumno, type CambioCargo, type Concepto, type Frecuencia, type Inscripcion, type Metodo, type EstadoCobro,
 } from '@garona/reglas-aee';
@@ -83,7 +83,7 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
         sub={<span className="flex flex-wrap items-center gap-2">{a.clase}{a.nivel ? ` · ${a.nivel}` : ''}{a.estado === 'Baixa' && <Etiqueta tono="avis">Baisha escolar</Etiqueta>}{socio && <Etiqueta tono="ok">Sòci</Etiqueta>}{a.archivado && <Etiqueta>Archivat en AEE</Etiqueta>}</span>}
         accion={soloLectura ? undefined : <>
           <Boton variante="secundario" className="px-3" onClick={() => setEditar(true)}><Pencil size={15} aria-hidden /> Editar</Boton>
-          <MenuMas opciones={[{ t: 'Istoriau de cambis dera fiche', icono: History, onClick: () => ir('registre', { q: a.nombre }) }]} />
+          <MenuMas opciones={[{ t: 'Istoriau de cambis dera ficha', icono: History, onClick: () => ir('registre', { q: a.nombre }) }]} />
         </>} />
       {soloLectura && (
         <p role="note" className="rounded-2xl border border-linha bg-superficie px-4 py-3 text-sm text-suau" data-testid="sonque-lectura">
@@ -105,7 +105,7 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
           {ins.map(i => (
             <li key={i.id}>
               <Fila onClick={soloLectura ? undefined : () => alternar(i.id)} abierta={soloLectura ? undefined : abierto === i.id} tachado={i.estado !== 'Actiu'} titulo={nombreActividad(estado, i.actividadId)}
-                detalle={<><Etiqueta tono={i.estado === 'Actiu' ? 'ok' : 'neutro'}>{i.estado}</Etiqueta> {i.inicio} → {i.fin} · {i.frecuencia} · {i.exento ? 'exempta' : euros(i.importe)}{i.motivo ? ` · ${i.motivo}` : ''}</>} />
+                detalle={<><Etiqueta tono={i.estado === 'Actiu' ? 'ok' : 'neutro'}>{ESTADO_ALTA_TXT[i.estado]}</Etiqueta> {i.inicio} → {i.fin} · {i.frecuencia} · {i.exento ? 'exempta' : euros(i.importe)}{i.motivo ? ` · ${i.motivo}` : ''}</>} />
               {abierto === i.id && (
                 <div className={`${desplegable} flex flex-wrap gap-2`}>
                   {i.estado === 'Actiu' && <Boton variante="fila" onClick={() => setEditarIns(i)}><Pencil size={15} aria-hidden /> Modificar</Boton>}
@@ -197,13 +197,13 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
         <ul className="divide-y divide-linha">
           <li>
             {socio
-              ? <Fila onClick={() => hacer({ t: 'socio', alumnoId: a.id, socio: false }, { ok: 'Baisha de sòci.' })} titulo="Dar de baisha coma sòci" detalle="Anulle era quòta pendenta (se non a pagaments)." />
+              ? <Fila onClick={() => hacer({ t: 'socio', alumnoId: a.id, socio: false }, { ok: 'Baisha de sòci.' })} titulo="Dar de baisha coma sòci" detalle="Anulle era quòta pendenta (se non i a pagaments)." />
               : <Fila onClick={() => setDlg({ tipo: 'soci' })} titulo="Dar d’alta coma sòci" detalle={`Quòta dera temporada: ${euros(estado.temporada.config.cuotaSocio)}`} />}
           </li>
           <li>
-            <Fila onClick={() => hacer({ t: 'archivar', id: a.id, archivar: !a.archivado }, { ok: a.archivado ? 'Alumne restablit.' : 'Alumne archivat: era istoria se consèrve.' })}
+            <Fila onClick={() => hacer({ t: 'archivar', id: a.id, archivar: !a.archivado }, { ok: a.archivado ? 'Alumne restablit.' : 'Alumne archivat: er istoriau se consèrve.' })}
               titulo={a.archivado ? 'Restablir' : 'Archivar'}
-              detalle={historia ? `Damb istoria (${h.inscripciones} inscripcions, ${h.cobros} pagaments, ${h.asistencias} assisténcies) non se pòt eliminar: sonque archivar (s’amague e non se pòt inscriuer).` : undefined} />
+              detalle={historia ? `Damb istoriau (${h.inscripciones} inscripcions, ${h.cobros} pagaments, ${h.asistencias} assisténcies) non se pòt eliminar: sonque archivar (s’amague e non se pòt inscriuer).` : undefined} />
           </li>
           {!historia && (
             <li>
@@ -234,12 +234,12 @@ function EditarAlumno({ a, cerrar }: { a: Alumno; cerrar: () => void }) {
   const cambiado = f.nombre !== a.nombre || f.clase !== a.clase || f.nivel !== a.nivel || f.estado !== a.estado;
   const guardar = async () => {
     setEnviando(true);
-    const r = await hacer({ t: 'editarAlumno', id: a.id, datos: f }, { ok: 'Fiche sauvada.' });
+    const r = await hacer({ t: 'editarAlumno', id: a.id, datos: f }, { ok: 'Ficha sauvada.' });
     setEnviando(false);
     if (r) cerrar();
   };
   return (
-    <Modal titulo="Editar fiche" onCerrar={cerrar} pie={<Boton disabled={!cambiado || enviando || !f.nombre.trim() || !f.clase.trim()} onClick={() => void guardar()}>{enviando ? 'Sauvant…' : 'Sauvar'}</Boton>}>
+    <Modal titulo="Editar ficha" onCerrar={cerrar} pie={<Boton disabled={!cambiado || enviando || !f.nombre.trim() || !f.clase.trim()} onClick={() => void guardar()}>{enviando ? 'Sauvant…' : 'Sauvar'}</Boton>}>
       <div className="grid gap-3">
         <Campo etiqueta="Nòm complèt" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
         <div className="grid grid-cols-2 gap-2">
@@ -247,7 +247,7 @@ function EditarAlumno({ a, cerrar }: { a: Alumno; cerrar: () => void }) {
           <Selector etiqueta="Cors" valor={f.nivel} onCambio={v => setF({ ...f, nivel: v })} opciones={[{ v: '', t: '—' }, ...niveles.map(v => ({ v, t: v }))]} />
         </div>
         <Segmentado etiqueta="Estat escolar" valor={f.estado} onCambio={v => setF({ ...f, estado: v })} opciones={[{ v: 'Actiu', t: 'Actiu' }, { v: 'Baixa', t: 'Baisha' }]} />
-        <p className="text-xs text-suau">Nòm e grop identifiquen ar alumne: non pòden coincidir damb es d’un aute. Eth cambi (abans e dempús) quede en registre de cambis.</p>
+        <p className="text-xs text-suau">Nòm e grop identifiquen er alumne: non pòden coïncidir damb es d’un aute. Eth cambi (abans e dempús) quede en registre de cambis.</p>
       </div>
     </Modal>
   );
@@ -303,7 +303,7 @@ function EditarInscripcion({ ins, cerrar }: { ins: Inscripcion; cerrar: () => vo
           <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5 accent-[var(--color-bosc)]" checked={f.exento} onChange={e => setF({ ...f, exento: e.target.checked })} /> Exempta</label>
         </div>
         <Campo etiqueta="Motiu (obligatòri se exempta o tarifa adaptada)" value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />
-        <section aria-label="Previsión des crubaments" data-testid="previsio-inscripcio" className="space-y-2">
+        <section aria-label="Prevision des crubaments" data-testid="previsio-inscripcio" className="space-y-2">
           <h3 className="rotul-seccio">Çò que cambiarà enes crubaments</h3>
           {!pre.ok ? <p role="alert" className="rounded-xl bg-error-suau px-3 py-2 text-sm font-semibold text-error">{pre.mensaje}</p> : (
             <>
@@ -379,7 +379,7 @@ function DialogoFicha({ dlg, alumnoId, hoy, cerrar }: { dlg: Dialogo; alumnoId: 
       )}
       {dlg.tipo === 'reabrir' && sal && (
         <p className="mb-3 rounded-xl bg-fons px-3 py-2 text-sm">
-          Saldat{dlg.c.motivoSaldat ? ` («${dlg.c.motivoSaldat}»)` : ''}. En tornar-lo a dubrir, tornarà a deber <b>{euros(Math.max(0, dlg.c.importe - sal.pagado))}</b>.
+          Saldat{dlg.c.motivoSaldat ? ` («${dlg.c.motivoSaldat}»)` : ''}. En tornar-lo a dubrir, tornarà a auer un deute de <b>{euros(Math.max(0, dlg.c.importe - sal.pagado))}</b>.
         </p>
       )}
       <div className="grid gap-3">

@@ -26,7 +26,7 @@ async function leerFichero(f: File): Promise<string[][]> {
     const { readSheet } = await import('read-excel-file/browser');
     return (await readSheet(f)).map(fila => fila.map(textoCelda)).filter(fila => fila.some(Boolean));
   }
-  throw new Error('Formats acceptadi: .xlsx o .csv (es .xls ancians, guarda-les coma .xlsx).');
+  throw new Error('Formats acceptadi: .xlsx o .csv (es .xls ancians, sauva-les coma .xlsx).');
 }
 
 export function HojaImportar({ cerrar, primerDia }: { cerrar: () => void; primerDia: string }) {
@@ -51,7 +51,7 @@ export function HojaImportar({ cerrar, primerDia }: { cerrar: () => void; primer
     try {
       const t = await leerFichero(f);
       if (t.length < 2) throw new Error('Eth fichèr non a files.');
-      if (t.length > MAX_FILAS_IMPORTACION + 1) throw new Error(`Massa files (màxim ${MAX_FILAS_IMPORTACION}). Parte eth fichèr.`);
+      if (t.length > MAX_FILAS_IMPORTACION + 1) throw new Error(`Massa files (màxim ${MAX_FILAS_IMPORTACION}). Dividís eth fichèr.`);
       setNombre(f.name);
       setTabla(t);
       setMapeo(sugerirMapeo(t[0]));
@@ -95,7 +95,7 @@ export function HojaImportar({ cerrar, primerDia }: { cerrar: () => void; primer
           <p className="text-sm text-suau">Ua fuelha de calcul (.xlsx) o un CSV damb ua fila per alumne: nòm (o nòm e cognòms), grop e, se vòs, cors e activitat. Era prumèra fila pòt èster era capçalera.</p>
           <label className={`flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-linha bg-fons px-4 py-6 text-center hover:border-bosc ${ocupado ? 'opacity-60' : ''}`}>
             <Upload size={24} className="text-bosc" aria-hidden />
-            <span className="text-sm font-semibold">{ocupado ? 'Legent…' : 'Tria eth fichèr'}</span>
+            <span className="text-sm font-semibold">{ocupado ? 'Liegent…' : 'Tria eth fichèr'}</span>
             <span className="text-xs text-suau">.xlsx o .csv · màxim {MAX_FILAS_IMPORTACION} files</span>
             <input type="file" className="sr-only" data-testid="fichèr-importacio" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={e => { void abrir(e.target.files?.[0]); e.target.value = ''; }} />
@@ -142,7 +142,7 @@ export function HojaImportar({ cerrar, primerDia }: { cerrar: () => void; primer
             {cuenta('repetit') > 0 && <Etiqueta>{cuenta('repetit')} repetits</Etiqueta>}
             {cuenta('error') > 0 && <Etiqueta tono="error">{cuenta('error')} damb errors</Etiqueta>}
           </div>
-          <p className="text-xs text-suau">S’importen es naus{inscribirDesde ? ' e es inscripcions' : ''}; es repetits, es qu’existissen (sonque se’s inscriu se cau) e es files damb errors s’ignòren. Se vòs corregir quauquarren, corregís eth fichèr e torna a començar.</p>
+          <p className="text-xs text-suau">S’importen es naus{inscribirDesde ? ' e es inscripcions' : ''}; es repetits, es qu’existissen (sonque se s’inscriu se cau) e es files damb errors s’ignòren. Se vòs corregir quauquarren, corregís eth fichèr e torna a començar.</p>
           <ul className="divide-y divide-linha rounded-2xl border border-linha" aria-label="Previsualizacion">
             {previa.map(x => (
               <li key={x.n} className="flex min-h-12 items-start gap-3 px-3 py-2">

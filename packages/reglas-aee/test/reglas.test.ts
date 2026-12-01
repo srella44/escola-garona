@@ -294,7 +294,7 @@ describe('inscripciones, cargos y pagos', () => {
     const marzo = s.conceptos.find(c => c.inscripcionId === ins.id && c.periodo === '2027-03')!;
     s = ok(registrarCobro(s, { requestId: 'r2', conceptoId: marzo.id, importe: 1250, fecha: '2026-11-26', metodo: 'Efectiu' }, ADMIN));
     const r = baixaInscripcion(s, ins.id, '2027-01-20', 'Cambi', ADMIN);
-    expect(r.ok && r.aviso).toMatch(/ja pagats/);
+    expect(r.ok && r.aviso).toMatch(/ja pagadi/);
     s = ok(r);
     const vivos = s.conceptos.filter(c => c.inscripcionId === ins.id && !c.anulado).map(c => c.periodo);
     expect(vivos).toEqual(['2026-12', '2027-01', '2027-03']);

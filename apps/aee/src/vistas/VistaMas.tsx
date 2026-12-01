@@ -37,7 +37,7 @@ function VistaMasIn() {
   const consultas: Entrada[] = [
     { v: 'informes', t: 'Informes', sub: 'Mensuau generau, per monitor e crubaments' },
     { v: 'assistencia', t: 'Assisténcia', sub: 'Per mesi, activitat e alumne · CSV' },
-    { v: 'registre', t: 'Registre de cambis', sub: 'Tot çò que s’a hèt, sense possibilitat d’esborrar' },
+    { v: 'registre', t: 'Registre de cambis', sub: 'Tot çò que s’a hèt, sense possibilitat d’eliminar-lo' },
   ];
   const lista = (xs: Entrada[]) => (
     <ul className="divide-y divide-linha">

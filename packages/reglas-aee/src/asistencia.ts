@@ -103,7 +103,7 @@ export function guardarLista(s: EstadoAee, sesionId: string, cambios: Record<str
     const clave = `${sesionId}|${id}`;
     nuevas.set(clave, { clave, sesionId, alumnoId: id, estado: cambios[id] } satisfies Asistencia);
   }
-  return bien(anotar({ ...s, asistencias: [...nuevas.values()] }, actor.nombre, 'Lista de preséncies sauvada',
+  return bien(anotar({ ...s, asistencias: [...nuevas.values()] }, actor.nombre, 'Lista d’assisténcia sauvada',
     `${nombreActividad(s, ses.actividadId)} · ${ses.fecha} · ${ids.length} cambi(s)`), 'Lista sauvada.');
 }
 

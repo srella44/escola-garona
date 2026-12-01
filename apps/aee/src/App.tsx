@@ -63,11 +63,11 @@ const ITEMS: Record<'monitor' | 'admin', { v: Vista; t: string; icono: LucideIco
 const DE_MAS: Vista[] = ['pagaments', 'monitors', 'activitats', 'substitucions', 'informes', 'assistencia', 'registre', 'calendari', 'nauCors'];
 const ROL_TXT = { Monitor: 'Monitor', 'Administrador AEE': 'Administracion', 'Administrador AEE + Monitor': 'Administracion e monitor' } as const;
 
-/** Curso escolar de hoy («Curs 2026/27»): de setembre a agost. */
+/** Curso escolar de hoy («Cors 2026/27»): de setembre a agost. */
 function cursoActual(): string {
   const f = hoyInicial();
   const a = Number(f.slice(0, 4)) - (Number(f.slice(5, 7)) < 9 ? 1 : 0);
-  return `Curs ${a}/${String(a + 1).slice(2)}`;
+  return `Cors ${a}/${String(a + 1).slice(2)}`;
 }
 
 function Marco() {

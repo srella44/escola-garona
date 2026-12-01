@@ -121,7 +121,7 @@ async function eliminarAlumnoRuta(ctx: Ctx) {
   await c.alumnosIds([id]);
   if (!c.estado().alumnos.some(a => a.id === id)) throw noTrobat('Alumne non trobat.');
   const h = await historiaEnBase(ctx, id);
-  if (Object.values(h).some(x => x > 0)) throw regla('Aguest alumne a istoria (inscripcions, crubaments, assisténcia o sòci). Sonque se pòt archivar.');
+  if (Object.values(h).some(x => x > 0)) throw regla('Aguest alumne a istoriau (inscripcions, crubaments, assisténcia o sòci). Sonque se pòt archivar.');
   const u = ctx.usuario!;
   await ejecutar(c, s => eliminarAlumno(s, id, actorDe(u, true)), { actor: quien(u), entidad: ['alumne', id] });
   return json({ ok: true });

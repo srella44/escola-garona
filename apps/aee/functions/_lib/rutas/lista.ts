@@ -55,7 +55,7 @@ async function sauvar(ctx: Ctx, b: Cuerpo) {
   const entradas = Object.entries(canvis as Record<string, unknown>);
   if (entradas.length > 300 || entradas.some(([k, v]) => k.length > 100 || !ESTADOS.includes(v as EstadoAsistencia))) throw invalid('«canvis» non valid.');
   const [c, ses] = await cargar(ctx);
-  if ((c.versionLista.get(ses.id) ?? '') !== versio) throw conflicte('Era lista a cambiat dempús que l’ues dubèrt: torna-la a cargar.');
+  if ((c.versionLista.get(ses.id) ?? '') !== versio) throw conflicte('Era lista a cambiat dempús que l’as dubèrta: torna-la a cargar.');
   const u = ctx.usuario!;
   await ejecutar(c, s => guardarLista(s, ses.id, canvis as Record<string, EstadoAsistencia>, actorDe(u), ctx.ahora), {
     actor: quien(u), entidad: ['sessio', ses.id],

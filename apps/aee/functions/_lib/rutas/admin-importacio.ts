@@ -13,9 +13,9 @@ import { actorDe, type Ctx } from '../tipos';
 
 function filasDe(b: Cuerpo): FilaImportacion[] {
   const v = b.files;
-  if (!Array.isArray(v) || !v.length || v.length > MAX_FILAS_IMPORTACION) throw invalid(`«files» non valid (1–${MAX_FILAS_IMPORTACION}).`);
+  if (!Array.isArray(v) || !v.length || v.length > MAX_FILAS_IMPORTACION) throw invalid(`«files» non valides (1–${MAX_FILAS_IMPORTACION}).`);
   return v.map(x => {
-    if (!x || typeof x !== 'object' || Array.isArray(x)) throw invalid('«files» non valid.');
+    if (!x || typeof x !== 'object' || Array.isArray(x)) throw invalid('«files» non valides.');
     const c = x as Cuerpo;
     return { nombre: texto(c, 'nom', { opcional: true, max: 200 }), clase: texto(c, 'classe', { opcional: true, max: 200 }), nivel: texto(c, 'nivell', { opcional: true, max: 40 }), actividad: texto(c, 'activitat', { opcional: true, max: 200 }) };
   });

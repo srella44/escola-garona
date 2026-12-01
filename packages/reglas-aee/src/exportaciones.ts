@@ -6,7 +6,8 @@ import { centimosATexto, diaSemana, mesDe, mesesEntre } from './formato';
 import { celdaCsv } from './informes';
 import { resumenLiquidacion, monitoresDelMes } from './liquidaciones';
 import { ESTADO_PAGO_TXT, pagoSesion } from './pagos';
-import { DIAS, DIAS_CORTOS, TIPO_TARIFA_TXT } from './textos';
+import { DIAS, DIAS_CORTOS, FRANJA_TXT, TIPO_SESION_TXT, TIPO_TARIFA_TXT } from './textos';
+import { ESTADO_LIQ_TXT } from './documentos';
 import type { Ahora, EstadoAee, Sesion } from './tipos';
 
 /*
@@ -102,20 +103,20 @@ export function csvAsistencia(s: EstadoAee, f: FiltroAsistencia): string {
 /* ---------- Sesiones, actividades, monitores, liquidaciones, registro ---------- */
 
 export function csvSesiones(s: EstadoAee, desde: string, hasta: string): string {
-  const filas: Celda[][] = [['Data', 'Activitat', 'Inici', 'Fin', 'Ores', 'Titular', 'Monitor', 'Tipus', 'Substitucion', 'Estat de pagament', 'Impòrt', 'Detalh']];
+  const filas: Celda[][] = [['Data', 'Activitat', 'Inici', 'Fin', 'Ores', 'Titular', 'Monitor', 'Tipe', 'Substitucion', 'Estat de pagament', 'Impòrt', 'Detalh']];
   for (const x of s.sesiones.filter(y => y.fecha >= desde && y.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.inicio.localeCompare(b.inicio))) {
     const p = pagoSesion(s, x);
     filas.push([x.fecha, nombreActividad(s, x.actividadId), x.inicio, x.fin, x.tipo === 'Cancelada' ? '0' : horas(x.minutos), nombreMonitor(s, x.titularId),
-      nombreMonitor(s, x.monitorId), x.tipo, x.substitucion ? 'Òc' : '', ESTADO_PAGO_TXT[p.estado], p.estado === 'pagable' ? centimosATexto(p.importe) : '', x.detalle]);
+      nombreMonitor(s, x.monitorId), TIPO_SESION_TXT[x.tipo], x.substitucion ? 'Òc' : '', ESTADO_PAGO_TXT[p.estado], p.estado === 'pagable' ? centimosATexto(p.importe) : '', x.detalle]);
   }
   return aCsv(filas);
 }
 
 export function csvActividades(s: EstadoAee, fecha: string): string {
-  const filas: Celda[][] = [['Activitat', 'Grop', 'Franja', 'Estat', 'Dies', 'Orari', 'Inici', 'Fin', 'Tipus de tarifa', 'Tarifa', 'Monitors', 'Tarifa mensuau', 'Tarifa per cors']];
+  const filas: Celda[][] = [['Activitat', 'Grop', 'Franja', 'Estat', 'Dies', 'Orari', 'Inici', 'Fin', 'Tipe de tarifa', 'Tarifa', 'Monitors', 'Tarifa mensuau', 'Tarifa per cors']];
   for (const a of [...s.actividades].sort((x, y) => x.nombre.localeCompare(y.nombre))) {
     const h = horarioVigente(a, fecha) ?? a.horarios.at(-1);
-    filas.push([a.nombre, a.grupo, a.franja, a.estado, h ? h.dias.map(d => DIAS[d]).join(', ') : '', h ? `${h.inicio}–${h.fin}` : '', a.inicio ?? '', a.fin ?? '',
+    filas.push([a.nombre, a.grupo, FRANJA_TXT[a.franja], a.estado, h ? h.dias.map(d => DIAS[d]).join(', ') : '', h ? `${h.inicio}–${h.fin}` : '', a.inicio ?? '', a.fin ?? '',
       TIPO_TARIFA_TXT[a.tipoTarifa], centimosATexto(a.tarifa), asignacionesVigentes(s, a.id, fecha).map(x => nombreMonitor(s, x.monitorId)).join(', '),
       centimosATexto(tarifaDe(s, a.id, 'Mensuau')), centimosATexto(tarifaDe(s, a.id, 'Annau'))]);
   }
@@ -132,12 +133,12 @@ export function csvMonitores(s: EstadoAee): string {
 }
 
 export function csvLiquidaciones(s: EstadoAee, meses: string[]): string {
-  const filas: Celda[][] = [['Mes', 'Monitor', 'Estat', 'Sessions', 'Ores', 'Impòrt sessions', 'Ajustaments', 'Totau', 'Manada', 'Pagada', 'Observacions']];
+  const filas: Celda[][] = [['Mes', 'Monitor', 'Estat', 'Sessions', 'Ores', 'Impòrt des sessions', 'Ajustaments', 'Totau', 'Manada', 'Pagada', 'Observacions']];
   for (const mes of meses) {
     for (const id of monitoresDelMes(s, mes)) {
       const r = resumenLiquidacion(s, id, mes);
       if (!r.sesiones && !r.ajustes && !r.liq) continue;
-      filas.push([mes, nombreMonitor(s, id), r.estado, r.sesiones, horas(r.minutos), centimosATexto(r.importeSesiones), centimosATexto(r.ajustes), centimosATexto(r.total),
+      filas.push([mes, nombreMonitor(s, id), ESTADO_LIQ_TXT[r.estado], r.sesiones, horas(r.minutos), centimosATexto(r.importeSesiones), centimosATexto(r.ajustes), centimosATexto(r.total),
         r.liq?.fechaEnvio ?? '', r.liq?.fechaPago ?? '', r.liq?.observaciones ?? '']);
     }
   }

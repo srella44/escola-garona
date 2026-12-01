@@ -98,7 +98,7 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
         <p className="flex flex-wrap items-center gap-1.5">
           <ChipFosc>{fechaTxt(ses.fecha)}</ChipFosc>
           <ChipFosc tono={yaPasada ? 'ok' : 'avis'}>{yaPasada ? 'Lista passada' : 'Lista pendenta'}</ChipFosc>
-          {ses.substitucion && <ChipFosc tono="lila">{ses.monitorId === actor.id ? `Substituïs a ${nombreMonitor(estado, ses.titularId)}` : `Substitut: ${nombreMonitor(estado, ses.monitorId)}`}</ChipFosc>}
+          {ses.substitucion && <ChipFosc tono="lila">{ses.monitorId === actor.id ? `Substituïsses a ${nombreMonitor(estado, ses.titularId)}` : `Substitut: ${nombreMonitor(estado, ses.monitorId)}`}</ChipFosc>}
         </p>
         <h1 className="mt-2.5 text-2xl font-bold leading-tight tracking-tight">{nombreActividad(estado, ses.actividadId)}</h1>
         <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/85">
@@ -136,7 +136,7 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
           <label className="flex min-h-11 cursor-pointer items-center gap-3 px-1">
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">Començar damb toti presents</span>
-              <span className="block text-xs text-suau">{totiPresents ? 'Marca sonque es absents.' : 'Era preferéncia se brembe en aguest dispositiu.'}</span>
+              <span className="block text-xs text-suau">{totiPresents ? 'Marca sonque es absents.' : 'Era preferéncia se sauve en aguest dispositiu.'}</span>
             </span>
             <input type="checkbox" role="switch" className="peer sr-only" checked={totiPresents} onChange={e => { setTotiPresents(e.target.checked); guardarPref(e.target.checked); }} />
             <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-linha transition peer-checked:bg-bosc peer-focus-visible:ring-2 peer-focus-visible:ring-bosc peer-focus-visible:ring-offset-2 after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
@@ -196,7 +196,7 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
 
       {prueba && (
         <Modal titulo="Alumne a pròva" onCerrar={() => { setPrueba(false); setBusca(''); }}>
-          <p className="mb-3 text-sm text-suau">Aguesta pròva non cree ua inscripcion ne ua quòta. Era administracion ne recebrà un avís.</p>
+          <p className="mb-3 text-sm text-suau">Aguesta pròva non cree ua inscripcion ne ua quòta. Era administracion ne receberà un avís.</p>
           <Buscador etiqueta="Cercar alumne" placeholder={`Nòm (minim ${BUSQUEDA_PRUEBA.minLetras} letres)`} valor={busca} onCambio={setBusca} />
           <ResultadosPrueba sesionId={ses.id} q={busca} elegir={a => hacer({ t: 'prova', id: ses.id, alumneId: a, retirar: false }).then(r => { if (r) { setPrueba(false); setBusca(''); } })} />
         </Modal>

@@ -62,7 +62,7 @@ export function HojaPerfil({ perfil, rol, curso, cerrar, salir }: { perfil: Perf
 }
 
 /**
- * «Instal·lar ena pantalha d'inici»: la app como un icono más del teléfono (PWA). En Android/Chrome,
+ * «Installar ena pantalha d’inici»: la app como un icono más del teléfono (PWA). En Android/Chrome,
  * con el aviso del navegador, un botón; si no, los pasos de iPhone y de Android. Ya instalada, no sale.
  */
 function Instalar() {
@@ -78,16 +78,16 @@ function Instalar() {
     <li key="android"><b>Android (Chrome):</b> menú <b>⋮</b> → <b>Instal·lar aplicació</b> (o <b>Afegir a la pantalla d’inici</b>).</li>
   );
   return (
-    <section aria-label="Instal·lar ena pantalha d’inici" className="mt-4 rounded-2xl border border-linha p-3" data-testid="instalar-app">
+    <section aria-label="Installar ena pantalha d’inici" className="mt-4 rounded-2xl border border-linha p-3" data-testid="instalar-app">
       <button type="button" className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-bold" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
         <Smartphone size={16} aria-hidden className="shrink-0 text-bosc" />
-        <span className="min-w-0 flex-1">Instal·lar ena pantalha d’inici</span>
+        <span className="min-w-0 flex-1">Installar ena pantalha d’inici</span>
         <ChevronDown size={16} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`} />
       </button>
       {abierto && (
         <div className="mt-1 space-y-2 text-sm">
-          <p className="text-suau">Era app se daurís coma ua app mès, a pantalha complèta e damb er icona dera AEE.</p>
-          {puedeInstalar() && <Boton className="w-full" onClick={() => void instalar()}><Download size={16} aria-hidden /> Instal·lar</Boton>}
+          <p className="text-suau">Era app se daurís coma ua app mès, a pantalha complèta e damb era icòna dera AEE.</p>
+          {puedeInstalar() && <Boton className="w-full" onClick={() => void instalar()}><Download size={16} aria-hidden /> Installar</Boton>}
           <ul className="list-disc space-y-1.5 pl-5">{pl === 'android' ? [android, ios] : [ios, android]}</ul>
         </div>
       )}

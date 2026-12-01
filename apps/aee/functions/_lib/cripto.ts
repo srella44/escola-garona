@@ -31,7 +31,7 @@ export async function hmac(clave: string, t: string): Promise<string> {
 /** PBKDF2-SHA256 de un PIN o código, con sal propia y el «pebre» (secreto fuera de D1). */
 export async function derivar(valor: string, salHex: string, pebre: string, iteraciones = ITERACIONES): Promise<string> {
   // B1: sin pebre (secreto ausente) nunca se deriva: si no, valdría la cadena «undefined».
-  if (typeof pebre !== 'string' || !pebre.trim()) throw new Error('Manca eth secret PIN_PEBRE.');
+  if (typeof pebre !== 'string' || !pebre.trim()) throw new Error('Manque eth secret PIN_PEBRE.');
   const k = await crypto.subtle.importKey('raw', te.encode(`${valor}\u0000${pebre}`), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: deHex(salHex), iterations: iteraciones }, k, 256);
   return hex(bits);

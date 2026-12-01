@@ -32,7 +32,7 @@ function rangoFechas(ctx: Ctx): { desde: string; hasta: string } {
   const sp = ctx.url.searchParams;
   const desde = sp.get('desde') ?? '';
   const hasta = sp.get('fins') ?? '';
-  if (!RE_FECHA.test(desde) || !RE_FECHA.test(hasta)) throw invalid('«desde» e «fins» an d’èster datas (AAAA-MM-DD).');
+  if (!RE_FECHA.test(desde) || !RE_FECHA.test(hasta)) throw invalid('«desde» e «fins» an d’èster dates (AAAA-MM-DD).');
   if (hasta < desde) throw invalid('«fins» a d’èster igual o posterior a «desde».');
   if (sumarDias(desde, MAX_DIAS) < hasta) throw invalid(`Interval massa gran (màxim ${MAX_DIAS} dies).`);
   return { desde, hasta };

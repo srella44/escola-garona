@@ -86,7 +86,7 @@ export function pinDebil(pin: string): string | null {
 }
 /** PIN nuevo (dos veces): no trivial y repetido igual. */
 export function validarPinNuevo(pin: string, pin2: string): string | null {
-  return pinDebil(pin) ?? (pin !== pin2 ? 'Es dus PIN non coincidissen.' : null);
+  return pinDebil(pin) ?? (pin !== pin2 ? 'Es dus PIN non coïncidissen.' : null);
 }
 
 export const normalizarUsuario = (usuario: string) => usuario.trim().toLowerCase();

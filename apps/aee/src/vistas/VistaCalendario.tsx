@@ -181,9 +181,9 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
             </div>
             <p className="text-xs text-suau" aria-live="polite">
               {modo === 'interval' && ancla
-                ? `Inici: ${fechaTxt(ancla)}. Toca eth darrèr dia der interval.`
-                : modo === 'interval' ? 'Toca eth prumèr e eth darrèr dia: totes es dies laborables d’en miei seràn non lectius damb eth motiu.'
-                  : 'Toca un dia entà marcar-lo o desmarcar-lo. Damb eth ratolin, arrossega (o majuscules + clic) entà un interval.'}
+                ? `Inici: ${fechaTxt(ancla)}. Tòca eth darrèr dia der interval.`
+                : modo === 'interval' ? 'Tòca eth prumèr e eth darrèr dia: toti es dies laborables d’en miei seràn non lectius damb eth motiu.'
+                  : 'Tòca un dia entà marcar-lo o desmarcar-lo. Damb eth ratolin, arrossega (o majuscules + clic) entà seleccionar un interval.'}
             </p>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 xl:gap-x-8" data-testid="meses-calendari">
               {meses.map(m => (
@@ -238,7 +238,7 @@ function VistaCalendarioIn({ setTemporadaId }: { setTemporadaId: (id: string) =>
             {prevision.anullades} session(s) s’anullaràn{prevision.restablides ? ` · ${prevision.restablides} tornaràn a èster programades` : ''}
           </p>
           {prevision.senseTocar > 0 && <p className="mt-2 text-xs text-suau">{prevision.senseTocar} session(s) non se tòquen: mes ja barrat o modificades a man.</p>}
-          <p className="mt-2 text-xs text-suau">Es sessions futures se generaràn ja damb eth calendari naut.</p>
+          <p className="mt-2 text-xs text-suau">Es sessions futures se generaràn ja damb eth calendari nau.</p>
         </Modal>
       )}
     </div>
@@ -344,7 +344,7 @@ function Interpretacion({ p, efectivo, hoy, sel, enTemporada, aplicar, marcar, f
       </button>
       {ver && (
         <div className="space-y-3 border-t border-bosc/20 bg-superficie px-4 py-3 text-sm">
-          <p className="text-xs text-suau">Eth calendari dera escòla s’a interpretat peth color des dies (ròi: hèsta o liure disposicion; blu: vacances). Revisa-lo sus eth calendari e sauva. Es dies passadi non se marquen solets.</p>
+          <p className="text-xs text-suau">Eth calendari dera escòla s’a interpretat peth color des dies (ròi: hèsta o liura disposicion; blu: vacances). Revisa-lo sus eth calendari e sauva. Es dies passadi non se marquen solets.</p>
           <div className="flex flex-wrap gap-2">
             {futurosSin.length > 0 && <Boton className="px-3" onClick={() => aplicar(false)}>Marcar es {futurosSin.length} proposats</Boton>}
             {pasadosSin.length > 0 && <Boton variante="secundario" className="px-3" onClick={() => aplicar(true)}>Marcar tanben es {pasadosSin.length} passadi</Boton>}
@@ -362,7 +362,7 @@ function Interpretacion({ p, efectivo, hoy, sel, enTemporada, aplicar, marcar, f
           </ul>
           {dubtosos.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-bold text-avis">Dubtosi (ataronjat: activitats dera escòla, non se marquen solets)</p>
+              <p className="mb-1 text-xs font-bold text-avis">Dubtosi (ataronjat: activitats dera escòla, non se marquen soletes)</p>
               <ul className="divide-y divide-linha rounded-xl ring-1 ring-linha">
                 {dubtosos.map(g => (
                   <li key={g.desde} className="flex min-h-11 items-center gap-2 px-3 py-1">
@@ -382,7 +382,7 @@ function Interpretacion({ p, efectivo, hoy, sel, enTemporada, aplicar, marcar, f
                   <p className="text-xs text-suau">Era temporada dera app ara va deth {fechaCorta(sel.inicio)} {sel.inicio.slice(0, 4)} ath {fechaCorta(sel.fin)} {sel.fin.slice(0, 4)}. Es sessions ja generades non se tòquen.</p>
                   <Boton variante="secundario" className="mt-2 px-3" onClick={() => fechasAee(p.aee!.inicio, p.aee!.fin)}>Utilizar-les coma inici e fin dera temporada</Boton>
                 </>
-              ) : <p className="text-xs text-ok">Coincidissen damb es dates dera temporada.</p>}
+              ) : <p className="text-xs text-ok">Coïncidissen damb es dates dera temporada.</p>}
             </div>
           )}
         </div>
@@ -420,7 +420,7 @@ function Sugerencias({ lista, efectivo, marcar }: { lista: SugerenciaFecha[]; ef
               );
             })}
           </ul>
-          <p className="px-4 py-2 text-xs text-suau">Sonque son suggeriments: revisa-les. Es vacances marcades sonque damb colors non se pòden léger de forma fiabla: marca-les tu damb «Interval».</p>
+          <p className="px-4 py-2 text-xs text-suau">Sonque son suggeriments: revisa-les. Es vacances marcades sonque damb colors non se pòden liéger de manèra fiabla: marca-les tu damb «Interval».</p>
         </div>
       )}
     </section>

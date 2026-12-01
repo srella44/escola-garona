@@ -110,7 +110,7 @@ describe('eliminar un monitor', () => {
     expect(registro(t, 'Monitor eliminat')[0]).toMatchObject({ entitat_id: id });
     const h = await t.pedir('POST', '/api/admin/monitors/m-aina/eliminar', {}, { cookie: adm });
     expect(h.estado).toBe(422);
-    expect(h.datos.missatge).toMatch(/^Aina Portet a istoria \(.*\): non se pòt eliminar, sonque desactivar/);
+    expect(h.datos.missatge).toMatch(/^Aina Portet a istoriau \(.*\): non se pòt eliminar, sonque desactivar/);
     const yo = uno<{ id: string }>(t, `SELECT id FROM monitors WHERE usuari = 'admin.demo'`).id;
     expect((await t.pedir('POST', `/api/admin/monitors/${yo}/eliminar`, {}, { cookie: adm })).estado).toBe(422);
     expect((await t.pedir('POST', '/api/admin/monitors/no-hi-es/eliminar', {}, { cookie: adm })).estado).toBe(404);
@@ -155,7 +155,7 @@ describe('«Nau cors»: descartar y «Familhes» de temporadas anteriores', () =
     const t = await montar();
     const adm = await t.entrar('admin.demo');
     const activa = uno(t, `SELECT id, nom, config FROM temporades WHERE estat = 'Activa'`);
-    const c = await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Curs 2027/28', inici: '2027-10-04', fi: '2028-06-02' }, { cookie: adm });
+    const c = await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Cors 2027/28', inici: '2027-10-04', fi: '2028-06-02' }, { cookie: adm });
     expect(c.estado).toBe(201);
     t.sql(`INSERT INTO dies_non_lectius (data, motiu) VALUES ('2027-10-12', 'Hèsta (ficticia)')`);
     const v = await t.pedir('GET', '/api/admin/nau-cors', undefined, { cookie: adm });
@@ -175,7 +175,7 @@ describe('«Nau cors»: descartar y «Familhes» de temporadas anteriores', () =
     const cal = await t.pedir('GET', '/api/admin/calendari', undefined, { cookie: adm });
     expect(cal.datos.temporadas.some((x: { id: string }) => x.id === c.datos.id)).toBe(false);
     expect((await t.pedir('GET', `/api/admin/calendari?temporada=${c.datos.id}`, undefined, { cookie: adm })).estado).toBe(404);
-    expect((await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Curs 2027/28', inici: '2027-10-04', fi: '2028-06-02' }, { cookie: adm })).estado).toBe(201);
+    expect((await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Cors 2027/28', inici: '2027-10-04', fi: '2028-06-02' }, { cookie: adm })).estado).toBe(201);
   });
 
   it('tras activar, la temporada anterior se ve en «Familhes» en solo lectura con sus cargos', async () => {
@@ -183,7 +183,7 @@ describe('«Nau cors»: descartar y «Familhes» de temporadas anteriores', () =
     const adm = await t.entrar('admin.demo');
     const vieja = uno<{ id: string }>(t, `SELECT id FROM temporades WHERE estat = 'Activa'`).id;
     const deuda = uno<{ alumne_id: string }>(t, `SELECT alumne_id FROM conceptes WHERE temporada_id = ? AND anullat = 0 LIMIT 1`, vieja).alumne_id;
-    const c = await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Curs 2027/28', inici: '2027-10-04', fi: '2028-06-02' }, { cookie: adm });
+    const c = await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Cors 2027/28', inici: '2027-10-04', fi: '2028-06-02' }, { cookie: adm });
     expect((await t.pedir('POST', `/api/admin/nau-cors/${c.datos.id}/activar`, {}, { cookie: adm })).estado).toBe(200);
     const ahora = await t.pedir('GET', '/api/admin/familhes', undefined, { cookie: adm });
     expect(ahora.datos.temporades.map((x: { id: string }) => x.id)).toEqual([vieja]);

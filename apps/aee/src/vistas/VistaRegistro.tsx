@@ -42,7 +42,7 @@ export function VistaRegistro() {
   };
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <Cabecera titulo="Registre de cambis" sub="Sonque s’i apond: non se pòt borrar ne amagar. Tanben apunte es consultes d’IBAN."
+      <Cabecera titulo="Registre de cambis" sub="Sonque s’i apond informacion: non se pòt eliminar ne amagar. Tanben i queden enregistrades es consultes d’IBAN."
         accion={<MenuMas opciones={[
           { t: 'Exportar es darrèrs 30 dies (CSV)', icono: Download, onClick: () => void exportar(30) },
           { t: 'Exportar eth darrèr an (CSV)', icono: Download, onClick: () => void exportar(365) },

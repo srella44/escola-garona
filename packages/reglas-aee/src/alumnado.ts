@@ -1,5 +1,6 @@
 import { alumno, anotar, bien, fallo, sig, SOLO_ADMIN } from './base';
 import { normalizar } from './formato';
+import { ESTADO_ALTA_TXT } from './textos';
 import type { Actor, Alumno, EstadoAee, Resultado } from './tipos';
 
 /* ---------- Censo propio ---------- */
@@ -22,7 +23,7 @@ export function crearAlumno(s: EstadoAee, d: { nombre: string; clase: string; ni
   if (!actor.admin) return fallo(SOLO_ADMIN);
   if (!d.nombre.trim() || !d.clase.trim()) return fallo('Nòm e grop son obligatòris.');
   if (s.alumnos.some(a => claveAlumno(a.nombre, a.clase) === claveAlumno(d.nombre, d.clase))) {
-    return fallo('Ja i a un alumne damb aguest nòm en aguest grop. Triga er alumne que correspon.');
+    return fallo('Ja i a un alumne damb aguest nòm en aguest grop. Tria er alumne que correspon.');
   }
   const [s2, id] = sig(s, 'al');
   return bien(anotar({ ...s2, alumnos: [...s2.alumnos, { id, nombre: d.nombre.trim(), clase: d.clase.trim(), nivel: d.nivel, estado: 'Actiu', archivado: false }] },
@@ -40,7 +41,7 @@ export function eliminarAlumno(s: EstadoAee, alumnoId: string, actor: Actor): Re
   if (!actor.admin) return fallo(SOLO_ADMIN);
   const a = alumno(s, alumnoId);
   if (!a) return fallo('Alumne non trobat.');
-  if (tieneHistoria(s, alumnoId)) return fallo('Aguest alumne a istoria (inscripcions, crubaments, assisténcia o sòci). Sonque se pòt archivar.');
+  if (tieneHistoria(s, alumnoId)) return fallo('Aguest alumne a istoriau (inscripcions, crubaments, assisténcia o sòci). Sonque se pòt archivar.');
   return bien(anotar({ ...s, alumnos: s.alumnos.filter(x => x.id !== alumnoId) }, actor.nombre, 'Alumne eliminat', a.nombre));
 }
 
@@ -61,14 +62,15 @@ export function editarAlumno(s: EstadoAee, alumnoId: string, d: DatosAlumno, act
   if (nuevo.nombre.length > 120 || nuevo.clase.length > 40 || nuevo.nivel.length > 20) return fallo('Tèxte massa long.');
   if (!['Actiu', 'Baixa'].includes(nuevo.estado)) return fallo('Estat non valid.');
   const cambios = ([['nòm', 'nombre'], ['grop', 'clase'], ['cors', 'nivel'], ['estat', 'estado']] as const)
-    .filter(([, k]) => a[k] !== nuevo[k]).map(([t, k]) => `${t}: ${a[k] || '—'} → ${nuevo[k] || '—'}`);
+    .filter(([, k]) => a[k] !== nuevo[k])
+    .map(([t, k]) => (k === 'estado' ? `${t}: ${ESTADO_ALTA_TXT[a.estado]} → ${ESTADO_ALTA_TXT[nuevo.estado]}` : `${t}: ${a[k] || '—'} → ${nuevo[k] || '—'}`));
   if (!cambios.length) return bien(s, 'Sense cambis.');
   const clave = claveAlumno(nuevo.nombre, nuevo.clase);
   if (s.alumnos.some(x => x.id !== a.id && claveAlumno(x.nombre, x.clase) === clave)) {
     return fallo('Ja i a un aute alumne damb aguest nòm en aguest grop.');
   }
-  return bien(anotar({ ...s, alumnos: s.alumnos.map(x => (x.id === a.id ? nuevo : x)) }, actor.nombre, 'Fiche d’alumne modificada',
-    `${nuevo.nombre} · ${cambios.join(' · ')}`), 'Fiche sauvada.');
+  return bien(anotar({ ...s, alumnos: s.alumnos.map(x => (x.id === a.id ? nuevo : x)) }, actor.nombre, 'Ficha d’alumne modificada',
+    `${nuevo.nombre} · ${cambios.join(' · ')}`), 'Ficha sauvada.');
 }
 
 export interface AsistenciaActividadAlumno {

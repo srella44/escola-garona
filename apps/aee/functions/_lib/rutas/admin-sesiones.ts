@@ -18,7 +18,7 @@ async function agenda(ctx: Ctx) {
   const hoy = ctx.ahora.fecha;
   const desde = sp.get('desde') ?? sumarDias(hoy, -7);
   const fins = sp.get('fins') ?? sumarDias(hoy, 7);
-  if (!RE_FECHA.test(desde) || !RE_FECHA.test(fins) || fins < desde) throw invalid('Datas non valides.');
+  if (!RE_FECHA.test(desde) || !RE_FECHA.test(fins) || fins < desde) throw invalid('Dates non valides.');
   if (sumarDias(desde, MAX_DIAS) < fins) throw invalid(`Eth periòde non pòt passar de ${MAX_DIAS} dies.`);
   const monitor = sp.get('monitor') || undefined;
   const actividad = sp.get('activitat') || undefined;

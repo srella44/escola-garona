@@ -155,7 +155,7 @@ describe('eliminar un monitor', () => {
     const h = historiaMonitor(s, 'm-aina');
     expect(h.sesiones).toBeGreaterThan(0);
     const e = err(eliminarMonitor(s, 'm-aina', ADMIN));
-    expect(e).toMatch(/^Aina Portet a istoria \(\d+ sessions, \d+ assignaci/);
+    expect(e).toMatch(/^Aina Portet a istoriau \(\d+ sessions, \d+ assignaci/);
     expect(e).toMatch(/sonque desactivar/);
     // Lo que solo sabe el servidor (pagos o listas registrados por esa persona) también cuenta.
     expect(err(eliminarMonitor(s1, nuevo.id, ADMIN, { ...historiaMonitor(s1, nuevo.id), otros: 2 }))).toMatch(/2 autes dades/);
@@ -202,7 +202,7 @@ describe('actividades: descripción y «Duplicar»', () => {
 
 describe('«Nau cors»: descartar la temporada preparada', () => {
   const s = estadoInicial();
-  const prep = { id: 't-2027', nombre: 'Curs 2027/28', inicio: '2027-10-04', fin: '2028-06-02' };
+  const prep = { id: 't-2027', nombre: 'Cors 2027/28', inicio: '2027-10-04', fin: '2028-06-02' };
   it('deja una entrada en el registro con lo que se conserva; no toca la activa', () => {
     const r = descartarTemporadaPreparada(s, prep, ADMIN, { nonLectius: 3, documento: 'calendari.pdf' });
     const s1 = ok(r);
@@ -252,7 +252,7 @@ describe('resúmenes anuales', () => {
   const op = { entidad: ENTIDAD_AEE_DEFECTO, pie: 'Generat (proves)', hasta: AHORA_DEMO.fecha };
   it('por monitor: una fila por mes con estado, total de la temporada = suma de los meses', () => {
     const d = documentoAnualMonitor(s, 'm-aina', op);
-    expect(d.titulo).toBe('Resum anuau · Curs 2026/27');
+    expect(d.titulo).toBe('Resum anuau · Cors 2026/27');
     expect(d.subtitulo).toBe('Aina Portet');
     const meses = d.tablas[0].filas.map(f => f[0]);
     expect(meses).toEqual(['octobre 2026', 'noveme 2026']);
@@ -264,7 +264,7 @@ describe('resúmenes anuales', () => {
     expect(oct.total + nov.total).toBeGreaterThan(0);
     expect(d.datos).toContainEqual(['IBAN', 'ES00 •••• •••• 0001']);
     expect(d.notas.some(n => /provisionaus en noveme 2026/.test(n))).toBe(true);
-    expect(d.fichero).toBe('resum-anuau-curs-2026-27-aina-portet');
+    expect(d.fichero).toBe('resum-anuau-cors-2026-27-aina-portet');
     expect(documentoAnualMonitor(s, 'm-aina', { ...op, iban: 'ES0000000000000000000001' }).datos).toContainEqual(['IBAN', 'ES00 0000 0000 0000 0000 0001']);
   });
   it('general: una fila por monitor y por mes; total = suma de todas las liquidaciones de la temporada', () => {

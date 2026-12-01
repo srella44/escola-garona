@@ -59,7 +59,7 @@ export function VistaDocumento({ doc, cerrar }: { doc: DocumentoPago; cerrar: ()
           <Boton className="px-3" disabled={pdf === 'fent'} onClick={() => void baixar()}><Download size={16} aria-hidden /> {pdf === 'fent' ? 'Hènt…' : 'PDF'}</Boton>
         </div>
         {(pdf === 'fet' || pdf === 'error') && (
-          <p role="status" className={`mx-auto max-w-[210mm] px-4 pb-2 text-xs font-semibold ${pdf === 'fet' ? 'text-ok' : 'text-error'}`}>{pdf === 'fet' ? 'PDF baishat.' : 'Non s’a podut hèr eth PDF. Torna-i a ensajar o imprimís.'}</p>
+          <p role="status" className={`mx-auto max-w-[210mm] px-4 pb-2 text-xs font-semibold ${pdf === 'fet' ? 'text-ok' : 'text-error'}`}>{pdf === 'fet' ? 'PDF baishat.' : 'Non s’a podut hèr eth PDF. Torna-i a ensajar o imprimís-lo.'}</p>
         )}
       </div>
       <article data-testid="document-pagament" className="mx-auto my-4 max-w-[210mm] bg-white px-4 py-5 text-tinta shadow-sm ring-1 ring-linha sm:px-8 sm:py-8 print:m-0 print:max-w-none print:p-0 print:shadow-none print:ring-0">

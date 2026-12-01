@@ -174,7 +174,7 @@ function Foco({ ses, fase, pie }: { ses: Sesion; fase: FaseClase; pie?: ReactNod
       <p className="mt-2 flex flex-wrap gap-1.5">
         <ChipFosc>{filas.length - aProva} inscrits</ChipFosc>
         {aProva > 0 && <ChipFosc tono="lila">{aProva} a pròva</ChipFosc>}
-        {ses.substitucion && <ChipFosc tono="lila">Substituïs a {nombreMonitor(estado, ses.titularId)}</ChipFosc>}
+        {ses.substitucion && <ChipFosc tono="lila">Substituïsses a {nombreMonitor(estado, ses.titularId)}</ChipFosc>}
         {fase === 'hecha' && <ChipFosc tono="ok">{presentes} de {filas.length} presents</ChipFosc>}
       </p>
       {!abierta && <p className="mt-2 rounded-xl bg-white/10 px-3 py-2 text-[13px] text-white/85">Era lista se dubrís a {ses.inicio}.</p>}
@@ -231,7 +231,7 @@ function Proximas() {
               <b className="block text-[15px] leading-tight">{nombreActividad(estado, p.actividadId)}</b>
               <span className="mt-0.5 block text-xs text-suau">{DIAS[diaSemana(p.fecha)]} · {p.inicio}–{p.fin}</span>
             </span>
-            {p.substitucion && <Etiqueta tono="lila">Substituïs a {nombreMonitor(estado, p.titularId).split(' ')[0]}</Etiqueta>}
+            {p.substitucion && <Etiqueta tono="lila">Substituïsses a {nombreMonitor(estado, p.titularId).split(' ')[0]}</Etiqueta>}
           </li>
         ))}
       </ul>

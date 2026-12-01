@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Copy, Download, Plus } from 'lucide-react';
 import {
-  DIAS_CORTOS, MAX_DESCRIPCION, TIPO_TARIFA_TXT, aCentimos, candidatosSubstitucion, centimosATexto, euros,
+  DIAS_CORTOS, FRANJA_TXT, MAX_DESCRIPCION, TIPO_TARIFA_TXT, aCentimos, candidatosSubstitucion, centimosATexto, euros,
   horarioVigente, horasTxt, minutosEntre, nombreCopia, nombreMonitor, type Actividad, type Franja,
   type TipoTarifa, type DatosActividad,
 } from '@garona/reglas-aee';
@@ -54,7 +54,7 @@ function VistaActividadesIn() {
                 <div role="region" aria-label={a.nombre} className="space-y-3 border-t border-linha bg-fons/50 px-4 py-3 text-sm">
                   {a.descripcion && <p className="whitespace-pre-line text-tinta" data-testid={`descripcio-${a.id}`}>{a.descripcion}</p>}
                   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-                    <dt className="text-suau">Grop</dt><dd>{a.grupo} · {a.franja}</dd>
+                    <dt className="text-suau">Grop</dt><dd>{a.grupo} · {FRANJA_TXT[a.franja]}</dd>
                     {h && <><dt className="text-suau">Orari</dt><dd>{h.dias.map(d => DIAS_CORTOS[d]).join(', ')} · {h.inicio}–{h.fin} · {horasTxt(minutosEntre(h.inicio, h.fin))}</dd></>}
                     <dt className="text-suau">Tarifa</dt>
                     <dd>{TIPO_TARIFA_TXT[a.tipoTarifa]}{a.tipoTarifa !== 'monitor' && <> · {a.tarifa === null ? <Etiqueta tono="avis">Pendent</Etiqueta> : `${euros(a.tarifa)}${a.tipoTarifa === 'activitat' ? '/h' : ' per classa'}`}</>}</dd>
@@ -138,7 +138,7 @@ function EditarActividad({ a, cerrar }: { a: Actividad | null; cerrar: () => voi
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo etiqueta="Nòm" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
         <Campo etiqueta="Grop" value={f.grupo} onChange={e => setF({ ...f, grupo: e.target.value })} />
-        <Selector etiqueta="Franja" valor={f.franja} onCambio={v => setF({ ...f, franja: v })} opciones={(['Infantila', 'Primària', 'Tarde'] as const).map(v => ({ v, t: v }))} />
+        <Selector etiqueta="Franja" valor={f.franja} onCambio={v => setF({ ...f, franja: v })} opciones={(['Infantila', 'Primària', 'Tarde'] as const).map(v => ({ v, t: FRANJA_TXT[v] }))} />
         <Selector etiqueta="Estat" valor={f.estado} onCambio={v => setF({ ...f, estado: v })} opciones={(['Activa', 'Inactiva', 'Arxivada'] as const).map(v => ({ v, t: v }))} />
         <Selector etiqueta="Tipe de tarifa" valor={f.tipoTarifa} onCambio={v => setF({ ...f, tipoTarifa: v })} opciones={(Object.keys(TIPO_TARIFA_TXT) as TipoTarifa[]).map(v => ({ v, t: TIPO_TARIFA_TXT[v] }))} />
         {f.tipoTarifa !== 'monitor' && <Campo etiqueta={f.tipoTarifa === 'activitat' ? 'Tarifa (€/ora)' : 'Impòrt per classa (€)'} inputMode="decimal" value={f.tarifa} onChange={e => setF({ ...f, tarifa: e.target.value })} />}
@@ -202,7 +202,7 @@ function Asignaciones({ a, cerrar }: { a: Actividad; cerrar: () => void }) {
         onClick={() => hacer({ t: 'asignar', datos: { actividadId: a.id, monitorId: f.monitorId, plaza: Number(f.plaza), desde: f.desde, hasta: f.hasta || null } }, { ok: 'Monitor assignat.' })}>
         Assignar
       </Boton>}>
-      <p className="mb-3 text-sm text-suau">Cada plaça a un monitor titular damb datas de vigéncia. Damb dues places, cada monitor cobre es sues sessions.</p>
+      <p className="mb-3 text-sm text-suau">Cada plaça a un monitor titular damb dates de vigéncia. Damb dues places, cada monitor s’encuede des sues sessions.</p>
       <ul className="divide-y divide-linha rounded-2xl border border-linha">
         {asig.map(x => (
           <li key={x.id} className="px-4 py-2.5 text-sm">

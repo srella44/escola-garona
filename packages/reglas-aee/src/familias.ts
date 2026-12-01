@@ -28,7 +28,7 @@ export function guardarConfigTemporada(s: EstadoAee, c: ConfigTemporada, actor: 
   if (!actor.admin) return fallo(SOLO_ADMIN);
   const nums = [c.cuotaSocio, c.precioPack, c.anualEsperado, c.mensualSugerido, c.mensualSugeridoTarde, c.anualSugerido];
   if (nums.some(n => !Number.isInteger(n) || n < 0)) return fallo('Impòrts non valids.');
-  if (!c.packIncluye.length || c.packIncluye.some(id => !actividad(s, id))) return fallo('Eth pack a d’incloure activitats existentes.');
+  if (!c.packIncluye.length || c.packIncluye.some(id => !actividad(s, id))) return fallo('Eth pack a d’includir activitats qu’existissen.');
   return bien(anotar({ ...s, temporada: { ...s.temporada, config: c } }, actor.nombre, 'Configuracion dera temporada',
     `${s.temporada.nombre} · quòta ${euros(c.cuotaSocio)} · pack ${euros(c.precioPack)}`));
 }
@@ -37,16 +37,16 @@ export function revisarTarifas(s: EstadoAee): string[] {
   const c = s.temporada.config;
   const problemas: string[] = [];
   for (const a of s.actividades.filter(x => x.estado === 'Activa')) {
-    if (tarifaDe(s, a.id, 'Mensuau') === null) problemas.push(`${a.nombre}: manca era tarifa mensuau.`);
+    if (tarifaDe(s, a.id, 'Mensuau') === null) problemas.push(`${a.nombre}: manque era tarifa mensuau.`);
     const anual = tarifaDe(s, a.id, 'Annau');
     if (a.franja !== 'Tarde') {
-      if (anual === null) problemas.push(`${a.nombre}: manca era tarifa per cors.`);
+      if (anual === null) problemas.push(`${a.nombre}: manque era tarifa per cors.`);
       else if (anual !== c.anualEsperado) problemas.push(`${a.nombre}: tarifa per cors ${euros(anual)} (era temporada preve ${euros(c.anualEsperado)}).`);
     }
   }
   for (const id of c.packIncluye) {
     const a = actividad(s, id);
-    if (!a || a.estado !== 'Activa') problemas.push(`Pack: inclou ua activitat non activa (${a?.nombre ?? id}).`);
+    if (!a || a.estado !== 'Activa') problemas.push(`Pack: includís ua activitat non activa (${a?.nombre ?? id}).`);
   }
   return problemas;
 }
@@ -89,7 +89,7 @@ export function saldarConcepto(s: EstadoAee, conceptoId: string, saldar: boolean
   const al = alumno(s, c.alumnoId)?.nombre ?? '';
   if (saldar) {
     if (c.saldat) return fallo('Aguest crubament ja ei saldat.');
-    if (c.exento) return fallo('Eth crubament ei exempt: non i a arren de saldar.');
+    if (c.exento) return fallo('Eth crubament ei exempt: non i a arren per saldar.');
     const pendiente = Math.max(0, c.importe - pagado);
     if (!pendiente) return fallo('Aguest crubament ja ei pagat.');
     return bien(anotar({ ...s, conceptos: s.conceptos.map(x => (x.id === c.id ? { ...x, saldat: true, motivoSaldat: m } : x)) }, actor.nombre, 'Crubament saldat',
@@ -98,7 +98,7 @@ export function saldarConcepto(s: EstadoAee, conceptoId: string, saldar: boolean
   }
   if (!c.saldat) return fallo('Aguest crubament non ei saldat.');
   return bien(anotar({ ...s, conceptos: s.conceptos.map(x => (x.id === c.id ? { ...x, saldat: false, motivoSaldat: '' } : x)) }, actor.nombre, 'Crubament tornat a dubrir',
-    `${al} · ${c.etiqueta} · torne a deber ${euros(Math.max(0, c.importe - pagado))} · motiu: ${m}`), 'Crubament tornat a dubrir.');
+    `${al} · ${c.etiqueta} · torne a auer un deute de ${euros(Math.max(0, c.importe - pagado))} · motiu: ${m}`), 'Crubament tornat a dubrir.');
 }
 
 /* ---------- Tarifas de la temporada en un solo guardado ---------- */
@@ -138,7 +138,7 @@ export function guardarTarifasTemporada(s: EstadoAee, config: ConfigTemporada, c
   if (!actor.admin) return fallo(SOLO_ADMIN);
   const c = { ...config, etiquetaPack: config.etiquetaPack.trim(), packIncluye: [...new Set(config.packIncluye)] };
   if (!c.etiquetaPack || c.etiquetaPack.length > 120) return fallo('Cau un nòm entath pack (màxim 120 caractèrs).');
-  if (c.packIncluye.some(id => actividad(s, id)?.estado === 'Arxivada')) return fallo('Eth pack non pòt incloure activitats archivades.');
+  if (c.packIncluye.some(id => actividad(s, id)?.estado === 'Arxivada')) return fallo('Eth pack non pòt includir activitats archivades.');
   const conflictos = conflictosPack(s, c.packIncluye);
   if (conflictos.length) {
     const quien = conflictos.slice(0, 3).map(x => `${x.alumno} (${x.actividad})`).join(', ');
@@ -200,11 +200,11 @@ export function inscribir(s: EstadoAee, d: DatosInscripcion, actor: Actor): Resu
   if (!Number.isInteger(importe) || importe < 0) return fallo('Impòrt non valid.');
   if ((d.exento || importe !== estandar) && !d.motivo.trim()) return fallo('Cau un motiu entara exempcion o era tarifa adaptada.');
   const fin = d.fin || minF(t.fin, a?.fin ?? t.fin);
-  if (!esFecha(d.inicio) || !esFecha(fin) || d.inicio < t.inicio || fin > t.fin) return fallo('Es datas an d’èster dins dera temporada.');
-  if (fin < d.inicio) return fallo('Era baisha a d’èster posterior ar alta.');
+  if (!esFecha(d.inicio) || !esFecha(fin) || d.inicio < t.inicio || fin > t.fin) return fallo('Es dates an d’èster dins dera temporada.');
+  if (fin < d.inicio) return fallo('Era baisha a d’èster posterior ara alta.');
   const solapa = (x: Inscripcion) => x.inicio <= fin && d.inicio <= x.fin;
   if (s.inscripciones.some(x => x.alumnoId === al.id && x.actividadId === d.actividadId && x.temporadaId === t.id && solapa(x))) {
-    return fallo('Ja i a ua inscripcion d’aguest alumne ena activitat en aqueres datas.');
+    return fallo('Ja i a ua inscripcion d’aguest alumne ena activitat en aqueres dates.');
   }
   const incluidas = t.config.packIncluye;
   if (!esPack && incluidas.includes(d.actividadId) && s.inscripciones.some(x => x.alumnoId === al.id && x.actividadId === PACK_ID && x.estado === 'Actiu' && solapa(x))) {
@@ -236,7 +236,7 @@ export function baixaInscripcion(s: EstadoAee, id: string, fecha: string, motivo
   const ins = s.inscripciones.find(x => x.id === id);
   if (!ins) return fallo('Inscripcion non trobada.');
   if (ins.estado === 'Baixa') return fallo('Ja ei de baisha.');
-  if (!esFecha(fecha) || fecha < ins.inicio || fecha > ins.fin) return fallo('Era data de baisha a d’èster entre er alta e era fin dera inscripcion.');
+  if (!esFecha(fecha) || fecha < ins.inicio || fecha > ins.fin) return fallo('Era data de baisha a d’èster entre era alta e era fin dera inscripcion.');
   if (!motivo.trim()) return fallo('Cau indicar eth motiu dera baisha.');
   const mes = mesDe(fecha);
   let pagadosPosteriores = 0;
@@ -249,8 +249,8 @@ export function baixaInscripcion(s: EstadoAee, id: string, fecha: string, motivo
   });
   const anual = s.conceptos.some(c => c.inscripcionId === id && c.periodo === 'annual' && !c.anulado);
   const avisos = [
-    `${anulados} crubament(s) mensuaus anullats.`,
-    pagadosPosteriores ? `Atencion: ${pagadosPosteriores} mes(i) posteriors ja pagats (revisa se cau tornar-los).` : '',
+    `${anulados} crubament(s) mensuau(s) anullat(s).`,
+    pagadosPosteriores ? `Atencion: ${pagadosPosteriores} mes(i) posteriors ja pagadi (revisa se cau tornar es impòrts).` : '',
     anual ? 'Eth crubament per cors non se tòque: revisa-lo se cau.' : '',
   ].filter(Boolean).join(' ');
   return bien(anotar({ ...s, conceptos, inscripciones: s.inscripciones.map(x => (x.id === id ? { ...x, estado: 'Baixa' as const, fin: fecha } : x)) },
@@ -413,18 +413,18 @@ function calcularEdicion(s: EstadoAee, id: string, d: DatosEdicionInscripcion, m
   if ((d.exento || importe !== estandar) && !motivo) return { ok: false, mensaje: 'Cau un motiu entara exempcion o era tarifa adaptada.' };
   // Una fecha que no cambia vale aunque la temporada se haya movido después (p. ej. al ajustar sus fechas con el calendario).
   const fuera = (f: string, antes: string) => f !== antes && (f < t.inicio || f > t.fin);
-  if (!esFecha(d.inicio) || !esFecha(d.fin) || fuera(d.inicio, ins.inicio) || fuera(d.fin, ins.fin)) return { ok: false, mensaje: 'Es datas an d’èster dins dera temporada.' };
-  if (d.fin < d.inicio) return { ok: false, mensaje: 'Era baisha a d’èster posterior ar alta.' };
+  if (!esFecha(d.inicio) || !esFecha(d.fin) || fuera(d.inicio, ins.inicio) || fuera(d.fin, ins.fin)) return { ok: false, mensaje: 'Es dates an d’èster dins dera temporada.' };
+  if (d.fin < d.inicio) return { ok: false, mensaje: 'Era baisha a d’èster posterior ara alta.' };
   const solapa = (x: Inscripcion) => x.id !== id && x.temporadaId === t.id && x.inicio <= d.fin && d.inicio <= x.fin;
   if (s.inscripciones.some(x => x.alumnoId === ins.alumnoId && x.actividadId === ins.actividadId && solapa(x))) {
-    return { ok: false, mensaje: 'Ja i a ua auta inscripcion d’aguest alumne ena activitat en aqueres datas.' };
+    return { ok: false, mensaje: 'Ja i a ua auta inscripcion d’aguest alumne ena activitat en aqueres dates.' };
   }
   const incluidas = t.config.packIncluye;
   if (!esPack && incluidas.includes(ins.actividadId) && s.inscripciones.some(x => x.alumnoId === ins.alumnoId && x.actividadId === PACK_ID && x.estado === 'Actiu' && solapa(x))) {
-    return { ok: false, mensaje: 'Aguesta activitat ja ei cubèrta peth pack der alumne en aqueres datas.' };
+    return { ok: false, mensaje: 'Aguesta activitat ja ei cubèrta peth pack der alumne en aqueres dates.' };
   }
   if (esPack && s.inscripciones.some(x => x.alumnoId === ins.alumnoId && incluidas.includes(x.actividadId) && x.estado === 'Actiu' && solapa(x))) {
-    return { ok: false, mensaje: 'Er alumne a inscripcions individuaus en activitats deth pack en aqueres datas.' };
+    return { ok: false, mensaje: 'Er alumne a inscripcions individuaus en activitats deth pack en aqueres dates.' };
   }
 
   const nombre = esPack ? t.config.etiquetaPack : a?.nombre ?? nombreActividad(s, ins.actividadId);
@@ -472,7 +472,7 @@ function calcularEdicion(s: EstadoAee, id: string, d: DatosEdicionInscripcion, m
     plan.crear.push({ conceptoId: null, periodo, etiqueta: etiquetaCargo(nombre, periodo), antes: null, despues: importe, pagado: 0 });
   }
   if (plan.pagadosIntactos.length) plan.avisos.push(`${plan.pagadosIntactos.length} crubament(s) damb pagaments non se tòquen: revisa-les se cau tornar o crubar era diferéncia.`);
-  if (plan.pasadosIntactos.length) plan.avisos.push(`${plan.pasadosIntactos.length} mes(i) passat(s) sense pagar consèrven er impòrt anterior (adapta-les un a un se cau).`);
+  if (plan.pasadosIntactos.length) plan.avisos.push(`${plan.pasadosIntactos.length} mes(i) passat(s) sense pagar consèrven er impòrt anterior (adapta-les un per un se cau).`);
 
   const nueva: Inscripcion = { ...ins, inicio: d.inicio, fin: d.fin, frecuencia: d.frecuencia, importe, exento: d.exento, motivo };
   const cambiosIns = [

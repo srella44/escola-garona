@@ -70,14 +70,14 @@ export function cambiarEstadoLiquidacion(
   const reabrir = desde === 'Revisada' && destino === 'Enviada';
   if (SIGUIENTE_ESTADO[desde] !== destino && !reabrir) {
     return fallo(desde === 'Pagada'
-      ? 'Ua liquidacion pagada non se pòt dubrir. Utilize «Correccion de pagament» damb motiu.'
+      ? 'Ua liquidacion pagada non se pòt dubrir. Utiliza «Correccion de pagament» damb motiu.'
       : `Transicion non permetuda: ${desde} → ${destino}.`);
   }
   const prev: Liquidacion = r.liq ?? { clave: claveLiq(monitorId, mes), monitorId, mes, estado: 'Borrador', fechaEnvio: null, fechaPago: null, instantanea: null, observaciones: '', correcciones: [] };
   let liq: Liquidacion = { ...prev, estado: destino };
   if (destino === 'Enviada' && !reabrir) liq.fechaEnvio = prev.fechaEnvio ?? op.hoy ?? null;
   if (destino === 'Revisada') {
-    if (r.pendientes) return fallo(`I a ${r.pendientes} session(s) pendentes de validar o d’aprovar. Resolv-les abans de barrar.`);
+    if (r.pendientes) return fallo(`I a ${r.pendientes} session(s) pendentes de validar o d’aprovar. Resòlv-les abans de barrar.`);
     if (r.sinTarifa) return fallo(`I a ${r.sinTarifa} session(s) sense tarifa. Fixa era tarifa abans de barrar.`);
     const { inst } = calcularVivo(s, monitorId, mes);
     liq = { ...liq, instantanea: inst };

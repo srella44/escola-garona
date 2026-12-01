@@ -1,7 +1,7 @@
 /*
  * PWA: registro del service worker (solo la app conectada en producción; la demo de un solo HTML no)
  * y el aviso de instalación de Android/Chrome (`beforeinstallprompt`), guardado para el botón
- * «Instal·lar» del perfil. En iPhone no hay aviso: el perfil explica «Compartir → Afegir a la pantalla d'inici».
+ * «Installar» del perfil. En iPhone no hay aviso: el perfil explica «Compartir → Afegir a la pantalla d'inici».
  */
 interface AvisoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 

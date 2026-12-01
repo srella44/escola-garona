@@ -131,7 +131,7 @@ export function claveIp(ctx: Ctx): Promise<string> {
   let k = clavesIp.get(ctx);
   if (!k) {
     const ip = ctx.req.headers.get('CF-Connecting-IP') ?? ctx.req.headers.get('X-Forwarded-For')?.split(',')[0].trim() ?? 'desconeguda';
-    if (!ctx.env.IP_CLAU) throw new Error('Manca eth secret IP_CLAU.');
+    if (!ctx.env.IP_CLAU) throw new Error('Manque eth secret IP_CLAU.');
     k = hmac(ctx.env.IP_CLAU, prefijoIp(ip));
     clavesIp.set(ctx, k);
   }
@@ -275,7 +275,7 @@ async function reservarOBloqueo(ctx: Ctx, cred: Cred): Promise<number> {
  * bloqueo (purga; ADR 0008).
  */
 async function claveUsuario(ctx: Ctx, usuari: string): Promise<string> {
-  if (!ctx.env.IP_CLAU) throw new Error('Manca eth secret IP_CLAU.');
+  if (!ctx.env.IP_CLAU) throw new Error('Manque eth secret IP_CLAU.');
   return hmac(ctx.env.IP_CLAU, `usuari:${normalizarUsuario(usuari)}`);
 }
 async function reservarFantasma(ctx: Ctx, clave: string): Promise<number | null> {
@@ -523,7 +523,7 @@ export async function arrencada(ctx: Ctx, b: Cuerpo): Promise<Response> {
   // Un fallo ya ha quedado apuntado en el límite por IP (reserva).
   if (!igualConstante(await sha256(dada), await sha256(secreto))) throw prohibit('Clau d’arrencada incorrècta.');
   const v = b.usuaris;
-  if (!Array.isArray(v) || !v.length || v.length > 5 || v.some(x => typeof x !== 'string' || x.length > 60)) throw invalid('«usuaris» non valid (1–5 usuaris).');
+  if (!Array.isArray(v) || !v.length || v.length > 5 || v.some(x => typeof x !== 'string' || x.length > 60)) throw invalid('«usuaris» non valids (1–5 usuaris).');
   const usuaris = [...new Set((v as string[]).map(normalizarUsuario))];
   const actor = { id: null, nombre: 'Arrencada' };
   const codis: { usuari: string; nom: string; codi: string; caduca: string }[] = [];
@@ -537,5 +537,5 @@ export async function arrencada(ctx: Ctx, b: Cuerpo): Promise<Response> {
     codis.push({ usuari, nom: String(m.nom), codi: e.codi, caduca: e.caduca });
   }
   await ctx.db.batch([...sentencias, borrarIntentoIp(ctx, ipId)]);
-  return json({ codis, aviso: 'Còdis mostrats sonque un còp. Borra eth secret ARRENCADA_CLAU ara madeish.' });
+  return json({ codis, aviso: 'Còdis mostradi sonque un còp. Elimina eth secret ARRENCADA_CLAU ara madeish.' });
 }

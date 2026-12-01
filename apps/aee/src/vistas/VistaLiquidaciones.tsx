@@ -21,7 +21,7 @@ function useDocumentos(mes: string) {
   const resumen = async (conIban: boolean) => {
     try {
       const ibanes = conIban ? await fuente.ibanesMes(mes) : null;
-      if (conIban) avisar('ok', 'IBAN consultats: queda en registre de cambis.');
+      if (conIban) avisar('ok', 'IBAN consultats: queden en registre de cambis.');
       setDoc(documentoResumenMes(estado, mes, { ...op(), ibanes }));
     } catch (e) { fallo(e); }
   };
@@ -104,7 +104,7 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
 
       <Seccion titulo="Procès deth mes">
         <ol className="divide-y divide-linha">
-          <Paso n={1} hecho={!pendientes.length} titulo="Resòlver sessions pendentes" detalle={pendientes.length ? `${pendientes.length} substitucion(s) o classe(s) extra sense resòlver: blòquen eth barrat.` : 'Totes resòltes.'}>
+          <Paso n={1} hecho={!pendientes.length} titulo="Resòlver sessions pendentes" detalle={pendientes.length ? `${pendientes.length} substitucion(s) o classa(es) extra sense resòlver: blòquen eth barrament.` : 'Totes resòltes.'}>
             {pendientes.length > 0 && (
               <ul className="mt-2 space-y-1.5">
                 {pendientes.map(x => (
@@ -123,11 +123,11 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
             )}
           </Paso>
           <Paso n={2} hecho={!por('Borrador').length} titulo="Enviar a cada monitor"
-            detalle={por('Borrador').length ? `${por('Borrador').length} en borrador. En enviar, eth monitor ja non pòt cambiar es sues sessions.` : 'Totes enviades.'}>
+            detalle={por('Borrador').length ? `${por('Borrador').length} en borrolhon. En enviar, eth monitor ja non pòt cambiar es sues sessions.` : 'Totes enviades.'}>
             {por('Borrador').length > 0 && <Boton variante={v(2)} className="mt-2" onClick={() => avanzar(por('Borrador').map(r => r.monitorId), 'Enviada')}>Enviar {por('Borrador').length}</Boton>}
           </Paso>
           <Paso n={3} hecho={!por('Enviada').length && !por('Borrador').length} titulo="Revisar e barrar impòrts"
-            detalle={por('Enviada').length ? `${listas.length} ${listas.length === 1 ? 'prèsta' : 'prèstes'}${por('Enviada').length - listas.length ? `, ${por('Enviada').length - listas.length} blocades (vé es motius dejós)` : ''}. Barrar congèle er impòrt.` : por('Borrador').length ? 'Prumèr, enviar.' : 'Totes barrades.'}>
+            detalle={por('Enviada').length ? `${listas.length} ${listas.length === 1 ? 'prèsta' : 'prèstes'}${por('Enviada').length - listas.length ? `, ${por('Enviada').length - listas.length} blocades (ve es motius dejós)` : ''}. Barrar congèle er impòrt.` : por('Borrador').length ? 'Prumèr, enviar.' : 'Totes barrades.'}>
             {listas.length > 0 && <Boton variante={v(3)} className="mt-2" onClick={() => avanzar(listas.map(r => r.monitorId), 'Revisada')}><Lock size={15} /> Barrar {listas.length}</Boton>}
           </Paso>
           <Paso n={4} hecho={rs.length > 0 && por('Pagada').length === rs.length} titulo="Pagar"

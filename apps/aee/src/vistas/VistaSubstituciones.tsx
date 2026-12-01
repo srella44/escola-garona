@@ -54,7 +54,7 @@ function VistaSubstitucionesIn() {
         </ul>
         {!estado.substituciones.length && <Vacio>Cap substitucion temporau.</Vacio>}
       </Seccion>
-      <p className="px-1 text-xs text-suau">Pendent eth periòde, es sessions dera plaça les fè (e les cobre) eth substitut, ja validades. Es sessions intactes de mesi dubèrts s’ajusten soletes; es de mesi barradi non se tòquen.</p>
+      <p className="px-1 text-xs text-suau">Pendent eth periòde, es sessions dera plaça les hè (e les cobre) eth substitut, ja validades. Es sessions intactes de mesi dubèrts s’ajusten soletes; es de mesi barradi non se tòquen.</p>
         {nueva && <Modal titulo="Substitucion naua" onCerrar={() => setNueva(false)}
           pie={<Boton disabled={!f.substitutoId} onClick={guardar}>Sauvar</Boton>}>
           <div className="grid gap-3">

@@ -113,7 +113,7 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
       )}
       {pasada && (
         <p role="note" data-testid="sonque-lectura" className="rounded-2xl border border-linha bg-superficie px-4 py-3 text-sm text-suau">
-          <b className="text-tinta">{estado.temporada.nombre}</b> · temporada barrada: es inscripcions, crubaments e pagaments d’alavetz, sense poder-les cambiar.
+          <b className="text-tinta">{estado.temporada.nombre}</b> · temporada barrada: es inscripcions, crubaments e pagaments d’alavetz, sense poder cambiar-les.
         </p>
       )}
       <section aria-label="Crubaments dera temporada" className="rounded-2xl border border-linha bg-superficie p-4">
@@ -172,7 +172,7 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
                   <span className="min-w-0 flex-1 text-suau">
                     <b className="text-tinta">{a.clase}</b> · {acts.length ? [...new Set(acts.map(id => actCorta(nombreActividad(estado, id))))].join(', ') : 'sense activitats'}{socio ? ' · sòci' : ''}{a.archivado ? ' · archivat' : ''}
                   </span>
-                  <Boton variante="secundario" className="shrink-0 px-3" onClick={() => abrir(a.id)}>Obrir fiche <ChevronRight size={16} aria-hidden /></Boton>
+                  <Boton variante="secundario" className="shrink-0 px-3" onClick={() => abrir(a.id)}>Daurir ficha <ChevronRight size={16} aria-hidden /></Boton>
                 </div>
               )}
             </li>
@@ -254,7 +254,7 @@ function HojaCrubarIn({ alumnoId, cerrar }: { alumnoId: string; cerrar: () => vo
         <Segmentado etiqueta="Metòde" valor={metodo} onCambio={setMetodo} opciones={METODOS} />
         <Campo etiqueta="Data" type="date" value={fecha} onChange={e => setFecha(e.target.value)} />
       </div>
-      <p className="mt-2 text-xs text-suau">Entà un pagament parciau, obrís era ficha dera familha.</p>
+      <p className="mt-2 text-xs text-suau">Entà un pagament parciau, daurís era ficha dera familha.</p>
     </Modal>
   );
 }

@@ -23,9 +23,9 @@ describe('ficha del alumno: editar', () => {
   it('cambia nombre, grupo, curso y estado y deja el antes y el después en el registro', () => {
     const s1 = ok(editarAlumno(s, 'al-01', { nombre: '  Arnau   Exemple Nau ', clase: '2au B', nivel: '2au', estado: 'Baixa' }, ADMIN));
     expect(s1.alumnos.find(a => a.id === 'al-01')).toMatchObject({ nombre: 'Arnau Exemple Nau', clase: '2au B', nivel: '2au', estado: 'Baixa' });
-    expect(s1.registro[0].accion).toBe('Fiche d’alumne modificada');
+    expect(s1.registro[0].accion).toBe('Ficha d’alumne modificada');
     expect(s1.registro[0].detalle).toContain('grop: I3 A → 2au B');
-    expect(s1.registro[0].detalle).toContain('estat: Actiu → Baixa');
+    expect(s1.registro[0].detalle).toContain('estat: Actiu → Baisha');
   });
   it('unicidad por nombre + grupo (sin acentos ni mayúsculas); sin cambios no anota; solo administración', () => {
     const otro = s.alumnos.find(a => a.id === 'al-02')!;
@@ -56,7 +56,7 @@ describe('documentos de pago', () => {
     const d = documentoLiquidacion(s, 'm-aina', '2026-10', { entidad: ENTIDAD_AEE_DEFECTO, pie: 'Generat' });
     expect(d.titulo).toBe('Liquidacion de octobre 2026');
     expect(d.subtitulo).toBe('Aina Portet');
-    expect(d.temporada).toBe('Curs 2026/27');
+    expect(d.temporada).toBe('Cors 2026/27');
     expect(d.datos).toContainEqual(['IBAN', 'ES00 •••• •••• 0001']);
     expect(d.datos).toContainEqual(['Estat', 'Pagada']);
     expect(d.tablas[0].filas.length).toBeGreaterThan(0);
@@ -223,9 +223,9 @@ describe('exportaciones CSV e informe de asistencia', () => {
 
 describe('«Nau cors»: preparar y activar la temporada siguiente', () => {
   const s = estadoInicial();
-  const nueva: Temporada = { id: 't-2728', nombre: 'Curs 2027/28', inicio: '2027-09-13', fin: '2028-06-21', config: s.temporada.config };
+  const nueva: Temporada = { id: 't-2728', nombre: 'Cors 2027/28', inicio: '2027-09-13', fin: '2028-06-21', config: s.temporada.config };
   it('validaciones y propuesta', () => {
-    expect(nombreCursoSiguiente('Curs 2026/27', '2026-09-14')).toBe('Curs 2027/28');
+    expect(nombreCursoSiguiente('Cors 2026/27', '2026-09-14')).toBe('Cors 2027/28');
     expect(fechasPropuestas(s.temporada)).toEqual({ inicio: '2027-09-13', fin: '2028-06-20' });
     expect(validarNuevaTemporada(s, nueva)).toBeNull();
     expect(validarNuevaTemporada(s, { ...nueva, inicio: '2027-06-01' })).toMatch(/dempús dera activa/);

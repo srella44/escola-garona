@@ -49,14 +49,14 @@ function VistaNuevoCursoIn() {
       <Cabecera titulo="Nau cors" sub={`${p.temporada.nombre} · ${rango(p.temporada)}`}
         accion={<MenuMas opciones={[{ t: `Descartar ${p.temporada.nombre}…`, icono: Trash2, peligro: true, onClick: () => setHoja('descartar') }]} />} />
       <p className="rounded-2xl border border-linha bg-superficie px-4 py-3 text-sm text-suau">
-        Era temporada activa (<b className="text-tinta">{activa.nombre}</b>) non cambie enquia «Activar». Pòs preparar es passi en qualsevòlh orde.
+        Era temporada activa (<b className="text-tinta">{activa.nombre}</b>) non cambie enquia «Activar». Pòs preparar es passi en quinsevolh orde.
       </p>
       <Seccion titulo="Passi">
         <ol className="divide-y divide-linha">
           <Paso n={1} hecho titulo={`Temporada: ${p.temporada.nombre}`} detalle={rango(p.temporada)}>
-            <Boton variante="secundario" className="mt-2 px-3" onClick={() => setHoja('temporada')}>Cambiar nòm o datas</Boton>
+            <Boton variante="secundario" className="mt-2 px-3" onClick={() => setHoja('temporada')}>Cambiar nòm o dates</Boton>
           </Paso>
-          <Paso n={2} hecho={r.tarifas > 0} titulo="Prètzi e quòta" detalle={`Quòta de sòci ${euros(p.plan.config.cuotaSocio)} · pack ${euros(p.plan.config.precioPack)} · ${r.tarifas} tarifa(s) familhaus`}>
+          <Paso n={2} hecho={r.tarifas > 0} titulo="Prètzi e quòta" detalle={`Quòta de sòci ${euros(p.plan.config.cuotaSocio)} · pack ${euros(p.plan.config.precioPack)} · ${r.tarifas} tarifa(s) familhau(s)`}>
             <Boton variante="secundario" className="mt-2 px-3" onClick={() => setHoja('precios')}>Revisar prètzi</Boton>
           </Paso>
           <Paso n={3} hecho={!!p.calendari.document || p.calendari.nonLectius > 0} titulo="Calendari escolar"
@@ -67,7 +67,7 @@ function VistaNuevoCursoIn() {
             detalle={`${siguen.length} activitat(s) contunhen · ${r.asignacionesSiguen + r.asignacionesNuevas} monitor(s) assignat(s)${r.acaban.length ? ` · ${r.acaban.length} passaràn a inactives` : ''}`}>
             <Boton variante="secundario" className="mt-2 px-3" onClick={() => setHoja('actividades')}>Triar activitats e monitors</Boton>
           </Paso>
-          <Paso n={5} hecho={false} titulo={`Activar ${p.temporada.nombre}`} detalle="Quan sigue tot prèst (normaument, dempús dera fin dera temporada activa).">
+          <Paso n={5} hecho={false} titulo={`Activar ${p.temporada.nombre}`} detalle="Quan sigue tot prèst (normauments, dempús dera fin dera temporada activa).">
             {p.error && <p role="alert" className="mt-2 flex gap-2 rounded-xl bg-error-suau px-3 py-2 text-sm font-semibold text-error"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />{p.error}</p>}
             {r.avisos.length > 0 && <ul className="mt-2 space-y-1 text-xs text-avis">{r.avisos.map(a => <li key={a} className="flex gap-1.5"><AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />{a}</li>)}</ul>}
             <Boton className="mt-2" disabled={!!p.error} onClick={() => setHoja('activar')}>Activar…</Boton>
@@ -110,7 +110,7 @@ function Crear() {
   return (
     <section aria-label="Temporada naua" className="space-y-3 rounded-2xl border border-linha bg-superficie p-4">
       <h2 className="font-bold">Preparar era temporada vinenta</h2>
-      <p className="text-sm text-suau">Se còpien es prètzi, es activitats actives e es monitors assignats dera temporada actuau; dempús pòs cambiar-ne çò que volgues. Era temporada activa non cambie enquia «Activar».</p>
+      <p className="text-sm text-suau">Se còpien es prètzi, es activitats actives e es monitors assignadi dera temporada actuau; dempús pòs cambiar-ne çò que volgues. Era temporada activa non cambie enquia «Activar».</p>
       <Campo etiqueta="Nòm" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
       <div className="grid grid-cols-2 gap-2">
         <Campo etiqueta="Inici" type="date" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} />
@@ -133,7 +133,7 @@ function HojaTemporada({ p, cerrar }: { p: Preparada; cerrar: () => void }) {
           <Campo etiqueta="Inici" type="date" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} />
           <Campo etiqueta="Fin" type="date" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} />
         </div>
-        <p className="text-xs text-suau">Era temporada naua a de començar dempús dera fin dera activa. Es datas tanben se pòden prene deth calendari dera escòla (pas 3).</p>
+        <p className="text-xs text-suau">Era temporada naua a de començar dempús dera fin dera activa. Es dates tanben se pòden préner deth calendari dera escòla (pas 3).</p>
       </div>
     </Modal>
   );
@@ -167,7 +167,7 @@ function HojaPrecios({ plan, guardar, cerrar }: { plan: PlanTemporada; guardar: 
     <Modal titulo="Prètzi dera temporada naua" onCerrar={cerrar} completo pie={<Boton onClick={() => void sauvar()}>Sauvar prètzi</Boton>}>
       <p className="mb-3 text-sm text-suau">Copiadi dera temporada actuau. Vuet = sense aguesta periodicitat.</p>
       <div className="grid grid-cols-3 gap-2">
-        <Campo etiqueta="Quòta sòci (€)" inputMode="decimal" value={cfg.cuota} onChange={e => setCfg({ ...cfg, cuota: e.target.value })} />
+        <Campo etiqueta="Quòta de sòci (€)" inputMode="decimal" value={cfg.cuota} onChange={e => setCfg({ ...cfg, cuota: e.target.value })} />
         <Campo etiqueta="Pack (€)" inputMode="decimal" value={cfg.pack} onChange={e => setCfg({ ...cfg, pack: e.target.value })} />
         <Campo etiqueta="Per cors esperat (€)" inputMode="decimal" value={cfg.anual} onChange={e => setCfg({ ...cfg, anual: e.target.value })} />
       </div>
@@ -279,7 +279,7 @@ function HojaDescartar({ p, cerrar }: { p: Preparada; cerrar: () => void }) {
         <li>Se pèrd era preparacion de <b>{p.temporada.nombre}</b> ({rango(p.temporada)}): prètzi, activitats e monitors triats.</li>
         <li><b>{estado.temporada.nombre}</b> (era activa) non cambie en arren.</li>
         {(c.nonLectius > 0 || c.documento) && (
-          <li>Se consèrven {[c.nonLectius ? `${c.nonLectius} dia(s) non lectiu(s) marcat(s)` : '', c.documento ? `eth calendari pujat (${c.documento})` : ''].filter(Boolean).join(' e ')}: servissen se tornes a preparar es madeishes datas.</li>
+          <li>Se consèrven {[c.nonLectius ? `${c.nonLectius} dia(s) non lectiu(s) marcat(s)` : '', c.documento ? `eth calendari pujat (${c.documento})` : ''].filter(Boolean).join(' e ')}: servissen se tornes a preparar es madeishes dates.</li>
         )}
         <li>Dempús pòs tornar a preparar era temporada de nau.</li>
       </ul>

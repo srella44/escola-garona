@@ -86,7 +86,7 @@ const DESCS: Desc<unknown>[] = [
     tabla: 'liquidacions', lista: s => s.liquidaciones, clave: x => x.clave, donde: x => ({ monitor_id: x.monitorId, mes: x.mes }), borrar: 'prohibido',
     idNuevo: (_x, c) => c.uuid(), version: x => `l:${x.clave}`,
     alInsertar: (x, c) => {
-      if (c.modo !== 'migracio' && !['Borrador', 'Enviada'].includes(x.estado)) throw conflicte('Ua liquidacion naua sonque pòt començar en Borrador o Enviada.');
+      if (c.modo !== 'migracio' && !['Borrador', 'Enviada'].includes(x.estado)) throw conflicte('Ua liquidacion naua sonque pòt començar en estat «Borrolhon» o «Enviada».');
     },
     fila: x => ({
       monitor_id: x.monitorId, mes: x.mes, estat: x.estado, data_enviament: x.fechaEnvio, data_pagament: x.fechaPago,
@@ -253,7 +253,7 @@ export async function guardar(carga: Carga, antes: EstadoAee, despues: EstadoAee
     }
     for (const [k, x] of previas) {
       if (nuevas.has(k)) continue;
-      if (desc.borrar === 'prohibido') throw new Error(`guardar: ${desc.tabla} non se pòt esborrar (${k})`);
+      if (desc.borrar === 'prohibido') throw new Error(`guardar: ${desc.tabla} non se pòt eliminar (${k})`);
       const w = desc.donde(x);
       const where = Object.keys(w).map(k2 => `${k2} = ?`).join(' AND ');
       if (desc.borrar === 'borrar') {

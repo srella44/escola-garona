@@ -81,7 +81,7 @@ export function duplicarActividad(s: EstadoAee, id: string, nombre: string, acto
 }
 
 function validarHorario(h: Horario): string | null {
-  if (!h.dias.length || h.dias.some(d => !Number.isInteger(d) || d < 1 || d > 5)) return 'Tria es dies (deluns a divendres).';
+  if (!h.dias.length || h.dias.some(d => !Number.isInteger(d) || d < 1 || d > 5)) return 'Tria es dies (deluns a diuendres).';
   if (!esHora(h.inicio) || !esHora(h.fin) || minutosEntre(h.inicio, h.fin) <= 0) return 'Era ora de fin a d’èster posterior ara d’inici.';
   if (!esFecha(h.desde)) return 'Data d’efècte non valida.';
   return null;
@@ -104,11 +104,11 @@ export function asignarMonitor(s: EstadoAee, d: Omit<Asignacion, 'id'>, actor: A
   if (!actor.admin) return fallo(SOLO_ADMIN);
   const m = monitor(s, d.monitorId);
   if (!m || !m.activo || !esMonitorQueImparte(m)) return fallo('Tria un monitor actiu que hè classes.');
-  if (!esFecha(d.desde) || (d.hasta !== null && (!esFecha(d.hasta) || d.hasta < d.desde))) return fallo('Datas de vigéncia non valides.');
+  if (!esFecha(d.desde) || (d.hasta !== null && (!esFecha(d.hasta) || d.hasta < d.desde))) return fallo('Dates de vigéncia non valides.');
   if (!Number.isInteger(d.plaza) || d.plaza < 1 || d.plaza > 4) return fallo('Plaça non valida (1–4).');
   const solapa = (x: Asignacion) => x.desde <= (d.hasta ?? '9999') && d.desde <= (x.hasta ?? '9999');
-  if (s.asignaciones.some(x => x.actividadId === d.actividadId && x.plaza === d.plaza && solapa(x))) return fallo('Aguesta plaça ja a un monitor en aqueres datas. Fin era assignacion anteriora abans.');
-  if (s.asignaciones.some(x => x.actividadId === d.actividadId && x.monitorId === d.monitorId && solapa(x))) return fallo('Aguest monitor ja ei assignat ara activitat en aqueres datas.');
+  if (s.asignaciones.some(x => x.actividadId === d.actividadId && x.plaza === d.plaza && solapa(x))) return fallo('Aguesta plaça ja a un monitor en aqueres dates. Finaliza era assignacion anteriora abans.');
+  if (s.asignaciones.some(x => x.actividadId === d.actividadId && x.monitorId === d.monitorId && solapa(x))) return fallo('Aguest monitor ja ei assignat ara activitat en aqueres dates.');
   const [s2, id] = sig(s, 'as');
   return bien(anotar({ ...s2, asignaciones: [...s2.asignaciones, { ...d, id }] }, actor.nombre, 'Monitor assignat',
     `${nombreActividad(s, d.actividadId)} · plaça ${d.plaza} · ${m.nombre} · ${d.desde}${d.hasta ? `→${d.hasta}` : ''}`));
@@ -176,7 +176,7 @@ export function guardarMonitor(s: EstadoAee, d: DatosMonitor, actor: Actor): Res
   if (d.id) {
     const prev = monitor(s, d.id);
     if (!prev) return fallo('Monitor non trobat.');
-    if (d.id === actor.id && (!d.activo || !esAdminRol(d.rol))) return fallo('Non te pòs desactivar ne treir-te eth ròtle d’administracion.');
+    if (d.id === actor.id && (!d.activo || !esAdminRol(d.rol))) return fallo('Non te pòs desactivar ne trèir-te eth ròtle d’administracion.');
     const nuevo: Monitor = { ...prev, nombre: d.nombre.trim(), usuario, rol: d.rol, activo: d.activo, tarifaHora: d.tarifaHora, iban: iban || prev.iban };
     return bien(anotar({ ...s, monitores: s.monitores.map(m => (m.id === d.id ? nuevo : m)) }, actor.nombre, 'Monitor modificat',
       `${nuevo.nombre}${prev.tarifaHora !== nuevo.tarifaHora ? ` · tarifa ${euros(prev.tarifaHora)}→${euros(nuevo.tarifaHora)}` : ''}${iban ? ' · IBAN cambiat' : ''}`));
@@ -226,10 +226,10 @@ export function eliminarMonitor(s: EstadoAee, id: string, actor: Actor, historia
   if (!m) return fallo('Monitor non trobat.');
   if (id === actor.id) return fallo('Non te pòs eliminar a tu madeish.');
   if (tieneHistoriaMonitor(historia)) {
-    return fallo(`${m.nombre} a istoria (${textoHistoriaMonitor(historia)}): non se pòt eliminar, sonque desactivar. Desactivar li barre er accès e consèrve tot.`);
+    return fallo(`${m.nombre} a istoriau (${textoHistoriaMonitor(historia)}): non se pòt eliminar, sonque desactivar. Desactivar li barre er accès e consèrve tot.`);
   }
   return bien(anotar({ ...s, monitores: s.monitores.filter(x => x.id !== id), credenciales: s.credenciales.filter(c => c.monitorId !== id) }, actor.nombre,
-    'Monitor eliminat', `${m.nombre} (${m.usuario}) · sense istoria`), `${m.nombre} eliminat.`);
+    'Monitor eliminat', `${m.nombre} (${m.usuario}) · sense istoriau`), `${m.nombre} eliminat.`);
 }
 
 export function revelarIban(s: EstadoAee, monitorId: string, actor: Actor): Resultado {

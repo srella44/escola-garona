@@ -181,7 +181,7 @@ function CorregirRegistre({ ses, cerrar }: { ses: Sesion; cerrar: () => void }) 
             <p className="col-span-2 text-sm text-suau" aria-live="polite">Ores: <b className="text-tinta">{minutosEntre(h.inicio, h.fin) > 0 ? horasTxt(minutosEntre(h.inicio, h.fin)) : '—'}</b></p>
           </div>
         )}
-        <p className="text-xs text-suau">Ua substitucion que marques tu non se pague enquia que la valide era administracion. Ua classa anullada non la cobre degun.</p>
+        <p className="text-xs text-suau">Ua substitucion que marques tu non se pague enquia que la valide era administracion. Ua classa anullada non la cobre arrés.</p>
       </div>
     </Modal>
   );

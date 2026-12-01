@@ -108,7 +108,7 @@ async function eliminar(ctx: Ctx) {
  */
 async function guardar(ctx: Ctx, b: Cuerpo) {
   let iban = texto(b, 'iban', { opcional: true, max: 40 }).replace(/\s/g, '').toUpperCase();
-  if (iban && !ibanValido(iban)) throw regla('IBAN non valid (ES + 22 chifres damb dígits de contròl corrèctes).');
+  if (iban && !ibanValido(iban)) throw regla('IBAN non valid (ES + 22 chifres damb digits de contròl corrèctes).');
   const id = texto(b, 'id', { opcional: true, max: 100 }) || undefined;
   const u = ctx.usuario!;
   // El mismo IBAN que ya tenía no es un cambio (ni pide PIN ni avisa).

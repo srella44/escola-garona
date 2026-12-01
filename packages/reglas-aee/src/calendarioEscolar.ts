@@ -128,7 +128,7 @@ export function aplicarNoLectivos(s: EstadoAee, cambios: CambioNoLectivo[], acto
 /** Quitar un día no lectivo (las sesiones anuladas por él, intactas y en meses abiertos, vuelven). */
 export function quitarNoLectivo(s: EstadoAee, fecha: string, actor: Actor): Resultado {
   if (!actor.admin) return fallo(SOLO_ADMIN);
-  if (!esNoLectivo(s, fecha)) return fallo('Aguest dia non ei non lectiu.');
+  if (!esNoLectivo(s, fecha)) return fallo('Aguest dia ei lectiu.');
   return aplicarNoLectivos(s, [{ fecha, motivo: null }], actor, 'Dia non lectiu tirat');
 }
 

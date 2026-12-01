@@ -27,11 +27,11 @@ export interface DatosNuevaTemporada { nombre: string; inicio: string; fin: stri
 
 const fechaReal = (f: string) => esFecha(f) && sumarDias(f, 0) === f;
 
-/** Nombre del curso siguiente («Curs 2026/27» → «Curs 2027/28»). */
+/** Nombre del curso siguiente («Cors 2026/27» → «Cors 2027/28»). */
 export function nombreCursoSiguiente(nombre: string, inicio: string): string {
   const m = /(\d{4})\s*[/-]\s*(\d{2,4})/.exec(nombre);
   const a = m ? Number(m[1]) + 1 : Number(inicio.slice(0, 4)) + 1;
-  return `Curs ${a}/${String(a + 1).slice(2)}`;
+  return `Cors ${a}/${String(a + 1).slice(2)}`;
 }
 
 /** Propuesta de fechas: el mismo día de la semana un año después (≈ 364 días). */
@@ -42,7 +42,7 @@ export function fechasPropuestas(t: Temporada): { inicio: string; fin: string } 
 export function validarNuevaTemporada(s: EstadoAee, d: DatosNuevaTemporada): string | null {
   const nombre = d.nombre.trim();
   if (nombre.length < 3 || nombre.length > 60) return 'Nòm dera temporada non valid (3–60 caractèrs).';
-  if (!fechaReal(d.inicio) || !fechaReal(d.fin)) return 'Datas non valides.';
+  if (!fechaReal(d.inicio) || !fechaReal(d.fin)) return 'Dates non valides.';
   if (d.fin <= d.inicio) return 'Era data de fin a d’èster posterior ara d’inici.';
   if (sumarDias(d.inicio, 400) < d.fin) return 'Ua temporada non pòt durar mès d’un an.';
   // Sin solaparse con la activa: así nada de lo que se prepara toca sus sesiones.
@@ -93,8 +93,8 @@ export function validarPlanTemporada(s: EstadoAee, p: PlanTemporada): string | n
     if (!a.mantener && a.asignaciones.length) return `${act.nombre}: non contunhe, non pòt auer monitors.`;
   }
   const siguen = new Set(p.actividades.filter(a => a.mantener).map(a => a.actividadId));
-  if (!siguen.size) return 'Cau que contunhe almens ua activitat.';
-  if (!c.packIncluye.length || c.packIncluye.some(id => !siguen.has(id))) return 'Eth pack a d’incloure activitats que contunhen.';
+  if (!siguen.size) return 'Cau que contunhe aumens ua activitat.';
+  if (!c.packIncluye.length || c.packIncluye.some(id => !siguen.has(id))) return 'Eth pack a d’includir activitats que contunhen.';
   return null;
 }
 

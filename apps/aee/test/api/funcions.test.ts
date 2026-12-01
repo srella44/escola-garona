@@ -17,7 +17,7 @@ describe('ficha del alumno', () => {
     const r = await t.pedir('POST', '/api/admin/alumnes/al-01', { nom: 'Arnau Exemple Corregit', classe: '1èr B', nivell: '1èr', estat: 'Actiu' }, { cookie: adm });
     expect(r.estado).toBe(200);
     expect(t.sql(`SELECT nom, classe, nivell, clau_nom FROM alumnes WHERE id = 'al-01'`)[0]).toMatchObject({ nom: 'Arnau Exemple Corregit', classe: '1èr B', clau_nom: 'arnau exemple corregit|1er b' });
-    const e = registro(t, 'Fiche d’alumne modificada');
+    const e = registro(t, 'Ficha d’alumne modificada');
     expect(e).toHaveLength(1);
     expect(e[0]).toMatchObject({ entitat_id: 'al-01' });
     expect(e[0].detall).toContain('grop: I3 A → 1èr B');
@@ -187,11 +187,11 @@ describe('«Nau cors»', () => {
       t.sql(`SELECT id, estat, config FROM temporades WHERE estat = 'Activa'`)]);
     const antes = foto();
     // Fechas que se solapan con la activa: rechazadas.
-    expect((await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Curs 2027/28', inici: '2027-06-01', fi: '2028-06-20' }, { cookie: adm })).estado).toBe(422);
-    const c = await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Curs 2027/28', inici: '2027-09-13', fi: '2028-06-20' }, { cookie: adm });
+    expect((await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Cors 2027/28', inici: '2027-06-01', fi: '2028-06-20' }, { cookie: adm })).estado).toBe(422);
+    const c = await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Cors 2027/28', inici: '2027-09-13', fi: '2028-06-20' }, { cookie: adm });
     expect(c.estado).toBe(201);
     const id = c.datos.id as string;
-    expect((await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Curs 2028/29', inici: '2028-09-11', fi: '2029-06-20' }, { cookie: adm })).estado).toBe(409);
+    expect((await t.pedir('POST', '/api/admin/nau-cors', { nom: 'Cors 2028/29', inici: '2028-09-11', fi: '2029-06-20' }, { cookie: adm })).estado).toBe(409);
     const v = await t.pedir('GET', '/api/admin/nau-cors', undefined, { cookie: adm });
     const plan = v.datos.preparada.plan;
     expect(v.datos.preparada.error).toBeNull();

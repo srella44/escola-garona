@@ -33,7 +33,7 @@ export function BannerDemo() {
   if (!DEMO) return null;
   return (
     <div className="bg-acent px-4 py-1 text-center text-xs font-semibold text-bosc">
-      DEMO · donades ficticies · ara ei {fechaTxt(DEMO.ahora.fecha)}, {DEMO.ahora.hora}
+      DEMO · donades fictives · ara ei {fechaTxt(DEMO.ahora.fecha)}, {DEMO.ahora.hora}
     </div>
   );
 }
@@ -88,7 +88,7 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
     <div className="flex min-h-dvh flex-col items-center justify-center bg-bosc px-4 py-8">
       <div className="w-full max-w-sm space-y-5 rounded-3xl bg-superficie p-6 text-tinta shadow-2xl">
         <div className="flex flex-col items-center gap-2.5 text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-suau">Extraescolars · Val d’Aran</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-suau">Activitats extraescolares · Val d’Aran</p>
           <p className="py-1"><Marca alto={96} /></p>
           <p className="text-sm text-suau">Accès entàs monitors e era administracion</p>
         </div>
@@ -155,7 +155,7 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
           }}>
             <button type="button" className="-ml-1 mb-2 flex min-h-11 items-center gap-2 text-sm font-semibold text-suau hover:text-tinta" onClick={() => { setPaso('usuari'); setError(''); }}><ArrowLeft size={16} /> Tornar</button>
             <h1 className="mb-1 text-lg font-bold tracking-tight">Prumèr accès</h1>
-            <p className="mb-3 text-sm text-suau">Era administracion te balhe un còdi d’un sol usatge. Damb eth tòn usuari e eth còdi, tria eth tòn PIN.</p>
+            <p className="mb-3 text-sm text-suau">Era administracion te balhe un còdi d’un solet usatge. Damb eth tòn usuari e eth còdi, tria eth tòn PIN.</p>
             <div className="grid gap-3">
               <Campo etiqueta="Usuari" autoCapitalize="none" value={act.usuario} onChange={e => setAct({ ...act, usuario: e.target.value })} />
               <Campo etiqueta="Còdi d’activacion" inputMode="numeric" value={act.codigo} onChange={e => setAct({ ...act, codigo: e.target.value })} />

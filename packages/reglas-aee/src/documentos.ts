@@ -68,7 +68,7 @@ export function guardarEntidad(s: EstadoAee, antes: EntidadAee, d: EntidadAee, a
   return { ...bien(anotar(s, actor.nombre, 'Identitat dera AEE', cambios.join(' · ')), 'Identitat sauvada: s’aplique as documents naus.'), entidad: e };
 }
 
-export const ESTADO_LIQ_TXT: Record<EstadoLiq, string> = { Borrador: 'Borrador', Enviada: 'Manada', Revisada: 'Barrada', Pagada: 'Pagada' };
+export const ESTADO_LIQ_TXT: Record<EstadoLiq, string> = { Borrador: 'Borrolhon', Enviada: 'Manada', Revisada: 'Barrada', Pagada: 'Pagada' };
 
 export interface TablaDoc {
   titulo: string;
@@ -151,7 +151,7 @@ export function documentoLiquidacion(s: EstadoAee, monitorId: string, mes: strin
         titulo: 'Ajustaments',
         columnas: [{ t: 'Motiu', ancho: 80 }, { t: 'Impòrt', derecha: true, ancho: 20 }],
         filas: ajustes.length ? ajustes.map(a => [a.motivo, euros(a.importe)]) : [['Ajustaments (barrats)', euros(r.ajustes)]],
-        pie: ['Totau ajustaments', euros(r.ajustes)],
+        pie: ['Totau des ajustaments', euros(r.ajustes)],
       }] : []),
       {
         titulo: 'Detalh des sessions',

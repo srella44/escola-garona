@@ -93,7 +93,7 @@ export type ResultadoCobro = { ok: true; estado: EstadoAee; aviso?: string; cobr
  * repetir la misma petición no duplica nada. Todo o nada.
  */
 export function cobrarConceptos(s: EstadoAee, d: { conceptoIds: string[]; fecha: string; metodo: Metodo; requestId: string }, actor: Actor): ResultadoCobro {
-  if (!d.conceptoIds.length) return { ok: false, mensaje: 'Tria au mens un crubament.' };
+  if (!d.conceptoIds.length) return { ok: false, mensaje: 'Tria aumens un crubament.' };
   let estado = s;
   const cobroIds: string[] = [];
   let total = 0;

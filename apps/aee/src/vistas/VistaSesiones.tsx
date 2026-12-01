@@ -271,7 +271,7 @@ function NoLectivo({ cerrar }: { cerrar: () => void }) {
   return (
     <Modal titulo="Dia non lectiu" onCerrar={cerrar}
       pie={<Boton onClick={() => hacer({ t: 'noLectivo', fecha: f.fecha, motivo: f.motivo }, { ok: 'Dia non lectiu apondut.' }).then(r => { if (r) cerrar(); })}>Apondre</Boton>}>
-      <p className="mb-3 text-sm text-suau">Tanben s’aplique entà darrèr: es sessions automatiques intactes d’aguest dia en mesi dubèrts quedaràn anullades (non se paguen).</p>
+      <p className="mb-3 text-sm text-suau">Tanben s’aplique retroactivaments: es sessions automatiques intactes d’aguest dia en mesi dubèrts quedaràn anullades (non se paguen).</p>
       <div className="grid gap-3">
         <Campo etiqueta="Data" type="date" value={f.fecha} onChange={e => setF({ ...f, fecha: e.target.value })} />
         <Campo etiqueta="Motiu" value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />

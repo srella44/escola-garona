@@ -18,7 +18,7 @@ export const MSG = {
   noTrobat: 'Non trobat.',
   invalid: 'Donades non valides.',
   csrf: 'Peticion non permetuda.',
-  conflicte: 'Quauquarrés a cambiat mentre i trabalhaves: torna a cargar.',
+  conflicte: 'Quauquarren a cambiat mentre i trabalhaves: torna a cargar.',
   intern: 'Error deth servidor. Torna-i a ensajar.',
 };
 
@@ -51,10 +51,10 @@ const ERRORES_BD: [RegExp, number, string, string][] = [
   [/crubament barrat/, 409, 'conflicte', 'Aguest crubament ja non admet pagaments (anullat, exempt o saldat).'],
   [/liquidacions: barrada/, 409, 'mes_barrat', 'Aguesta liquidacion ja ei barrada.'],
   [/transicion non permetuda/, 409, 'conflicte', 'Transicion non permetuda.'],
-  [/sonque se pòden anullar|se anullen|sonque se pòt apondre|non s'esborren|sonque se pòt esborrar/, 409, 'conflicte', 'Aguesta dada non se pòt modificar ne esborrar.'],
-  [/solape/, 409, 'conflicte', 'Se solape damb ua auta dada.'],
+  [/sonque se pòden anullar|se anullen|sonque se pòt apondre|non s'esborren|sonque se pòt esborrar/, 409, 'conflicte', 'Aguesta donada non se pòt modificar ne eliminar.'],
+  [/solape/, 409, 'conflicte', 'Se solape damb ua auta donada.'],
   [/UNIQUE constraint/i, 409, 'conflicte', 'Ja existís.'],
-  [/FOREIGN KEY constraint/i, 409, 'conflicte', 'I a dades que en depenen.'],
+  [/FOREIGN KEY constraint/i, 409, 'conflicte', 'I a donades que ne depenen.'],
   [/CHECK constraint/i, 400, 'invalid', MSG.invalid],
 ];
 
@@ -117,7 +117,7 @@ export function texto(c: Cuerpo, k: string, op: { max?: number; opcional?: boole
   const v = c[k];
   if (v === undefined || v === null) {
     if (op.opcional) return '';
-    throw invalid(`Manca «${k}».`);
+    throw invalid(`Manque «${k}».`);
   }
   if (typeof v !== 'string' || v.length > (op.max ?? 500)) throw invalid(`«${k}» non valid.`);
   return v;

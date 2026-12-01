@@ -65,7 +65,7 @@ function VistaMonitoresIn() {
                   </p>
                   {(bloqueado || pendiente) && <p className="flex flex-wrap gap-1">{bloqueado ? <Etiqueta tono="error">Blocat per intents</Etiqueta> : <Etiqueta tono="avis">Prumèr accès pendent</Etiqueta>}</p>}
                   <div className="flex flex-wrap gap-2">
-                    <Boton variante="fila" onClick={() => setHoja(x.id)}>Veir fiche</Boton>
+                    <Boton variante="fila" onClick={() => setHoja(x.id)}>Veir ficha</Boton>
                     <Boton variante="secundario" onClick={() => setEditar(x)}>Editar</Boton>
                   </div>
                 </div>
@@ -110,7 +110,7 @@ function HojaMonitor({ m, acts, editar, cerrar }: { m: Monitor; acts: string[]; 
           <Boton variante="secundario" onClick={() => setConfirmar(false)}>Tornar</Boton>
           <Boton variante="peligro" disabled={enviando} onClick={() => void eliminar()}>{enviando ? 'Eliminant…' : 'Eliminar'}</Boton>
         </>}>
-        <p className="text-sm">Se tiren eth monitor <b>{m.nombre}</b>, eth sòn usuari (<b>{m.usuario}</b>) e eth sòn accès. Non a cap istoria (ni sessions, ni assignacions, ni pagaments). <b>Aquerò non se pòt desfèr</b>; quedarà en registre de cambis.</p>
+        <p className="text-sm">Se tiren eth monitor <b>{m.nombre}</b>, eth sòn usuari (<b>{m.usuario}</b>) e eth sòn accès. Non a cap istoriau (ni sessions, ni assignacions, ni pagaments). <b>Aquerò non se pòt desfèr</b>; quedarà en registre de cambis.</p>
       </Modal>
     );
   }
@@ -135,7 +135,7 @@ function HojaMonitor({ m, acts, editar, cerrar }: { m: Monitor; acts: string[]; 
       {codigo && (
         <section aria-label="Còdi d’accès" className="mt-4 rounded-2xl bg-bosc-suau p-4">
           <p className="text-center font-mono text-4xl font-extrabold tracking-[0.3em] text-bosc" data-testid="codi-acces">{codigo}</p>
-          <p className="mt-2 text-sm text-tinta">Balha aguest còdi d’un sol usatge a {m.nombre} (usuari <b>{m.usuario}</b>). Damb eth, triarà un PIN naut. Eth PIN anterior ja non vau. Non se tornarà a mostrar.</p>
+          <p className="mt-2 text-sm text-tinta">Balha aguest còdi d’un sol usatge a {m.nombre} (usuari <b>{m.usuario}</b>). Damb eth, triarà un PIN nau. Eth PIN anterior ja non vau. Non se tornarà a mostrar.</p>
         </section>
       )}
 
@@ -177,12 +177,12 @@ function HojaMonitor({ m, acts, editar, cerrar }: { m: Monitor; acts: string[]; 
         <section aria-label="Eliminar o desactivar" className="mt-4 rounded-2xl border border-linha p-3 text-sm" data-testid="eliminar-monitor">
           {conHistoria ? (
             <>
-              <p className="text-suau">Non se pòt eliminar: a istoria (<b className="text-tinta">{textoHistoriaMonitor(historia)}</b>). Se pòt desactivar: ja non podrà entrar e se consèrve tot.</p>
+              <p className="text-suau">Non se pòt eliminar: a istoriau (<b className="text-tinta">{textoHistoriaMonitor(historia)}</b>). Se pòt desactivar: ja non podrà entrar e se consèrve tot.</p>
               {m.activo && <Boton variante="secundario" className="mt-2" onClick={desactivar}>Desactivar</Boton>}
             </>
           ) : (
             <>
-              <p className="text-suau">Sense cap istoria (ni sessions, ni assignacions, ni pagaments): se pòt eliminar dera tot.</p>
+              <p className="text-suau">Sense cap istoriau (ni sessions, ni assignacions, ni pagaments): se pòt eliminar deth tot.</p>
               <Boton variante="borrar" className="mt-2" onClick={() => setConfirmar(true)}><Trash2 size={15} aria-hidden /> Eliminar monitor…</Boton>
             </>
           )}

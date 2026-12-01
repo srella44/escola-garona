@@ -344,7 +344,7 @@ export function Buscador({ valor, onCambio, placeholder, etiqueta }: { valor: st
       <Search size={16} className="shrink-0 text-suau" aria-hidden />
       <span className="sr-only">{etiqueta}</span>
       <input type="search" className="min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder={placeholder} value={valor} onChange={e => onCambio(e.target.value)} />
-      {valor && <button type="button" aria-label="Escafar" className="-mr-2 grid size-11 place-items-center text-suau" onClick={() => onCambio('')}><X size={16} /></button>}
+      {valor && <button type="button" aria-label="Eliminar" className="-mr-2 grid size-11 place-items-center text-suau" onClick={() => onCambio('')}><X size={16} /></button>}
     </label>
   );
 }
@@ -362,7 +362,7 @@ export function Vacio({ children }: { children: ReactNode }) {
 }
 
 export const ESTADOS_LIQ: EstadoLiq[] = ['Borrador', 'Enviada', 'Revisada', 'Pagada'];
-export const TXT_LIQ: Record<EstadoLiq, string> = { Borrador: 'Borrador', Enviada: 'Manada', Revisada: 'Barrada', Pagada: 'Pagada' };
+export const TXT_LIQ: Record<EstadoLiq, string> = { Borrador: 'Borrolhon', Enviada: 'Manada', Revisada: 'Barrada', Pagada: 'Pagada' };
 
 /** Progreso de una liquidación en 4 puntos, con el estado en texto (color + texto). */
 export function PasosLiq({ estado, compacto = false }: { estado: EstadoLiq; compacto?: boolean }) {

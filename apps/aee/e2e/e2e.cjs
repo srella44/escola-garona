@@ -364,9 +364,9 @@ async function administracion(browser, ancho) {
   await paso(`${ancho} admin · ver un IBAN y verlo en el registro`, async () => {
     await irA(page, ancho, 'Mès');
     await page.getByRole('button', { name: /Monitors/ }).first().click();
-    // Fila de una línea: se despliega y «Veir fiche» abre la hoja (IBAN, código, eliminar).
+    // Fila de una línea: se despliega y «Veir ficha» abre la hoja (IBAN, código, eliminar).
     await page.getByRole('button', { name: /Aina Portet/ }).click();
-    await page.getByRole('main').getByRole('button', { name: 'Veir fiche' }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Veir ficha' }).click();
     await page.getByRole('button', { name: 'Mostrar er IBAN' }).click();
     await aviso(page, /IBAN consultat/);
     const iban = await page.getByTestId('iban-m-aina').innerText();
@@ -399,7 +399,7 @@ async function administracion(browser, ancho) {
     await sinError('inscripcions');
     await page.getByRole('main').getByRole('button', { name: 'Alumnes', exact: true }).click();
     await page.getByRole('main').getByRole('button', { name: /Exemple/ }).first().click();
-    await page.getByRole('main').getByRole('button', { name: /^Obrir fiche/ }).click();
+    await page.getByRole('main').getByRole('button', { name: /^Daurir ficha/ }).click();
     await page.getByRole('heading', { name: /Exemple/ }).waitFor();
     await sinError('ficha');
     await soloUnNaranja(page);
@@ -447,7 +447,7 @@ async function administracion(browser, ancho) {
     await page.getByRole('button', { name: 'Interval', exact: true }).click();
     await page.getByLabel('Motiu').fill('Vacances (e2e)');
     await page.getByRole('button', { name: /^Deluns 15 de hereuèr/ }).click();
-    await page.getByRole('button', { name: /^Divendres 19 de hereuèr/ }).click();
+    await page.getByRole('button', { name: /^Diuendres 19 de hereuèr/ }).click();
     await page.getByRole('button', { name: 'Dia', exact: true }).click();
     await page.getByRole('button', { name: 'Dimèrcles 25 de noveme', exact: true }).click();
     if (ancho >= 1024) {
@@ -609,7 +609,7 @@ async function finals(browser, ancho) {
     // La lista filtrada llega del servidor (mientras, se ve la anterior atenuada).
     await page.locator('main [aria-busy="true"]').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
     await page.getByTestId('lista-familhes').locator('li > div > button').first().click();
-    await main().getByRole('button', { name: /^Obrir fiche/ }).click();
+    await main().getByRole('button', { name: /^Daurir ficha/ }).click();
     await main().getByRole('heading', { name: 'Crubaments' }).waitFor();
     const fila = main().getByRole('button', { name: /Pendent|Pagament parciau/ }).first();
     try {
@@ -656,8 +656,8 @@ async function finals(browser, ancho) {
     if (altas.length) throw new Error(`files de mès d’ua linha: ${altas.join(' | ')}`);
     await captura('monitors');
     await main().getByRole('button', { name: /Aina Portet/ }).click();
-    await main().getByRole('button', { name: 'Veir fiche' }).click();
-    await page.getByTestId('eliminar-monitor').getByText(/Non se pòt eliminar: a istoria/).waitFor();
+    await main().getByRole('button', { name: 'Veir ficha' }).click();
+    await page.getByTestId('eliminar-monitor').getByText(/Non se pòt eliminar: a istoriau/).waitFor();
     await captura('monitor-damb-istoria');
     await page.getByRole('button', { name: 'Barrar', exact: true }).click();
     await main().getByRole('button', { name: /Monitor$/ }).first().click();
@@ -667,7 +667,7 @@ async function finals(browser, ancho) {
     await n.getByRole('button', { name: 'Sauvar' }).click();
     await aviso(page, /Monitor sauvat/);
     await main().getByRole('button', { name: /Monitor Provisional E2e/ }).click();
-    await main().getByRole('button', { name: 'Veir fiche' }).click();
+    await main().getByRole('button', { name: 'Veir ficha' }).click();
     await page.getByRole('button', { name: /^Eliminar monitor/ }).click();
     const c = page.getByRole('dialog', { name: /^Eliminar Monitor Provisional E2e/ });
     await captura('monitor-eliminar');
@@ -731,16 +731,16 @@ async function finals(browser, ancho) {
   });
   await paso(`${ancho} finals · «Nau cors»: preparar e descartar`, async () => {
     await mas(/^Nau cors/);
-    await page.getByRole('button', { name: /^Preparar Curs/ }).click();
+    await page.getByRole('button', { name: /^Preparar Cors/ }).click();
     await aviso(page, /preparada/);
     await main().getByRole('button', { name: 'Mès accions' }).click();
     await page.getByRole('menuitem', { name: /^Descartar/ }).click();
-    const d = page.getByRole('dialog', { name: /^Descartar Curs/ });
+    const d = page.getByRole('dialog', { name: /^Descartar Cors/ });
     await d.getByTestId('resum-descartar').waitFor();
     await captura('nau-cors-descartar');
     await d.getByRole('button', { name: 'Descartar', exact: true }).click();
     await aviso(page, /descartada/);
-    await page.getByRole('button', { name: /^Preparar Curs/ }).waitFor();
+    await page.getByRole('button', { name: /^Preparar Cors/ }).waitFor();
   });
   await paso(`${ancho} finals · calendari escolar${ancho >= 1280 ? ' en dues colomnes' : ''}`, async () => {
     await mas(/Calendari escolar/);
@@ -754,10 +754,10 @@ async function finals(browser, ancho) {
     if (ancho >= 1280 && m.tops[0] !== m.tops[1]) throw new Error(`una sola colomna: ${m.tops}`);
     await captura('calendari');
   });
-  await paso(`${ancho} finals · perfil: «Instal·lar ena pantalha d’inici»`, async () => {
+  await paso(`${ancho} finals · perfil: «Installar ena pantalha d’inici»`, async () => {
     await page.getByRole('button', { name: /^Eth mèn perfil · / }).filter({ visible: true }).first().click();
     const d = page.getByRole('dialog', { name: 'Eth mèn perfil' });
-    await d.getByRole('button', { name: /Instal·lar ena pantalha/ }).click();
+    await d.getByRole('button', { name: /Installar ena pantalha/ }).click();
     await d.getByText('Afegir a la pantalla d’inici', { exact: true }).first().waitFor();
     await captura('perfil-installar');
     await page.getByRole('button', { name: 'Barrar', exact: true }).click();
@@ -782,23 +782,23 @@ async function funcions(browser, ancho) {
     await d.saveAs(f);
     return fs.readFileSync(f);
   };
-  await paso(`${ancho} funcions · editar la fiche e veir era istòria`, async () => {
+  await paso(`${ancho} funcions · editar la ficha e veir era istòria`, async () => {
     await entrar(page, 'admin.demo', PIN);
     await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
     await irA(page, ancho, 'Familhes');
     await page.getByRole('main').getByPlaceholder(/Cercar per nòm/).fill('Lluc');
     await page.getByRole('main').getByRole('button', { name: /Lluc Provatèra/ }).first().click();
-    await page.getByRole('main').getByRole('button', { name: /^Obrir fiche/ }).click();
+    await page.getByRole('main').getByRole('button', { name: /^Daurir ficha/ }).click();
     await page.getByRole('heading', { name: 'Lluc Provatèra' }).waitFor();
     await page.getByRole('heading', { name: 'Assisténcia e pròves' }).waitFor();
     await soloUnNaranja(page);
     await captura('fiche');
     await page.getByRole('main').getByRole('button', { name: 'Editar', exact: true }).click();
-    const d = page.getByRole('dialog', { name: 'Editar fiche' });
+    const d = page.getByRole('dialog', { name: 'Editar ficha' });
     await d.getByLabel('Grop').fill('I3 B');
     await captura('fiche-editar');
     await d.getByRole('button', { name: 'Sauvar' }).click();
-    await aviso(page, /Fiche sauvada/);
+    await aviso(page, /Ficha sauvada/);
     await page.getByRole('main').getByText(/^I3 B/).first().waitFor();
   });
   await paso(`${ancho} funcions · modificar ua inscripcion damb previsión`, async () => {
@@ -813,8 +813,8 @@ async function funcions(browser, ancho) {
     await aviso(page, /Inscripcion modificada/);
     // La historia de la ficha está en el registro (antes y después).
     await page.getByRole('main').getByRole('button', { name: 'Mès accions' }).click();
-    await page.getByRole('menuitem', { name: 'Istoriau de cambis dera fiche' }).click();
-    await page.getByTestId('registre').getByText('Fiche d’alumne modificada').first().waitFor();
+    await page.getByRole('menuitem', { name: 'Istoriau de cambis dera ficha' }).click();
+    await page.getByTestId('registre').getByText('Ficha d’alumne modificada').first().waitFor();
     await page.getByTestId('registre').getByText('Inscripcion modificada').first().waitFor();
     await captura('fiche-istoria');
   });
@@ -905,11 +905,11 @@ async function funcions(browser, ancho) {
     await page.getByRole('heading', { level: 1, name: 'Nau cors' }).waitFor();
     await soloUnNaranja(page);
     await captura('nau-cors');
-    await page.getByRole('button', { name: 'Preparar Curs 2027/28' }).click();
+    await page.getByRole('button', { name: 'Preparar Cors 2027/28' }).click();
     await aviso(page, /preparada/);
     await page.getByRole('button', { name: 'Revisar prètzi' }).click();
     let d = page.getByRole('dialog', { name: 'Prètzi dera temporada naua' });
-    await d.getByLabel('Quòta sòci (€)').fill('35,00');
+    await d.getByLabel('Quòta de sòci (€)').fill('35,00');
     await d.getByRole('button', { name: 'Sauvar prètzi' }).click();
     await aviso(page, /Preparacion sauvada/);
     await page.getByRole('button', { name: 'Triar activitats e monitors' }).click();
@@ -920,7 +920,7 @@ async function funcions(browser, ancho) {
     await aviso(page, /Preparacion sauvada/);
     await page.getByRole('button', { name: 'Daurir eth calendari dera temporada' }).click();
     await page.getByRole('heading', { name: 'Calendari escolar' }).waitFor();
-    await page.getByText(/^Curs 2027\/28 · /).first().waitFor();
+    await page.getByText(/^Cors 2027\/28 · /).first().waitFor();
     await page.locator('[data-fecha="2027-10-13"]').click();
     await page.getByRole('button', { name: 'Revisar e sauvar' }).click();
     await page.getByRole('dialog', { name: 'Sauvar dies non lectius' }).getByRole('button', { name: 'Confirmar' }).click();
@@ -931,22 +931,22 @@ async function funcions(browser, ancho) {
     await page.getByText(/1 passaràn a inactives/).waitFor();
     await captura('nau-cors-passi');
     await page.getByRole('button', { name: 'Activar…' }).click();
-    d = page.getByRole('dialog', { name: 'Activar Curs 2027/28' });
+    d = page.getByRole('dialog', { name: 'Activar Cors 2027/28' });
     await d.getByTestId('resum-activar').getByText(/Passaràn a inactives: Teatre/).waitFor();
     await captura('nau-cors-activar');
-    await d.getByRole('button', { name: 'Activar Curs 2027/28' }).click();
-    await aviso(page, /Curs 2027\/28 ei era temporada activa/);
-    await page.getByText(/^Activa: Curs 2027\/28/).waitFor();
+    await d.getByRole('button', { name: 'Activar Cors 2027/28' }).click();
+    await aviso(page, /Cors 2027\/28 ei era temporada activa/);
+    await page.getByText(/^Activa: Cors 2027\/28/).waitFor();
     await captura('nau-cors-activada');
   });
   await paso(`${ancho} funcions · «Familhes» dera temporada anteriora (sonque lectura)`, async () => {
     await irA(page, ancho, 'Familhes');
-    await page.getByRole('main').getByRole('combobox', { name: 'Temporada' }).selectOption({ label: 'Curs 2026/27 · sonque lectura' });
+    await page.getByRole('main').getByRole('combobox', { name: 'Temporada' }).selectOption({ label: 'Cors 2026/27 · sonque lectura' });
     await page.getByTestId('sonque-lectura').waitFor();
     if (await page.getByRole('main').getByRole('button', { name: /^Crubar/ }).count()) throw new Error('«Crubar» en ua temporada barrada');
     await captura('familhes-temporada-anteriora');
     await page.getByTestId('lista-familhes').locator('li > div > button').first().click();
-    await page.getByRole('main').getByRole('button', { name: /^Obrir fiche/ }).click();
+    await page.getByRole('main').getByRole('button', { name: /^Daurir ficha/ }).click();
     await page.getByTestId('sonque-lectura').waitFor();
     if (await page.getByRole('main').getByRole('button', { name: 'Editar', exact: true }).count()) throw new Error('«Editar» en sonque lectura');
     await captura('fiche-temporada-anteriora');

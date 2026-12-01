@@ -14,7 +14,7 @@ export const INSTANTE_DEMO = '2026-11-26T16:40:00.000Z';
 export const ADMIN_ID = 'm-admin';
 
 export const TEMPORADA: Temporada = {
-  id: 't-2627', nombre: 'Curs 2026/27', inicio: '2026-09-14', fin: '2027-06-22',
+  id: 't-2627', nombre: 'Cors 2026/27', inicio: '2026-09-14', fin: '2027-06-22',
   config: {
     cuotaSocio: 3000,
     precioPack: 18000,
