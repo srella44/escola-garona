@@ -47,7 +47,7 @@ const ERRORES_BD: [RegExp, number, string, string][] = [
   [/malformed JSON/i, 409, 'conflicte', MSG.conflicte],
   [/cupo: COMPLET/, 409, 'complet', 'COMPLÈT: aguesta classa ja a 3 alumnes en aguest scenari e torn (quauqu’un a enregistrat ara madeish). Torna a cargar.'],
   [/cupo: QUARTA/, 409, 'complet', 'Era 4a plaça ja non ei disponibla (ua auta classa deth nivèu la utilize o eth cupo a cambiat). Torna a cargar.'],
-  [/eleccions_sense_repetir|eleccions\.alumne_id, eleccions\.escenari_id/, 409, 'ja_realizat', 'JA REALIZAT: aguest scenari ja s’a trigat o realizat. Non se pòt repetir.'],
+  [/eleccions_sense_repetir|eleccions\.alumne_id, eleccions\.escenari_id/, 409, 'ja_realizat', 'JA REALIZAT: aguest scenari ja s’a triat o realizat. Non se pòt repetir.'],
   [/eleccions\.alumne_id, eleccions\.trimestre_id, eleccions\.torn/, 409, 'conflicte', 'Aguest alumne ja a un scenari en aguest torn. Torna a cargar.'],
   [/versions_text\.alumne_id/, 409, 'conflicte_text', 'Un aute mèstre a sauvat eth document ara madeish. Non s’a sauvat arren: torna a cargar.'],
   [/trimestre barrat/, 409, 'barrat', 'Eth trimèstre ei barrat.'],

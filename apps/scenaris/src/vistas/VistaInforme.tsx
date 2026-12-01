@@ -5,6 +5,7 @@ import { Boton, EstadoChip, Etiqueta, Modal, Selector, Tarjeta, Volver } from '.
 import { ajustePendiente, documentoDe, escenario, esTutorDe, esDireccion, EXPLICACION_MEDIA, informe, type ModoMedia } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 import { claseDeAlumno, trimestreDe } from '../componentes/comun';
+import { PastillaEsc } from '../componentes/Escenario';
 
 const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(2).replace('.', ','));
 
@@ -61,7 +62,7 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
         <Volver onClick={tornar}>Tornar ara ficha</Volver>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold">{estado.alumnos.find(a => a.id === alumnoId)?.nombre}</h1>
+            <h1 className="text-2xl font-black">{estado.alumnos.find(a => a.id === alumnoId)?.nombre}</h1>
             <p className="text-sm text-suau">{claseDeAlumno(estado, alumnoId).nombre} · {tri.nombre} · Informe de rubrica</p>
           </div>
           <div className="flex items-center gap-2">
@@ -72,7 +73,7 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
         <ul className="mt-3 flex flex-wrap gap-2 text-xs">
           {inf.partes.map(p => {
             const e = escenario(estado, p.escenarioId)!;
-            return <li key={p.id} className="flex items-center gap-1.5 rounded-full bg-superficie px-2.5 py-1 ring-1 ring-linha"><span aria-hidden>{e.emoji}</span><b>{e.nombre}</b><EstadoChip estado={p.estado} /></li>;
+            return <li key={p.id} className="flex items-center gap-1.5 rounded-full border-2 border-linha bg-superficie py-0.5 pr-1.5 pl-0.5"><PastillaEsc e={e} mida="sm" /><b className="font-black">{e.nombre}</b><EstadoChip estado={p.estado} /></li>;
           })}
         </ul>
       </div>
@@ -90,7 +91,7 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
       {/* Primero el resumen (áreas y bloques), que es lo que se mira y se ajusta. */}
       <Tarjeta className="p-0">
         <h2 className="px-4 pt-3 font-bold">Resum</h2>
-        <ul className="divide-y divide-linha">
+        <ul className="divide-y-2 divide-linha">
           {areas.map(a => (
             <li key={a.codigo} className="px-4 py-2">
               <div className="flex items-center justify-between gap-2">
@@ -110,7 +111,7 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
         </ul>
       </Tarjeta>
 
-      <details className="rounded-2xl bg-superficie px-4 text-sm ring-1 ring-linha">
+      <details className="rounded-2xl bg-superficie px-4 text-sm border-2 border-linha">
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold"><Info size={16} className="text-avis" /> Com se calcula era mèdia de blòc e area</summary>
         <div className="space-y-2 pb-3">
           {esDireccion(yo) ? (
@@ -130,7 +131,7 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
               <th className="p-3">Indicador</th>
               {inf.partes.map(p => {
                 const e = escenario(estado, p.escenarioId)!;
-                return <th key={p.id} className="p-3 text-center" style={{ borderBottom: `3px solid ${e.color}` }}>{e.emoji} {e.nombre}</th>;
+                return <th key={p.id} className="p-3 text-center" style={{ borderBottom: `3px solid ${e.color}` }}><span className="inline-flex items-center gap-1.5"><PastillaEsc e={e} mida="sm" /> {e.nombre}</span></th>;
               })}
               <th className="p-3 text-right">Mèdia</th>
             </tr>
@@ -150,15 +151,15 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
       </Tarjeta>
       <Tarjeta className="p-0 md:hidden">
         <h2 className="px-4 pt-3 font-bold">Indicadors</h2>
-        <ul className="divide-y divide-linha">
+        <ul className="divide-y-2 divide-linha">
           {inf.filas.map(f => (
             <li key={f.ind.id} className="px-4 py-2">
               <p className="text-sm"><b className="text-suau">{f.ind.codigo}.</b> {f.ind.texto}</p>
               <div className="flex items-center justify-between gap-2">
                 <span className="flex flex-wrap gap-1">
                   {f.celdas.map((c, i) => (
-                    <span key={i} className={`rounded-md bg-fons px-1.5 py-0.5 text-xs font-bold ${c.estado !== 'Acabada' ? 'opacity-50' : ''}`}>
-                      <span aria-hidden>{escenario(estado, inf.partes[i].escenarioId)?.emoji}</span> {valorCelda(c.v)}
+                    <span key={i} className={`inline-flex items-center gap-1 rounded-full bg-fons py-0.5 pr-2 pl-0.5 text-xs font-black ${c.estado !== 'Acabada' ? 'opacity-50' : ''}`}>
+                      <PastillaEsc e={escenario(estado, inf.partes[i].escenarioId)} mida="sm" /> {valorCelda(c.v)}
                     </span>
                   ))}
                 </span>
@@ -174,9 +175,9 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
         <Modal titulo={`Ajustar · ${ajustando.titulo}`} onCerrar={() => setAjustando(null)}>
           <p className="text-sm">Mèdia calculada: <b>{fmt(ajustando.calculada)}</b></p>
           <input value={valor} onChange={e => setValor(e.target.value)} inputMode="decimal" placeholder="Nòta finau (1–4)"
-            className="mt-3 min-h-11 w-full rounded-xl px-3 ring-1 ring-linha" />
+            className="mt-3 min-h-11 w-full rounded-xl px-3 border-2 border-linha" />
           <textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} placeholder="Motiu pedagogic (obligatòri)"
-            className="mt-2 w-full rounded-xl p-3 text-sm ring-1 ring-linha" />
+            className="mt-2 w-full rounded-xl p-3 text-sm border-2 border-linha" />
           <div className="mt-4 flex justify-end gap-2">
             <Boton variante="secundario" onClick={() => setAjustando(null)}>Tornar</Boton>
             <Boton onClick={guardarAjuste}>Sauvar ajustament</Boton>

@@ -10,6 +10,9 @@ export type Ruta =
       /** Turno que se mantiene al pasar al alumno anterior o siguiente (evaluar un grupo seguido). */ turno?: number;
       /** Al abrir, bajar directamente a la rúbrica. */ foco?: boolean }
   | { v: 'informe'; alumnoId: string; trimestreId: string }
+  /** Evaluar por indicador: un indicador y todo el grupo (escenario · trimestre · turno) con la misma rúbrica. */
+  | { v: 'indicador'; clave: string; rubricaId: string; indicadorId?: string }
+  | { v: 'avalorar' } | { v: 'alumnat' } | { v: 'informes' }
   | { v: 'mesScenaris' }
   | { v: 'scenaris' }
   | { v: 'seguiment'; general: boolean }

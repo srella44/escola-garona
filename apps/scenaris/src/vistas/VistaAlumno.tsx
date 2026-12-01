@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Check, KeyRound, Lock, Moon, PartyPopper } from 'lucide-react';
+import { ArrowLeft, Check, KeyRound, Moon, X } from 'lucide-react';
 import { CUPO, type EscenarioPublico, type VistaAlumno as DatosVista } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { ErrorFuente, mensajeError } from '../fuente/tipos';
-import { Logo } from './Acceso';
-import { Boton, Etiqueta, Tarjeta } from '../ui';
+import { Logo } from '../componentes/Marco';
+import { Creditos } from '../componentes/Creditos';
+import { IconoEsc, Plazas, varEsc } from '../componentes/Escenario';
+import { Boton } from '../ui';
 
 /*
- * Web del alumnado de 4au a 6au (ADR 0004): solo existe mientras la dirección tiene un turno abierto.
+ * Web del alumnado de 4au a 6au (9–12 años; ADR 0004): solo existe mientras la dirección tiene un turno abierto.
  * Se entra con el usuario del correo escolar; el servidor limita los intentos (por IP y por usuario).
- * Tres pasos tranquilos: tocar una tarjeta (solo las disponibles), confirmar abajo y «Fèt».
+ * Tres pasos: «1 Aventura» (tarjetas grandes, como cromos, con icono, color, una frase y las plazas),
+ * «2 Confirmar» (hoja abajo) y «3 Fèt!» (hoja de celebración «Ja as triat!» con confeti solo CSS).
+ * Las tarjetas no disponibles se ven apagadas («COMPLÈT», «JA REALIZAT») y no se pueden tocar.
  */
 type Fase = { f: 'cargando' } | { f: 'barrada' } | { f: 'entrada' } | { f: 'tablero'; v: DatosVista };
 
@@ -32,27 +36,26 @@ export function WebAlumnat({ tornar }: { tornar?: () => void }) {
   const salir = async () => { await fuente.salirAlumno().catch(() => undefined); setFase({ f: 'entrada' }); void cargar(); };
 
   return (
-    <div className="min-h-dvh bg-fons">
-      <header className="bg-petroli text-white">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4">
-          <Logo />
-          {tornar && <Boton variante="secundario" onClick={tornar}>Professorat</Boton>}
-        </div>
+    <div className="flex min-h-dvh flex-col">
+      <header className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4">
+        <Logo subtitulo="Era mia aventura" />
+        {tornar && <Boton variante="secundario" onClick={tornar}>Professorat</Boton>}
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-5">
-        {aviso && <p role="alert" className="mb-3 rounded-xl bg-error-suau p-3 text-sm font-semibold text-error">{aviso}</p>}
-        {fase.f === 'cargando' && <p className="text-sm text-suau" role="status">Cargant…</p>}
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-2 pb-8">
+        {aviso && <p role="alert" className="mb-3 rounded-3xl bg-error-suau p-3 text-sm font-bold text-error">{aviso}</p>}
+        {fase.f === 'cargando' && <p className="text-sm font-semibold text-suau" role="status">Cargant…</p>}
         {fase.f === 'barrada' && (
-          <Tarjeta className="mx-auto max-w-md p-6 text-center">
-            <Moon className="mx-auto text-suau" size={40} aria-hidden />
-            <h1 className="mt-3 text-xl font-extrabold">Era web ei barrada</h1>
-            <p className="mt-1 text-sm text-suau">Ara non i a cap de torn dubèrt. Quan era direccion lo dubrisque, poderàs trigar eth tòn scenari.</p>
+          <div className="mx-auto mt-6 max-w-md rounded-[2rem] border-2 border-linha bg-superficie p-6 text-center">
+            <span className="inclinat-e mx-auto grid size-16 place-items-center rounded-3xl bg-blau-suau text-blau" aria-hidden><Moon size={32} /></span>
+            <h1 className="mt-4 text-2xl font-black">Era web ei barrada</h1>
+            <p className="mt-1 text-[15px] font-semibold text-suau">Ara non i a cap de torn dubèrt. Quan era direccion lo dubrisque, poderàs triar eth tòn scenari.</p>
             <Boton variante="secundario" className="mt-4" onClick={() => void cargar()}>Tornar a mirar</Boton>
-          </Tarjeta>
+          </div>
         )}
         {fase.f === 'entrada' && <Entrada entrar={() => void cargar()} />}
         {fase.f === 'tablero' && <Tablero v={fase.v} salir={() => void salir()} recargar={cargar} setAviso={setAviso} />}
       </main>
+      <Creditos />
     </div>
   );
 }
@@ -76,28 +79,28 @@ function Entrada({ entrar }: { entrar: () => void }) {
   };
   return (
     <div className="mx-auto max-w-md pt-2">
-      <Tarjeta className="p-6">
-        <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-petroli text-white"><KeyRound /></div>
-        <h1 className="text-2xl font-extrabold">Benvengudi!</h1>
-        <p className="mt-1 text-sm text-suau">Escriu er usatgèr escolar entà descobrir es scenaris.</p>
+      <div className="rounded-[2rem] border-2 border-linha bg-superficie p-6">
+        <span className="inclinat-e mb-4 grid size-14 place-items-center rounded-3xl bg-sorelh text-tinta" aria-hidden><KeyRound size={26} /></span>
+        <h1 className="text-3xl font-black">Benvengudi!</h1>
+        <p className="mt-1 text-[15px] font-semibold text-suau">Escriu er usatgèr escolar entà descobrir es aventures.</p>
         <form className="mt-5" onSubmit={e => { e.preventDefault(); void enviar(usuario); }}>
-          <label htmlFor="usatger" className="text-sm font-semibold">Er usatgèr</label>
+          <label htmlFor="usatger" className="text-sm font-extrabold">Er usatgèr</label>
           <div className="mt-1 flex gap-2">
             <input id="usatger" value={usuario} onChange={e => { setUsuario(e.target.value); setError(''); }} placeholder="p. ex. a.serra2017"
               autoComplete="username" autoCapitalize="none" spellCheck={false} disabled={bloqueado}
-              className="min-h-12 min-w-0 flex-1 rounded-xl px-4 text-lg ring-1 ring-linha placeholder:text-base placeholder:text-suau/70 disabled:bg-fons" />
-            <Boton type="submit" disabled={bloqueado || enviando || !usuario.trim()}>Entrar</Boton>
+              className="min-h-13 min-w-0 flex-1 rounded-2xl border-2 border-linha px-4 text-lg font-bold outline-none placeholder:text-base placeholder:font-semibold placeholder:text-suau/70 focus:border-blau/60 disabled:bg-fons" />
+            <Boton type="submit" variante="accio" className="min-h-13 px-5 text-base" disabled={bloqueado || enviando || !usuario.trim()}>Entrar</Boton>
           </div>
-          <p className="mt-2 text-xs text-suau">Utiliza er usatgèr deth tòn corrèu escolar (era part abans de @).</p>
+          <p className="mt-2 text-xs font-semibold text-suau">Utiliza er usatgèr deth tòn corrèu escolar (era part abans de @).</p>
         </form>
-        {error && <p role="alert" className={`mt-3 rounded-xl p-3 text-sm font-semibold ${bloqueado ? 'bg-error-suau text-error' : 'text-error'}`}>{error}</p>}
-      </Tarjeta>
+        {error && <p role="alert" className={`mt-3 rounded-2xl p-3 text-sm font-bold ${bloqueado ? 'bg-error-suau text-error' : 'text-error'}`}>{error}</p>}
+      </div>
       {fuente.demo && (
         <>
-          <p className="mt-6 mb-2 text-xs font-semibold text-suau">Demo · usatgèrs d’exemple (alumnat ficticí)</p>
+          <p className="mt-6 mb-2 text-xs font-bold text-suau">Demo · usatgèrs d’exemple (alumnat ficticí)</p>
           <div className="flex flex-wrap gap-2">
             {fuente.demo.usuariosAlumnos.map(u =>
-              <button key={u} type="button" disabled={bloqueado} onClick={() => void enviar(u)} className="min-h-11 rounded-xl bg-superficie px-3 font-mono text-sm ring-1 ring-linha hover:bg-petroli/5 disabled:opacity-45">{u}</button>)}
+              <button key={u} type="button" disabled={bloqueado} onClick={() => void enviar(u)} className="min-h-11 rounded-2xl border-2 border-linha bg-superficie px-3 font-mono text-sm hover:bg-fons disabled:opacity-45">{u}</button>)}
           </div>
         </>
       )}
@@ -107,15 +110,19 @@ function Entrada({ entrar }: { entrar: () => void }) {
 
 function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () => void; recargar: () => Promise<void>; setAviso: (t: string) => void }) {
   const [seleccion, setSeleccion] = useState<{ turnoId: string; esc: EscenarioPublico } | null>(null);
+  const [fet, setFet] = useState<{ esc: EscenarioPublico; torn: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const escenarioDe = (id: string | null) => v.escenaris.find(e => e.escenarioId === id);
+  const nom = v.alumne.nom.split(' ')[0];
 
   const confirmar = async () => {
     if (!seleccion || enviando) return;
     setEnviando(true);
+    const torn = v.torns.find(t => t.id === seleccion.turnoId);
     try {
-      await fuente.trigar(seleccion.turnoId, seleccion.esc.escenarioId);
+      await fuente.triar(seleccion.turnoId, seleccion.esc.escenarioId);
       setAviso('');
+      setFet({ esc: seleccion.esc, torn: torn?.nom ?? '' });
     } catch (e) { setAviso(mensajeError(e)); }
     setSeleccion(null);
     setEnviando(false);
@@ -124,99 +131,86 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
   };
 
   return (
-    <div className={seleccion ? 'pb-40' : ''}>
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm text-suau">{v.alumne.classe}</p>
-          <h1 className="truncate text-2xl font-extrabold">Òla, {v.alumne.nom.split(' ')[0]}!</h1>
+    <div className={seleccion ? 'pb-44' : ''}>
+      <div className="mb-4 flex items-center gap-3">
+        <span className="inclinat-e grid size-12 shrink-0 place-items-center rounded-2xl bg-sorelh text-xl font-black text-tinta" aria-hidden>{nom[0]}</span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-2xl leading-tight font-black">Bon dia, {nom}!</h1>
+          <p className="text-sm font-semibold text-suau">{v.alumne.classe}</p>
         </div>
         <Boton variante="secundario" onClick={salir}><ArrowLeft size={16} /> Gésser</Boton>
       </div>
 
       {!v.torns.length && (
-        <Tarjeta className="text-center">
-          <p className="text-4xl" aria-hidden>🌙</p>
-          <p className="mt-2 font-bold">Ara non i a cap de torn dubèrt entà tu.</p>
-          <p className="text-sm text-suau">Quan era direccion lo dubrisque, poderàs trigar eth tòn scenari.</p>
-        </Tarjeta>
+        <div className="rounded-[2rem] border-2 border-linha bg-superficie p-6 text-center">
+          <Moon className="mx-auto text-blau" size={36} aria-hidden />
+          <p className="mt-2 text-lg font-black">Ara non i a cap de torn dubèrt entà tu.</p>
+          <p className="text-sm font-semibold text-suau">Quan era direccion lo dubrisque, poderàs triar eth tòn scenari.</p>
+        </div>
       )}
 
       {v.torns.map(t => {
         if (t.eleccio) {
           const esc = escenarioDe(t.eleccio.escenariId);
           return (
-            <section key={t.id} className="mb-6" aria-label={`${t.trimestre} · ${t.nom}`}>
+            <section key={t.id} className="mb-8" aria-label={`${t.trimestre} · ${t.nom}`}>
               <Pasos actual={3} />
-              <div className="overflow-hidden rounded-3xl bg-superficie shadow-sm ring-2 ring-ok/40">
-                <div className="flex h-32 items-center justify-center text-7xl" style={{ background: esc?.color ?? '#a9b6bf' }} aria-hidden>{esc?.emoji ?? '—'}</div>
+              <div className="overflow-hidden rounded-[2rem] border-2 border-linha bg-superficie" style={varEsc(esc)}>
+                <div className="cromo-art grid h-36 place-items-center">
+                  <span className="gran-icona esc-icono relative z-10 grid size-20 place-items-center rounded-[28px]"><IconoEsc e={esc} size={42} strokeWidth={2.1} /></span>
+                </div>
                 <div className="p-5 text-center">
-                  <p className="flex items-center justify-center gap-1.5 text-sm font-bold text-ok"><PartyPopper size={18} /> Fèt! · {t.trimestre} · {t.nom}</p>
-                  <p className="mt-1 text-2xl font-extrabold">{esc?.nombre ?? 'ABSENT'}</p>
-                  {esc && <p className="text-suau">{esc.espacio}</p>}
-                  <p className="mt-3 text-sm text-suau">Se te cau cambiar, parla damb eth tòn tutor.</p>
+                  <p className="text-sm font-black text-ok">Fèt! · {t.trimestre} · {t.nom}</p>
+                  <p className="esc-tinta mt-1 text-3xl font-black">{esc?.nombre ?? 'ABSENT'}</p>
+                  {esc && <p className="font-semibold text-suau">{esc.espacio}</p>}
+                  <p className="mt-3 text-sm font-semibold text-suau">Se te cau cambiar, parla damb eth tòn tutor.</p>
                 </div>
               </div>
             </section>
           );
         }
-        const libres = t.opcions.filter(x => !x.realizado && !x.lleno);
-        const no = t.opcions.filter(x => x.realizado || x.lleno);
         const sel = seleccion?.turnoId === t.id ? seleccion.esc : null;
+        const disponibles = t.opcions.filter(x => !x.realizado && !x.lleno).length;
         return (
           <section key={t.id} className="mb-8" aria-label={`${t.trimestre} · ${t.nom}`}>
             <Pasos actual={sel ? 2 : 1} />
-            <h2 className="mb-1 text-lg font-bold">{t.nom} · triga ua aventura</h2>
-            <p className="mb-3 text-sm text-suau">Pòdes trigar un scenari qu’encara non ages hèt e que age places en tua classa.</p>
-            {!libres.length && <Tarjeta><p className="text-sm text-suau">Non i a places liures. Parla damb eth tòn tutor.</p></Tarjeta>}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {libres.map(e => {
+            <h2 className="mb-1 text-[1.35rem] leading-tight font-black">{t.nom} · Quina aventura vòs?</h2>
+            <p className="mb-4 text-sm font-semibold text-suau">Tria un scenari qu’encara non ages hèt e que age places en tua classa.</p>
+            {!disponibles && <p className="mb-3 rounded-3xl bg-avis-suau p-3 text-sm font-bold text-avis">Non i a places liures. Parla damb eth tòn tutor.</p>}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {[...t.opcions].sort((x, y) => Number(x.realizado || x.lleno) - Number(y.realizado || y.lleno)).map(e => {
                 const marcado = sel?.escenarioId === e.escenarioId;
-                const n = e.ocupadas;
+                const off = e.realizado || e.lleno;
                 return (
-                  <button key={e.escenarioId} type="button" aria-pressed={marcado} onClick={() => setSeleccion(marcado ? null : { turnoId: t.id, esc: e })}
-                    className={`relative flex flex-col overflow-hidden rounded-3xl bg-superficie text-left shadow-sm transition ${marcado ? 'ring-4 ring-petroli' : 'ring-1 ring-linha hover:-translate-y-0.5 hover:shadow-md'}`}>
-                    <span className="flex h-20 items-center justify-center text-5xl" style={{ background: e.color }} aria-hidden>{e.emoji}</span>
-                    {marcado && <span className="absolute top-2 right-2 grid size-9 place-items-center rounded-full bg-white text-petroli shadow"><Check size={20} strokeWidth={3} /></span>}
-                    <span className="flex flex-1 flex-col gap-1.5 p-4">
-                      <span className="text-lg font-extrabold">{e.nombre}</span>
-                      <span className="text-sm text-suau">{e.descripcion}</span>
-                      <span className="mt-auto flex items-center gap-2 pt-1 text-xs font-semibold text-suau">
-                        <span className="flex gap-1" aria-hidden>
-                          {Array.from({ length: CUPO }, (_, i) => <span key={i} className={`size-3 rounded-full ${i < n ? 'bg-suau/40' : 'bg-ok'}`} />)}
-                        </span>
-                        {CUPO - n === 1 ? 'Demore 1 plaça' : `Demoren ${CUPO - n} places`}
-                      </span>
+                  <button key={e.escenarioId} type="button" aria-pressed={marcado} disabled={off} style={varEsc(e)}
+                    aria-label={`${e.nombre}${e.realizado ? ', ja realizat' : e.lleno ? ', complèt' : ''}`}
+                    onClick={() => setSeleccion(marcado ? null : { turnoId: t.id, esc: e })}
+                    className={`cromo relative flex flex-col overflow-hidden rounded-[1.75rem] border-2 border-linha bg-superficie text-left disabled:cursor-not-allowed ${marcado ? 'cromo-sel' : ''} ${off ? 'opacity-60 grayscale-[.7]' : ''}`}>
+                    {marcado && <span className="absolute top-2 right-2 z-10 grid size-8 place-items-center rounded-full bg-irange text-white shadow"><Check size={18} strokeWidth={3} /></span>}
+                    <span className="cromo-art grid h-24 place-items-center"><IconoEsc e={e} size={44} strokeWidth={2.2} className="relative z-10" /></span>
+                    <span className="flex flex-1 flex-col gap-1 p-3">
+                      <span className="nom-esc text-[17px] leading-tight font-black">{e.nombre}</span>
+                      <span className="line-clamp-3 text-[13px] leading-snug font-semibold text-suau">{e.descripcion}</span>
+                      <span className="mt-auto pt-1.5"><Plazas n={e.ocupadas} cupo={CUPO} realizado={e.realizado} /></span>
                     </span>
                   </button>
                 );
               })}
             </div>
-            {no.length > 0 && (
-              <details className="mt-3 rounded-2xl bg-superficie px-4 ring-1 ring-linha">
-                <summary className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold text-suau"><Lock size={15} /> Non disponibles ({no.length})</summary>
-                <ul className="divide-y divide-linha pb-2">
-                  {no.map(e => (
-                    <li key={e.escenarioId} className="flex min-h-11 items-center gap-3 text-sm">
-                      <span aria-hidden className="text-xl">{e.emoji}</span><span className="flex-1 font-semibold">{e.nombre}</span>
-                      {e.realizado ? <Etiqueta>JA REALIZAT</Etiqueta> : <Etiqueta tono="error">COMPLÈT</Etiqueta>}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
           </section>
         );
       })}
 
       {v.recorregut.length > 0 && (
         <section className="mt-6">
-          <h2 className="mb-2 text-sm font-bold text-suau">Eth mèn recorregut</h2>
+          <h2 className="mb-2 text-lg font-black">Eth mèn recorregut</h2>
           <ul className="flex flex-wrap gap-2">
             {v.recorregut.map((r, i) => {
               const esc = escenarioDe(r.escenariId);
               return (
-                <li key={i} className="flex items-center gap-2 rounded-full bg-superficie py-1.5 pr-3 pl-2 text-sm ring-1 ring-linha">
-                  <span aria-hidden>{esc?.emoji ?? '—'}</span><b>{esc?.nombre ?? 'ABSENT'}</b><span className="text-xs text-suau">{r.quan}</span>
+                <li key={i} className="flex items-center gap-2 rounded-full border-2 border-linha bg-superficie py-1 pr-3 pl-1 text-sm" style={varEsc(esc)}>
+                  <span className="esc-icono grid size-7 place-items-center rounded-full" aria-hidden><IconoEsc e={esc} size={15} /></span>
+                  <b className="font-black">{esc?.nombre ?? 'ABSENT'}</b><span className="text-xs font-semibold text-suau">{r.quan}</span>
                 </li>
               );
             })}
@@ -225,38 +219,66 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
       )}
 
       {seleccion && (
-        <div className="fixed inset-x-0 bottom-0 z-50 border-t border-linha bg-superficie/95 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur" role="region" aria-label="Confirmar era eleccion">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-2xl" style={{ background: seleccion.esc.color }} aria-hidden>{seleccion.esc.emoji}</span>
+        <div className="puja fixed inset-x-2 bottom-2 z-50 mx-auto max-w-xl rounded-[2rem] border-2 border-linha bg-superficie px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgb(0_0_0/0.14)]" role="region" aria-label="Confirmar era eleccion" style={varEsc(seleccion.esc)}>
+          <div className="flex items-center gap-3">
+            <span className="esc-icono inclinat-e grid size-14 shrink-0 place-items-center rounded-[20px]" aria-hidden><IconoEsc e={seleccion.esc} size={28} /></span>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-extrabold">{seleccion.esc.nombre}</p>
-              <p className="truncate text-xs text-suau">{seleccion.esc.espacio} · un còp confirmat, non lo poderàs cambiar tu solet</p>
+              <p className="text-xs font-black tracking-wide text-suau uppercase">2 · Confirmar</p>
+              <p className="esc-tinta truncate text-xl font-black">{seleccion.esc.nombre}</p>
+              <p className="truncate text-xs font-semibold text-suau">{seleccion.esc.espacio} · dempús non lo poderàs cambiar tu solet</p>
             </div>
-            <div className="grid w-full grid-cols-[auto_1fr] gap-2 sm:w-auto">
-              <Boton variante="secundario" onClick={() => setSeleccion(null)}>Tornar</Boton>
-              <Boton disabled={enviando} onClick={() => void confirmar()}><Check size={16} /> Confirmar</Boton>
-            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-[auto_1fr] gap-2">
+            <Boton variante="secundario" className="min-h-12" onClick={() => setSeleccion(null)}>Tornar</Boton>
+            <Boton variante="accio" className="min-h-12 text-base" disabled={enviando} onClick={() => void confirmar()}><Check size={18} strokeWidth={3} /> Confirmar</Boton>
           </div>
         </div>
       )}
+      {fet && <Celebracion esc={fet.esc} torn={fet.torn} onCerrar={() => setFet(null)} />}
     </div>
   );
 }
 
-/** Indicador de pasos: triga → confirma → fèt. */
-function Pasos({ actual }: { actual: 1 | 2 | 3 }) {
-  const pasos = ['Triga', 'Confirma', 'Fèt'];
+/** «3 Fèt!»: hoja de celebración con confeti (CSS; quieto con «reducir movimiento»). */
+function Celebracion({ esc, torn, onCerrar }: { esc: EscenarioPublico; torn: string; onCerrar: () => void }) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [onCerrar]);
   return (
-    <ol className="mb-3 flex items-center gap-2 text-xs font-semibold" aria-label={`Pas ${actual} de 3`}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-tinta/35 p-2 sm:items-center" onClick={onCerrar}>
+      <div role="dialog" aria-modal="true" aria-label="Ja as triat!" style={varEsc(esc)} onClick={e => e.stopPropagation()}
+        className="puja relative w-full max-w-md overflow-hidden rounded-[2.25rem] bg-superficie px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center shadow-2xl">
+        <div className="confeti" aria-hidden>{Array.from({ length: 16 }, (_, i) => <i key={i} />)}</div>
+        <button type="button" aria-label="Barrar" onClick={onCerrar} className="absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-full hover:bg-fons"><X size={20} /></button>
+        <div className="relative mx-auto mb-5 size-20">
+          <span className="salt gran-icona esc-icono grid size-20 place-items-center rounded-[28px]"><IconoEsc e={esc} size={40} /></span>
+          <span className="absolute -right-2.5 -bottom-2 grid size-9 place-items-center rounded-full bg-ok-viu text-white shadow-[0_0_0_4px_#fff]"><Check size={20} strokeWidth={3} /></span>
+        </div>
+        <Pasos actual={3} centrat />
+        <h2 className="relative text-[2rem] leading-tight font-black text-blau">Ja as triat!</h2>
+        <p className="relative mt-1 text-lg font-extrabold">Vas a <span className="esc-tinta">{esc.nombre}</span>{torn ? ` · ${torn}` : ''}</p>
+        <p className="relative mt-1 text-sm font-semibold text-suau">Se te cau cambiar, parla damb eth tòn tutor.</p>
+        <Boton variante="accio" className="relative mt-4 min-h-12 w-full text-lg" onClick={onCerrar}>D’acòrd!</Boton>
+      </div>
+    </div>
+  );
+}
+
+/** Pasos: «1 Aventura · 2 Confirmar · 3 Fèt!». */
+function Pasos({ actual, centrat = false }: { actual: 1 | 2 | 3; centrat?: boolean }) {
+  const pasos = ['Aventura', 'Confirmar', 'Fèt!'];
+  return (
+    <ol className={`mb-3 flex gap-1.5 ${centrat ? 'relative justify-center' : ''}`} aria-label={`Pas ${actual} de 3`}>
       {pasos.map((p, i) => {
-        const hecho = i + 1 < actual || actual === 3;
+        const on = i + 1 === actual;
+        const hecho = i + 1 < actual;
         return (
-        <li key={p} className={`flex items-center gap-1.5 ${i + 1 <= actual ? 'text-petroli' : 'text-suau/70'}`}>
-          <span className={`grid size-6 place-items-center rounded-full text-[11px] ${hecho ? 'bg-petroli text-white' : i + 1 === actual ? 'bg-petroli/15 ring-2 ring-petroli' : 'bg-fons'}`}>
-            {hecho ? <Check size={13} strokeWidth={3} /> : i + 1}
-          </span>
-          {p}{i < 2 && <span className="mx-1 h-px w-5 bg-linha" aria-hidden />}
-        </li>
+          <li key={p} aria-current={on ? 'step' : undefined}
+            className={`flex h-8 flex-1 items-center justify-center gap-1 rounded-full border-2 px-2 text-xs font-black whitespace-nowrap ${centrat ? 'max-w-28' : ''} ${on ? 'border-sorelh bg-sorelh text-tinta' : hecho ? 'border-linha bg-superficie text-ok' : 'border-linha bg-superficie text-suau'}`}>
+            {(hecho || (on && actual === 3)) && <Check size={13} strokeWidth={3} />}{i + 1} {p}
+          </li>
         );
       })}
     </ol>

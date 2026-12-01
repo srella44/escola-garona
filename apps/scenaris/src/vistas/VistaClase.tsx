@@ -24,7 +24,7 @@ export function VistaClase({ claseId, tutoria = false }: { claseId?: string; tut
     return (
       <div className="space-y-4">
         <h1 className="flex items-center gap-2 text-2xl font-extrabold"><GraduationCap /> Tutoria</h1>
-        <Vacio>Non ès tutor de cap de classa. Es tues avaloracions son en «Auei» e «Seguiment».</Vacio>
+        <Vacio>Non ès tutor de cap de classa. Es tues avaloracions son en «Avalorar».</Vacio>
       </div>
     );
   }
@@ -38,16 +38,16 @@ export function VistaClase({ claseId, tutoria = false }: { claseId?: string; tut
     <div className="space-y-3">
       <div className="flex items-end justify-between gap-2">
         <div className="min-w-0">
-          {!tutoria && <Volver onClick={tornar}>Auei</Volver>}
+          {!tutoria && <Volver onClick={tornar}>Tornar</Volver>}
           <h1 className="text-2xl font-extrabold">{tutoria ? `Tutoria · ${clase.nombre}` : `Classa ${clase.nombre}`}</h1>
           <p className="text-sm text-suau">{alumnos.length} alumnes · {n('pendents')} damb avaloracions pendentes</p>
         </div>
         <div className="flex shrink-0 gap-1">
           <button type="button" aria-label="Estadistiques dera classa" title="Estadistiques dera classa" onClick={() => ir({ v: 'estadisticas', claseId: clase.id })}
-            className="grid size-11 place-items-center rounded-xl bg-superficie text-petroli ring-1 ring-linha hover:bg-fons"><ChartColumn size={18} /></button>
+            className="grid size-11 place-items-center rounded-xl bg-superficie text-blau border-2 border-linha hover:bg-fons"><ChartColumn size={18} /></button>
           <button type="button" aria-label="PDF de comentaris dera classa" title="PDF de comentaris dera classa"
             onClick={() => avisar('ok', 'Demo: eth PDF de comentaris dera classa se genère en servidor ena version reau.')}
-            className="grid size-11 place-items-center rounded-xl bg-superficie text-petroli ring-1 ring-linha hover:bg-fons"><FileText size={18} /></button>
+            className="grid size-11 place-items-center rounded-xl bg-superficie text-blau border-2 border-linha hover:bg-fons"><FileText size={18} /></button>
         </div>
       </div>
 
@@ -58,7 +58,7 @@ export function VistaClase({ claseId, tutoria = false }: { claseId?: string; tut
       ]} />
 
       {!visibles.length ? <Vacio>Cap d’alumne damb aguest filtre.</Vacio> : (
-        <ul className="divide-y divide-linha overflow-hidden rounded-2xl bg-superficie shadow-sm ring-1 ring-linha">
+        <ul className="divide-y-2 divide-linha overflow-hidden rounded-2xl bg-superficie border-2 border-linha">
           <li className="hidden items-center gap-2 bg-fons/60 px-3 py-1.5 text-[11px] font-bold tracking-wider text-suau uppercase sm:flex" aria-hidden>
             <span className="flex-1">Alumne</span>
             {estado.trimestres.map(t => <span key={t.id} className="w-20 text-center">{t.nombre.replace(' trimèstre', ' trim.')}</span>)}

@@ -5,7 +5,8 @@ import { useSesion } from '../sesion';
 import {
   alumnosDeClase, nombresResponsables, trimestreDe, clasesConAlumnos,
 } from '../componentes/comun';
-import { Boton, Chips, Etiqueta, Interruptor, Modal, Ocupacion, Progreso, Segmentado, Vacio } from '../ui';
+import { Boton, Chips, Etiqueta, Interruptor, Modal, Progreso, Segmentado, Vacio } from '../ui';
+import { PastillaEsc, Plazas, varEsc } from '../componentes/Escenario';
 import { escenario, esDireccion, eleccionDe, participacionDe, ocupadas, realizado, tieneDatos, type Eleccion, type TurnoEleccion } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 
@@ -45,7 +46,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
   if (!misClases.length) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-extrabold">Eleccions</h1>
+        <h1 className="text-2xl font-black">Eleccions</h1>
         <Vacio>Non ès tutor de cap de classa. Es eleccions les enregistre eth tutor o era direccion.</Vacio>
       </div>
     );
@@ -117,8 +118,8 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-extrabold">Eleccions</h1>
-          <p className="text-sm text-suau">Er alumnat ditz eth scenari e tu l’enregistres: un toc per alumne.</p>
+          <h1 className="text-2xl font-black">Eleccions</h1>
+          <p className="text-sm font-semibold text-suau">Er alumnat ditz eth scenari e tu l’enregistres: un toc per alumne.</p>
         </div>
         {esAdmin && (
           <Boton variante="secundario" onClick={verAlumnat}>Web der alumnat <ExternalLink size={15} /></Boton>
@@ -139,30 +140,30 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
           const act = t.id === turno.id;
           return (
             <button key={t.id} type="button" aria-pressed={act} onClick={() => setTurnoId(t.id)}
-              className={`flex min-h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-3 text-sm font-semibold ring-1 ${act ? 'bg-petroli text-white ring-petroli' : 'bg-superficie ring-linha hover:bg-fons'}`}>
-              {t.abierto && <span className="size-2 rounded-full bg-corau" title="Dubèrt entar alumnat" />}
+              className={`flex min-h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 px-3 text-sm font-extrabold ${act ? 'border-blau bg-blau text-white' : 'border-linha bg-superficie hover:bg-fons'}`}>
+              {t.abierto && <span className="size-2 rounded-full bg-irange" title="Dubèrt entar alumnat" />}
               {t.nombre}
-              <span className={`rounded-md px-1.5 text-xs ${act ? 'bg-white/20' : hechos === alumnos.length ? 'bg-ok-suau text-ok' : 'bg-avis-suau text-avis'}`}>{hechos}/{alumnos.length}</span>
+              <span className={`rounded-full px-1.5 text-xs ${act ? 'bg-white/20' : hechos === alumnos.length ? 'bg-ok-suau text-ok' : 'bg-avis-suau text-avis'}`}>{hechos}/{alumnos.length}</span>
             </button>
           );
         })}
       </div>
 
       {/* Resumen del turno y acción principal. */}
-      <div className="rounded-2xl bg-superficie p-3 shadow-sm ring-1 ring-linha">
+      <div className="rounded-3xl border-2 border-linha bg-superficie p-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="font-bold">{clase.nombre} · {turno.nombre} · {tri.nombre}</p>
+            <p className="font-black">{clase.nombre} · {turno.nombre} · {tri.nombre}</p>
             <div className="mt-1.5"><Progreso valor={alumnos.length - pendientesTurno.length} max={alumnos.length} /></div>
           </div>
           {pendientesTurno.length > 0 ? (
-            <Boton className="w-full sm:w-auto" onClick={() => abrir(pendientesTurno[0].id, turno)}>
+            <Boton variante="accio" className="w-full sm:w-auto" onClick={() => abrir(pendientesTurno[0].id, turno)}>
               <Zap size={16} /> Enregistrar {pendientesTurno.length} pendents
             </Boton>
           ) : <Etiqueta tono="ok">Tota era classa a scenari</Etiqueta>}
         </div>
         {esAdmin ? (
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-linha pt-2">
+          <div className="mt-3 flex items-center justify-between gap-3 border-t-2 border-linha pt-2">
             <span className="text-sm"><b>Web der alumnat</b> <span className="text-suau">· {turno.abierto ? 'aguest torn ei dubèrt' : 'barrada'}</span></span>
             <Interruptor activo={turno.abierto} etiqueta="Torn dubèrt entar alumnat" onCambio={alternarTurno} />
           </div>
@@ -175,11 +176,11 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
           { v: 'toti', t: 'Toti', n: filas.length }, { v: 'sense', t: 'Sense scenari', n: pendientesTurno.length },
           ...(nEnlaces ? [{ v: 'enlacos' as const, t: 'Enlaç pendent', n: nEnlaces }] : []),
         ]} />
-        <ul className="divide-y divide-linha overflow-hidden rounded-2xl bg-superficie shadow-sm ring-1 ring-linha">
+        <ul className="divide-y-2 divide-linha overflow-hidden rounded-3xl border-2 border-linha bg-superficie">
           {filas.filter(x => pasa(filtro, x)).map(x => (
             <li key={x.a.id}>
               <button type="button" onClick={() => abrir(x.a.id, turno)} className="flex min-h-14 w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-fons/60">
-                <span className="min-w-0 flex-1 truncate font-semibold">{x.a.nombre}</span>
+                <span className="min-w-0 flex-1 truncate font-extrabold">{x.a.nombre}</span>
                 <CeldaEleccion el={x.el} protegida={x.protegida} />
               </button>
             </li>
@@ -188,13 +189,13 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
       </div>
 
       {/* Escritorio: matriz alumnos × turnos del trimestre. */}
-      <div className="hidden overflow-hidden rounded-2xl bg-superficie shadow-sm ring-1 ring-linha lg:block">
+      <div className="hidden overflow-hidden rounded-3xl border-2 border-linha bg-superficie lg:block">
         <table className="w-full table-fixed text-sm">
           <thead>
             <tr className="border-b border-linha text-left text-xs text-suau">
               <th className="w-48 px-3 py-2">Alumne</th>
               {turnosTri.map(t => (
-                <th key={t.id} className={`px-2 py-2 ${t.id === turno.id ? 'bg-petroli/5 text-petroli' : ''}`}>
+                <th key={t.id} className={`px-2 py-2 ${t.id === turno.id ? 'bg-blau/5 text-blau' : ''}`}>
                   <button type="button" onClick={() => setTurnoId(t.id)} className="min-h-11 font-bold">{t.nombre} · {alumnos.length - sinEleccion(t).length}/{alumnos.length}</button>
                 </th>
               ))}
@@ -207,9 +208,9 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
                 {turnosTri.map(t => {
                   const c = celda(a.id, t);
                   return (
-                    <td key={t.id} className={`px-1 py-1 ${t.id === turno.id ? 'bg-petroli/5' : ''}`}>
+                    <td key={t.id} className={`px-1 py-1 ${t.id === turno.id ? 'bg-blau/5' : ''}`}>
                       <button type="button" onClick={() => abrir(a.id, t)} aria-label={`${a.nombre} · ${t.nombre}`}
-                        className="flex min-h-11 w-full items-center rounded-xl px-2 text-left hover:bg-fons hover:ring-1 hover:ring-petroli/30">
+                        className="flex min-h-11 w-full items-center rounded-xl px-2 text-left hover:bg-fons hover:ring-1 hover:ring-blau/30">
                         <CeldaEleccion el={c.el} protegida={c.protegida} ancho />
                       </button>
                     </td>
@@ -221,27 +222,40 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
         </table>
       </div>
 
-      {/* Plazas de la clase: escenarios × turnos. */}
-      <details className="group rounded-2xl bg-superficie shadow-sm ring-1 ring-linha" open>
-        <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 text-sm font-bold">
+      {/* Móvil: plazas de la clase en el turno, una tarjeta por escenario (verde · ámbar la última · rojo COMPLÈT). */}
+      <section className="lg:hidden" aria-label={`Places de ${clase.nombre} · ${turno.nombre}`}>
+        <h2 className="mb-2 px-1 text-sm font-black">Places de {clase.nombre} · {turno.nombre} <span className="font-semibold text-suau">· màxim {CUPO}</span></h2>
+        <ul className="grid grid-cols-2 gap-2">
+          {estado.escenarios.filter(e => e.activo).map(e => (
+            <li key={e.id} style={varEsc(e)} className="esc-fons esc-borde flex flex-col gap-1.5 rounded-3xl border-2 p-2.5">
+              <span className="flex items-center gap-2"><PastillaEsc e={e} mida="sm" tono="fuerte" /><span className="truncate text-sm font-black">{e.nombre}</span></span>
+              <Plazas n={ocup(e.id)} cupo={CUPO} compacta />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Escritorio: plazas de la clase, escenarios × turnos. */}
+      <details className="group hidden rounded-3xl border-2 border-linha bg-superficie lg:block" open>
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 text-sm font-black">
           Places de {clase.nombre} · màxim {CUPO} per scenari e torn
           <ChevronRight size={16} className="text-suau transition group-open:rotate-90" />
         </summary>
-        <div className="overflow-x-auto border-t border-linha">
+        <div className="overflow-x-auto border-t-2 border-linha" data-sense-lliscar>
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs text-suau">
               <th className="px-3 py-1.5">Scenari</th>
-              {turnosTri.map(t => <th key={t.id} className={`px-2 py-1.5 text-center ${t.id === turno.id ? 'text-petroli' : ''}`}>T{t.numero}</th>)}
+              {turnosTri.map(t => <th key={t.id} className={`px-2 py-1.5 text-center ${t.id === turno.id ? 'text-blau' : ''}`}>T{t.numero}</th>)}
             </tr></thead>
             <tbody>
               {estado.escenarios.map(e => (
                 <tr key={e.id} className="border-t border-linha/60">
-                  <td className="truncate px-3 py-1.5"><span aria-hidden>{e.emoji}</span> {e.nombre}</td>
+                  <td className="px-3 py-1.5"><span className="flex items-center gap-2 font-bold"><PastillaEsc e={e} mida="sm" /> <span className="truncate">{e.nombre}</span></span></td>
                   {turnosTri.map(t => {
                     const n = ocup(e.id, t);
                     return (
                       <td key={t.id} className="px-1 py-1.5 text-center">
-                        <span className={`inline-block min-w-10 rounded-md px-1.5 text-xs font-bold ${n > CUPO ? 'bg-avis-suau text-avis' : n === CUPO ? 'bg-error-suau text-error' : n ? 'bg-fons text-tinta' : 'text-suau/60'}`}>
+                        <span className={`inline-block min-w-10 rounded-full px-1.5 text-xs font-black ${n > CUPO ? 'bg-error text-white' : n === CUPO ? 'bg-error-suau text-error' : n === CUPO - 1 ? 'bg-avis-suau text-avis' : n ? 'bg-ok-suau text-ok' : 'text-suau/60'}`}>
                           {n}/{CUPO}
                         </span>
                       </td>
@@ -266,13 +280,13 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
           <Modal titulo={`${t.nombre} · ${trimestreDe(estado, t.trimestreId).nombre}`} onCerrar={cerrar}>
             <div className="mb-3 flex items-center gap-2">
               <button type="button" aria-label="Alumne anterior" disabled={i === 0} onClick={() => ir(-1)}
-                className="grid size-11 shrink-0 place-items-center rounded-xl ring-1 ring-linha disabled:opacity-30"><ChevronLeft size={20} /></button>
+                className="grid size-11 shrink-0 place-items-center rounded-xl border-2 border-linha disabled:opacity-30"><ChevronLeft size={20} /></button>
               <div className="min-w-0 flex-1 text-center">
-                <p className="truncate text-xl font-extrabold">{a.nombre}</p>
+                <p className="truncate text-xl font-black">{a.nombre}</p>
                 <p className="text-xs text-suau">{i + 1}/{alumnos.length} · {clase.nombre} · {quedan ? `ne queden ${quedan} sense scenari` : 'toti damb scenari'}</p>
               </div>
               <button type="button" aria-label="Alumne següent" disabled={i === alumnos.length - 1} onClick={() => ir(1)}
-                className="grid size-11 shrink-0 place-items-center rounded-xl ring-1 ring-linha disabled:opacity-30"><ChevronRight size={20} /></button>
+                className="grid size-11 shrink-0 place-items-center rounded-xl border-2 border-linha disabled:opacity-30"><ChevronRight size={20} /></button>
             </div>
 
             {paso.tipo === 'excepcion' ? (
@@ -282,7 +296,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
                   <>
                     <p className="text-suau">Coma direccion pòs autorizar ua plaça excepcionau ({nExc + 1}/{CUPO}). Quedarà enregistrada damb eth motiu.</p>
                     <textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} placeholder="Motiu dera excepcion (obligatòri)" aria-label="Motiu dera excepcion"
-                      className="w-full rounded-xl bg-superficie p-3 ring-1 ring-linha" />
+                      className="w-full rounded-xl bg-superficie p-3 border-2 border-linha" />
                   </>
                 ) : nExc === CUPO ? (
                   <p className="text-suau">Coma tutor pòs autorizar <b>ua 4a plaça</b>. Sonque ua classa de cada nivèu la pòt utilizar en aguest scenari e torn.</p>
@@ -312,22 +326,32 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
                 ({nombresResponsables(estado, part!.responsables)}). Non se pòt cambiar eth scenari.
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
-                {estado.escenarios.map(e => {
-                  const mio = el?.escenarioId === e.id;
-                  const hecho = !mio && realizado(estado, a.id, e.id, { trimestreId: t.trimestreId, turno: t.numero });
-                  const n = ocup(e.id, t);
-                  return (
-                    <button key={e.id} type="button" disabled={hecho} aria-pressed={mio} onClick={() => (mio ? avanzar(estado, a.id, t) : guardar(a.id, t, e.id))}
-                      className={`flex min-h-20 flex-col items-start justify-between gap-1 rounded-2xl p-2.5 text-left ring-2 transition disabled:opacity-40 ${mio ? 'ring-petroli' : 'ring-transparent hover:ring-petroli/30'}`}
-                      style={{ background: e.color + (hecho ? '10' : '1f') }}>
-                      <span className="flex w-full items-center justify-between gap-1"><span className="text-2xl" aria-hidden>{e.emoji}</span>{mio && <Etiqueta tono="petroli">ARA</Etiqueta>}</span>
-                      <span className="text-sm leading-tight font-bold">{e.nombre}</span>
-                      {hecho ? <Etiqueta>JA REALIZAT</Etiqueta> : <Ocupacion n={n} />}
-                    </button>
-                  );
-                })}
-              </div>
+              (() => {
+                // Sin elección: solo los escenarios que puede elegir (los ya hechos se esconden; los completos siguen
+                // visibles porque el tutor puede dar la 4.ª plaza y la dirección una excepcional).
+                const opciones = estado.escenarios.filter(e => e.activo || el?.escenarioId === e.id).map(e => ({
+                  e, mio: el?.escenarioId === e.id, n: ocup(e.id, t),
+                  hecho: el?.escenarioId !== e.id && realizado(estado, a.id, e.id, { trimestreId: t.trimestreId, turno: t.numero }),
+                }));
+                const visibles = opciones.filter(o => !o.hecho);
+                const ocultos = opciones.length - visibles.length;
+                return (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      {visibles.map(({ e, mio, n }) => (
+                        <button key={e.id} type="button" aria-pressed={mio} onClick={() => (mio ? avanzar(estado, a.id, t) : guardar(a.id, t, e.id))}
+                          style={varEsc(e)}
+                          className={`esc-fons flex min-h-[5.5rem] flex-col items-start justify-between gap-1.5 rounded-3xl border-2 p-2.5 text-left transition ${mio ? 'border-irange shadow-[0_0_0_2px_var(--color-irange)]' : 'esc-borde hover:brightness-[.98]'}`}>
+                          <span className="flex w-full items-center justify-between gap-1"><PastillaEsc e={e} tono="fuerte" />{mio && <Etiqueta tono="blau">ARA</Etiqueta>}</span>
+                          <span className="text-sm leading-tight font-black">{e.nombre}</span>
+                          <span className="w-full"><Plazas n={n} cupo={CUPO} compacta /></span>
+                        </button>
+                      ))}
+                    </div>
+                    {ocultos > 0 && <p className="mt-2 text-xs font-semibold text-suau">{ocultos} {ocultos === 1 ? 'scenari ja realizat amagat' : 'scenaris ja realizadi amagadi'} (non se pòden repetir).</p>}
+                  </>
+                );
+              })()
             )}
 
             {paso.tipo === 'elegir' && (
@@ -356,17 +380,17 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
 function CeldaEleccion({ el, protegida, ancho = false }: { el: Eleccion | undefined; protegida: boolean; ancho?: boolean }) {
   const { estado } = useDatos();
   if (!el) {
-    return <span className={`inline-flex items-center gap-1 rounded-full bg-avis-suau px-2.5 py-1 text-xs font-bold text-avis ${ancho ? '' : 'shrink-0'}`}><Plus size={13} /> Sense scenari</span>;
+    return <span className={`inline-flex items-center gap-1 rounded-full bg-avis-suau px-2.5 py-1 text-xs font-black text-avis ${ancho ? '' : 'shrink-0'}`}><Plus size={13} /> Sense scenari</span>;
   }
   if (el.estado === 'ABSENT') return <span className="shrink-0 rounded-full bg-fons px-2.5 py-1 text-xs font-bold text-suau">ABSENT</span>;
   const e = escenario(estado, el.escenarioId)!;
   return (
     <span className={`inline-flex min-w-0 items-center gap-1.5 ${ancho ? 'w-full' : 'max-w-[60%] shrink-0'}`}>
-      <span className="grid size-7 shrink-0 place-items-center rounded-lg text-base" style={{ background: e.color + '26' }} aria-hidden>{e.emoji}</span>
-      <span className="min-w-0 truncate text-sm font-semibold">{e.nombre}</span>
+      <PastillaEsc e={e} mida="sm" />
+      <span className="min-w-0 truncate text-sm font-extrabold">{e.nombre}</span>
       {el.plaza !== 'normal' && <span className="shrink-0 rounded bg-avis-suau px-1 text-[10px] font-bold text-avis" title={el.motivo}>{el.plaza === 'cuarta' ? '4a' : 'exc.'}</span>}
-      {el.origen === 'Alumne' && <span className="shrink-0 rounded bg-info-suau px-1 text-[10px] font-bold text-info" title="Trigat peth alumne ena web">alumne</span>}
-      {el.estado === 'Enregistrada' && <span className="size-2 shrink-0 rounded-full bg-[#3b7dc4]" title="Enlaç pendent" />}
+      {el.origen === 'Alumne' && <span className="shrink-0 rounded bg-info-suau px-1 text-[10px] font-bold text-info" title="Triat per er alumne ena web">alumne</span>}
+      {el.estado === 'Enregistrada' && <span className="size-2 shrink-0 rounded-full bg-blau" title="Enlaç pendent" />}
       {protegida && <Lock size={12} className="shrink-0 text-suau" aria-label="avaloracion protegida" />}
     </span>
   );

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { Building2, ChevronRight, ClipboardCheck, LayoutGrid, RotateCcw, Shield, SlidersHorizontal } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
 import {
-  abierta, alumnosDeClase, claseDeAlumno, clasesConAlumnos,
+  alumnosDeClase, claseDeAlumno, clasesConAlumnos,
 } from '../componentes/comun';
-import { BarraApilada, Boton, Buscador, Cabecera, Campo, Chips, COLOR_ESTADO, Etiqueta, Modal, Progreso, Selector, Tarjeta, Vacio } from '../ui';
-import { docente, esDireccion, contarEstados, EXPLICACION_MEDIA, type ModoMedia, type RolDocente } from '@garona/reglas-escenarios';
+import { BarraApilada, Boton, Buscador, Cabecera, Campo, Chips, COLOR_ESTADO, Etiqueta, Modal, Progreso, Segmentado, Selector, Tarjeta, Vacio } from '../ui';
+import { docente, contarEstados, EXPLICACION_MEDIA, type ModoMedia, type RolDocente } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { mensajeError, type CuentaDocente } from '../fuente/tipos';
 import { useDatos } from '../datos';
@@ -14,10 +14,10 @@ import { useDatos } from '../datos';
 export function SeccionesConsola() {
   const { ruta, raiz } = useSesion();
   const sec: { t: string; r: Ruta }[] = [
-    { t: 'Resum', r: { v: 'resum' } }, { t: 'Centre', r: { v: 'centre' } }, { t: 'Scenaris', r: { v: 'adminScenaris' } },
+    { t: 'Progrès', r: { v: 'resum' } }, { t: 'Centre', r: { v: 'centre' } }, { t: 'Scenaris', r: { v: 'adminScenaris' } },
     { t: 'Avaloracions', r: { v: 'adminAvaloracions' } }, { t: 'Configuracion', r: { v: 'config' } },
   ];
-  return <Chips valor={ruta.v} onCambio={v => raiz(sec.find(x => x.r.v === v)!.r)} opciones={sec.map(x => ({ v: x.r.v, t: x.t }))} />;
+  return <div data-sense-lliscar><Chips valor={ruta.v} onCambio={v => raiz(sec.find(x => x.r.v === v)!.r)} opciones={sec.map(x => ({ v: x.r.v, t: x.t }))} /></div>;
 }
 
 /*
@@ -27,56 +27,66 @@ export function SeccionesConsola() {
  */
 export function VistaResum() {
   const { estado } = useDatos();
-  const { raiz } = useSesion();
+  const { ir } = useSesion();
   const c = contarEstados(estado.participaciones);
   const informes = (e: string) => estado.documentos.filter(d => d.estado === e).length;
-  const porDocente = estado.docentes.filter(d => !esDireccion(d)).map(d => {
-    const ps = estado.participaciones.filter(p => p.responsables.includes(d.id));
-    return { d, pend: ps.filter(abierta).length, total: ps.length };
-  }).filter(x => x.total).sort((a, b) => b.pend - a.pend);
+  const [tri, setTri] = useState('toti');
+  const deTri = estado.participaciones.filter(p => (tri === 'toti' || p.trimestreId === tri) && p.estado !== 'ABSENT');
+  const fila = (ps: typeof deTri) => {
+    const hechas = ps.filter(p => p.estado === 'Acabada').length;
+    return { hechas, total: ps.length, pend: ps.length - hechas, pct: ps.length ? Math.round((hechas / ps.length) * 100) : 100 };
+  };
+  const porClase = clasesConAlumnos(estado).map(cl => ({ cl, ...fila(deTri.filter(p => claseDeAlumno(estado, p.alumnoId).id === cl.id)) }))
+    .sort((x, y) => x.pct - y.pct);
+  const porDocente = estado.docentes.map(d => ({ d, ...fila(deTri.filter(p => p.responsables.includes(d.id))) }))
+    .filter(x => x.total).sort((x, y) => x.pct - y.pct || y.pend - x.pend);
+  const media = porDocente.length ? porDocente.reduce((a, x) => a + x.pct, 0) / porDocente.length : 100;
   const validas = estado.participaciones.length - c.ABSENT;
+  const color = (pct: number) => (pct >= 80 ? 'var(--color-ok-viu)' : pct >= 50 ? 'var(--color-avis-viu)' : 'var(--color-error-viu)');
   return (
     <div className="space-y-4">
-      <Cabecera titulo="Consòla" icono={<Shield />} subtitulo="2026–2027 · on cau actuar." />
+      <Cabecera titulo="Consòla" icono={<Shield />} subtitulo={`${estado.curso.nombre} · on cau actuar.`} />
       <SeccionesConsola />
       <Tarjeta>
-        <p className="mb-2 text-sm"><b className="text-2xl font-extrabold">{validas ? Math.round((c.Acabada / validas) * 100) : 0}%</b> des avaloracions acabades · {c.Pendent + c['En cors']} pendentes</p>
+        <p className="mb-2 text-sm"><b className="text-2xl font-black">{validas ? Math.round((c.Acabada / validas) * 100) : 0}%</b> des avaloracions acabades · {c.Pendent + c['En cors']} pendentes</p>
         <BarraApilada partes={[
           { n: c.Acabada, color: COLOR_ESTADO.Acabada, t: 'acabades' }, { n: c['En cors'], color: COLOR_ESTADO['En cors'], t: 'en cors' },
           { n: c.Pendent, color: COLOR_ESTADO.Pendent, t: 'pendentes' }, { n: c.ABSENT, color: COLOR_ESTADO.ABSENT, t: 'absències' },
         ]} />
-        <p className="mt-3 border-t border-linha pt-2 text-sm text-suau">
+        <p className="mt-3 border-t-2 border-linha pt-2 text-sm text-suau">
           Informes 2au trimèstre: <b className="text-tinta">{informes('Validat')} validadi</b> · {informes('Entà revisar')} entà revisar · {informes('En cors')} en cors
         </p>
       </Tarjeta>
+      <h2 className="px-1 pt-1 text-lg font-black">Progrès dera avaloracion</h2>
+      <Segmentado etiqueta="Trimèstre deth progrès" valor={tri} onCambio={setTri}
+        opciones={[{ v: 'toti', t: 'Toti' }, ...estado.trimestres.map(t => ({ v: t.id, t: `T${t.numero}`, aria: t.nombre }))]} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Tarjeta className="p-0">
-          <h2 className="px-4 pt-3 pb-1 font-bold">Per classa</h2>
-          <ul className="divide-y divide-linha">
-            {clasesConAlumnos(estado).map(cl => {
-              const ps = estado.participaciones.filter(p => claseDeAlumno(estado, p.alumnoId).id === cl.id && p.estado !== 'ABSENT');
-              const hechas = ps.filter(p => p.estado === 'Acabada').length;
-              return (
-                <li key={cl.id}>
-                  <button type="button" onClick={() => raiz({ v: 'clase', claseId: cl.id })} className="flex min-h-12 w-full items-center gap-3 px-4 text-left hover:bg-fons/60">
-                    <span className="w-12 font-bold">{cl.nombre}</span>
-                    <span className="flex-1"><Progreso valor={hechas} max={ps.length} /></span>
-                    <span className="w-20 text-right text-xs text-suau">{hechas}/{ps.length}</span>
-                    <ChevronRight size={16} className="text-suau" />
-                  </button>
-                </li>
-              );
-            })}
+          <h3 className="px-4 pt-3 pb-1 font-black">Per classa</h3>
+          <ul className="divide-y-2 divide-linha" aria-label="Progrès per classa">
+            {porClase.map(({ cl, hechas, total, pct }) => (
+              <li key={cl.id}>
+                <button type="button" onClick={() => ir({ v: 'clase', claseId: cl.id })} className="flex min-h-12 w-full items-center gap-3 px-4 text-left hover:bg-fons/60">
+                  <span className="w-12 font-black">{cl.nombre}</span>
+                  <span className="flex-1"><Progreso valor={hechas} max={total} color={color(pct)} /></span>
+                  <span className="w-16 text-right text-xs font-bold text-suau">{hechas}/{total}</span>
+                  <ChevronRight size={16} className="text-suau" />
+                </button>
+              </li>
+            ))}
           </ul>
         </Tarjeta>
         <Tarjeta className="p-0">
-          <h2 className="px-4 pt-3 pb-1 font-bold">Per docent · pendentes</h2>
-          <ul className="divide-y divide-linha">
-            {porDocente.map(({ d, pend, total }) => (
-              <li key={d.id} className="flex min-h-12 items-center gap-3 px-4 text-sm">
-                <span className="flex-1 font-semibold">{d.nombre}</span>
-                <span className="text-xs text-suau">{total - pend}/{total} acabades</span>
-                <span className={`min-w-10 rounded-full px-2 text-center font-bold ${pend ? 'bg-avis-suau text-avis' : 'bg-ok-suau text-ok'}`}>{pend}</span>
+          <h3 className="px-4 pt-3 pb-1 font-black">Per docent · qui va endarrèr</h3>
+          <ul className="divide-y-2 divide-linha" aria-label="Progrès per docent">
+            {porDocente.map(({ d, hechas, total, pend, pct }) => (
+              <li key={d.id} className="flex min-h-12 items-center gap-3 px-4 py-1.5 text-sm">
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 font-extrabold">{d.nombre}{pct < media - 15 && pend > 0 && <Etiqueta tono="error">endarrèr</Etiqueta>}</span>
+                  <span className="mt-1 block"><Progreso valor={hechas} max={total} color={color(pct)} /></span>
+                </span>
+                <span className="w-14 text-right text-xs font-bold text-suau">{hechas}/{total}</span>
+                <span className={`min-w-10 rounded-full px-2 text-center font-black ${pend ? 'bg-avis-suau text-avis' : 'bg-ok-suau text-ok'}`} title="pendentes">{pend}</span>
               </li>
             ))}
           </ul>
@@ -99,7 +109,7 @@ export function VistaCentre() {
       <SeccionesConsola />
       <Buscador valor={q} onCambio={setQ} placeholder="Cercar alumne o usatgèr…" />
       {q.trim() && (res.length ? (
-        <ul className="divide-y divide-linha overflow-hidden rounded-2xl bg-superficie ring-1 ring-linha">
+        <ul className="divide-y-2 divide-linha overflow-hidden rounded-2xl bg-superficie border-2 border-linha">
           {res.map(a => (
             <li key={a.id} className="flex min-h-12 items-center justify-between gap-3 px-4 text-sm">
               <span className="font-semibold">{a.nombre} <span className="font-normal text-suau">· {claseDeAlumno(estado, a.id).nombre}</span></span>
@@ -110,7 +120,7 @@ export function VistaCentre() {
       ) : <Vacio>Cap d’alumne trobat.</Vacio>)}
       <Tarjeta className="p-0">
         <h2 className="px-4 pt-3 pb-1 font-bold">Classes damb alumnat</h2>
-        <ul className="divide-y divide-linha">
+        <ul className="divide-y-2 divide-linha">
           {conAlumnos.map(c => (
             <li key={c.id} className="flex min-h-12 items-center justify-between gap-3 px-4 text-sm">
               <span className="font-semibold">{c.nombre}</span>
@@ -143,7 +153,7 @@ function Professorat() {
     <Tarjeta className="p-0" >
       <h2 className="px-4 pt-3 pb-1 font-bold" id="professorat">Professorat e accèssi</h2>
       <p className="px-4 pb-2 text-xs text-suau">Usatgèr + PIN de 4 chifres. Eth prumèr accès, damb un còdi d’un solet usatge (72 h) que balhes ara persona.</p>
-      <ul className="divide-y divide-linha" aria-labelledby="professorat">
+      <ul className="divide-y-2 divide-linha" aria-labelledby="professorat">
         {(lista ?? []).map(d => (
           <li key={d.id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
             <span className="min-w-0 flex-1"><b>{d.nom}</b> <span className="text-suau">· {d.usuari} · {ROLES[d.rol]}</span></span>
@@ -229,7 +239,7 @@ export function VistaConfig() {
         </div>
         <Buscador valor={q} onCambio={setQ} placeholder="Filtrar…" />
         {!registro.length && <p className="mt-3 text-sm text-suau">{estado.registro.length ? 'Cap de cambi damb aguest filtre.' : 'Encara non i a cambis enregistradi.'}</p>}
-        <ul className="mt-3 divide-y divide-linha text-sm">
+        <ul className="mt-3 divide-y-2 divide-linha text-sm">
           {registro.map((r, i) => (
             <li key={i} className="py-2">
               <p className="flex flex-wrap justify-between gap-x-3"><span className="font-semibold">{r.accion}</span><span className="font-mono text-xs text-suau">{(r.at || '').slice(0, 16).replace('T', ' ')}</span></p>

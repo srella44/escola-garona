@@ -92,6 +92,8 @@ async function entrar(page, usuari, pin = PIN) {
   await page.getByRole('button', { name: 'Continuar' }).click();
   for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
 }
+/** La pantalla de inicio (tarjeta «Ara»). */
+const inici = page => page.getByRole('region', { name: 'Ara' }).waitFor();
 async function salir(page) {
   await page.getByRole('button', { name: /^Eth mèn perfil · / }).click();
   await page.getByRole('dialog', { name: 'Eth mèn perfil' }).getByRole('button', { name: 'Barrar session' }).click();
@@ -115,9 +117,9 @@ async function menuMes(page, entrada) {
   await page.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Mès' }).click();
   await page.getByRole('navigation', { name: 'Menú principal' }).getByRole('button', { name: entrada, exact: true }).click();
 }
-/** Pantalla de elecciones en el 3.er trimestre, torn 1. */
+/** Pantalla de elecciones en el 3.er trimestre, torn 1 (botón «+» de la barra de arriba). */
 async function eleccionesT3(page, clase) {
-  await page.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Eleccions' }).click();
+  await page.locator('header').getByRole('button', { name: 'Assignar scenaris' }).click();
   await page.getByRole('heading', { name: 'Eleccions' }).waitFor();
   if (clase) await page.getByRole('main').getByRole('button', { name: clase, exact: true }).click();
   await page.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: '3au trim.' }).click();
@@ -160,14 +162,14 @@ async function main() {
     ctxs.push(tutor);
     const t = tutor.page;
     let s0;
-    await paso('tutor · entrar con usuario y PIN; «Auei»', async () => {
+    await paso('tutor · entrar con usuario y PIN; «Inici» con la tarjeta «Ara»', async () => {
       await t.goto(BASE);
       await tutor.captura('acces');
       await entrar(t, 'aura.demo');
-      await t.getByRole('heading', { name: 'Auei' }).waitFor();
-      await t.getByText('Informes entà revisar').waitFor();
-      await tutor.captura('auei');
-      await tutor.captura('auei-completa', true);
+      await inici(t);
+      await t.getByText(/^Revisar \d+ informes$/).waitFor();
+      await tutor.captura('inici');
+      await tutor.captura('inici-completa', true);
       s0 = await estado(t);
       if (s0.alumnos.some(a => a.usuario)) throw new Error('un tutor ve usuarios escolares');
     });
@@ -199,7 +201,7 @@ async function main() {
     const d = dir.page;
     await paso('elecciones · la dirección autoriza la 5.ª con motivo («5/3»)', async () => {
       await entrar(d, 'direccio.demo');
-      await d.getByRole('heading', { name: 'Auei' }).waitFor();
+      await inici(d);
       await eleccionesT3(d, '4au A');
       const hoja = await elegirEn(d, a5.nombre, esc.nombre);
       await hoja.getByLabel('Motiu dera excepcion').fill('Projècte de grop (prova ficticia)');
@@ -207,7 +209,7 @@ async function main() {
       await aviso(d, /Plaça excepcionau enregistrada/);
       await filaCon(d, a5.nombre, 'exc.');
       await cerrarHoja(d);
-      await d.getByRole('main').locator('tr', { hasText: esc.nombre }).getByText('5/3').first().waitFor();
+      await d.getByRole('region', { name: /^Places de 4au A/ }).locator('li', { hasText: esc.nombre }).getByText('COMPLÈT · 5/3').waitFor();
       await dir.captura('eleccions-5a-placa', true);
       const s = await estado(d);
       const e5 = s.elecciones.find(e => e.alumnoId === a5.id && e.trimestreId === 't3');
@@ -233,7 +235,7 @@ async function main() {
       await d.getByTestId('estat-web').getByText('Web der alumnat dubèrta').waitFor();
       await dir.captura('consola-scenaris');
     });
-    let trigat;
+    let triat;
     await paso('alumnado · entra con su usuario escolar y elige (una sola vez)', async () => {
       await w.getByRole('button', { name: 'Tornar a mirar' }).click();
       await w.getByLabel('Er usatgèr').fill('no.existeix2017');
@@ -241,24 +243,28 @@ async function main() {
       await w.getByText('Er usatgèr non ei corrècte').waitFor();
       await w.getByLabel('Er usatgèr').fill(alumno.usuario.toUpperCase());
       await w.getByRole('button', { name: 'Entrar' }).click();
-      await w.getByRole('heading', { name: new RegExp(`Òla, ${alumno.nombre.split(' ')[0]}`) }).waitFor();
+      await w.getByRole('heading', { name: new RegExp(`Bon dia, ${alumno.nombre.split(' ')[0]}`) }).waitFor();
       await web.captura('tria');
-      const tarjeta = w.getByRole('main').locator('button[aria-pressed]').first();
-      trigat = (await tarjeta.locator('span.text-lg').textContent()).trim();
+      const tarjeta = w.getByRole('main').locator('button[aria-pressed]:not([disabled])').first();
+      triat = (await tarjeta.locator('span.nom-esc').textContent()).trim();
       await tarjeta.click();
+      await w.getByRole('list', { name: 'Pas 2 de 3' }).waitFor();
       await web.captura('confirma');
       await w.getByRole('region', { name: 'Confirmar era eleccion' }).getByRole('button', { name: 'Confirmar' }).click();
-      await w.getByText(/Fèt! ·/).waitFor();
+      const fet = w.getByRole('dialog', { name: 'Ja as triat!' });
+      await fet.getByText(triat).waitFor();
       await web.captura('fet');
+      await fet.getByRole('button', { name: 'D’acòrd!' }).click();
+      await w.getByText(/Fèt! ·/).waitFor();
     });
     await paso('tutor de 4au B · ve la elección del alumno («alumne») y la puede revisar', async () => {
       const b = await abrir(browser, 'tutor-b');
       ctxs.push(b);
       await entrar(b.page, 'bort.demo');
-      await b.page.getByRole('heading', { name: 'Auei' }).waitFor();
+      await inici(b.page);
       await eleccionesT3(b.page);
       const fila = b.page.getByRole('main').locator('li > button', { hasText: alumno.nombre });
-      await fila.getByText(trigat).waitFor();
+      await fila.getByText(triat).waitFor();
       await fila.getByText('alumne', { exact: true }).waitFor();
       await b.captura('revisa-alumne');
       sinErrores(b, 'tutor-b');
@@ -292,17 +298,19 @@ async function main() {
       await f.getByLabel('PIN nau').fill(PIN_NOU);
       await f.getByLabel('Repetís-lo').fill(PIN_NOU);
       await f.getByRole('button', { name: 'Activar e entrar' }).click();
-      await m.getByRole('heading', { name: 'Auei' }).waitFor();
+      await inici(m);
       await salir(m);
       await entrar(m, 'darius.demo', PIN);
       await m.getByText('Usuari o PIN incorrècte.').waitFor();
       await m.getByRole('button', { name: /Cambiar d’usatgèr/ }).click();
       await entrar(m, 'darius.demo', PIN_NOU);
-      await m.getByRole('heading', { name: 'Auei' }).waitFor();
+      await inici(m);
     });
 
     // ---------------------------------------------------------------- Rúbrica (1.er trimestre)
     await paso('rúbrica T1 · tocar notas, «Tot eth blòc» y barrar; la acabada no cambia', async () => {
+      await m.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Avalorar' }).click();
+      await m.getByRole('group', { name: 'Mòde d’avalorar' }).getByRole('button', { name: /Per alumne/ }).click();
       const grupo = m.getByRole('main').locator('li', { hasText: '1èr trim.' }).getByRole('button', { name: /^Avalorar / }).first();
       await grupo.click();
       await m.getByTestId('barra-rubrica').waitFor();
@@ -323,6 +331,57 @@ async function main() {
       sinErrores(dar, 'darius');
     });
 
+    // ---------------------------------------------------------------- Evaluar por indicador
+    /** Número de notas de Dàrius en el 1.er trimestre (estado de la API). */
+    const notasT1 = async () => (await estado(m)).participaciones.filter(p => p.trimestreId === 't1' && p.responsables.includes('d-m1'))
+      .reduce((a, p) => a + Object.keys(p.notas).length, 0);
+    await paso('por indicador · un indicador y todo el grupo con 1–4; la nota se guarda', async () => {
+      await m.getByRole('button', { name: 'Per indicador' }).click();
+      await m.getByRole('list', { name: 'Alumnes deth grop' }).waitFor();
+      await m.getByText(/^Indicador \d+ de \d+$/).first().waitFor().catch(() => undefined);
+      await dar.captura('indicador');
+      const antes = await notasT1();
+      // Primer alumno editable sin nota en este indicador (si todos tienen, el siguiente indicador).
+      let hecho = false;
+      for (let i = 0; i < 15 && !hecho; i++) {
+        const fila = m.getByRole('list', { name: 'Alumnes deth grop' }).locator('li').filter({ has: m.locator('button[aria-pressed="false"]:not([disabled])') })
+          .filter({ hasNot: m.locator('button[aria-pressed="true"]') }).first();
+        if (await fila.count()) {
+          const nom = (await fila.getByRole('group').getAttribute('aria-label')).split(' · ')[0];
+          const fija = m.getByRole('group', { name: `${nom} · indicador`, exact: false });
+          await fija.getByRole('button', { name: '2', exact: true }).click();
+          await fija.getByRole('button', { name: '2', exact: true, pressed: true }).waitFor();
+          hecho = true;
+        } else await m.getByRole('button', { name: /Següent indicador|Pròxim pendent/ }).click();
+      }
+      if (!hecho) throw new Error('cap d’alumne sense nòta');
+      for (let i = 0; i < 20 && (await notasT1()) !== antes + 1; i++) await m.waitForTimeout(250);
+      if ((await notasT1()) !== antes + 1) throw new Error('la nota por indicador no llega al servidor');
+      sinErrores(dar, 'darius');
+    });
+    await paso('por indicador · «Tot eth blòc a 3» solo rellena vacíos, «Desfèr» lo deshace', async () => {
+      const boton = m.getByRole('button', { name: /^Tot eth blòc .*: 3$/ });
+      for (let i = 0; i < 15 && !(await boton.count()); i++) await m.getByRole('button', { name: /Següent indicador|Pròxim pendent/ }).click();
+      if (!await boton.count()) throw new Error('sin «Tot eth blòc a 3»');
+      const antes = await notasT1();
+      const antesNotas = (await estado(m)).participaciones.filter(p => p.trimestreId === 't1').map(p => [p.id, { ...p.notas }]);
+      await boton.click();
+      await m.getByRole('button', { name: 'Desfèr' }).waitFor();
+      await dar.captura('indicador-bloc-3');
+      let despues = antes;
+      for (let i = 0; i < 30 && despues === antes; i++) { await m.waitForTimeout(250); despues = await notasT1(); }
+      if (despues <= antes) throw new Error('«Tot eth blòc a 3» no ha puesto notas');
+      await m.waitForTimeout(800);
+      // Nada de lo que ya tenía valor ha cambiado.
+      const ahora = new Map((await estado(m)).participaciones.map(p => [p.id, p.notas]));
+      for (const [id, notas] of antesNotas) for (const [k, v] of Object.entries(notas)) if (ahora.get(id)[k] !== v) throw new Error(`pisada ${id} ${k}`);
+      await m.getByRole('button', { name: 'Desfèr' }).click();
+      let final = despues;
+      for (let i = 0; i < 30 && final !== antes; i++) { await m.waitForTimeout(250); final = await notasT1(); }
+      if (final !== antes) throw new Error(`«Desfèr» no deshace: ${antes} → ${despues} → ${final}`);
+      sinErrores(dar, 'darius');
+    });
+
     // ---------------------------------------------------------------- Texto compartido (2.º trimestre)
     const sd = await estado(d);
     const objetivo = 'a-c-4a-2';
@@ -335,7 +394,8 @@ async function main() {
     const x = txt.page;
     await paso('texto T2 · otro guarda mientras escribo → conflicto 409, nada se pisa', async () => {
       await entrar(x, usuarios[resp], resp === 'd-m1' ? PIN_NOU : PIN);
-      await x.getByRole('heading', { name: 'Auei' }).waitFor();
+      await inici(x);
+      await x.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Alumnat' }).click();
       await x.getByRole('main').getByLabel('Cercar un alumne…').fill(nomObj.split(' ')[0]);
       await x.getByRole('main').locator('ul li button', { hasText: nomObj }).first().click();
       await x.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^2au/ }).click();
@@ -367,7 +427,7 @@ async function main() {
 
     // ---------------------------------------------------------------- Informe
     await paso('informe · el tutor valida con el texto para las familias', async () => {
-      await t.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Auei' }).click();
+      await t.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Alumnat' }).click();
       await t.getByRole('main').getByLabel('Cercar un alumne…').fill(nomObj.split(' ')[0]);
       await t.getByRole('main').locator('ul li button', { hasText: nomObj }).first().click();
       await t.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^2au/ }).click();

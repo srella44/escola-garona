@@ -76,7 +76,7 @@ export function crearFuenteDemo(): Fuente {
     }),
     webAlumnat: async () => ({ obert: estado.turnos.some(t => t.abierto && !trimestre(estado, t.trimestreId)?.cerrado), sessio: !!alumnoId }),
     entrarAlumno: async (usuari: string) => {
-      if (!estado.turnos.some(t => t.abierto)) throw new ErrorFuente(403, 'Ara era web der alumnat ei barrada. Quan era direccion la dubrisque, poderàs trigar.', 'web_barrada');
+      if (!estado.turnos.some(t => t.abierto)) throw new ErrorFuente(403, 'Ara era web der alumnat ei barrada. Quan era direccion la dubrisque, poderàs triar.', 'web_barrada');
       const t = Date.now();
       if (intentos.hasta > t) throw new ErrorFuente(429, 'Massa intents. Demana ajuda ath tòn tutor.', 'massa_intents');
       const a = estado.alumnos.find(x => x.usuario && normalizarUsuarioEscolar(x.usuario) === normalizarUsuarioEscolar(usuari));
@@ -94,7 +94,7 @@ export function crearFuenteDemo(): Fuente {
       if (!estado.turnos.some(t => t.abierto)) return { obert: false };
       return vistaAlumno(estado, alumnoId)!;
     },
-    trigar: async (turnoId: string, escenarioId: string) => {
+    triar: async (turnoId: string, escenarioId: string) => {
       const a = estado.alumnos.find(x => x.id === alumnoId);
       const t = a && turnosAbiertosAlumno(estado, a.id).find(x => x.id === turnoId);
       if (!a || !t) throw new ErrorFuente(422, 'Aguest torn non ei dubèrt.', 'regla');

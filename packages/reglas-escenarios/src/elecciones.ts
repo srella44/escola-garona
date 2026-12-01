@@ -5,7 +5,7 @@ import { CUPO, ocupacion, yaRealizado, type Plaza } from './plazas';
 import { eligeElAlumno, etapaDe } from './etapas';
 import { validarEleccion, type ErrorEleccion } from './eleccion';
 import { turnoAdmiteNivel, turnoOfreceEscenario } from './turnos';
-import type { Docente, Eleccion, EstadoEscenaris, Participacion, Resultado, TipoPlazaEleccion, TurnoEleccion } from './tipos';
+import type { Docente, Eleccion, IconoEscenario, EstadoEscenaris, Participacion, Resultado, TipoPlazaEleccion, TurnoEleccion } from './tipos';
 
 /*
  * Elecciones sobre el estado: registrar (tutor, dirección o alumno), turno no realizado, suprimir,
@@ -60,7 +60,7 @@ export function tieneDatos(s: EstadoEscenaris, p: Participacion) {
 }
 
 export const MENSAJES: Record<ErrorEleccion, string> = {
-  JA_REALIZAT: 'JA REALIZAT: aguest scenari ja s’a trigat o realizat. Non se pòt repetir.',
+  JA_REALIZAT: 'JA REALIZAT: aguest scenari ja s’a triat o realizat. Non se pòt repetir.',
   COMPLET: `COMPLÈT: ja i a ${CUPO} alumnes d’aguesta classa en aguest scenari e torn.`,
   CUARTA_OCUPADA_EN_EL_NIVEL: 'Era 4a plaça d’aguest scenari e torn ja l’utilize ua auta classa deth madeish nivèu. Sonque era direccion pòt autorizar-ne ua auta.',
   SOLO_ADMINISTRACION: 'Sonque era direccion pòt autorizar mès de 4 places.',
@@ -87,10 +87,10 @@ export function registrarEleccion(s: EstadoEscenaris, p: PeticionRegistro, actor
   const esc = escenario(s, p.escenarioId);
   const etapa = etapaDe(cl.nivel);
   if (!esc || !disponibleEnEtapa(esc, etapa)) return fallo('Aguest scenari non ei disponible entà aguesta etapa.');
-  if (!turnoOfreceEscenario(turnoComoRegla(turno), esc.id)) return fallo('Aguest scenari non se trigue en aguest torn.');
+  if (!turnoOfreceEscenario(turnoComoRegla(turno), esc.id)) return fallo('Aguest scenari non se trie en aguest torn.');
   if (!turnoAdmiteNivel(turnoComoRegla(turno), cl.nivel)) return fallo(`Aguest torn non ei entà ${cl.nivel}.`);
   if (esAlumno(actor)) {
-    if (actor.id !== a.id) return fallo('Non pòs trigar entà un aute alumne.');
+    if (actor.id !== a.id) return fallo('Non pòs triar entà un aute alumne.');
     if (!turno.abierto) return fallo('Aguest torn non ei dubèrt.');
     if (!eligeElAlumno(cl.nivel)) return fallo('Es scenaris d’aguest nivèu les enregistre eth tutor.');
     if (p.plazaExcepcional) return fallo(MENSAJES.COMPLET);
@@ -321,7 +321,7 @@ export function puedeVerAlumno(s: EstadoEscenaris, d: Docente, alumnoId: string)
 
 /* ---------- Vista del alumno (datos mínimos, ADR 0004) ---------- */
 
-export interface EscenarioPublico { escenarioId: string; nombre: string; color: string; emoji: string; descripcion: string; espacio: string }
+export interface EscenarioPublico { escenarioId: string; nombre: string; color: string; icono: IconoEscenario; emoji: string; descripcion: string; espacio: string }
 export interface VistaAlumno {
   obert: true;
   alumne: { nom: string; classe: string };
@@ -332,7 +332,7 @@ export interface VistaAlumno {
 
 export function escenarioPublico(s: EstadoEscenaris, id: string): EscenarioPublico {
   const e = escenario(s, id)!;
-  return { escenarioId: e.id, nombre: e.nombre, color: e.color, emoji: e.emoji, descripcion: e.descripcion, espacio: e.espacio };
+  return { escenarioId: e.id, nombre: e.nombre, color: e.color, icono: e.icono, emoji: e.emoji, descripcion: e.descripcion, espacio: e.espacio };
 }
 
 /**

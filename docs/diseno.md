@@ -17,7 +17,7 @@ Libertad de diseño (AGENTS.md): las apps de Zite y los vídeos son referencia d
 
 ## Identidad de cada app
 
-- **Scenaris:** petròli y corau de la escuela; profesional y sobrio.
+- **Scenaris:** «Pati de colors» (ADR 0010): azul, naranja (solo acción) y amarillo sobre crema, Nunito, tarjetas muy redondas, un color por nota (1 rojo · 2 ámbar · 3 verde · 4 azul) y color + icono por escenario. Alegre en la web del alumnado; más sobria en el profesorado.
 - **Bibliotèques:** quiosco oscuro con tema por biblioteca (`apps/biblioteca/src/temas.ts`); consola clara.
 - **AEE:** verde propio de la asociación.
 - Logos definitivos pendientes (los actuales llevan el nombre de una persona).

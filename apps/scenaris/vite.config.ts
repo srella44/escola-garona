@@ -7,6 +7,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 // ficticios en memoria, para enseñar la app sin servidor.
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), ...(mode === 'demo' ? [viteSingleFile()] : [])],
+  define: { __VERSION__: JSON.stringify(new Date().toISOString().slice(0, 10).replaceAll('-', '.')) },
   // App conectada: ningún fichero (letras incluidas) como `data:` en el CSS: la CSP solo deja `font-src 'self'`.
   // La demo (un solo HTML, sin CSP) sí lo mete todo dentro.
   build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', ...(mode === 'demo' ? {} : { assetsInlineLimit: 0 }) },

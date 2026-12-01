@@ -28,13 +28,13 @@ export async function sqlSemilla(pebre: string, s: EstadoEscenaris = estadoInici
     out.push(ins('matricules', { alumne_id: a.id, curs_id: curso, classe_id: a.claseId, ordre: i }));
   });
   for (const e of s.escenarios) {
-    out.push(ins('escenaris', { id: e.id, nom: e.nombre, color: e.color, emoji: e.emoji, descripcio: e.descripcion, espai: e.espacio, actiu: e.activo ? 1 : 0 }));
+    out.push(ins('escenaris', { id: e.id, nom: e.nombre, color: e.color, icona: e.icono, emoji: e.emoji, descripcio: e.descripcion, espai: e.espacio, actiu: e.activo ? 1 : 0 }));
     for (const et of ETAPAS) if (e.responsables[et]) out.push(ins('escenaris_etapa', { escenari_id: e.id, etapa: et, responsables: JSON.stringify(e.responsables[et]) }));
   }
   for (const r of s.rubricas) {
     out.push(ins('rubriques', { id: r.id, etapa: r.etapa, versio: r.version, nom: r.nombre, activa: r.activa ? 1 : 0 }));
     r.indicadores.forEach((i, n) => out.push(ins('indicadors', {
-      id: i.id, rubrica_id: r.id, ordre: n + 1, codi: i.codigo, texte: i.texto, bloc: i.bloque, bloc_titol: i.bloqueTitulo, area: i.area, area_titol: i.areaTitulo,
+      id: i.id, rubrica_id: r.id, ordre: n + 1, codi: i.codigo, texte: i.texto, bloc: i.bloque, bloc_titol: i.bloqueTitulo, area: i.area, area_titol: i.areaTitulo, descriptors: i.descriptores ? JSON.stringify(i.descriptores) : null,
     })));
   }
   for (const t of s.turnos) {

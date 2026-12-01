@@ -4,27 +4,29 @@ import { CUPO, estadoOcupacion } from '@garona/reglas-escenarios';
 import type { EstadoParticipacion } from '@garona/reglas-escenarios';
 
 export function Boton({ variante = 'primario', className = '', ...p }:
-  ButtonHTMLAttributes<HTMLButtonElement> & { variante?: 'primario' | 'secundario' | 'peligro' | 'suave' }) {
+  ButtonHTMLAttributes<HTMLButtonElement> & { variante?: 'primario' | 'accio' | 'secundario' | 'peligro' | 'suave' }) {
+  // `accio`: el naranja, solo para la acción principal de la pantalla.
   const estilos = {
-    primario: 'bg-petroli text-white hover:bg-petroli-fosc',
-    secundario: 'bg-superficie text-petroli ring-1 ring-linha hover:bg-fons',
+    primario: 'bg-blau text-white hover:bg-blau-fosc',
+    accio: 'bg-irange text-irange-tinta hover:brightness-95 shadow-[0_8px_18px_-10px_rgb(199_90_0/0.7)]',
+    secundario: 'bg-superficie text-blau border-2 border-linha hover:bg-fons',
     peligro: 'bg-error text-white hover:opacity-90',
-    suave: 'bg-transparent text-petroli hover:bg-petroli/5',
+    suave: 'bg-transparent text-blau hover:bg-blau/5',
   }[variante];
-  return <button type="button" {...p} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:opacity-45 ${estilos} ${className}`} />;
+  return <button type="button" {...p} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold transition disabled:opacity-45 ${estilos} ${className}`} />;
 }
 
 export function Tarjeta({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl bg-superficie p-4 shadow-sm ring-1 ring-linha ${className}`}>{children}</div>;
+  return <div className={`rounded-3xl border-2 border-linha bg-superficie p-4 ${className}`}>{children}</div>;
 }
 
-export type Tono = 'neutro' | 'ok' | 'avis' | 'error' | 'petroli' | 'info';
+export type Tono = 'neutro' | 'ok' | 'avis' | 'error' | 'blau' | 'info';
 export function Etiqueta({ children, tono = 'neutro' }: { children: ReactNode; tono?: Tono }) {
   const t = {
     neutro: 'bg-fons text-suau', ok: 'bg-ok-suau text-ok', avis: 'bg-avis-suau text-avis',
-    error: 'bg-error-suau text-error', petroli: 'bg-petroli text-white', info: 'bg-[#e4eefa] text-[#1f5a96]',
+    error: 'bg-error-suau text-error', blau: 'bg-blau text-white', info: 'bg-info-suau text-info',
   }[tono];
-  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold tracking-wide ${t}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-extrabold ${t}`}>{children}</span>;
 }
 
 /** Estado de una participación, con el mismo color en toda la app. */
@@ -51,9 +53,9 @@ export function Modal({ titulo, children, onCerrar }: { titulo: string; children
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-tinta/40 p-0 sm:items-center sm:p-4" onClick={onCerrar}>
       <div role="dialog" aria-modal="true" aria-label={titulo}
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-superficie p-5 shadow-xl sm:rounded-3xl" onClick={e => e.stopPropagation()}>
+        className="puja max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[2rem] bg-superficie p-5 shadow-xl sm:rounded-[2rem]" onClick={e => e.stopPropagation()}>
         <div className="mb-3 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-bold">{titulo}</h2>
+          <h2 className="text-lg font-black">{titulo}</h2>
           <button aria-label="Barrar" className="-mt-2 -mr-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-fons" onClick={onCerrar}><X size={20} /></button>
         </div>
         {children}
@@ -82,7 +84,7 @@ export function Selector<T extends string>({ valor, opciones, onCambio, etiqueta
     <label className={`flex min-w-0 flex-col gap-1 text-xs font-semibold text-suau ${className}`}>
       {etiqueta}
       <select value={valor} onChange={e => onCambio(e.target.value as T)}
-        className="min-h-11 w-full min-w-0 rounded-xl bg-superficie px-3 text-sm font-medium text-tinta ring-1 ring-linha">
+        className="min-h-11 w-full min-w-0 rounded-2xl border-2 border-linha bg-superficie px-3 text-sm font-semibold text-tinta">
         {opciones.map(o => <option key={o.v} value={o.v} disabled={o.disabled}>{o.t}</option>)}
       </select>
     </label>
@@ -91,7 +93,7 @@ export function Selector<T extends string>({ valor, opciones, onCambio, etiqueta
 
 export function Buscador({ valor, onCambio, placeholder = 'Cercar un alumne…' }: { valor: string; onCambio: (v: string) => void; placeholder?: string }) {
   return (
-    <label className="flex min-h-12 items-center gap-2 rounded-2xl bg-superficie px-4 ring-1 ring-linha focus-within:ring-2 focus-within:ring-petroli/50">
+    <label className="flex min-h-12 items-center gap-2 rounded-full border-2 border-linha bg-superficie px-4 focus-within:border-blau/50">
       <Search size={18} className="shrink-0 text-suau" aria-hidden />
       <input type="search" value={valor} onChange={e => onCambio(e.target.value)} placeholder={placeholder} aria-label={placeholder}
         className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none placeholder:text-suau/80" />
@@ -107,7 +109,7 @@ export function Chips<T extends string>({ valor, opciones, onCambio }:
       <div className="flex w-max gap-2" role="group">
         {opciones.map(o => (
           <button key={o.v} type="button" aria-pressed={valor === o.v} onClick={() => onCambio(o.v)}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 transition ${valor === o.v ? 'bg-petroli text-white ring-petroli' : 'bg-superficie text-tinta ring-linha hover:bg-fons'}`}>
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 px-4 text-sm font-bold transition ${valor === o.v ? 'border-blau bg-blau text-white' : 'border-linha bg-superficie text-tinta hover:bg-fons'}`}>
             {o.t}{o.n !== undefined && <span className={`rounded-full px-1.5 text-xs ${valor === o.v ? 'bg-white/20' : 'bg-fons text-suau'}`}>{o.n}</span>}
           </button>
         ))}
@@ -118,7 +120,7 @@ export function Chips<T extends string>({ valor, opciones, onCambio }:
 
 export function Volver({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-petroli hover:bg-petroli/5">
+    <button type="button" onClick={onClick} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold text-blau hover:bg-blau/5">
       <ArrowLeft size={16} /> {children}
     </button>
   );
@@ -128,7 +130,7 @@ export function Cabecera({ titulo, subtitulo, icono, acciones }: { titulo: strin
   return (
     <div className="mb-4 flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold text-tinta">{icono}{titulo}</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-black text-tinta">{icono}{titulo}</h1>
         {subtitulo && <p className="mt-0.5 text-sm text-suau">{subtitulo}</p>}
       </div>
       {acciones}
@@ -137,10 +139,10 @@ export function Cabecera({ titulo, subtitulo, icono, acciones }: { titulo: strin
 }
 
 export function Cifra({ n, t, tono }: { n: ReactNode; t: string; tono?: 'avis' | 'ok' | 'info' }) {
-  const color = tono === 'avis' ? 'text-avis' : tono === 'ok' ? 'text-ok' : tono === 'info' ? 'text-[#1f5a96]' : 'text-tinta';
+  const color = tono === 'avis' ? 'text-avis' : tono === 'ok' ? 'text-ok' : tono === 'info' ? 'text-info' : 'text-tinta';
   return (
-    <div className="rounded-2xl bg-superficie p-4 shadow-sm ring-1 ring-linha">
-      <p className={`text-2xl font-extrabold ${color}`}>{n}</p>
+    <div className="rounded-3xl border-2 border-linha bg-superficie p-4">
+      <p className={`text-2xl font-black ${color}`}>{n}</p>
       <p className="text-xs font-medium text-suau">{t}</p>
     </div>
   );
@@ -148,7 +150,7 @@ export function Cifra({ n, t, tono }: { n: ReactNode; t: string; tono?: 'avis' |
 
 export function Avatar({ nombre, className = '' }: { nombre: string; className?: string }) {
   const ini = nombre.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase();
-  return <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full bg-petroli/10 text-sm font-bold text-petroli ${className}`}>{ini}</span>;
+  return <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full bg-fons text-sm font-extrabold text-suau ${className}`}>{ini}</span>;
 }
 
 /** Barra apilada con leyenda. */
@@ -169,25 +171,25 @@ export function BarraApilada({ partes }: { partes: { n: number; color: string; t
   );
 }
 
-export function Progreso({ valor, max, color = 'var(--color-petroli)' }: { valor: number; max: number; color?: string }) {
+export function Progreso({ valor, max, color = 'var(--color-blau)' }: { valor: number; max: number; color?: string }) {
   return (
-    <div className="h-2 overflow-hidden rounded-full bg-fons" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={valor}>
+    <div className="h-2.5 overflow-hidden rounded-full bg-linha" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={valor}>
       <div className="h-full rounded-full transition-all" style={{ width: `${max ? (valor / max) * 100 : 0}%`, background: color }} />
     </div>
   );
 }
 
 /** Colores de estado para gráficos. */
-export const COLOR_ESTADO = { Acabada: '#237479', 'En cors': '#3b7dc4', Pendent: '#d8a24a', ABSENT: '#a9b6bf' } as const;
+export const COLOR_ESTADO = { Acabada: '#21a366', 'En cors': '#2b59c3', Pendent: '#f5a524', ABSENT: '#b3b8c9' } as const;
 
 /** Control segmentado (trimestre, turno…): una fila de botones de ≥ 44 px, uno activo. */
 export function Segmentado<T extends string>({ valor, opciones, onCambio, etiqueta, className = '' }:
   { valor: T; opciones: { v: T; t: ReactNode; disabled?: boolean; aria?: string }[]; onCambio: (v: T) => void; etiqueta: string; className?: string }) {
   return (
-    <div role="group" aria-label={etiqueta} className={`flex gap-1 rounded-2xl bg-superficie p-1 ring-1 ring-linha ${className}`}>
+    <div role="group" aria-label={etiqueta} className={`flex gap-1 rounded-[1.25rem] border-2 border-linha bg-superficie p-1 ${className}`}>
       {opciones.map(o => (
         <button key={o.v} type="button" disabled={o.disabled} aria-pressed={valor === o.v} aria-label={o.aria} onClick={() => onCambio(o.v)}
-          className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition disabled:opacity-40 ${valor === o.v ? 'bg-petroli text-white shadow-sm' : 'text-tinta enabled:hover:bg-fons'}`}>
+          className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl px-2 text-sm font-bold transition disabled:opacity-40 ${valor === o.v ? 'bg-blau text-white shadow-sm' : 'text-tinta enabled:hover:bg-fons'}`}>
           {o.t}
         </button>
       ))}
@@ -227,7 +229,7 @@ export function LeyendaPuntos() {
 /** Estado vacío discreto: una línea, nunca una tarjeta grande. */
 export function Vacio({ children, accion }: { children: ReactNode; accion?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-dashed border-linha px-4 py-3 text-sm text-suau">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl border-2 border-dashed border-linha px-4 py-3 text-sm text-suau">
       <span className="flex-1">{children}</span>{accion}
     </div>
   );
@@ -238,7 +240,7 @@ export function Interruptor({ activo, onCambio, etiqueta, disabled }: { activo: 
   return (
     <button type="button" role="switch" aria-checked={activo} aria-label={etiqueta} disabled={disabled} onClick={onCambio}
       className="grid h-11 w-16 shrink-0 place-items-center rounded-full disabled:opacity-50">
-      <span aria-hidden className={`relative h-8 w-14 rounded-full transition ${activo ? 'bg-ok' : 'bg-linha'}`}>
+      <span aria-hidden className={`relative h-8 w-14 rounded-full transition ${activo ? 'bg-ok-viu' : 'bg-[#ddd3c0]'}`}>
         <span className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${activo ? 'left-7' : 'left-1'}`} />
       </span>
     </button>
@@ -249,7 +251,7 @@ export function Campo({ etiqueta, className = '', ...p }: InputHTMLAttributes<HT
   return (
     <label className={`flex min-w-0 flex-col gap-1 text-xs font-semibold text-suau ${className}`}>
       {etiqueta}
-      <input {...p} className="min-h-12 min-w-0 rounded-xl bg-superficie px-3 text-base font-medium text-tinta ring-1 ring-linha outline-none focus:ring-2 focus:ring-petroli/60" />
+      <input {...p} className="min-h-12 min-w-0 rounded-2xl border-2 border-linha bg-superficie px-3 text-base font-semibold text-tinta outline-none focus:border-blau/60" />
     </label>
   );
 }

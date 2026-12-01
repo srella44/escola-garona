@@ -31,8 +31,8 @@ async function jo(ctx: Ctx) {
   return json(vistaAlumno(c.s, a.id));
 }
 
-/** POST /api/alumnat/trigar {tornId, escenariId}: el alumno elige (sin plazas excepcionales ni correcciones). */
-async function trigar(ctx: Ctx, b: Cuerpo) {
+/** POST /api/alumnat/triar {tornId, escenariId}: el alumno elige (sin plazas excepcionales ni correcciones). */
+async function triar(ctx: Ctx, b: Cuerpo) {
   const tornId = texto(b, 'tornId', { max: 80 });
   const escenarioId = texto(b, 'escenariId', { max: 80 });
   if (!await webAlumnatOberta(ctx)) throw barrada();
@@ -49,5 +49,5 @@ export const RUTAS_ALUMNAT: Ruta[] = [
   { m: 'POST', p: '/api/alumnat/entrar', a: 'publico', f: entrarAlumno, max: 300 },
   { m: 'POST', p: '/api/alumnat/sortir', a: 'publico', f: ctx => salirAlumno(ctx), max: 100 },
   { m: 'GET', p: '/api/alumnat/jo', a: 'alumne', f: jo },
-  { m: 'POST', p: '/api/alumnat/trigar', a: 'alumne', f: trigar, max: 300 },
+  { m: 'POST', p: '/api/alumnat/triar', a: 'alumne', f: triar, max: 300 },
 ];

@@ -1,5 +1,5 @@
 # Cloudflare Pages: cabeceras de los ficheros estáticos (la API, functions/, pone las suyas en el código).
-# Seguridad (ADR 0008 y 0009): CSP estricta sin orígenes externos (Lato va en /assets), sin marcos, sin
+# Seguridad (ADR 0008 y 0009): CSP estricta sin orígenes externos (Nunito va en /assets), sin marcos, sin
 # referer, sin cámara/micrófono/ubicación, nosniff y HSTS. Ni scripts ni estilos en línea (React pone los
 # estilos por CSSOM, que la CSP permite).
 /*

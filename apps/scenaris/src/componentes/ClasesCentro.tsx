@@ -64,7 +64,7 @@ export function ClasesCentro() {
             const p = progreso(c.id, propio ? yo.id : undefined);
             return (
               <button key={c.id} type="button" onClick={() => abrir(c)}
-                className="flex min-h-16 items-center gap-3 rounded-2xl bg-superficie p-3 text-left shadow-sm ring-1 ring-linha hover:ring-petroli/40">
+                className="flex min-h-16 items-center gap-3 rounded-2xl bg-superficie p-3 text-left border-2 border-linha hover:border-blau/40">
                 <span className="flex size-11 shrink-0 flex-col items-center justify-center rounded-xl leading-none text-white" style={{ background: est.color }} aria-hidden>
                   <span className="text-[11px] font-semibold opacity-90">{c.nivel}</span>
                   <span className="text-lg font-extrabold">{c.grupo}</span>
@@ -89,7 +89,7 @@ export function ClasesCentro() {
 
       <div>
         <h2 className="mb-2 text-sm font-bold text-suau">Totes es classes</h2>
-        <div className="overflow-hidden rounded-2xl bg-superficie shadow-sm ring-1 ring-linha">
+        <div className="overflow-hidden rounded-2xl bg-superficie border-2 border-linha">
           {ETAPAS.map(etapa => (
             <div key={etapa} className="border-b border-linha last:border-0">
               <p className="bg-fons/60 px-3 py-1.5 text-[11px] font-bold tracking-wider text-suau uppercase">{etapa}</p>
@@ -107,7 +107,7 @@ export function ClasesCentro() {
                         return (
                           <button key={c.id} type="button" disabled={vacia} onClick={() => abrir(c)}
                             aria-label={`${c.nombre}: ${vacia ? 'sense alumnat' : `${p.alumnos} alumnes, ${p.pendientes} avaloracions pendentes`}`}
-                            className={`flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1 rounded-xl px-2 transition ${vacia ? 'border border-dashed border-linha text-suau/60' : 'ring-1 ring-linha hover:ring-petroli/40'}`}>
+                            className={`flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1 rounded-xl px-2 transition ${vacia ? 'border border-dashed border-linha text-suau/60' : 'border-2 border-linha hover:border-blau/40'}`}>
                             <span className="flex items-center justify-between gap-1 text-sm font-bold">
                               {c.grupo}
                               {!vacia && <span className="text-[11px] font-semibold text-suau">{p.alumnos}</span>}

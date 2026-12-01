@@ -57,7 +57,7 @@ export function planCambioCurso(
     let grupo = c.grupo;
     if (MEZCLA_GRUPOS.includes(sig)) {
       const g = d.grupo?.trim().toUpperCase();
-      if (!g || !/^[A-Z]$/.test(g)) { plan.errores.push({ alumnoId: a.id, mensaje: `Cau trigar eth grop de ${sig} (se mesclen es grops).` }); continue; }
+      if (!g || !/^[A-Z]$/.test(g)) { plan.errores.push({ alumnoId: a.id, mensaje: `Cau triar eth grop de ${sig} (se mesclen es grops).` }); continue; }
       grupo = g;
     }
     plan.matriculas.push({ alumnoId: a.id, claseId: claseNueva(sig, grupo).id });

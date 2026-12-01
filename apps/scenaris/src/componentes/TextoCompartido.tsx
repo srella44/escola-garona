@@ -141,14 +141,14 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
               <label htmlFor={`txt-${p.id}`} className="sr-only">Tèxte compartit</label>
               <textarea id={`txt-${p.id}`} value={borrador} onChange={e => setBorrador(e.target.value)} rows={9}
                 placeholder={`Escriu çò qu’as observat en ${esc.nombre}…`}
-                className="w-full rounded-xl p-3 text-[15px] leading-6 ring-1 ring-linha focus:ring-2 focus:ring-petroli/50 focus:outline-none" />
+                className="w-full rounded-xl p-3 text-[15px] leading-6 border-2 border-linha focus:ring-2 focus:ring-blau/50 focus:outline-none" />
             </>
           )}
         </div>
       </Tarjeta>
 
       {editable && (
-        <div className="sticky bottom-[5.25rem] z-10 rounded-2xl bg-superficie/95 p-2 shadow-lg ring-1 ring-linha backdrop-blur lg:bottom-3">
+        <div className="sticky bottom-[5.25rem] z-10 rounded-2xl bg-superficie/95 p-2 shadow-lg border-2 border-linha backdrop-blur lg:bottom-3">
           <p className="px-1 pb-1.5 text-xs text-suau">
             {sucio ? <b className="text-avis">Cambis sense sauvar</b> : 'Sauvat'} · {palabras} paraules
             {!sucio && !cierre.ok ? ` · ${cierre.mensaje}` : ''}
@@ -177,7 +177,7 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
         </div>
       )}
 
-      <details className="rounded-2xl bg-superficie px-4 text-sm ring-1 ring-linha">
+      <details className="rounded-2xl bg-superficie px-4 text-sm border-2 border-linha">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Istoric de versions ({versiones.length})</summary>
         <ul className="space-y-1.5 pb-3">
           {[...versiones].reverse().map(v => (

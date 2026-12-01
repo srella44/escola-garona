@@ -6,6 +6,7 @@ import {
 import { BarraApilada, COLOR_ESTADO, Progreso, Tarjeta, Volver } from '../ui';
 import { contarEstados, eleccionDe } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
+import { PastillaEsc } from '../componentes/Escenario';
 
 /*
  * Estadísticas de una clase. En Zite: cabecera decorativa, 8 cifras sueltas (alumnos, elecciones…)
@@ -36,7 +37,7 @@ export function VistaEstadisticas({ claseId }: { claseId: string }) {
     <div className="space-y-4">
       <div>
         <Volver onClick={tornar}>Tornar</Volver>
-        <h1 className="text-2xl font-extrabold">Estadistiques · {clase.nombre}</h1>
+        <h1 className="text-2xl font-black">Estadistiques · {clase.nombre}</h1>
         <p className="text-sm text-suau">{alumnos.length} alumnes · {etapa}</p>
       </div>
 
@@ -92,12 +93,12 @@ export function VistaEstadisticas({ claseId }: { claseId: string }) {
           )}
         </Tarjeta>
         <Tarjeta>
-          <h2 className="font-bold">Scenaris mès trigadi</h2>
+          <h2 className="font-bold">Scenaris mès triadi</h2>
           <p className="mb-2 text-xs text-suau">Eleccions enregistrades en aguest cors.</p>
           <ul className="space-y-1.5">
             {porEscenario.map(({ e, n }) => (
               <li key={e.id} className="grid grid-cols-[8.5rem_1fr_1.5rem] items-center gap-2 text-sm">
-                <span className="truncate">{e.emoji} {e.nombre}</span>
+                <span className="flex min-w-0 items-center gap-1.5 font-bold"><PastillaEsc e={e} mida="sm" /><span className="truncate">{e.nombre}</span></span>
                 <span className="h-2.5 rounded-full bg-fons"><span className="block h-full rounded-full" style={{ width: `${(n / max) * 100}%`, background: e.color }} /></span>
                 <b className="text-right">{n}</b>
               </li>
@@ -113,7 +114,7 @@ export function VistaEstadisticas({ claseId }: { claseId: string }) {
               return (
                 <li key={x.id} className={x.id === claseId ? 'font-bold' : ''}>
                   <div className="mb-1 flex justify-between text-sm"><span>{x.nombre}</span><span>{px.length ? Math.round((hechas / px.length) * 100) : 0}%</span></div>
-                  <Progreso valor={hechas} max={px.length} color={x.id === claseId ? 'var(--color-corau)' : undefined} />
+                  <Progreso valor={hechas} max={px.length} color={x.id === claseId ? 'var(--color-irange)' : undefined} />
                 </li>
               );
             })}

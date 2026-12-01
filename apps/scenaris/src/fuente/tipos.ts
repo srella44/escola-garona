@@ -77,7 +77,7 @@ export interface Fuente {
   entrarAlumno(usuari: string): Promise<void>;
   salirAlumno(): Promise<void>;
   vistaAlumno(): Promise<DatosAlumno>;
-  trigar(turnoId: string, escenarioId: string): Promise<void>;
+  triar(turnoId: string, escenarioId: string): Promise<void>;
 }
 
 export class ErrorFuente extends Error {

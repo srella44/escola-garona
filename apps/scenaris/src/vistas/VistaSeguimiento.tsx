@@ -44,7 +44,7 @@ export function VistaSeguimiento({ general }: { general: boolean }) {
               <Selector etiqueta="Responsable" valor={resp} onCambio={setResp} opciones={[{ v: '', t: 'Toti' }, ...estado.docentes.filter(d => !esDireccion(d)).map(d => ({ v: d.id, t: d.nombre }))]} />
             </div>
           )}
-          <div className="rounded-2xl bg-superficie p-3 shadow-sm ring-1 ring-linha">
+          <div className="rounded-3xl bg-superficie p-3 border-2 border-linha">
             <p className="mb-2 text-sm"><b className="text-lg">{filtradas.length ? Math.round((c.Acabada / Math.max(1, filtradas.length - c.ABSENT)) * 100) : 0}%</b> acabades · {c.Pendent + c['En cors']} pendentes de {filtradas.length}</p>
             <BarraApilada partes={[
               { n: c.Acabada, color: COLOR_ESTADO.Acabada, t: 'acabades' }, { n: c['En cors'], color: COLOR_ESTADO['En cors'], t: 'en cors' },

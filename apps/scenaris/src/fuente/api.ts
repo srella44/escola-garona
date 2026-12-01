@@ -88,6 +88,6 @@ export function crearFuenteApi(): Fuente {
     entrarAlumno: async usuari => { await pedir('POST', '/api/alumnat/entrar', { usuari }); },
     salirAlumno: async () => { await pedir('POST', '/api/alumnat/sortir'); },
     vistaAlumno: async () => pedir<DatosAlumno>('GET', '/api/alumnat/jo'),
-    trigar: async (tornId, escenariId) => { await pedir('POST', '/api/alumnat/trigar', { tornId, escenariId }); },
+    triar: async (tornId, escenariId) => { await pedir('POST', '/api/alumnat/triar', { tornId, escenariId }); },
   };
 }

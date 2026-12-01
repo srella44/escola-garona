@@ -546,7 +546,7 @@ export const COOKIE_ALUMNE = '__Host-scenaris-alumne';
 const MIN_SESION_ALUMNE = 30;
 export const ERROR_ALUMNE = 'Er usatgèr non ei corrècte. Revisa-lo e torna-i.';
 export const MENSAJE_BLOQUEO_ALUMNE = 'Massa intents. Demana ajuda ath tòn tutor.';
-export const MENSAJE_WEB_BARRADA = 'Ara era web der alumnat ei barrada. Quan era direccion la dubrisque, poderàs trigar.';
+export const MENSAJE_WEB_BARRADA = 'Ara era web der alumnat ei barrada. Quan era direccion la dubrisque, poderàs triar.';
 
 /** ¿Hay algún turno abierto al alumnado en el curso actual (trimestre no barrado)? */
 export async function webAlumnatOberta(ctx: Ctx): Promise<boolean> {

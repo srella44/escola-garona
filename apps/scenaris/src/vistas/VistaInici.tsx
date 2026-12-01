@@ -1,117 +1,181 @@
-import { ChevronRight, FileCheck2, Link2, ListChecks, PencilLine, Play, Radio } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { ClasesCentro } from '../componentes/ClasesCentro';
+import { useState, type ReactNode } from 'react';
+import { ArrowRight, CheckCircle2, ChevronRight, FileCheck2, Link2, ListChecks, PartyPopper, PencilLine, Radio, Users } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
 import {
-  BuscadorAlumnos, ListaGrupos, abierta, agrupar, alumnosDeClase, claseTutor, ordenTrabajo, rutaEvaluar, trimCorto, alumnoDe, claseDeAlumno, trimestreDe, clasesConAlumnos,
+  abierta, agrupar, alumnoDe, claseDeAlumno, clasesConAlumnos, leerModo, ordenTrabajo, rutaEvaluar, rutaGrupo, trimCorto, trimestreDe,
 } from '../componentes/comun';
-import { Cabecera } from '../ui';
-import { escenario, esTutorDe, esDireccion, eleccionDe } from '@garona/reglas-escenarios';
+import { PastillaEsc, varEsc } from '../componentes/Escenario';
+import {
+  clasesDeEleccion, escenario, esDireccion, esTutorDe, indicadoresDe, momentoDocente, sinEscenario, trimestre, type Escenario,
+} from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 
 /*
- * «Auei»: la pantalla de inicio responde a «¿qué tengo pendiente?».
- * - Un botón «Contunhar» lleva en un toque a la siguiente evaluación (rúbrica o texto).
- * - Mis evaluaciones abiertas, agrupadas por escenario y turno (como se evalúa en el aula).
- * - Tareas de tutoría o de dirección: informes por revisar, elecciones sin registrar, enlaces.
- * - Después, la búsqueda y las clases del centro.
+ * Inici: responde a «¿qué toca ahora?». Una tarjeta grande «Ara» que sabe en qué momento del curso estamos
+ * (elegir escenario, evaluar con rúbrica, aportar al texto del 2.º trimestre) y lleva en un toque al siguiente
+ * alumno o indicador; debajo, «Per hèr»: como mucho 4 tareas y «Veir totes». Igual para todo el profesorado
+ * (también la dirección, que imparte escenarios); la gestión está en «Mès › Consòla».
  */
+type Tarea = { k: string; icono: ReactNode; t: string; d: string; r: Ruta };
+
 export function VistaInici() {
   const { estado, yo } = useDatos();
   const { ir } = useSesion();
+  const [totes, setTotes] = useState(false);
+  const m = momentoDocente(estado, yo);
+  const triActual = estado.trimestres.find(t => !t.cerrado) ?? estado.trimestres.at(-1);
+
+  // ---- Per hèr
+  const tareas: Tarea[] = [];
   const mias = estado.participaciones.filter(p => p.responsables.includes(yo.id));
-  const abiertas = mias.filter(abierta).sort(ordenTrabajo(estado));
-  const siguiente = abiertas[0];
-  const gruposAbiertos = agrupar(estado, mias).filter(g => g.parts.some(abierta));
-  const gruposHechos = agrupar(estado, mias).length - gruposAbiertos.length;
-
-  // Tutoría (o toda la escuela para la dirección).
-  const clases = esDireccion(yo) ? clasesConAlumnos(estado) : clasesConAlumnos(estado).filter(c => esTutorDe(estado, yo, c.id));
-  const informes = estado.documentos.filter(d => d.estado === 'Entà revisar' && clases.some(c => c.id === claseDeAlumno(estado, d.alumnoId).id));
-  const sinEleccion = clases.flatMap(c => estado.turnos.map(t => ({
-    c, t, n: alumnosDeClase(estado, c.id).filter(a => !eleccionDe(estado, a.id, t.trimestreId, t.numero)).length,
-  }))).filter(x => x.n > 0);
-  const enlaces = estado.elecciones.filter(e => e.estado === 'Enregistrada' && clases.some(c => c.id === claseDeAlumno(estado, e.alumnoId).id)).length;
-  const abiertosAlumnado = estado.turnos.filter(t => t.abierto);
-  const tutoria = claseTutor(estado, yo.id);
-
-  const tareas: { k: string; icono: ReactNode; t: string; d: string; n?: number; r: Ruta }[] = [];
+  const clasesTut = esDireccion(yo) ? clasesConAlumnos(estado) : clasesConAlumnos(estado).filter(c => esTutorDe(estado, yo, c.id));
+  const informes = estado.documentos.filter(d => d.estado === 'Entà revisar' && clasesTut.some(c => c.id === claseDeAlumno(estado, d.alumnoId).id));
   if (informes.length) {
     const d = informes[0];
-    tareas.push({ k: 'inf', icono: <FileCheck2 size={18} />, t: 'Informes entà revisar', n: informes.length,
-      d: `2au trimèstre · prumèr: ${alumnoDe(estado, d.alumnoId).nombre}`, r: { v: 'informe', alumnoId: d.alumnoId, trimestreId: d.trimestreId } });
+    tareas.push({ k: 'inf', icono: <Ic color="#2b59c3"><FileCheck2 size={21} /></Ic>, t: `Revisar ${informes.length} ${informes.length === 1 ? 'informe' : 'informes'}`,
+      d: `${trimCorto(estado, d.trimestreId)} · prumèr: ${alumnoDe(estado, d.alumnoId).nombre}`, r: { v: 'informe', alumnoId: d.alumnoId, trimestreId: d.trimestreId } });
   }
-  for (const x of sinEleccion.slice(0, 3)) {
-    tareas.push({ k: `el-${x.c.id}-${x.t.id}`, icono: <ListChecks size={18} />, t: `${x.c.nombre} · ${x.t.nombre} · ${trimCorto(estado, x.t.trimestreId)}`, n: x.n,
-      d: 'Alumnes sense scenari registrat', r: { v: 'eleccions', claseId: x.c.id, turnoId: x.t.id } });
+  const vivos = estado.turnos.filter(t => !trimestre(estado, t.trimestreId)?.cerrado);
+  for (const c of clasesDeEleccion(estado, yo)) {
+    for (const t of vivos) {
+      const n = sinEscenario(estado, c.id, t).length;
+      if (!n || (m.tipo === 'eleccions' && m.claseId === c.id && m.turno.id === t.id)) continue;
+      tareas.push({ k: `el-${c.id}-${t.id}`, icono: <Ic color="#ff8a1f"><ListChecks size={21} /></Ic>, t: `${n} ${n === 1 ? 'alumne' : 'alumnes'} sense scenari`,
+        d: `Eleccions · ${c.nombre} · ${t.nombre} · ${trimCorto(estado, t.trimestreId)}`, r: { v: 'eleccions', claseId: c.id, turnoId: t.id } });
+    }
   }
-  if (esDireccion(yo) && enlaces) {
-    tareas.push({ k: 'enl', icono: <Link2 size={18} />, t: 'Eleccions pendentes d’enlaç', n: enlaces, d: 'Sense avaloracion creada', r: { v: 'adminScenaris' } });
+  const grupos = agrupar(estado, mias);
+  for (const g of grupos) {
+    const e = escenario(estado, g.escenarioId);
+    const completas = g.parts.filter(p => p.estado === 'En cors' && indicadoresDe(estado, p).length > 0 && indicadoresDe(estado, p).every(i => p.notas[i.id] !== undefined));
+    if (completas.length) {
+      tareas.push({ k: `bar-${g.clave}`, icono: <PastillaEsc e={e} inclinada="e" />, t: `Barrar ${completas.length} ${completas.length === 1 ? 'avaloracion' : 'avaloracions'}`,
+        d: `${e?.nombre ?? '—'} · Torn ${g.turno} · ${trimCorto(estado, g.trimestreId)}`, r: rutaEvaluar(estado, completas[0], g.parts.map(p => p.alumnoId)) });
+    }
+    const pend = g.parts.filter(abierta);
+    if (!pend.length || (m.tipo === 'avaluar' && m.grupo.clave === g.clave) || (m.tipo === 'texto' && m.trimestreId === g.trimestreId)) continue;
+    tareas.push({ k: `g-${g.clave}`, icono: <PastillaEsc e={e} inclinada="d" />, t: `Avalorar ${e?.nombre ?? '—'}`,
+      d: `${pend.length} de ${g.parts.length} pendents · Torn ${g.turno} · ${trimCorto(estado, g.trimestreId)}`, r: rutaGrupo(estado, yo, g, leerModo()) });
   }
-  if (esDireccion(yo) && abiertosAlumnado.length) {
-    tareas.push({ k: 'web', icono: <Radio size={18} />, t: 'Web der alumnat dubèrta', n: abiertosAlumnado.length,
-      d: abiertosAlumnado.map(t => `${trimCorto(estado, t.trimestreId)} · ${t.nombre}`).join(', '), r: { v: 'adminScenaris' } });
+  if (esDireccion(yo)) {
+    const enlaces = estado.elecciones.filter(e => e.estado === 'Enregistrada').length;
+    if (enlaces) tareas.push({ k: 'enl', icono: <Ic color="#5647af"><Link2 size={21} /></Ic>, t: `${enlaces} eleccions sense avaloracion`, d: 'Consòla · enlaç pendent', r: { v: 'adminScenaris' } });
+    const web = estado.turnos.filter(t => t.abierto);
+    if (web.length) tareas.push({ k: 'web', icono: <Ic color="#21a366"><Radio size={21} /></Ic>, t: 'Web der alumnat dubèrta',
+      d: web.map(t => `${trimCorto(estado, t.trimestreId)} · ${t.nombre}`).join(', '), r: { v: 'adminScenaris' } });
   }
-
-  const textoSiguiente = siguiente && trimestreDe(estado, siguiente.trimestreId).modo === 'escrita';
-  const total = abiertas.length + informes.length;
+  const visibles = totes ? tareas : tareas.slice(0, 4);
 
   return (
     <div className="space-y-5">
-      <Cabecera titulo="Auei" subtitulo={total ? `Bon dia, ${yo.nombre}. As ${total} causes entà hèr.` : `Bon dia, ${yo.nombre}. As tot al dia.`} />
+      <div className="px-1">
+        <h1 className="text-[1.6rem] leading-tight font-black">Bon dia, {yo.nombre.replace(/\(.*?\)/g, '').trim().split(' ').at(-1)}!</h1>
+        <p className="mt-0.5 text-xs font-extrabold tracking-wider text-suau uppercase">
+          <span className="text-blau">Scenaris</span> · {estado.curso.nombre}{triActual ? ` · ${triActual.nombre}` : ''}
+        </p>
+      </div>
 
-      {siguiente && (
-        <button type="button" onClick={() => ir(rutaEvaluar(estado, siguiente, gruposAbiertos.find(g => g.parts.includes(siguiente))?.parts.map(p => p.alumnoId)))}
-          className="flex w-full items-center gap-4 rounded-3xl bg-petroli p-4 text-left text-white shadow-md hover:bg-petroli-fosc">
-          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15 text-3xl" aria-hidden>{escenario(estado, siguiente.escenarioId)?.emoji}</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-bold tracking-wider text-white/70 uppercase">{siguiente.estado === 'En cors' ? 'Contunhar' : 'Següent'} · {textoSiguiente ? 'tèxte' : 'rubrica'}</span>
-            <span className="block truncate text-xl font-extrabold">{alumnoDe(estado, siguiente.alumnoId).nombre}</span>
-            <span className="block truncate text-sm text-white/80">{escenario(estado, siguiente.escenarioId)?.nombre} · {trimCorto(estado, siguiente.trimestreId)} · Torn {siguiente.turno} · {claseDeAlumno(estado, siguiente.alumnoId).nombre}</span>
-          </span>
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-petroli">
-            {textoSiguiente ? <PencilLine size={20} /> : <Play size={20} />}
-          </span>
-        </button>
-      )}
+      <Ara m={m} />
 
-      {tareas.length > 0 && (
-        <section>
-          <h2 className="mb-2 text-sm font-bold text-suau">{esDireccion(yo) ? 'Direccion' : `Tutoria${tutoria ? ` · ${tutoria.nombre}` : ''}`}</h2>
-          <ul className="divide-y divide-linha overflow-hidden rounded-2xl bg-superficie shadow-sm ring-1 ring-linha">
-            {tareas.map(t => (
+      <section>
+        <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
+          <h2 className="text-lg font-black">Per hèr</h2>
+          {tareas.length > 4 && (
+            <button type="button" onClick={() => setTotes(!totes)} aria-expanded={totes} className="min-h-11 px-1 text-sm font-extrabold text-blau">
+              {totes ? 'Veir mens' : `Veir totes (${tareas.length})`}
+            </button>
+          )}
+        </div>
+        {!tareas.length ? (
+          <p className="flex items-center gap-2 rounded-3xl border-2 border-dashed border-linha px-4 py-3 text-sm font-semibold text-suau"><CheckCircle2 size={18} className="text-ok" /> Arren mès entà ara.</p>
+        ) : (
+          <ul className="space-y-2">
+            {visibles.map(t => (
               <li key={t.k}>
-                <button type="button" onClick={() => ir(t.r)} className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left hover:bg-fons/60">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-avis-suau text-avis">{t.icono}</span>
+                <button type="button" onClick={() => ir(t.r)} className="flex min-h-16 w-full items-center gap-3 rounded-3xl border-2 border-linha bg-superficie px-3 py-2 text-left hover:border-blau/30">
+                  {t.icono}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{t.t}</span>
-                    <span className="block truncate text-xs text-suau">{t.d}</span>
+                    <span className="block truncate font-extrabold">{t.t}</span>
+                    <span className="block truncate text-xs font-semibold text-suau">{t.d}</span>
                   </span>
-                  {t.n !== undefined && <span className="rounded-full bg-avis-suau px-2 py-0.5 text-sm font-bold text-avis">{t.n}</span>}
-                  <ChevronRight size={16} className="shrink-0 text-suau" />
+                  <ChevronRight size={18} className="shrink-0 text-suau" />
                 </button>
               </li>
             ))}
           </ul>
-        </section>
-      )}
-
-      {!esDireccion(yo) && (
-        <section>
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-bold text-suau">Es mies avaloracions</h2>
-            {gruposHechos > 0 && (
-              <button type="button" onClick={() => ir({ v: 'seguiment', general: false })} className="min-h-11 px-1 text-sm font-semibold text-petroli">
-                + {gruposHechos} grops acabadi
-              </button>
-            )}
-          </div>
-          <ListaGrupos grupos={gruposAbiertos} yo={yo} vacio="Non as cap d’avaloracion pendenta. Bon trabalh!" />
-        </section>
-      )}
-
-      <BuscadorAlumnos />
-      <ClasesCentro />
+        )}
+      </section>
     </div>
+  );
+}
+
+/** Icono de tarea sin escenario: cuadrado suave del color dado. */
+function Ic({ color, children }: { color: string; children: ReactNode }) {
+  return <span aria-hidden style={varEsc({ color })} className="esc-suau grid size-10 shrink-0 place-items-center rounded-[14px]">{children}</span>;
+}
+
+/** Tarjeta «Ara»: el momento del curso y el botón «Contunhar». */
+function Ara({ m }: { m: ReturnType<typeof momentoDocente> }) {
+  const { estado, yo } = useDatos();
+  const { ir } = useSesion();
+  let esc: Escenario | undefined;
+  let titulo: string, meta: string, accion: { t: string; r: Ruta } | null = null, icono: ReactNode;
+  let barra: { hechos: number; total: number; texto: ReactNode; derecha: string } | null = null;
+  if (m.tipo === 'avaluar') {
+    esc = escenario(estado, m.grupo.escenarioId);
+    const clases = [...new Set(m.grupo.parts.map(p => claseDeAlumno(estado, p.alumnoId).nombre))];
+    titulo = `Avalorar ${esc?.nombre ?? '—'}`;
+    meta = `${clases.join(' e ')} · Torn ${m.grupo.turno} · rubrica T${trimestreDe(estado, m.grupo.trimestreId).numero}`;
+    barra = { hechos: m.total - m.pendientes, total: m.total, texto: <><b className="font-black">{m.pendientes} de {m.total}</b> pendents</>, derecha: `${m.total - m.pendientes} hèts` };
+    accion = { t: 'Contunhar', r: rutaGrupo(estado, yo, m.grupo, leerModo()) };
+  } else if (m.tipo === 'texto') {
+    esc = escenario(estado, m.siguiente.escenarioId);
+    titulo = `Era tua part deth tèxte de ${m.pendientes} ${m.pendientes === 1 ? 'alumne' : 'alumnes'}`;
+    meta = `${trimestreDe(estado, m.trimestreId).nombre} · comentari compartit · prumèr: ${alumnoDe(estado, m.siguiente.alumnoId).nombre}`;
+    barra = { hechos: m.total - m.pendientes, total: m.total, texto: <><b className="font-black">{m.pendientes} de {m.total}</b> pendents</>, derecha: `${m.total - m.pendientes} hèts` };
+    const g = agrupar(estado, estado.participaciones.filter(p => p.responsables.includes(yo.id) && p.trimestreId === m.trimestreId)).find(x => x.parts.includes(m.siguiente));
+    accion = { t: 'Contunhar', r: rutaEvaluar(estado, m.siguiente, g?.parts.filter(abierta).sort(ordenTrabajo(estado)).map(p => p.alumnoId)) };
+  } else if (m.tipo === 'eleccions') {
+    const clase = estado.clases.find(c => c.id === m.claseId);
+    titulo = `${m.sinEscenario} ${m.sinEscenario === 1 ? 'alumne' : 'alumnes'} sense scenari`;
+    meta = `${clase?.nombre ?? ''} · ${m.turno.nombre} · ${trimCorto(estado, m.turno.trimestreId)}${m.abiertoAlumnado ? ' · web der alumnat dubèrta' : ''}`;
+    barra = { hechos: m.total - m.sinEscenario, total: m.total, texto: <><b className="font-black">{m.total - m.sinEscenario} de {m.total}</b> damb scenari</>, derecha: 'Eleccions' };
+    accion = { t: 'Assignar scenaris', r: { v: 'eleccions', claseId: m.claseId, turnoId: m.turno.id } };
+  } else {
+    titulo = 'As tot al dia!';
+    meta = 'Non te demore arren pendent. Bon trabalh!';
+  }
+  if (m.tipo === 'eleccions') icono = <span style={varEsc({ color: '#ff8a1f' })} className="esc-icono inclinat-d grid size-14 shrink-0 place-items-center rounded-[22px]" aria-hidden><Users size={28} /></span>;
+  else if (m.tipo === 'aldia') icono = <span style={varEsc({ color: '#21a366' })} className="esc-icono inclinat-d grid size-14 shrink-0 place-items-center rounded-[22px]" aria-hidden><PartyPopper size={28} /></span>;
+  else icono = <PastillaEsc e={esc} mida="xl" tono="fuerte" inclinada="d" className="shadow-[0_8px_16px_-6px_var(--esc)]" />;
+  const color = m.tipo === 'eleccions' ? '#ff8a1f' : m.tipo === 'aldia' ? '#21a366' : esc?.color;
+
+  return (
+    <section className="ara rounded-[1.75rem] p-4" style={color ? varEsc({ color }) : undefined} aria-label="Ara">
+      <p className="ara-eyebrow flex items-center gap-2 text-[11.5px] font-black tracking-[0.1em] uppercase">
+        <span className="size-2 rounded-full bg-irange shadow-[0_0_0_4px_#fff]" aria-hidden /> Ara
+      </p>
+      <div className="mt-2.5 flex items-center gap-3">
+        {icono}
+        <div className="min-w-0">
+          <h2 className="text-[1.35rem] leading-tight font-black">{titulo}</h2>
+          <p className="mt-0.5 text-sm font-semibold text-suau">{meta}</p>
+        </div>
+      </div>
+      {barra && (
+        <div className="mt-3.5 mb-3">
+          <div className="mb-1.5 flex justify-between text-sm"><span>{barra.texto}</span><span className="font-semibold text-suau">{barra.derecha}</span></div>
+          <div className="ara-barra h-3 overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={barra.total} aria-valuenow={barra.hechos}>
+            <span className="block h-full rounded-full" style={{ width: `${barra.total ? Math.max(4, (barra.hechos / barra.total) * 100) : 0}%` }} />
+          </div>
+        </div>
+      )}
+      {accion && (
+        <button type="button" onClick={() => ir(accion.r)}
+          className="mt-1 flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-[20px] bg-irange text-[17px] font-black text-irange-tinta shadow-[0_10px_20px_-12px_rgb(199_90_0/0.8)] hover:brightness-95">
+          {accion.t} {m.tipo === 'texto' ? <PencilLine size={20} /> : <ArrowRight size={20} strokeWidth={2.6} />}
+        </button>
+      )}
+    </section>
   );
 }

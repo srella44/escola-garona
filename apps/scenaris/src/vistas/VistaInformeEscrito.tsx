@@ -60,7 +60,7 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
         <>
           <p className="mb-2 text-xs text-suau">Partís deth tèxte compartit: unifica ortografia, repeticions e ton. Eth document des mèstres non cambie.</p>
           <textarea value={familias} onChange={e => setFamilias(e.target.value)} rows={8} aria-label="Version unificada entàs families"
-            className="w-full rounded-xl p-3 text-[15px] leading-6 ring-1 ring-linha focus:ring-2 focus:ring-petroli/50 focus:outline-none" />
+            className="w-full rounded-xl p-3 text-[15px] leading-6 border-2 border-linha focus:ring-2 focus:ring-blau/50 focus:outline-none" />
           <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:justify-end">
             <Boton variante="secundario" onClick={() => guardar(false)}>Sauvar borrador</Boton>
             <Boton disabled={!familias.trim()} onClick={() => setValidar(true)}><CheckCircle2 size={16} /> Validar</Boton>
@@ -106,7 +106,7 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
 
       {!principal && familiasCard}
 
-      <details className="rounded-2xl bg-superficie px-4 text-sm ring-1 ring-linha">
+      <details className="rounded-2xl bg-superficie px-4 text-sm border-2 border-linha">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Versions intèrnes ({versiones.length}) · non se mòstren as families</summary>
         {!versiones.length && <p className="pb-3 text-suau">Encara non i a versions.</p>}
         <div className="space-y-3 pb-3">

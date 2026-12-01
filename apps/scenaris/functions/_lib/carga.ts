@@ -1,6 +1,6 @@
 import {
-  ETAPAS, MODO_MEDIA_POR_DEFECTO, NIVELES, type Alumno, type Ajuste, type Clase, type Docente, type DocumentoTexto, type Eleccion, type Escenario,
-  type EstadoEscenaris, type Etapa, type Indicador, type Nivel, type Nota, type Participacion, type Rubrica, type RolDocente, type Trimestre,
+  ETAPAS, ICONOS_ESCENARIO, MODO_MEDIA_POR_DEFECTO, NIVELES, type Alumno, type Ajuste, type Clase, type Docente, type DocumentoTexto, type Eleccion, type Escenario,
+  type EstadoEscenaris, type Etapa, type IconoEscenario, type Indicador, type Nivel, type Nota, type Participacion, type Rubrica, type RolDocente, type Trimestre,
   type TurnoEleccion, type VersionTexto,
 } from '@garona/reglas-escenarios';
 import { filas, filasEn, str, type R } from './db';
@@ -23,6 +23,13 @@ const lista = (v: unknown): string[] => {
   } catch {
     return [];
   }
+};
+/** Icono guardado; uno que esta versión no conoce se ve como la estrella genérica. */
+const icono = (v: unknown): IconoEscenario => ((ICONOS_ESCENARIO as readonly string[]).includes(String(v)) ? String(v) as IconoEscenario : 'estela');
+/** Descriptores de nivel (JSON de 4 textos) o nada. */
+const descriptores = (v: unknown): Pick<Indicador, 'descriptores'> => {
+  const d = v === null || v === undefined ? [] : lista(v);
+  return d.length === 4 ? { descriptores: d as [string, string, string, string] } : {};
 };
 export const notaDeBd = (v: unknown): Nota => (Number(v) === 0 ? 'NO' : Number(v));
 export const notaABd = (v: Nota) => (v === 'NO' ? 0 : v);
@@ -98,7 +105,7 @@ export class Carga {
         if (ETAPAS.includes(et)) responsables[et] = lista(e.responsables);
       }
       return {
-        id: String(r.id), nombre: String(r.nom), color: String(r.color), emoji: String(r.emoji), descripcion: String(r.descripcio), espacio: String(r.espai),
+        id: String(r.id), nombre: String(r.nom), color: String(r.color), icono: icono(r.icona), emoji: String(r.emoji), descripcion: String(r.descripcio), espacio: String(r.espai),
         activo: Number(r.actiu) === 1, responsables,
       };
     });
@@ -107,7 +114,7 @@ export class Carga {
       id: String(r.id), etapa: String(r.etapa) as Etapa, version: Number(r.versio), nombre: String(r.nom), activa: Number(r.activa) === 1,
       indicadores: inds.filter(i => i.rubrica_id === r.id).map((i): Indicador => ({
         id: String(i.id), codigo: String(i.codi), texto: String(i.texte), bloque: String(i.bloc), bloqueTitulo: String(i.bloc_titol),
-        area: String(i.area), areaTitulo: String(i.area_titol),
+        area: String(i.area), areaTitulo: String(i.area_titol), ...descriptores(i.descriptors),
       })),
     }));
     const turnos: TurnoEleccion[] = res(tor).map(r => ({

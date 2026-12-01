@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import {
-  Bell, BookOpen, Building2, ChevronDown, ClipboardCheck, ClipboardList, GraduationCap, House, LayoutGrid,
-  ListChecks, Menu, Plus, Settings2, Shield, SlidersHorizontal, UserRound, Users, X,
+  Bell, BookOpen, Building2, ChartColumn, ChevronDown, ClipboardCheck, ClipboardList, FileText, GraduationCap, House, LayoutGrid,
+  ListChecks, Menu, Plus, Radio, Settings2, Shield, SlidersHorizontal, Star, UserRound, Users, X,
 } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
-import { Logo } from '../vistas/Acceso';
 import { Perfil } from './Perfil';
 import { Modal } from '../ui';
 import { esDireccion, puedeAsignar, avisosDe, type Docente, type RolDocente } from '@garona/reglas-escenarios';
@@ -13,24 +12,37 @@ import { clasesConAlumnos } from './comun';
 
 export const ROL: Record<RolDocente, string> = { admin: 'Administracion', direccio: 'Direccion', mestre: 'Mèstre' };
 
+/** Logo: estrella sobre amarillo, un poco girada (propuesta D). */
+export function Logo({ subtitulo = 'Escòla Garona' }: { subtitulo?: string }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className="inclinat-e grid size-10 place-items-center rounded-[14px] bg-sorelh text-tinta shadow-[0_6px_14px_-8px_rgb(38_48_74/0.6)]"><Star size={22} strokeWidth={2.4} /></span>
+      <span className="leading-tight">
+        <span className="block text-base font-black text-tinta">Scenaris</span>
+        <span className="block text-xs font-semibold text-suau">{subtitulo}</span>
+      </span>
+    </span>
+  );
+}
+
 /** Franja de la demo: persona y web del alumnado. No existe en la app real. */
 export function FranjaDemo({ persona, personas, alPersona, alumnat, alAlumnat }: {
   persona: string; personas: Docente[]; alPersona: (id: string) => void; alumnat: boolean; alAlumnat: () => void;
 }) {
   return (
-    <div className="bg-corau/90 text-petroli-fosc">
+    <div className="bg-tinta text-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-1.5">
-        <p className="mr-auto text-xs font-bold">DEMO · donades ficticies en memòria</p>
+        <p className="mr-auto text-xs font-extrabold">DEMO · donades ficticies en memòria</p>
         {!alumnat && (
           <label className="flex items-center gap-1.5 text-xs font-semibold">
             <span className="sr-only sm:not-sr-only">Entrar coma</span>
             <select value={persona} onChange={e => alPersona(e.target.value)} aria-label="Demo · entrar coma"
-              className="min-h-11 max-w-44 rounded-xl bg-white/85 px-2 text-sm font-semibold text-tinta">
+              className="min-h-11 max-w-44 rounded-2xl bg-white px-2 text-sm font-bold text-tinta">
               {personas.map(d => <option key={d.id} value={d.id}>{d.nombre} · {ROL[d.rol]}</option>)}
             </select>
           </label>
         )}
-        <button type="button" onClick={alAlumnat} className="min-h-11 rounded-xl bg-petroli-fosc px-3 text-sm font-semibold text-white">
+        <button type="button" onClick={alAlumnat} className="min-h-11 rounded-2xl bg-sorelh px-3 text-sm font-extrabold text-tinta">
           {alumnat ? 'Tornar ath professorat' : 'Web der alumnat'}
         </button>
       </div>
@@ -47,30 +59,28 @@ export function BarraSuperior() {
   const [perfil, setPerfil] = useState(false);
   return (
     <>
-      <header className="sticky top-0 z-40 bg-petroli text-white shadow">
-        <div className="flex h-16 items-center gap-1 px-2 sm:px-4">
-          <span className="pl-2 lg:pl-0"><Logo /></span>
-          {(
-            <div className="ml-auto flex items-center gap-1">
-              {pendientes > 0 && <span className="px-1 text-xs text-white/80" role="status">Sauvant…</span>}
-              {asignar && (
-                <button type="button" aria-label="Assignar scenaris" title="Assignar scenaris"
-                  onClick={() => ruta.v !== 'eleccions' && ir({ v: 'eleccions' })}
-                  className="grid size-11 place-items-center rounded-xl hover:bg-white/10"><Plus size={22} /></button>
+      <header className="sticky top-0 z-40 border-b-2 border-linha/70 bg-fons/90 backdrop-blur">
+        <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
+          <Logo />
+          <div className="ml-auto flex items-center gap-1">
+            {pendientes > 0 && <span className="px-1 text-xs font-semibold text-suau" role="status">Sauvant…</span>}
+            {asignar && (
+              <button type="button" aria-label="Assignar scenaris" title="Assignar scenaris"
+                onClick={() => ruta.v !== 'eleccions' && ir({ v: 'eleccions' })}
+                className="grid size-11 place-items-center rounded-2xl text-tinta hover:bg-tinta/5"><Plus size={22} /></button>
+            )}
+            <button type="button" aria-label={`Avisos (${avisos.length})`} onClick={() => setVerAvisos(true)}
+              className="relative grid size-11 place-items-center rounded-2xl text-tinta hover:bg-tinta/5">
+              <Bell size={21} />
+              {avisos.length > 0 && (
+                <span className="absolute top-1 right-1 grid min-w-5 place-items-center rounded-full bg-error-viu px-1 text-[11px] font-extrabold text-white">{avisos.length}</span>
               )}
-              <button type="button" aria-label={`Avisos (${avisos.length})`} onClick={() => setVerAvisos(true)}
-                className="relative grid size-11 place-items-center rounded-xl hover:bg-white/10">
-                <Bell size={20} />
-                {avisos.length > 0 && (
-                  <span className="absolute top-1.5 right-1.5 grid min-w-5 place-items-center rounded-full bg-corau px-1 text-[11px] font-bold text-petroli-fosc">{avisos.length}</span>
-                )}
-              </button>
-              <button type="button" aria-label={`Eth mèn perfil · ${yo.nombre}`} onClick={() => setPerfil(true)}
-                className="ml-1 grid size-10 place-items-center rounded-full bg-white/15 text-sm font-bold hover:bg-white/25">
-                {yo.nombre.replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase()}
-              </button>
-            </div>
-          )}
+            </button>
+            <button type="button" aria-label={`Eth mèn perfil · ${yo.nombre}`} onClick={() => setPerfil(true)}
+              className="ml-1 grid size-10 place-items-center rounded-full bg-blau-suau text-sm font-black text-blau hover:brightness-95">
+              {yo.nombre.replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase()}
+            </button>
+          </div>
         </div>
       </header>
       {perfil && <Perfil onCerrar={() => setPerfil(false)} salir={salir} />}
@@ -85,8 +95,8 @@ export function BarraSuperior() {
                   ir(a.tipo === 'informe'
                     ? { v: 'informe', alumnoId: a.alumnoId, trimestreId: a.trimestreId }
                     : { v: 'ficha', alumnoId: a.alumnoId, lista: [a.alumnoId], trimestreId: a.trimestreId, partId: a.partId });
-                }} className="w-full rounded-xl bg-fons px-3 py-2.5 text-left hover:bg-petroli/5">
-                  <p className="text-sm font-semibold">{a.titulo}</p>
+                }} className="w-full rounded-2xl border-2 border-linha px-3 py-2.5 text-left hover:bg-fons">
+                  <p className="text-sm font-bold">{a.titulo}</p>
                   <p className="text-xs text-suau">{a.detalle}</p>
                 </button>
               </li>
@@ -100,50 +110,65 @@ export function BarraSuperior() {
 
 type Entrada = { t: string; icono: typeof House; ruta: Ruta; activa: (r: Ruta) => boolean };
 
+/** Pantallas de trabajo concentrado: sin barra inferior (llevan su propia barra de acción abajo). */
+export const sinNavInferior = (r: Ruta) => r.v === 'ficha' || r.v === 'indicador';
+
 /**
- * Barra inferior en el móvil: lo que se usa cada día a un toque del pulgar
- * (en Zite todo pasaba por el menú lateral: dos toques y un cajón).
+ * Las cuatro pestañas de la barra inferior (la del centro, elevada, es la tarea principal), las mismas para
+ * todo el profesorado: la dirección también imparte escenarios. La gestión (web del alumnado, trimestres,
+ * cuentas, configuración, progreso por clase y docente) está en «Mès › Consòla», solo para dirección.
+ */
+const PESTANAS: { t: string; icono: typeof House; r: Ruta; activa: (x: Ruta) => boolean }[] = [
+  { t: 'Inici', icono: House, r: { v: 'inici' }, activa: x => x.v === 'inici' },
+  { t: 'Alumnat', icono: Users, r: { v: 'alumnat' }, activa: x => ['alumnat', 'clase', 'tutoria'].includes(x.v) },
+  { t: 'Avalorar', icono: ClipboardCheck, r: { v: 'avalorar' }, activa: x => x.v === 'avalorar' || x.v === 'indicador' },
+  { t: 'Informes', icono: FileText, r: { v: 'informes' }, activa: x => ['informes', 'informe', 'estadisticas'].includes(x.v) },
+];
+
+/**
+ * Barra inferior en el móvil, por tareas: Inici · Alumnat · [Avalorar] · Informes · Mès.
+ * «Mès» abre el menú completo (con la Consòla para la dirección): nada queda inaccesible.
  */
 export function NavInferior() {
-  const { estado, yo } = useDatos();
   const { ruta, raiz } = useSesion();
   const [menu, setMenu] = useState(false);
-  const esTutor = clasesConAlumnos(estado).some(c => c.tutorId === yo.id);
-  const items: { t: string; icono: typeof House; r: Ruta; activa: (x: Ruta) => boolean }[] = [
-    { t: 'Auei', icono: House, r: { v: 'inici' }, activa: x => x.v === 'inici' || x.v === 'clase' || x.v === 'estadisticas' },
-    esDireccion(yo)
-      ? { t: 'Consòla', icono: Shield, r: { v: 'resum' }, activa: x => ['resum', 'centre', 'adminScenaris', 'adminAvaloracions', 'config'].includes(x.v) }
-      : esTutor
-        ? { t: 'Tutoria', icono: GraduationCap, r: { v: 'tutoria' }, activa: x => x.v === 'tutoria' }
-        : { t: 'Scenaris', icono: BookOpen, r: { v: 'mesScenaris' }, activa: x => x.v === 'mesScenaris' || x.v === 'scenaris' },
-    ...(puedeAsignar(estado, yo) ? [{ t: 'Eleccions', icono: ListChecks, r: { v: 'eleccions' } as Ruta, activa: (x: Ruta) => x.v === 'eleccions' }] : []),
-    { t: 'Seguiment', icono: ClipboardCheck, r: { v: 'seguiment', general: false }, activa: x => x.v === 'seguiment' },
-  ];
+  const [a, b, centro, d] = PESTANAS;
+  const Boto = ({ it }: { it: (typeof PESTANAS)[number] }) => {
+    const act = it.activa(ruta);
+    return (
+      <button type="button" onClick={() => raiz(it.r)} aria-current={act ? 'page' : undefined}
+        className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${act ? 'text-tinta' : 'text-suau'}`}>
+        <span className={`grid h-8 w-11 place-items-center rounded-xl ${act ? 'bg-sorelh' : ''}`}><it.icono size={20} /></span>
+        <span className="max-w-full truncate">{it.t}</span>
+      </button>
+    );
+  };
+  if (sinNavInferior(ruta)) return null;
+  const actCentro = centro.activa(ruta);
   return (
     <>
-      <nav aria-label="Navegacion rapida" className="fixed inset-x-0 bottom-0 z-40 border-t border-linha bg-superficie/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-        <div className="mx-auto flex max-w-lg">
-          {items.map(it => {
-            const act = it.activa(ruta);
-            return (
-              <button key={it.t} type="button" onClick={() => raiz(it.r)} aria-current={act ? 'page' : undefined}
-                className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${act ? 'text-petroli' : 'text-suau'}`}>
-                <span className={`grid h-7 w-12 place-items-center rounded-full ${act ? 'bg-petroli/10' : ''}`}><it.icono size={20} /></span>{it.t}
-              </button>
-            );
-          })}
-          <button type="button" onClick={() => setMenu(true)} className="flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-suau">
-            <span className="grid h-7 w-12 place-items-center"><Menu size={20} /></span>Mès
+      <nav aria-label="Navegacion rapida" className="nav-baix fixed inset-x-0 bottom-0 z-40 bg-superficie pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <div className="mx-auto flex max-w-lg items-stretch px-1">
+          <Boto it={a} />
+          <Boto it={b} />
+          <button type="button" onClick={() => raiz(centro.r)} aria-current={actCentro ? 'page' : undefined}
+            className="relative flex min-h-16 min-w-0 flex-1 flex-col items-center justify-end pb-2 text-[11px] font-black text-irange-fosc">
+            <span className="nav-fab absolute -top-6 grid size-14 place-items-center rounded-3xl bg-irange text-irange-tinta"><centro.icono size={26} strokeWidth={2.3} /></span>
+            <span className="max-w-full truncate">{centro.t}</span>
+          </button>
+          <Boto it={d} />
+          <button type="button" onClick={() => setMenu(true)} className="flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold text-suau">
+            <span className="grid h-8 w-11 place-items-center"><Menu size={20} /></span>Mès
           </button>
         </div>
       </nav>
       {menu && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-tinta/50" onClick={() => setMenu(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col bg-petroli-fosc text-white shadow-2xl">
-            <div className="flex h-16 items-center justify-between px-3">
+          <div className="absolute inset-0 bg-tinta/45" onClick={() => setMenu(false)} />
+          <div className="puja absolute inset-y-0 right-0 flex w-80 max-w-[86vw] flex-col rounded-l-[2rem] bg-superficie shadow-2xl">
+            <div className="flex h-16 items-center justify-between px-4">
               <Logo />
-              <button type="button" aria-label="Barrar eth menú" onClick={() => setMenu(false)} className="grid size-11 place-items-center rounded-xl hover:bg-white/10"><X size={22} /></button>
+              <button type="button" aria-label="Barrar eth menú" onClick={() => setMenu(false)} className="grid size-11 place-items-center rounded-2xl hover:bg-fons"><X size={22} /></button>
             </div>
             <MenuLateral alNavegar={() => setMenu(false)} />
           </div>
@@ -153,7 +178,7 @@ export function NavInferior() {
   );
 }
 
-/** Menú del profesorado: cajón en móvil, barra lateral fija en escritorio. */
+/** Menú completo del profesorado: cajón en el móvil («Mès»), barra lateral fija en escritorio. */
 export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
   const { estado, yo } = useDatos();
   const { ruta, raiz } = useSesion();
@@ -165,16 +190,15 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
     const activa = e.activa(ruta);
     return (
       <button type="button" onClick={() => go(e.ruta)} aria-current={activa ? 'page' : undefined}
-        className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition ${sub ? 'pl-9' : ''} ${activa ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10'}`}>
+        className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-bold transition ${sub ? 'pl-9' : ''} ${activa ? 'bg-sorelh text-tinta' : 'text-tinta/80 hover:bg-fons'}`}>
         <e.icono size={18} className="shrink-0" /> <span className="flex-1">{e.t}</span>
-        {activa && <span className="size-1.5 rounded-full bg-corau" />}
       </button>
     );
   };
   const Grupo = ({ id, t, icono: Icono, children }: { id: string; t: string; icono: typeof House; children: ReactNode }) => (
     <div>
       <button type="button" onClick={() => setAbiertos(a => ({ ...a, [id]: !a[id] }))} aria-expanded={abiertos[id]}
-        className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-white/80 hover:bg-white/10">
+        className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-bold text-tinta/80 hover:bg-fons">
         <Icono size={18} /> <span className="flex-1">{t}</span>
         <ChevronDown size={16} className={`transition ${abiertos[id] ? 'rotate-180' : ''}`} />
       </button>
@@ -187,31 +211,34 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
   return (
     <nav className="flex flex-1 flex-col overflow-y-auto px-3 pb-4" aria-label="Menú principal">
       <div className="space-y-0.5">
-        <Item e={e('Auei', House, { v: 'inici' }, x => x.v === 'inici' || x.v === 'clase' || x.v === 'estadisticas')} />
+        <Item e={e('Inici', House, { v: 'inici' })} />
+        <Item e={e('Avalorar', ClipboardCheck, { v: 'avalorar' }, x => x.v === 'avalorar' || x.v === 'indicador')} />
         <Grupo id="classes" t="Es mies classes" icono={Users}>
-          <Item sub e={e('Es mèns scenaris', BookOpen, { v: 'mesScenaris' })} />
+          <Item sub e={e('Alumnat', Users, { v: 'alumnat' }, x => x.v === 'alumnat' || x.v === 'clase')} />
           {esTutor && <Item sub e={e('Tutoria', GraduationCap, { v: 'tutoria' })} />}
+          <Item sub e={e('Es mèns scenaris', BookOpen, { v: 'mesScenaris' })} />
           {puedeAsignar(estado, yo) && <Item sub e={e('Assignar scenaris', ListChecks, { v: 'eleccions' })} />}
         </Grupo>
+        <Item e={e('Informes', FileText, { v: 'informes' }, x => x.v === 'informes' || x.v === 'informe')} />
         <Item e={e('Scenari', LayoutGrid, { v: 'scenaris' })} />
         <Grupo id="seguiment" t="Seguiment" icono={ClipboardList}>
           <Item sub e={e('Eth mèn seguiment', ClipboardCheck, { v: 'seguiment', general: false }, x => x.v === 'seguiment' && !x.general)} />
-          <Item sub e={e('Seguiment generau', ListChecks, { v: 'seguiment', general: true }, x => x.v === 'seguiment' && x.general)} />
+          <Item sub e={e('Seguiment generau', ChartColumn, { v: 'seguiment', general: true }, x => x.v === 'seguiment' && x.general)} />
         </Grupo>
       </div>
       {esDireccion(yo) && (
-        <div className="mt-4 border-t border-white/10 pt-3">
-          <Grupo id="admin" t="ADMINISTRACION" icono={Shield}>
-            <Item sub e={e('Resum deth centre', LayoutGrid, { v: 'resum' })} />
+        <div className="mt-4 border-t-2 border-linha pt-3">
+          <Grupo id="admin" t="Consòla" icono={Shield}>
+            <Item sub e={e('Progrès e resum', ChartColumn, { v: 'resum' })} />
             <Item sub e={e('Centre', Building2, { v: 'centre' })} />
-            <Item sub e={e('Scenaris', BookOpen, { v: 'adminScenaris' })} />
+            <Item sub e={e('Scenaris', Radio, { v: 'adminScenaris' })} />
             <Item sub e={e('Avaloracions', ClipboardCheck, { v: 'adminAvaloracions' })} />
             <Item sub e={e('Configuracion', SlidersHorizontal, { v: 'config' })} />
           </Grupo>
         </div>
       )}
-      <p className="mt-auto flex items-center gap-2 px-3 pt-6 text-xs text-white/60">
-        {esDireccion(yo) ? <Settings2 size={14} /> : <UserRound size={14} />} Avaloracion Scenaris · {yo.nombre} · {ROL[yo.rol]}
+      <p className="mt-auto flex items-center gap-2 px-3 pt-6 text-xs font-semibold text-suau">
+        {esDireccion(yo) ? <Settings2 size={14} /> : <UserRound size={14} />} {yo.nombre} · {ROL[yo.rol]}
       </p>
     </nav>
   );

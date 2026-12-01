@@ -1,28 +1,39 @@
 @import 'tailwindcss';
 
 /*
- * Escòla Garona · petròli e corau (identitat de Scenaris, docs/diseno.md) con el lenguaje de la AEE:
- * letra Lato servida desde el propio sitio, fondo claro, tarjetas blancas, barra inferior en el móvil.
+ * Scenaris · «Pati de colors» (propuesta D, ADR 0010): azul + naranja + amarillo sobre crema, letra Nunito servida
+ * desde el propio sitio, tarjetas muy redondas, cada nota con su color (1 rojo · 2 ámbar · 3 verde · 4 azul) y cada
+ * escenario con su color e icono. Alegre en la web del alumnado; más sobria en las pantallas del profesorado.
+ * CSP estricta: solo clases. Los colores de cada escenario llegan como variable CSS (`--esc`) por CSSOM.
  */
 @theme {
-  --color-petroli: #174f5a;
-  --color-petroli-fosc: #123f48;
-  --color-verd: #237479;
-  --color-corau: #dd8a78;
-  --color-fons: #f2f5f7;
+  --color-blau: #2b59c3;
+  --color-blau-fosc: #1f449c;
+  --color-blau-suau: #e6edff;
+  --color-irange: #ff8a1f;
+  --color-irange-fosc: #c75a00;
+  --color-irange-tinta: #2c1400;
+  --color-sorelh: #ffd34d;
+  --color-sorelh-suau: #fff4cc;
+  --color-lila: #5647af;
+  --color-fons: #fffaf1;
   --color-superficie: #ffffff;
-  --color-tinta: #24394a;
-  --color-suau: #536673;
-  --color-linha: #d8e1e6;
-  --color-ok: #237479;
-  --color-ok-suau: #e1f1f1;
-  --color-avis: #a3701c;
-  --color-avis-suau: #f8efdd;
-  --color-error: #bb2f28;
-  --color-error-suau: #f9e4e3;
-  --color-info: #1f5a96;
-  --color-info-suau: #e4eefa;
-  --font-sans: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --color-tinta: #26304a;
+  --color-suau: #626a86;
+  --color-linha: #efe6d6;
+  --color-ok: #17804e;
+  --color-ok-viu: #21a366;
+  --color-ok-suau: #e2f5ea;
+  --color-avis: #9a5d00;
+  --color-avis-viu: #f5a524;
+  --color-avis-suau: #fff1d6;
+  --color-error: #c42b3f;
+  --color-error-viu: #ef4b5f;
+  --color-error-suau: #fde7ea;
+  --color-info: #2b59c3;
+  --color-info-suau: #e6edff;
+  --font-sans: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --radius-4xl: 2rem;
 }
 
 :root { color-scheme: light; }
@@ -34,14 +45,124 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+/* Manchas de color del fondo (fijas, detrás de todo). */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 108% -2%, #ffe3c2 0 150px, transparent 151px),
+    radial-gradient(circle at -18% 58%, #dff3ea 0 130px, transparent 131px),
+    radial-gradient(circle at 112% 96%, #e6edff 0 110px, transparent 111px);
+}
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--color-petroli); outline-offset: 2px; }
-li > button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--color-petroli), inset 0 0 0 4px #fff; }
+:focus-visible { outline: 3px solid var(--color-blau); outline-offset: 2px; }
+li > button:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--color-blau), inset 0 0 0 5px #fff; }
+
+/* ---------- Escenario: color e icono propios (`--esc` en el elemento) ---------- */
+.esc-icono { background: var(--esc); color: #fff; }
+.esc-suau { background: color-mix(in srgb, var(--esc) 14%, #fff); color: var(--esc); }
+.esc-tinta { color: color-mix(in srgb, var(--esc) 78%, #000); }
+.esc-borde { border-color: color-mix(in srgb, var(--esc) 30%, #fff); }
+.esc-fons { background: color-mix(in srgb, var(--esc) 9%, #fff); }
+.esc-barra { background: var(--esc); }
+.inclinat-e { transform: rotate(-5deg); }
+.inclinat-d { transform: rotate(5deg); }
+
+/* Tarjeta «Ara»: fondo del color del escenario, barra rayada. */
+.ara { background: color-mix(in srgb, var(--esc, var(--color-lila)) 11%, #fff); border: 2px solid color-mix(in srgb, var(--esc, var(--color-lila)) 26%, #fff); }
+.ara-eyebrow { color: color-mix(in srgb, var(--esc, var(--color-lila)) 80%, #000); }
+.ara-barra { background: color-mix(in srgb, var(--esc, var(--color-lila)) 24%, #fff); }
+.ara-barra > span {
+  background: repeating-linear-gradient(-45deg, var(--esc, var(--color-lila)) 0 8px, color-mix(in srgb, var(--esc, var(--color-lila)) 78%, #fff) 8px 16px);
+}
+
+/* ---------- Notas: un color por nivel ---------- */
+.nota { border: 2px solid var(--color-linha); background: #fff; color: var(--color-tinta); }
+.nota:not(:disabled):hover { border-color: #d8ccb6; }
+.nota-1[aria-pressed='true'] { background: #e5484d; border-color: #e5484d; color: #fff; }
+.nota-2[aria-pressed='true'] { background: #f5a524; border-color: #f5a524; color: #2c1400; }
+.nota-3[aria-pressed='true'] { background: #1a8f58; border-color: #1a8f58; color: #fff; }
+.nota-4[aria-pressed='true'] { background: #2b59c3; border-color: #2b59c3; color: #fff; }
+.nota-no { border-style: dashed; color: var(--color-suau); }
+.nota-no[aria-pressed='true'] { background: #626a86; border-color: #626a86; border-style: solid; color: #fff; }
+.punt-1 { background: #e5484d; } .punt-2 { background: #f5a524; } .punt-3 { background: #1a8f58; } .punt-4 { background: #2b59c3; }
+
+/* ---------- Barra inferior ---------- */
+.nav-baix { border-radius: 28px 28px 0 0; box-shadow: 0 -6px 22px rgb(38 48 74 / 0.09); }
+.nav-fab { transform: rotate(-8deg); box-shadow: 0 0 0 5px #fff, 0 10px 20px -6px rgb(199 90 0 / 0.55); }
+.nav-fab > svg { transform: rotate(8deg); }
+
+/* ---------- Plazas (elecciones y web del alumnado) ---------- */
+.plaza { background: var(--color-linha); }
+.places-ok .plaza.ple { background: var(--color-ok-viu); }
+.places-darrera .plaza.ple { background: var(--color-avis-viu); }
+.places-complet .plaza.ple { background: var(--color-error-viu); }
+
+/* ---------- Web del alumnado ---------- */
+.cromo { transition: transform .18s ease, box-shadow .18s ease; }
+.cromo:nth-child(odd) { transform: rotate(-1.2deg); }
+.cromo:nth-child(even) { transform: rotate(1.2deg); }
+.cromo:hover { transform: rotate(0) translateY(-2px); }
+.cromo-art { background: color-mix(in srgb, var(--esc) 15%, #fff); color: var(--esc); position: relative; overflow: hidden; }
+.cromo-art::before, .cromo-art::after { content: ''; position: absolute; border-radius: 50%; background: var(--esc); }
+.cromo-art::before { width: 110px; height: 110px; right: -30px; top: -40px; opacity: .14; }
+.cromo-art::after { width: 60px; height: 60px; left: -16px; bottom: -26px; opacity: .1; }
+.cromo-sel { box-shadow: 0 0 0 4px var(--color-irange); border-color: var(--color-irange); }
+.gran-icona { transform: rotate(-6deg); box-shadow: 0 14px 26px -10px var(--esc); }
+
+/* Confeti de «Ja as triat!»: solo CSS; con «reducir movimiento», quieto. */
+.confeti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.confeti > i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 3px; opacity: 0; animation: confeti 2.6s ease-in forwards; }
+.confeti > i:nth-child(3n) { width: 9px; height: 9px; border-radius: 50%; }
+.confeti > i:nth-child(3n + 1) { width: 12px; height: 6px; }
+.confeti > i:nth-child(5n) { background: #ff8a1f; } .confeti > i:nth-child(5n + 1) { background: #2b59c3; }
+.confeti > i:nth-child(5n + 2) { background: #ffd34d; } .confeti > i:nth-child(5n + 3) { background: #21a366; }
+.confeti > i:nth-child(5n + 4) { background: #ef4b5f; }
+.confeti > i:nth-child(1) { left: 6%; animation-delay: .05s; } .confeti > i:nth-child(2) { left: 14%; animation-delay: .3s; }
+.confeti > i:nth-child(3) { left: 22%; animation-delay: .15s; } .confeti > i:nth-child(4) { left: 30%; animation-delay: .45s; }
+.confeti > i:nth-child(5) { left: 38%; animation-delay: .1s; } .confeti > i:nth-child(6) { left: 46%; animation-delay: .35s; }
+.confeti > i:nth-child(7) { left: 54%; animation-delay: .2s; } .confeti > i:nth-child(8) { left: 62%; animation-delay: .5s; }
+.confeti > i:nth-child(9) { left: 70%; animation-delay: .05s; } .confeti > i:nth-child(10) { left: 78%; animation-delay: .4s; }
+.confeti > i:nth-child(11) { left: 86%; animation-delay: .25s; } .confeti > i:nth-child(12) { left: 93%; animation-delay: .12s; }
+.confeti > i:nth-child(13) { left: 10%; animation-delay: .7s; } .confeti > i:nth-child(14) { left: 34%; animation-delay: .8s; }
+.confeti > i:nth-child(15) { left: 58%; animation-delay: .65s; } .confeti > i:nth-child(16) { left: 82%; animation-delay: .75s; }
+@keyframes confeti {
+  0% { opacity: 1; transform: translateY(0) rotate(0); }
+  100% { opacity: 0; transform: translateY(260px) rotate(540deg); }
+}
+.salt { animation: salt .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes salt { from { transform: scale(.6) rotate(-14deg); opacity: 0; } to { transform: rotate(-6deg); opacity: 1; } }
+
+/* Hoja inferior que sube. */
+.puja { animation: puja .28s ease-out both; }
+@keyframes puja { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Créditos (Creditos.tsx) ---------- */
+.creditos-pastilha { box-shadow: 0 6px 16px -10px rgb(38 48 74 / 0.35); }
+.passa-lista { transition: background-color .25s, color .25s; }
+.passa-lista.complet { animation: complet .4s ease-out; }
+@keyframes complet { 0% { transform: scale(.9); } 60% { transform: scale(1.08); } 100% { transform: none; } }
+.firma { opacity: 0; transform: translateX(-6px); }
+.firma.firmant { animation: firma .6s .2s ease-out forwards; }
+@keyframes firma { to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cromo, .cromo:nth-child(odd), .cromo:nth-child(even), .cromo:hover { transition: none; }
+  .confeti > i { animation: none; opacity: 1; top: auto; }
+  .confeti > i:nth-child(odd) { top: 10%; } .confeti > i:nth-child(even) { top: 24%; }
+  .salt, .puja, .passa-lista.complet { animation: none; }
+  .salt { transform: rotate(-6deg); }
+  .firma, .firma.firmant { opacity: 1; transform: none; animation: none; }
+}
 
 /* Al imprimir un informe: sin barras ni menús. */
 @media print {
-  header, nav, aside, [role="status"] { display: none !important; }
+  header, nav, aside, footer, [role="status"] { display: none !important; }
   body { background: #fff; }
+  body::before { display: none; }
   main { padding: 0 !important; }
 }

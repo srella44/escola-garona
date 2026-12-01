@@ -73,21 +73,21 @@ export const ALUMNOS: Alumno[] = CON_ALUMNOS.flatMap((c, ci) =>
 
 const todasEtapas = (ids: string[]) => ({ Infantila: ids, 'Cicle iniciau': ids, 'Cicle superior': ids });
 export const ESCENARIOS: Escenario[] = [
-  { id: 'e-labo', nombre: 'Laboratòri', color: '#2779AE', emoji: '🔬', espacio: 'Aula de ciéncies', responsables: todasEtapas(['d-m1']),
+  { id: 'e-labo', icono: 'laboratori', nombre: 'Laboratòri', color: '#2779AE', emoji: '🔬', espacio: 'Aula de ciéncies', responsables: todasEtapas(['d-m1']),
     descripcion: 'Experiments, ipotèsis e observacion: aquiu se hèn preguntes ara natura.', activo: true },
-  { id: 'e-ort', nombre: 'Òrt', color: '#527B2A', emoji: '🌱', espacio: 'Òrt deth pati', responsables: todasEtapas(['d-m2']),
+  { id: 'e-ort', icono: 'ort', nombre: 'Òrt', color: '#527B2A', emoji: '🌱', espacio: 'Òrt deth pati', responsables: todasEtapas(['d-m2']),
     descripcion: 'Semenar, regar e seguir eth creishement des plantes pendent eth trimèstre.', activo: true },
-  { id: 'e-teatre', nombre: 'Teatre', color: '#CB5B86', emoji: '🎭', espacio: 'Sala de psicomotricitat', responsables: todasEtapas(['d-t4b']),
+  { id: 'e-teatre', icono: 'teatre', nombre: 'Teatre', color: '#CB5B86', emoji: '🎭', espacio: 'Sala de psicomotricitat', responsables: todasEtapas(['d-t4b']),
     descripcion: 'Còs, votz e emocions: preparam ua petita representacion.', activo: true },
-  { id: 'e-robot', nombre: 'Robotica', color: '#5647AF', emoji: '🤖', espacio: 'Aula d’informatica', responsables: todasEtapas(['d-m1', 'd-t5a']),
+  { id: 'e-robot', icono: 'robot', nombre: 'Robòtica', color: '#5647AF', emoji: '🤖', espacio: 'Aula d’informatica', responsables: todasEtapas(['d-m1', 'd-t5a']),
     descripcion: 'Programar robòts e resòlver reptes pas a pas.', activo: true },
-  { id: 'e-cuina', nombre: 'Codina', color: '#C26B22', emoji: '🍳', espacio: 'Codina dera escòla', responsables: todasEtapas(['d-m2']),
+  { id: 'e-cuina', icono: 'codina', nombre: 'Codina', color: '#C26B22', emoji: '🍳', espacio: 'Codina dera escòla', responsables: todasEtapas(['d-m2']),
     descripcion: 'Mesurar, liéger recèptes e trabalhar en equip.', activo: true },
-  { id: 'e-art', nombre: 'Talhèr d’art', color: '#AF3E62', emoji: '🎨', espacio: 'Aula de plastica', responsables: todasEtapas(['d-t4a']),
+  { id: 'e-art', icono: 'art', nombre: 'Talhèr d’art', color: '#AF3E62', emoji: '🎨', espacio: 'Aula de plastica', responsables: todasEtapas(['d-t4a']),
     descripcion: 'Explorar materiaus, colors e formes damb artistes de referéncia.', activo: true },
-  { id: 'e-radio', nombre: 'Ràdio', color: '#0F947D', emoji: '🎙️', espacio: 'Estudi de ràdio', responsables: todasEtapas(['d-t5a']),
+  { id: 'e-radio', icono: 'radio', nombre: 'Ràdio', color: '#0F947D', emoji: '🎙️', espacio: 'Estudi de ràdio', responsables: todasEtapas(['d-t5a']),
     descripcion: 'Entrevistar, escríuer e parlar en public en aranés.', activo: true },
-  { id: 'e-bib', nombre: 'Bibliotèca viua', color: '#8058B4', emoji: '📚', espacio: 'Bibliotèca generau', responsables: todasEtapas(['d-t4b']),
+  { id: 'e-bib', icono: 'libre', nombre: 'Bibliotèca viua', color: '#8058B4', emoji: '📚', espacio: 'Bibliotèca generau', responsables: todasEtapas(['d-t4b']),
     descripcion: 'Liéger, recomanar libres e crear istòries.', activo: true },
 ];
 
@@ -107,6 +107,13 @@ export const TURNOS: TurnoEleccion[] = [
   { id: 'r-6', trimestreId: 't3', numero: 1, nombre: 'Torn 1', abierto: false, niveles: ['4au', '5au'], escenarios: [] },
 ];
 
+/** Descriptores ficticios de nivel (1..4), solo en el bloque A1: la pantalla los enseña donde existen. */
+const DESCRIPTORES: Record<string, [string, string, string, string]> = {
+  '1': ['Encara non mòstre interès per çò de nau.', 'Mòstre interès quan l’ajudam.', 'Mòstre curiositat e pregunte sol.', 'Cèrque soleta causes naues e les compartís.'],
+  '2': ['Non hè preguntes.', 'Hè preguntes quan l’ac demanam.', 'Hè preguntes entà compréner.', 'Hè preguntes que hèn pensar ath grop.'],
+  '3': ['Lèu deishe era activitat.', 'Acabe se l’acompanham.', 'Mantie er interès enquia acabar.', 'Acabe e prepause anar mès luenh.'],
+};
+
 /** Rúbrica ficticia de Cicle superior: 3 áreas, 6 bloques, 15 indicadores. */
 export const INDICADORES: Indicador[] = [
   ['1', 'Mòstre curiositat per descobrir causes naues.', 'A1', 'Interès e curiositat per aprene', 'AA', 'Aprene a aprene'],
@@ -124,7 +131,9 @@ export const INDICADORES: Indicador[] = [
   ['13', 'Explique çò qu’a hèt damb vocabulari adequat.', 'C1', 'Expression orau', 'CO', 'Comunicacion'],
   ['14', 'Parle dauant deth grop damb seguretat.', 'C1', 'Expression orau', 'CO', 'Comunicacion'],
   ['15', 'Escote es companhs e respècte es tòrns de paraula.', 'C2', 'Escota e respècte', 'CO', 'Comunicacion'],
-].map(([codigo, texto, bloque, bloqueTitulo, area, areaTitulo]) => ({ id: `i-${codigo}`, codigo, texto, bloque, bloqueTitulo, area, areaTitulo }));
+].map(([codigo, texto, bloque, bloqueTitulo, area, areaTitulo]) => ({
+  id: `i-${codigo}`, codigo, texto, bloque, bloqueTitulo, area, areaTitulo, ...(DESCRIPTORES[codigo] ? { descriptores: DESCRIPTORES[codigo] } : {}),
+}));
 export const RUBRICAS: Rubrica[] = [{ id: 'rb-cs-1', etapa: 'Cicle superior', version: 1, nombre: 'Rubrica de Cicle superior', activa: true, indicadores: INDICADORES }];
 
 /** Escenarios hechos el curso pasado (3au). */

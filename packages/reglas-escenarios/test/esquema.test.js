@@ -47,6 +47,18 @@ describe('esquema D1 «escola»', () => {
     ]);
   });
 
+  it('icono del escenario (clave corta) y descriptores de nivel (4 textos o nada)', () => {
+    const { db, run, falla } = base();
+    expect(db.prepare(`SELECT icona FROM escenaris WHERE id = 'e1'`).get().icona).toBe('estela');
+    run(`UPDATE escenaris SET icona = 'robot' WHERE id = 'e1'`);
+    falla(/CHECK/, `UPDATE escenaris SET icona = 'Robot!' WHERE id = 'e1'`);
+    falla(/CHECK/, `UPDATE escenaris SET icona = '' WHERE id = 'e1'`);
+    run(`UPDATE indicadors SET descriptors = ? WHERE id = 'i1'`, JSON.stringify(['a', 'b', 'c', 'd']));
+    falla(/CHECK/, `UPDATE indicadors SET descriptors = ? WHERE id = 'i1'`, JSON.stringify(['a', 'b']));
+    falla(/CHECK/, `UPDATE indicadors SET descriptors = 'non' WHERE id = 'i1'`);
+    run(`UPDATE indicadors SET descriptors = NULL WHERE id = 'i1'`);
+  });
+
   it('una elección por alumno y turno; nadie repite escenario (tampoco en otro trimestre)', () => {
     const { elegir } = base();
     elegir('4a-1');

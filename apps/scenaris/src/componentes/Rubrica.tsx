@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, Check, CheckCircle2, ChevronDown, ChevronRight, Lock } from 'lucide-react';
+import { ArrowDown, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Lock, Zap } from 'lucide-react';
 import { useSesion } from '../sesion';
-import { Boton, Confirmar, Progreso, Tarjeta } from '../ui';
+import { Boton, Confirmar } from '../ui';
 import {
-  escenario, indicadoresDe, puedeEvaluar, siguientePendiente, rellenarBloque, siguienteIndicadorVacio, resumenBloque, type Docente, type Nota, type Participacion,
+  deshacerRelleno, escenario, indicadoresDe, puedeEvaluar, siguientePendiente, rellenarBloque, siguienteIndicadorVacio, resumenBloque,
+  type Docente, type Nota, type Participacion,
 } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 import { alumnoDe } from './comun';
+import { PastillaEsc, varEsc } from './Escenario';
+import { Descriptores, Desfer, FilaNotas } from './Notas';
 
-const VALORES = [1, 2, 3, 4] as const;
 const CLAVE_AVANZAR = 'scenaris-avancar-sol';
 
 /** «Avançar sol» se recuerda en este dispositivo (comodidad; si no hay almacenamiento, activado). */
@@ -22,26 +24,28 @@ const movimientoSuave = () => !window.matchMedia?.('(prefers-reduced-motion: red
 const coma = (n: number) => n.toFixed(1).replace('.', ',');
 
 /**
- * Rúbrica de los trimestres 1 y 3, pensada para el móvil: barra de progreso fija,
- * avance automático al siguiente indicador vacío, relleno rápido por bloque
- * (solo los vacíos), bloques completos plegados y salto al siguiente alumno pendiente.
- * Cada toque se guarda.
+ * Rúbrica de un alumno (trimestres 1 y 3), pensada para el móvil: barra de progreso fija, avance automático
+ * al siguiente indicador vacío, «Tot eth blòc a 3» (solo los vacíos, con «Desfèr»), bloques completos plegados,
+ * descriptores de nivel al mantener una nota y barra de acción fija abajo (no tapa ninguna nota: la página deja
+ * sitio debajo). Cada toque se guarda.
  */
-export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente; foco?: boolean }) {
+export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
+  { p: Participacion; yo: Docente; foco?: boolean; anterior?: (() => void) | null; siguienteAlumno?: (() => void) | null }) {
   const { estado, ejecutar, pendientes } = useDatos();
   const INDICADORES = indicadoresDe(estado, p);
   const BLOQUES = [...new Set(INDICADORES.map(i => i.bloque))];
   const bloqueDe = (indId: string) => INDICADORES.find(i => i.id === indId)?.bloque ?? null;
   const { ruta, reemplazar } = useSesion();
+  const esc = escenario(estado, p.escenarioId);
   const [confirmar, setConfirmar] = useState(false);
-  /** Recién cerrada aquí: el salto al siguiente alumno queda fijo abajo, donde estaba «Barrar». */
-  const [recienCerrada, setRecienCerrada] = useState(false);
   const [avanzar, setAvanzar] = useState(leerAvanzar);
   /** Bloque en el que se trabaja: se queda abierto aunque esté completo (para ajustar excepciones). */
   const [bloqueFoco, setBloqueFoco] = useState<string | null>(null);
   /** Bloques completos que el docente ha desplegado a mano. */
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
   const [salto, setSalto] = useState<{ id: string; n: number } | null>(null);
+  const [niveles, setNiveles] = useState<{ indId: string; nivel: number | null } | null>(null);
+  const [deshacer, setDeshacer] = useState<{ bloque: string; puestos: Record<string, Nota> } | null>(null);
   const ultimo = useRef<string | undefined>(undefined);
   const raiz = useRef<HTMLDivElement>(null);
 
@@ -72,7 +76,7 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
     if (indId) setSalto({ id: indId, n: Date.now() });
   };
 
-  const poner = (indId: string, v: number | 'NO') => {
+  const poner = (indId: string, v: Nota) => {
     const nuevo = p.notas[indId] === undefined;
     const notas = { ...p.notas };
     if (notas[indId] === v) delete notas[indId]; else notas[indId] = v;
@@ -83,9 +87,17 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
     else setBloqueFoco(bloqueDe(indId));
   };
   const rellenar = (bloque: string, v: number) => {
-    guardar(rellenarBloque(INDICADORES, p.notas, bloque, v));
+    const puestos = rellenarBloque(INDICADORES, p.notas, bloque, v);
+    if (!Object.keys(puestos).length) return;
+    guardar(puestos);
+    setDeshacer({ bloque, puestos });
     ultimo.current = INDICADORES.filter(i => i.bloque === bloque).at(-1)!.id;
     setBloqueFoco(bloque);
+  };
+  const desfer = () => {
+    if (!deshacer) return;
+    guardar(deshacerRelleno(p.notas, deshacer.puestos));
+    setDeshacer(null);
   };
   const alternarBloque = (bloque: string, abierto: boolean) => {
     if (abierto && bloque === bloqueFoco) setBloqueFoco(null);
@@ -97,31 +109,35 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
   };
   const cerrar = () => {
     setConfirmar(false);
-    void ejecutar({ t: 'barrar', partId: p.id }).then(r => { if (r.ok) setRecienCerrada(true); });
+    void ejecutar({ t: 'barrar', partId: p.id });
     setBloqueFoco(null);
-    // Sin aviso flotante: la tarjeta verde fija lo confirma y no tapa «Següent alumne pendent».
+    setDeshacer(null);
   };
   const irSiguiente = (q: Participacion) => {
     const lista = ruta.v === 'ficha' && ruta.lista.includes(q.alumnoId) ? ruta.lista : [q.alumnoId];
     reemplazar({ v: 'ficha', alumnoId: q.alumnoId, lista, trimestreId: q.trimestreId, partId: q.id, turno: q.turno, foco: true });
   };
+  const flecha = 'grid size-12 shrink-0 place-items-center rounded-2xl border-2 border-linha bg-superficie text-tinta disabled:opacity-30';
 
   return (
-    <div ref={raiz} className="scroll-mt-32 space-y-3">
-      {/* Barra fija bajo la cabecera del alumno: progreso, salto al siguiente vacío y avance automático. */}
-      <div className="sticky top-[7.5rem] z-20 rounded-2xl bg-superficie/95 px-3 py-2 shadow-md ring-1 ring-linha backdrop-blur" data-testid="barra-rubrica">
+    <div ref={raiz} className="scroll-mt-32 space-y-3" style={varEsc(esc)}>
+      {/* Barra fija bajo la cabecera del alumno: escenario, progreso y salto al siguiente vacío. */}
+      <div className="sticky top-[7.5rem] z-20 rounded-3xl border-2 border-linha bg-superficie/95 px-3 py-2 shadow-[0_10px_22px_-16px_rgb(38_48_74/0.5)] backdrop-blur" data-testid="barra-rubrica">
         <div className="flex items-center gap-3">
+          <PastillaEsc e={esc} mida="md" tono="fuerte" inclinada="e" />
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-              <span><b className="text-base">{valorados}/{INDICADORES.length}</b> <span className="text-suau">indicadors</span></span>
-              <span className={`font-semibold ${bloqueada ? 'text-suau' : sinValor ? 'text-avis' : 'text-ok'}`}>
+              <span><b className="text-base font-black">{valorados}/{INDICADORES.length}</b> <span className="text-suau">indicadors</span></span>
+              <span className={`font-extrabold whitespace-nowrap ${bloqueada ? 'text-suau' : sinValor ? 'text-avis' : 'text-ok'}`}>
                 {bloqueada ? (cerrada ? 'Acabada' : 'Consulta e avaloracions') : sinValor ? `${sinValor} pendents` : 'Complèt'}
               </span>
             </div>
-            <Progreso valor={valorados} max={INDICADORES.length} />
+            <div className="h-2.5 overflow-hidden rounded-full bg-linha" role="progressbar" aria-valuemin={0} aria-valuemax={INDICADORES.length} aria-valuenow={valorados}>
+              <div className="esc-barra h-full rounded-full transition-all" style={{ width: `${INDICADORES.length ? (valorados / INDICADORES.length) * 100 : 0}%` }} />
+            </div>
           </div>
           {!bloqueada && sinValor > 0 && (
-            <Boton className="shrink-0 px-3" aria-label="Pròxim indicador pendent" onClick={() => saltarA(siguienteIndicadorVacio(INDICADORES, p.notas, ultimo.current))}>
+            <Boton variante="secundario" className="shrink-0 px-3" aria-label="Pròxim indicador pendent" onClick={() => saltarA(siguienteIndicadorVacio(INDICADORES, p.notas, ultimo.current))}>
               <ArrowDown size={16} /> <span className="hidden sm:inline">Pròxim pendent</span><span className="sm:hidden">Pròxim</span>
             </Boton>
           )}
@@ -132,16 +148,16 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
           <span>Un toc avalore, un aute desmèrque. <span aria-live="polite">{pendientes ? <b>Sauvant…</b> : 'Se sauve sol.'}</span></span>
           <button type="button" role="switch" aria-checked={avanzar}
             onClick={() => { setAvanzar(!avanzar); guardarAvanzar(!avanzar); }}
-            className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1 font-semibold text-tinta">
+            className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1 font-bold text-tinta">
             Avançar sol
-            <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition ${avanzar ? 'bg-ok' : 'bg-linha'}`}>
+            <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition ${avanzar ? 'bg-ok-viu' : 'bg-[#ddd3c0]'}`}>
               <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${avanzar ? 'left-[18px]' : 'left-0.5'}`} />
             </span>
           </button>
         </div>
       )}
       {!puede && (
-        <p className="flex items-center gap-2 rounded-xl bg-superficie p-3 text-sm text-suau ring-1 ring-linha">
+        <p className="flex items-center gap-2 rounded-3xl border-2 border-linha bg-superficie p-3 text-sm text-suau">
           <Lock size={16} className="shrink-0" /> Consulta e avaloracions: avaloren es responsables d’aguest scenari.
         </p>
       )}
@@ -154,77 +170,94 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
         const resumen = `${r.hechos}/${r.total}${r.media !== null ? ` · mèdia ${coma(r.media)}` : ''}`;
         const titulo = (
           <>
-            <span className="block text-[11px] font-bold tracking-wider text-suau uppercase">{inds[0].areaTitulo}</span>
-            <span className="block text-sm font-extrabold uppercase">{bloque} · {inds[0].bloqueTitulo}</span>
-            <span className={`mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold ${completo ? 'bg-ok-suau text-ok' : 'bg-fons text-suau'}`}>{resumen}</span>
+            <span className="esc-tinta block text-[11px] font-black tracking-wider uppercase">{inds[0].areaTitulo}</span>
+            <span className="block text-[15px] leading-snug font-black">{bloque} · {inds[0].bloqueTitulo}</span>
+            <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-extrabold ${completo ? 'bg-ok-suau text-ok' : 'bg-fons text-suau'}`}>{resumen}</span>
           </>
         );
         return (
-          <Tarjeta key={bloque} className="p-0">
+          <section key={bloque} className="overflow-hidden rounded-3xl border-2 border-linha bg-superficie">
             {completo ? (
               <button type="button" aria-expanded={abierto} onClick={() => alternarBloque(bloque, abierto)}
-                className={`flex w-full items-center gap-2 px-4 pt-3 pb-2.5 text-left ${abierto ? 'border-b border-linha' : ''}`}>
+                className={`flex w-full items-center gap-2 px-4 pt-3 pb-2.5 text-left ${abierto ? 'border-b-2 border-linha' : ''}`}>
                 <span className="min-w-0 flex-1">{titulo}</span>
                 {abierto ? <ChevronDown size={18} className="shrink-0 text-suau" /> : <ChevronRight size={18} className="shrink-0 text-suau" />}
               </button>
             ) : (
-              <div className="border-b border-linha px-4 pt-3 pb-2.5">
+              <div className="border-b-2 border-linha px-4 pt-3 pb-3">
                 {titulo}
                 {!bloqueada && (
-                  <div className="mt-2 flex items-center gap-1.5" role="group" aria-label={`Tot eth blòc ${bloque}`}>
-                    <span className="mr-1 text-xs font-semibold text-suau">Tot eth blòc<span className="sr-only sm:not-sr-only"> (sonque es vuets)</span>:</span>
-                    {VALORES.map(n => (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={`Tot eth blòc ${bloque}`}>
+                    <button type="button" onClick={() => rellenar(bloque, 3)} aria-label={`Tot eth blòc ${bloque}: 3`}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ok px-3.5 text-sm font-black text-white hover:brightness-110">
+                      <Zap size={15} strokeWidth={2.4} /> Tot eth blòc a 3
+                    </button>
+                    <span className="ml-1 text-xs font-bold text-suau">o</span>
+                    {[1, 2, 4].map(n => (
                       <button key={n} type="button" onClick={() => rellenar(bloque, n)} aria-label={`Tot eth blòc ${bloque}: ${n}`}
-                        className="grid h-11 w-11 place-items-center rounded-lg bg-petroli/10 text-sm font-bold text-petroli hover:bg-petroli/20">{n}</button>
+                        className="grid size-11 place-items-center rounded-full border-2 border-linha text-sm font-black text-tinta hover:bg-fons">{n}</button>
                     ))}
+                    <span className="sr-only">Sonque es indicadors vuets.</span>
                   </div>
                 )}
               </div>
             )}
             {abierto && (
-              <ul className="divide-y divide-linha/70">
+              <ul className="divide-y-2 divide-linha/70">
                 {inds.map(ind => {
                   const v = p.notas[ind.id];
+                  const verNiveles = niveles?.indId === ind.id;
                   return (
-                    <li key={ind.id} id={`ind-${p.id}-${ind.id}`} className="px-4 py-3">
-                      <p className="mb-2 text-sm font-medium"><span className="font-bold">{ind.codigo}.</span> {ind.texto}</p>
-                      <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-2 sm:max-w-md" role="group" aria-label={`Indicador ${ind.codigo}`}>
-                        {VALORES.map(n => (
-                          <button key={n} type="button" disabled={bloqueada} aria-pressed={v === n} onClick={() => poner(ind.id, n)}
-                            className={`relative grid h-14 place-items-center rounded-xl text-lg font-extrabold transition disabled:cursor-default ${v === n ? 'bg-petroli text-white shadow-md ring-2 ring-petroli' : 'bg-superficie ring-1 ring-linha enabled:hover:bg-fons'} ${v !== undefined && v !== n ? 'text-suau' : ''} ${bloqueada && v !== n ? 'opacity-50' : ''}`}>
-                            {n}{v === n && <Check size={13} strokeWidth={3} className="absolute top-1 right-1" />}
-                          </button>
-                        ))}
-                        <button type="button" disabled={bloqueada} aria-pressed={v === 'NO'} onClick={() => poner(ind.id, 'NO')}
-                          className={`h-14 rounded-xl px-2 text-[11px] leading-tight font-bold disabled:cursor-default ${v === 'NO' ? 'bg-suau text-white ring-2 ring-suau' : 'bg-superficie text-suau ring-1 ring-linha enabled:hover:bg-fons'} ${bloqueada && v !== 'NO' ? 'opacity-50' : ''}`}>
-                          Non<br />avalorat
-                        </button>
+                    <li key={ind.id} id={`ind-${p.id}-${ind.id}`} className="scroll-mb-28 px-4 py-3">
+                      <div className="mb-2 flex items-start gap-2">
+                        <p className="flex-1 text-[15px] font-semibold"><span className="esc-tinta font-black">{ind.codigo}.</span> {ind.texto}</p>
+                        {ind.descriptores && (
+                          <button type="button" aria-label={`Nivèus der indicador ${ind.codigo}`} aria-expanded={verNiveles}
+                            onClick={() => setNiveles(verNiveles ? null : { indId: ind.id, nivel: null })}
+                            className="-mt-1.5 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-suau hover:bg-fons"><Info size={18} /></button>
+                        )}
                       </div>
+                      <FilaNotas forma="gran" etiqueta={`Indicador ${ind.codigo}`} valor={v} disabled={bloqueada} onPoner={x => poner(ind.id, x)}
+                        descriptores={ind.descriptores} onDescriptor={nivel => setNiveles({ indId: ind.id, nivel })} />
+                      {verNiveles && <div className="mt-2"><Descriptores ind={ind} nivel={niveles?.nivel} onCerrar={() => setNiveles(null)} /></div>}
                     </li>
                   );
                 })}
               </ul>
             )}
-          </Tarjeta>
+          </section>
         );
       })}
 
-      {puede && !cerrada && p.estado !== 'ABSENT' && (
-        <div className="sticky bottom-[5.25rem] z-10 flex justify-end lg:bottom-3">
-          <Boton className="shadow-lg" disabled={!puntuados} onClick={() => (sinValor ? setConfirmar(true) : cerrar())}>
-            <CheckCircle2 size={16} /> Barrar avaloracion
-          </Boton>
+      {/* Barra de acción fija abajo (la barra de navegación se esconde en la ficha): no tapa notas, la página deja sitio. */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-linha bg-superficie/95 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-72" data-testid="barra-accion">
+        <div className="mx-auto flex max-w-3xl items-center gap-2">
+          {anterior !== undefined && <button type="button" aria-label="Alumne anterior" className={flecha} disabled={!anterior} onClick={() => anterior?.()}><ChevronLeft size={20} /></button>}
+          {puede && !cerrada && p.estado !== 'ABSENT' ? (
+            <Boton variante="accio" className="min-h-12 flex-1 text-base" disabled={!puntuados} onClick={() => (sinValor ? setConfirmar(true) : cerrar())}>
+              <CheckCircle2 size={18} /> Barrar avaloracion
+            </Boton>
+          ) : cerrada && puede && siguiente ? (
+            <Boton variante="accio" className="min-h-12 min-w-0 flex-1" onClick={() => irSiguiente(siguiente)}>
+              <span className="truncate">Següent pendent · {alumnoDe(estado, siguiente.alumnoId).nombre}</span> <ChevronRight size={18} className="shrink-0" />
+            </Boton>
+          ) : (
+            <p className="min-w-0 flex-1 truncate px-1 text-center text-sm font-bold text-suau">
+              {cerrada ? (puede ? 'Cap d’alumne pendent ena tua lista.' : 'Avaloracion acabada.') : p.estado === 'ABSENT' ? 'Absència mercada.' : 'Sonque consulta.'}
+            </p>
+          )}
+          {siguienteAlumno !== undefined && <button type="button" aria-label="Alumne següent" className={flecha} disabled={!siguienteAlumno} onClick={() => siguienteAlumno?.()}><ChevronRight size={20} /></button>}
+        </div>
+      </div>
+      {cerrada && (
+        <div className="space-y-1 rounded-3xl border-2 border-ok/25 bg-ok-suau p-3 text-sm text-ok">
+          <p><b>Avaloracion acabada.</b> Sonque era direccion la pòt tornar a dubrir.</p>
+          {puede && !siguiente && <p className="font-bold">Non te demore cap alumne pendent en aguest trimèstre.</p>}
         </div>
       )}
-      {cerrada && (
-        <div className={`${recienCerrada ? 'sticky bottom-[5.25rem] z-10 shadow-lg lg:bottom-3' : ''} space-y-2 rounded-2xl bg-ok-suau p-3 text-sm text-ok ring-1 ring-ok/20`}>
-          <p><b>Avaloracion acabada.</b> Sonque era direccion la pòt tornar a dubrir.</p>
-          {puede && (siguiente ? (
-            <Boton className="w-full" onClick={() => irSiguiente(siguiente)}>
-              Següent alumne pendent · {alumnoDe(estado, siguiente.alumnoId).nombre} · {escenario(estado, siguiente.escenarioId)?.nombre} <ChevronRight size={16} />
-            </Boton>
-          ) : <p className="font-semibold">Non te demore cap alumne pendent en aguest trimèstre.</p>)}
-        </div>
+      {deshacer && (
+        <Desfer texto={`Blòc ${deshacer.bloque}: ${Object.keys(deshacer.puestos).length} indicadors a ${Object.values(deshacer.puestos)[0]}.`}
+          onDesfer={desfer} onFin={() => setDeshacer(null)} />
       )}
       {confirmar && (
         <Confirmar titulo="Rubrica incompleta" textoOk="Barrar parièr" onOk={cerrar} onCerrar={() => setConfirmar(false)}>

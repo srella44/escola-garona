@@ -20,8 +20,19 @@ export interface Alumno {
   usuario?: string;
 }
 
+/**
+ * Icono de un escenario (clave de una lista cerrada; la interfaz lo dibuja con su juego de iconos).
+ * Junto con el color identifica el escenario en toda la app: elecciones, rúbrica, informes y web del alumnado.
+ */
+export const ICONOS_ESCENARIO = [
+  'robot', 'laboratori', 'ort', 'teatre', 'codina', 'art', 'radio', 'libre', 'musica', 'esport', 'mon', 'camera', 'construccion', 'estela',
+] as const;
+export type IconoEscenario = (typeof ICONOS_ESCENARIO)[number];
+
 export interface Escenario {
-  id: string; nombre: string; color: string; emoji: string;
+  id: string; nombre: string; color: string;
+  /** Icono (ICONOS_ESCENARIO). `emoji` queda como alternativa de texto para lo que no dibuja iconos. */
+  icono: IconoEscenario; emoji: string;
   descripcion: string; espacio: string; activo: boolean;
   /** Responsables (1 o 2 docentes) por etapa. Etapa sin entrada = no disponible en esa etapa. */
   responsables: Partial<Record<Etapa, string[]>>;
@@ -53,14 +64,18 @@ export interface Eleccion {
   plaza: TipoPlazaEleccion;
   motivo?: string;
   autorId?: string | null;
-  /** Instante de la elección (trazabilidad: «trigat peth alumne a les 10:42»). */
+  /** Instante de la elección (trazabilidad: «triat per er alumne a les 10:42»). */
   at?: string;
 }
 
 /** Escenario hecho en un curso anterior (para «JA REALIZAT»). */
 export interface Historico { alumnoId: string; escenarioId: string; curso: string }
 
-export interface Indicador { id: string; codigo: string; texto: string; bloque: string; bloqueTitulo: string; area: string; areaTitulo: string }
+export interface Indicador {
+  id: string; codigo: string; texto: string; bloque: string; bloqueTitulo: string; area: string; areaTitulo: string;
+  /** Descriptor de cada nivel (1..4), si la rúbrica los tiene: la pantalla de evaluar los enseña al mantener una nota. */
+  descriptores?: [string, string, string, string];
+}
 export interface Rubrica { id: string; etapa: Etapa; version: number; nombre: string; activa: boolean; indicadores: Indicador[] }
 
 export type EstadoParticipacion = 'Pendent' | 'En cors' | 'Acabada' | 'ABSENT';

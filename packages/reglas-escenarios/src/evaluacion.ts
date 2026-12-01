@@ -117,6 +117,49 @@ export function rellenarBloque(inds: readonly Indicador[], notas: Participacion[
   return out;
 }
 
+/** La evaluación admite notas de `yo` ahora mismo (las mismas comprobaciones que `ponerNotas`). */
+export const notasEditables = (s: EstadoEscenaris, yo: Docente, p: Participacion) => comprobarEditable(s, yo, p) === null;
+
+/* ---------- Evaluar por indicador (un indicador, todo el grupo) ---------- */
+
+/**
+ * «Tot eth blòc a N» sobre un grupo: en cada evaluación editable de `yo`, rellena con `valor` solo los
+ * indicadores vacíos del bloque (nunca pisa lo valorado). Devuelve los cambios por evaluación (solo las que cambian).
+ */
+export function rellenarBloqueGrupo(s: EstadoEscenaris, yo: Docente, parts: readonly Participacion[], bloque: string, valor: Nota): Record<string, Record<string, Nota>> {
+  const out: Record<string, Record<string, Nota>> = {};
+  for (const p of parts) {
+    if (!notasEditables(s, yo, p)) continue;
+    const c = rellenarBloque(indicadoresDe(s, p), p.notas, bloque, valor);
+    if (Object.keys(c).length) out[p.id] = c;
+  }
+  return out;
+}
+
+/** Deshacer un relleno: vacía solo las celdas que aún tienen el valor puesto (lo corregido después se respeta). */
+export function deshacerRelleno(notas: Participacion['notas'], puestos: Record<string, Nota>): Record<string, null> {
+  const out: Record<string, null> = {};
+  for (const [id, v] of Object.entries(puestos)) if (notas[id] === v) out[id] = null;
+  return out;
+}
+
+/** Cuántas evaluaciones del grupo tienen valor en un indicador (las ABSENT no cuentan). */
+export function progresoIndicador(parts: readonly Participacion[], indicadorId: string) {
+  const validas = parts.filter(p => p.estado !== 'ABSENT');
+  return { valorados: validas.filter(p => p.notas[indicadorId] !== undefined).length, total: validas.length };
+}
+
+/**
+ * Siguiente indicador (después de `desdeId`, dando la vuelta) que a alguna evaluación editable del grupo
+ * le falta; null si no queda ninguno.
+ */
+export function siguienteIndicadorGrupo(s: EstadoEscenaris, yo: Docente, inds: readonly Indicador[], parts: readonly Participacion[], desdeId?: string): string | null {
+  const editables = parts.filter(p => notasEditables(s, yo, p));
+  const i0 = desdeId ? inds.findIndex(i => i.id === desdeId) : -1;
+  const orden = [...inds.slice(i0 + 1), ...inds.slice(0, i0 + 1)];
+  return orden.find(i => editables.some(p => p.notas[i.id] === undefined))?.id ?? null;
+}
+
 /** Primer indicador sin valor después de `desdeId` (en orden de la rúbrica, volviendo al principio). */
 export function siguienteIndicadorVacio(inds: readonly Indicador[], notas: Participacion['notas'], desdeId?: string): string | null {
   const i0 = desdeId ? inds.findIndex(i => i.id === desdeId) : -1;

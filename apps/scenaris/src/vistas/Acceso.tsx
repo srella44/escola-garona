@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Delete, KeyRound, MountainSnow, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, Check, Delete, KeyRound, ShieldCheck, X } from 'lucide-react';
+import { Logo } from '../componentes/Marco';
+import { Creditos } from '../componentes/Creditos';
 import { normalizarUsuario } from '@garona/acceso';
 import { fuente } from '../fuente';
 import { mensajeError, type Perfil } from '../fuente/tipos';
@@ -20,18 +22,6 @@ function leerRecordados(): string[] {
 }
 function guardarRecordados(v: string[]) {
   try { localStorage.setItem(CLAVE_RECORDADOS, JSON.stringify(v.slice(0, 5))); } catch { /* sin almacenamiento */ }
-}
-
-export function Logo({ claro = false }: { claro?: boolean }) {
-  return (
-    <span className="flex items-center gap-2">
-      <span className={`grid size-9 place-items-center rounded-xl ${claro ? 'bg-petroli text-white' : 'bg-white text-petroli'}`}><MountainSnow size={20} /></span>
-      <span className="leading-tight">
-        <span className="block text-sm font-extrabold">Scenaris</span>
-        <span className={`block text-xs ${claro ? 'text-suau' : 'text-white/75'}`}>Escòla Garona</span>
-      </span>
-    </span>
-  );
 }
 
 export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
@@ -75,14 +65,15 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
     document.addEventListener('keydown', tecla);
     return () => document.removeEventListener('keydown', tecla);
   }, [paso]);
-  const tecla = 'h-14 rounded-xl bg-fons text-xl font-bold text-tinta ring-1 ring-linha transition hover:bg-linha/60 active:scale-95 active:bg-petroli active:text-white motion-reduce:active:scale-100';
+  const tecla = 'h-14 rounded-2xl border-2 border-linha bg-superficie text-xl font-black text-tinta transition hover:bg-fons active:scale-95 active:border-sorelh active:bg-sorelh motion-reduce:active:scale-100';
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-petroli px-4 py-8">
-      <div className="w-full max-w-sm space-y-5 rounded-3xl bg-superficie p-6 text-tinta shadow-2xl">
+    <div className="flex min-h-dvh flex-col">
+    <div className="flex flex-1 flex-col items-center justify-center px-4 py-8">
+      <div className="w-full max-w-sm space-y-5 rounded-[2rem] border-2 border-linha bg-superficie p-6 text-tinta shadow-[0_24px_50px_-30px_rgb(38_48_74/0.5)]">
         <div className="flex flex-col items-center gap-2 text-center">
-          <Logo claro />
-          <p className="text-sm text-suau">Avaloracion des scenaris · accès entath professorat</p>
+          <Logo />
+          <p className="text-sm font-semibold text-suau">Avaloracion des scenaris · accès entath professorat</p>
         </div>
         {paso === 'usuari' && (
           <form onSubmit={e => { e.preventDefault(); if (usuario.trim()) { setPaso('pin'); setPin(''); setError(''); } }}>
@@ -92,9 +83,9 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
                 <p className="mb-2 text-xs font-semibold text-suau">Tria eth tòn usatgèr <span className="font-normal">· recordadi en aguest dispositiu</span></p>
                 <ul className="space-y-1.5">
                   {recordados.map(u => (
-                    <li key={u} className="flex items-center rounded-xl ring-1 ring-linha transition hover:bg-fons">
+                    <li key={u} className="flex items-center rounded-2xl border-2 border-linha transition hover:bg-fons">
                       <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-3 px-3 text-left text-sm font-semibold" onClick={() => { setUsuario(u); setPaso('pin'); setPin(''); setError(''); }}>
-                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-petroli text-[11px] font-bold text-white">{u.slice(0, 2).toUpperCase()}</span><span className="truncate">{u}</span>
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-sorelh text-[11px] font-black text-tinta">{u.slice(0, 2).toUpperCase()}</span><span className="truncate">{u}</span>
                       </button>
                       <button type="button" aria-label={`Desbrembar ${u}`} title="Desbrembar" className="grid size-11 shrink-0 place-items-center rounded-xl text-suau hover:text-tinta" onClick={() => olvidar(u)}><X size={16} /></button>
                     </li>
@@ -104,20 +95,20 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
             )}
             <Campo etiqueta={recordados.length ? 'Un aute usatgèr' : 'Usatgèr'} autoComplete="username" autoCapitalize="none" placeholder="nòm.cognòm" value={usuario} onChange={e => setUsuario(e.target.value)} />
             <Boton type="submit" className="mt-3 w-full" disabled={!usuario.trim()}>Continuar</Boton>
-            <button type="button" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-petroli" onClick={() => { setPaso('activar'); setError(''); }}>
+            <button type="button" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-blau" onClick={() => { setPaso('activar'); setError(''); }}>
               <KeyRound size={16} /> Prumèr accès (còdi d’activacion)
             </button>
           </form>
         )}
         {paso === 'pin' && (
           <div className="space-y-3">
-            <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl bg-fons px-3 text-left text-sm font-semibold ring-1 ring-tinta/40" onClick={() => { setPaso('usuari'); setError(''); }}>
+            <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border-2 border-linha bg-fons px-3 text-left text-sm font-bold" onClick={() => { setPaso('usuari'); setError(''); }}>
               <span className="truncate">{usuario.trim().toLowerCase()}</span>
               <span className="flex shrink-0 items-center gap-1 text-xs"><Check size={14} /> Cambiar d’usatgèr</span>
             </button>
             <div>
               <p className="mb-1 text-xs font-semibold text-suau">PIN</p>
-              <div className="flex h-14 items-center justify-center gap-4 rounded-xl bg-fons ring-1 ring-linha" aria-label={`${pin.length} de 4 chifres`} aria-live="polite">
+              <div className="flex h-14 items-center justify-center gap-4 rounded-2xl border-2 border-linha bg-fons" aria-label={`${pin.length} de 4 chifres`} aria-live="polite">
                 {[0, 1, 2, 3].map(i => <span key={i} className={`size-3 rounded-full transition ${i < pin.length ? 'bg-tinta' : 'bg-linha'}`} />)}
               </div>
             </div>
@@ -157,7 +148,9 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
           </form>
         )}
       </div>
-      <a href="/alumnat" className="mt-6 min-h-11 px-3 py-3 text-sm font-semibold text-white/85 underline underline-offset-4">Ès alumne? Entra ena web der alumnat</a>
+      <a href="/alumnat" className="mt-6 min-h-11 px-3 py-3 text-sm font-extrabold text-blau underline underline-offset-4">Ès alumne? Entra ena web der alumnat</a>
+    </div>
+      <Creditos />
     </div>
   );
 }

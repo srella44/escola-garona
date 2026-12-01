@@ -5,6 +5,11 @@ import { fuente } from './fuente';
 import { mensajeError, type Perfil } from './fuente/tipos';
 import { SesionProvider, useSesion } from './sesion';
 import { BarraSuperior, FranjaDemo, MenuLateral, NavInferior } from './componentes/Marco';
+import { Creditos } from './componentes/Creditos';
+import { VistaAvalorar } from './vistas/VistaAvalorar';
+import { VistaIndicador } from './vistas/VistaIndicador';
+import { VistaAlumnat } from './vistas/VistaAlumnat';
+import { VistaInformes } from './vistas/VistaInformes';
 import { Acceso } from './vistas/Acceso';
 import { WebAlumnat } from './vistas/VistaAlumno';
 import { VistaInici } from './vistas/VistaInici';
@@ -59,8 +64,8 @@ function Profesorado({ verAlumnat }: { verAlumnat: () => void }) {
   if (carga.f === 'acceso') return <Acceso entrar={(_p: Perfil) => { setCarga({ f: 'cargando' }); void cargar(); }} />;
   if (carga.f === 'error') {
     return (
-      <div className="grid min-h-dvh place-items-center bg-fons p-6 text-center">
-        <div><p role="alert" className="font-semibold text-error">{carga.mensaje}</p><Boton className="mt-3" onClick={() => void cargar()}>Tornar a ensajar</Boton></div>
+      <div className="grid min-h-dvh place-items-center p-6 text-center">
+        <div><p role="alert" className="font-bold text-error">{carga.mensaje}</p><Boton className="mt-3" onClick={() => void cargar()}>Tornar a ensajar</Boton></div>
       </div>
     );
   }
@@ -77,14 +82,18 @@ function Marco() {
     <div className="min-h-dvh">
       <BarraSuperior />
       <div className="lg:flex">
-        <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-72 shrink-0 flex-col bg-petroli-fosc pt-3 text-white lg:flex">
+        <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-72 shrink-0 flex-col border-r-2 border-linha bg-superficie/80 pt-3 lg:flex">
           <MenuLateral />
         </aside>
-        <main className="mx-auto w-full max-w-5xl min-w-0 px-4 pt-4 pb-28 lg:px-8 lg:pt-6 lg:pb-16"><Pantalla /></main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-4 pt-4 pb-4 lg:px-8 lg:pt-6"><Pantalla /></main>
+          {/* Con la barra inferior o la de evaluar fijas abajo, el pie deja sitio para no quedar debajo. */}
+          <Creditos relleno />
+        </div>
         <NavInferior />
       </div>
       {aviso && (
-        <div role="status" className={`pointer-events-none fixed inset-x-4 top-[4.5rem] z-[70] mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg lg:top-auto lg:bottom-4 ${aviso.tipo === 'ok' ? 'bg-petroli text-white' : 'bg-error text-white'}`}>
+        <div role="status" className={`puja pointer-events-none fixed inset-x-4 top-[4.5rem] z-[70] mx-auto max-w-md rounded-3xl px-4 py-3 text-sm font-bold shadow-lg lg:top-auto lg:bottom-4 ${aviso.tipo === 'ok' ? 'bg-tinta text-white' : 'bg-error text-white'}`}>
           {aviso.texto}
         </div>
       )}
@@ -93,7 +102,7 @@ function Marco() {
 }
 
 /** Pantallas de primer nivel: al entrar en una, se vuelve a leer el estado (lo que han hecho los demás). */
-const PRIMER_NIVEL = new Set(['inici', 'tutoria', 'eleccions', 'seguiment', 'mesScenaris', 'scenaris', 'resum', 'centre', 'adminScenaris', 'adminAvaloracions', 'config']);
+const PRIMER_NIVEL = new Set(['inici', 'avalorar', 'alumnat', 'informes', 'tutoria', 'eleccions', 'seguiment', 'mesScenaris', 'scenaris', 'resum', 'centre', 'adminScenaris', 'adminAvaloracions', 'config']);
 
 function Pantalla() {
   const { ruta } = useSesion();
@@ -132,5 +141,9 @@ function Pantalla() {
     case 'adminScenaris': return <VistaDireccion key={k} />;
     case 'adminAvaloracions': return <VistaAvaloracionsAdmin key={k} />;
     case 'config': return <VistaConfig key={k} />;
+    case 'avalorar': return <VistaAvalorar key={k} />;
+    case 'indicador': return <VistaIndicador key={k + ruta.clave + ruta.rubricaId} ruta={ruta} />;
+    case 'alumnat': return <VistaAlumnat key={k} />;
+    case 'informes': return <VistaInformes key={k} />;
   }
 }

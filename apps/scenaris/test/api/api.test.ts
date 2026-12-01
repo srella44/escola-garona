@@ -205,10 +205,10 @@ describe('web del alumnado', () => {
     expect(JSON.stringify(jo.datos)).not.toMatch(/usuario|notas|responsables/);
     const libre = opcions.find(o => !o.realizado && !o.lleno)!;
     const hecho = opcions.find(o => o.realizado)!;
-    expect((await m.pedir('POST', '/api/alumnat/trigar', { tornId: 'r-6', escenariId: hecho.escenarioId }, { alumne })).estado).toBe(422);
-    expect((await m.pedir('POST', '/api/alumnat/trigar', { tornId: 'r-6', escenariId: libre.escenarioId }, { alumne })).estado).toBe(200);
+    expect((await m.pedir('POST', '/api/alumnat/triar', { tornId: 'r-6', escenariId: hecho.escenarioId }, { alumne })).estado).toBe(422);
+    expect((await m.pedir('POST', '/api/alumnat/triar', { tornId: 'r-6', escenariId: libre.escenarioId }, { alumne })).estado).toBe(200);
     const otra = opcions.find(o => !o.realizado && !o.lleno && o.escenarioId !== libre.escenarioId)!;
-    const segunda = await m.pedir('POST', '/api/alumnat/trigar', { tornId: 'r-6', escenariId: otra.escenarioId }, { alumne });
+    const segunda = await m.pedir('POST', '/api/alumnat/triar', { tornId: 'r-6', escenariId: otra.escenarioId }, { alumne });
     expect([segunda.estado, segunda.datos.missatge]).toEqual([422, expect.stringMatching(/Ja as confirmat/)]);
     expect(m.sql(`SELECT origen, autor_id FROM eleccions WHERE alumne_id = 'a-c-4a-1' AND trimestre_id = 't3'`)[0]).toEqual({ origen: 'Alumne', autor_id: null });
     // El tutor revisa y corrige desde «+».
@@ -216,7 +216,7 @@ describe('web del alumnado', () => {
     // Cerrada otra vez: ni datos ni elecciones, aunque haya sesión.
     await m.pedir('POST', '/api/direccio/torns/r-6/alumnat', { obert: false }, { cookie: admin });
     expect((await m.pedir('GET', '/api/alumnat/jo', undefined, { alumne })).datos).toEqual({ obert: false });
-    expect((await m.pedir('POST', '/api/alumnat/trigar', { tornId: 'r-6', escenariId: libre.escenarioId }, { alumne })).estado).toBe(403);
+    expect((await m.pedir('POST', '/api/alumnat/triar', { tornId: 'r-6', escenariId: libre.escenarioId }, { alumne })).estado).toBe(403);
     // Un docente no usa la sesión del alumno ni al revés.
     expect((await m.pedir('GET', '/api/alumnat/jo', undefined, { cookie: tutor })).estado).toBe(401);
     expect((await m.pedir('GET', '/api/estat', undefined, { alumne })).estado).toBe(401);

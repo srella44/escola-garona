@@ -5,7 +5,7 @@
  * La página se pide primero a la red (así nunca se queda una versión vieja tras publicar); la copia
  * guardada solo se usa sin conexión. Cambiar VERSION borra las copias anteriores.
  */
-const VERSION = 'scenaris-carcasa-v1';
+const VERSION = 'scenaris-carcasa-v2';
 const CARCASA = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {
