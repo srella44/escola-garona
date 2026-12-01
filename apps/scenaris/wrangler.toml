@@ -1,0 +1,29 @@
+# Cloudflare Pages: la interfaz (dist/) y la API (functions/api/), con la base D1 «escola» (ADR 0009).
+# Proyecto de Pages «scenaris-escolagarona» con raíz en apps/scenaris. Ver docs/despliegue-scenaris.md.
+name = "scenaris-escolagarona"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "ESCOLA"
+database_name = "escola"
+# MARCADOR: poner aquí el id de la D1 de producción (`npx wrangler d1 create escola`). El id no es secreto.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../migrations/escola"
+
+# Secretos (nunca en este fichero ni en el repositorio; `npx wrangler pages secret put <NOMBRE>`):
+#   PIN_PEBRE  secreto que se mezcla con PIN y códigos antes de PBKDF2 (cambiarlo invalida todos los PIN).
+#   IP_CLAU    secreto del HMAC con que se guardan las IP y los usuarios de los intentos fallidos.
+#   ARRENCADA_CLAU  TEMPORAL: solo para dar el primer código a las cuentas de administración; borrarlo justo después.
+# En local van en apps/scenaris/.dev.vars (ignorado por git; plantilla en .dev.vars.example).
+# Variable opcional (no secreta): ORIGENS = orígenes extra permitidos en peticiones que cambian datos.
+
+# Previsualizaciones: NUNCA la D1 de producción (como la AEE, ADR 0008). Están desactivadas en el proyecto;
+# si se activan, crear una D1 aparte (`escola-preview`, solo datos ficticios) y poner aquí su id.
+[env.preview]
+
+[[env.preview.d1_databases]]
+binding = "ESCOLA"
+database_name = "escola-preview"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../migrations/escola"

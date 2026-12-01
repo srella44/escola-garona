@@ -67,7 +67,8 @@ CREATE INDEX matricules_classe ON matricules (classe_id);
 CREATE TABLE escenaris (
   id TEXT PRIMARY KEY,
   nom TEXT NOT NULL UNIQUE,
-  color TEXT NOT NULL CHECK (color GLOB '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'),
+  -- «#RRGGBB» (D1 limita la longitud de los patrones GLOB: se comprueba por partes).
+  color TEXT NOT NULL CHECK (length(color) = 7 AND substr(color, 1, 1) = '#' AND NOT substr(color, 2) GLOB '*[^0-9A-Fa-f]*'),
   emoji TEXT NOT NULL DEFAULT '',
   descripcio TEXT NOT NULL DEFAULT '',
   espai TEXT NOT NULL DEFAULT '',

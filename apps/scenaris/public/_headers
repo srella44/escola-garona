@@ -1,0 +1,19 @@
+# Cloudflare Pages: cabeceras de los ficheros estáticos (la API, functions/, pone las suyas en el código).
+# Seguridad (ADR 0008 y 0009): CSP estricta sin orígenes externos (Lato va en /assets), sin marcos, sin
+# referer, sin cámara/micrófono/ubicación, nosniff y HSTS. Ni scripts ni estilos en línea (React pone los
+# estilos por CSSOM, que la CSP permite).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+# Cabeceras de los ficheros de la PWA.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache
