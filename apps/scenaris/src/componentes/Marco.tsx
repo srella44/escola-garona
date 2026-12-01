@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  Bell, BookOpen, ChartColumn, ChevronDown, ClipboardCheck, ClipboardList, FileText, GraduationCap, House, LayoutGrid,
+  Bell, BookOpen, School, ChartColumn, ChevronDown, ClipboardCheck, ClipboardList, FileText, GraduationCap, House, LayoutGrid,
   ListChecks, Menu, Plus, Settings2, Shield, Star, UserRound, Users, X,
 } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
@@ -121,13 +121,13 @@ export const sinNavInferior = (r: Ruta) => r.v === 'ficha' || r.v === 'indicador
  */
 const PESTANAS: { t: string; icono: typeof House; r: Ruta; activa: (x: Ruta) => boolean }[] = [
   { t: 'Inici', icono: House, r: { v: 'inici' }, activa: x => x.v === 'inici' },
-  { t: 'Alumnat', icono: Users, r: { v: 'alumnat' }, activa: x => ['alumnat', 'clase', 'tutoria'].includes(x.v) },
+  { t: 'Classes', icono: School, r: { v: 'alumnat' }, activa: x => ['alumnat', 'clase', 'tutoria'].includes(x.v) },
   { t: 'Avalorar', icono: ClipboardCheck, r: { v: 'avalorar' }, activa: x => x.v === 'avalorar' || x.v === 'indicador' },
   { t: 'Informes', icono: FileText, r: { v: 'informes' }, activa: x => ['informes', 'informe', 'estadisticas'].includes(x.v) },
 ];
 
 /**
- * Barra inferior en el móvil, por tareas: Inici · Alumnat · [Avalorar] · Informes · Mès.
+ * Barra inferior en el móvil, por tareas: Inici · Classes · [Avalorar] · Informes · Mès.
  * «Mès» abre el menú completo (con la Consòla para la dirección): nada queda inaccesible.
  */
 export function NavInferior() {
@@ -215,7 +215,7 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
         <Item e={e('Inici', House, { v: 'inici' })} />
         <Item e={e('Avalorar', ClipboardCheck, { v: 'avalorar' }, x => x.v === 'avalorar' || x.v === 'indicador')} />
         <Grupo id="classes" t="Es mies classes" icono={Users}>
-          <Item sub e={e('Alumnat', Users, { v: 'alumnat' }, x => x.v === 'alumnat' || x.v === 'clase')} />
+          <Item sub e={e('Classes', School, { v: 'alumnat' }, x => x.v === 'alumnat' || x.v === 'clase')} />
           {esTutor && <Item sub e={e('Tutoria', GraduationCap, { v: 'tutoria' })} />}
           <Item sub e={e('Es mèns scenaris', BookOpen, { v: 'mesScenaris' })} />
           {puedeAsignar(estado, yo) && <Item sub e={e('Assignar scenaris', ListChecks, { v: 'eleccions' })} />}

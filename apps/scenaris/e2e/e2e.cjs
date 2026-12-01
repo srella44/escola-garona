@@ -13,7 +13,7 @@
  * alumno elige → el tutor lo ve y lo revisa; rúbrica del 1.er trimestre; texto compartido del 2.º con
  * conflicto (409) y cierre del turno; validación del informe; consola de la dirección (docente nuevo y su
  * activación, alumno nuevo, importación con una fila errónea, tutor, responsable de escenario y carátula
- * generada al vuelo que se ve en la tarjeta del alumno); bloqueo por intentos. En cada pantalla:
+ * generada al vuelo que se ve en la tarjeta del alumno); pestaña «Classes» con «Agrupar» recordado; bloqueo por intentos. En cada pantalla:
  * sin errores en la consola ni de la página (salvo los 4xx provocados a propósito) y sin desbordamiento.
  */
 const { spawn, execSync } = require('node:child_process');
@@ -398,7 +398,7 @@ async function main() {
     await paso('texto T2 · otro guarda mientras escribo → conflicto 409, nada se pisa', async () => {
       await entrar(x, usuarios[resp], resp === 'd-m1' ? PIN_NOU : PIN);
       await inici(x);
-      await x.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Alumnat' }).click();
+      await x.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Classes' }).click();
       await x.getByRole('main').getByLabel('Cercar un alumne…').fill(nomObj.split(' ')[0]);
       await x.getByRole('main').locator('ul li button', { hasText: nomObj }).first().click();
       await x.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^2au/ }).click();
@@ -430,7 +430,7 @@ async function main() {
 
     // ---------------------------------------------------------------- Informe
     await paso('informe · el tutor valida con el texto para las familias', async () => {
-      await t.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Alumnat' }).click();
+      await t.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Classes' }).click();
       await t.getByRole('main').getByLabel('Cercar un alumne…').fill(nomObj.split(' ')[0]);
       await t.getByRole('main').locator('ul li button', { hasText: nomObj }).first().click();
       await t.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^2au/ }).click();
@@ -440,6 +440,32 @@ async function main() {
       await t.getByRole('dialog', { name: 'Validar er informe?' }).getByRole('button', { name: 'Validar' }).click();
       await t.getByText('Validat per Mèstra Aura').waitFor();
       await tutor.captura('informe-validat');
+      sinErrores(tutor, 'tutor');
+    });
+
+    // ---------------------------------------------------------------- Classes
+    await paso('classes · vista general por nivel y clase con «Agrupar: Per estat» recordado', async () => {
+      await t.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Classes' }).click();
+      await t.getByRole('heading', { name: 'Classes', exact: true }).waitFor();
+      await tutor.captura('classes');
+      await t.getByRole('button', { name: /^4au A · era mia tutoria/ }).click();
+      await t.getByTestId('cifres-classa').waitFor();
+      const lista = t.getByRole('list', { name: 'Alumnes dera classa' });
+      await lista.waitFor();
+      const s = await estado(t);
+      if ((await lista.getByRole('listitem').count()) !== s.alumnos.filter(a => a.claseId === 'c-4a').length) throw new Error('filas de la clase');
+      await t.getByRole('button', { name: 'Per estat', exact: true }).click();
+      await t.getByRole('main').locator('section[aria-label]').first().waitFor();
+      if (await lista.count()) throw new Error('sigue sin agrupar');
+      await tutor.captura('classa-per-estat');
+      // Se recuerda en el dispositivo: al volver a entrar sigue «Per estat».
+      await t.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Inici' }).click();
+      await inici(t);
+      await t.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Classes' }).click();
+      await t.getByRole('button', { name: /^4au A · era mia tutoria/ }).click();
+      if (await t.getByRole('button', { name: 'Per estat', exact: true }).getAttribute('aria-pressed') !== 'true') throw new Error('no se recuerda');
+      await t.getByRole('button', { name: 'Cap', exact: true }).click();
+      await lista.waitFor();
       sinErrores(tutor, 'tutor');
     });
 

@@ -12,3 +12,4 @@ export * from './curso';
 export * from './momento';
 export * from './gestion';
 export * from './importacion';
+export * from './clases';

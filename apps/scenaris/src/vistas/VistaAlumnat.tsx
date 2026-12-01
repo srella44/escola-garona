@@ -1,35 +1,69 @@
-import { GraduationCap } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { ETAPAS, NIVELES, etapaDe, pendientesClase, trimCorto, trimestreActual, turnoActual, type Clase } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
-import { BuscadorAlumnos, claseTutor, alumnosDeClase } from '../componentes/comun';
-import { ClasesCentro } from '../componentes/ClasesCentro';
+import { BuscadorAlumnos, ESTILO_NIVEL, alumnosDeClase } from '../componentes/comun';
+import { varEsc } from '../componentes/Escenario';
 import { Cabecera } from '../ui';
 import { useDatos } from '../datos';
-import { ChevronRight } from 'lucide-react';
 
 /*
- * «Alumnat»: buscar un alumno, la tutoría a un toque y las clases (las mías primero, después todo el centro
- * en filas compactas). Lo que antes estaba debajo de la pantalla de inicio.
+ * Pestaña «Classes» (opción 1 «Ua fila per nivèu», elegida por el usuario): todo el centro en una pantalla, de
+ * I3 a 6au. Cada nivel es una fila con su código grande en su color y una pastilla por grupo (A · B · C) con
+ * sus evaluaciones pendientes del trimestre de ahora o un check; la tutoría propia, con contorno naranja.
+ * Arriba, el buscador de alumnos. Todo sale del estado (lo que cada docente puede ver).
  */
+const RANGO: Record<string, string> = { Infantila: 'I3 – I5', 'Cicle iniciau': '1èr – 3au', 'Cicle superior': '4au – 6au' };
+
 export function VistaAlumnat() {
   const { estado, yo } = useDatos();
   const { ir } = useSesion();
-  const tutoria = claseTutor(estado, yo.id);
+  const tri = trimestreActual(estado);
+  const turno = tri ? turnoActual(estado, tri.id) : null;
+  const subtitulo = [`${estado.clases.length} classes`, `${estado.alumnos.length} alumnes`, tri && trimCorto(tri), turno !== null && `Torn ${turno}`].filter(Boolean).join(' · ');
   return (
-    <div className="space-y-4">
-      <Cabecera titulo="Alumnat" subtitulo="Cerca un alumne o dubrís ua classa." />
+    <div className="space-y-3">
+      <div>
+        <Cabecera titulo="Classes" />
+        <p className="-mt-3 mb-3 text-xs font-black tracking-wider text-blau uppercase">{subtitulo}</p>
+      </div>
       <BuscadorAlumnos />
-      {tutoria && (
-        <button type="button" onClick={() => ir({ v: 'tutoria' })}
-          className="flex min-h-16 w-full items-center gap-3 rounded-3xl border-2 border-linha bg-superficie p-3 text-left hover:border-blau/30">
-          <span className="inclinat-e grid size-11 shrink-0 place-items-center rounded-[14px] bg-sorelh text-tinta" aria-hidden><GraduationCap size={22} /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-black">Tutoria · {tutoria.nombre}</span>
-            <span className="block text-xs font-semibold text-suau">{alumnosDeClase(estado, tutoria.id).length} alumnes · avaloracions, informes e eleccions</span>
-          </span>
-          <ChevronRight size={18} className="text-suau" />
-        </button>
-      )}
-      <ClasesCentro />
+      {ETAPAS.map(et => {
+        const niveles = NIVELES.filter(n => etapaDe(n) === et && estado.clases.some(c => c.nivel === n));
+        if (!niveles.length) return null;
+        const color = ESTILO_NIVEL[niveles[0]].color;
+        return (
+          <section key={et} aria-label={et}>
+            <h2 className="mb-1.5 px-1 text-sm font-black" style={{ color }}>{et} <span className="font-semibold text-suau">{RANGO[et]}</span></h2>
+            <ul className="space-y-2">
+              {niveles.map(n => (
+                <li key={n} className="grid grid-cols-[3.5rem_1fr] items-center gap-2">
+                  <span className="text-[1.6rem] leading-none font-black" style={{ color: ESTILO_NIVEL[n].color }}>{n}</span>
+                  <span className="grid grid-cols-3 gap-2">
+                    {estado.clases.filter(c => c.nivel === n).map(c => <Pastilla key={c.id} c={c} propia={c.tutorId === yo.id} trimestreId={tri?.id ?? ''} abrir={() => ir({ v: 'clase', claseId: c.id })} />)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </div>
+  );
+}
+
+function Pastilla({ c, propia, trimestreId, abrir }: { c: Clase; propia: boolean; trimestreId: string; abrir: () => void }) {
+  const { estado } = useDatos();
+  const st = ESTILO_NIVEL[c.nivel];
+  const alumnos = alumnosDeClase(estado, c.id).length;
+  const { pendientes, total } = pendientesClase(estado, c.id, trimestreId);
+  const etiqueta = `${c.nombre}${propia ? ' · era mia tutoria' : ''}: ${!alumnos ? 'sense alumnat' : pendientes ? `${pendientes} pendentes` : total ? 'tot avalorat' : 'sense avaloracions'}`;
+  return (
+    <button type="button" onClick={abrir} aria-label={etiqueta} disabled={!alumnos} style={{ ...varEsc({ color: st.color }), background: st.fondo }}
+      className={`flex min-h-12 items-center justify-between rounded-2xl border-2 px-3 transition enabled:hover:brightness-[.97] disabled:opacity-45 ${propia ? 'border-irange shadow-[0_0_0_1px_var(--color-irange)]' : 'esc-borde'}`}>
+      <span className="text-xl font-black" style={{ color: st.color }}>{c.grupo}</span>
+      {!alumnos ? <span className="text-sm font-bold text-suau">–</span>
+        : pendientes ? <span className="grid h-7 min-w-7 place-items-center rounded-full bg-irange px-1.5 text-xs font-black text-irange-tinta">{pendientes}</span>
+          : <span className="grid size-7 place-items-center rounded-full bg-ok-suau text-ok"><Check size={15} strokeWidth={3} /></span>}
+    </button>
   );
 }
