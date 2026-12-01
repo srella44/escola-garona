@@ -1,4 +1,4 @@
-import type { Eleccion, EstadoEscenaris, Participacion } from '@garona/reglas-escenarios';
+import { ETAPAS, type Alumno, type Eleccion, type EstadoEscenaris, type Participacion } from '@garona/reglas-escenarios';
 import { PLAZA_BD, notaABd } from './carga';
 import { anotacion } from './db';
 import { conflicte, regla } from './http';
@@ -42,9 +42,10 @@ export function sentenciasCambios(ctx: Ctx, antes: EstadoEscenaris, despues: Est
     if (d.cerrado) cierres.push(st); else out.push(st);
   }
   if (!igual(antes.config, despues.config)) {
-    out.push(db.prepare(`INSERT INTO configuracio (clau, valor) VALUES ('enlac', ?), ('mode_mitjana', ?) ON CONFLICT (clau) DO UPDATE SET valor = excluded.valor`)
-      .bind(despues.config.enlace ? '1' : '0', despues.config.modoMedia));
+    out.push(db.prepare(`INSERT INTO configuracio (clau, valor) VALUES ('enlac', ?), ('mode_mitjana', ?), ('forma_caratula', ?) ON CONFLICT (clau) DO UPDATE SET valor = excluded.valor`)
+      .bind(despues.config.enlace ? '1' : '0', despues.config.modoMedia, despues.config.formaCaratula ?? 'adhesiu'));
   }
+  out.push(...sentenciasCentro(ctx, antes, despues));
   const turnos = diff(antes, despues, s => s.turnos, x => x.id);
   for (const x of turnos.nuevos) {
     out.push(db.prepare(`INSERT INTO torns (id, trimestre_id, numero, nom, obert_alumnat, nivells, escenaris) VALUES (?, ?, ?, ?, ?, ?, ?)`)
@@ -122,6 +123,73 @@ export function sentenciasCambios(ctx: Ctx, antes: EstadoEscenaris, despues: Est
   const nuevas = despues.registro.slice(0, Math.max(0, despues.registro.length - antes.registro.length));
   for (const r of [...nuevas].reverse()) out.push(anotacion(db, { id: actor.id, nombre: r.quien || actor.nombre }, r.accion, r.detalle));
   return [...out, ...cierres];
+}
+
+/** Partes que se guardan de un alumno: `nom` (nombre de pila) y `cognoms`. */
+const filaAlumno = (a: Alumno) => ({ nom: a.nombrePila ?? a.nombre, cognoms: a.apellidos ?? '' });
+
+/**
+ * Consola de la dirección: alumnado (altas, cambios, bajas y traslados), tutores, escenarios y su
+ * disponibilidad + responsables por etapa. El alumnado se compara junto con las bajas (pasar de una lista a
+ * la otra es cambiar `actiu`); el usuario escolar solo se escribe si cambia (fuera de la dirección no se carga).
+ */
+function sentenciasCentro(ctx: Ctx, antes: EstadoEscenaris, despues: EstadoEscenaris): D1PreparedStatement[] {
+  const db = ctx.db;
+  const out: D1PreparedStatement[] = [];
+  const conActivo = (s: EstadoEscenaris) => [...s.alumnos.map(a => ({ ...a, activo: true })), ...(s.bajas ?? []).map(a => ({ ...a, activo: false }))];
+  const alu = diff(antes, despues, conActivo, x => x.id);
+  if (alu.borrados.length) throw regla('Es alumnes non s’esborren: se dan de baixa.');
+  for (const a of alu.nuevos) {
+    const f = filaAlumno(a);
+    out.push(db.prepare(`INSERT INTO alumnes (id, nom, cognoms, usuari, actiu) VALUES (?, ?, ?, ?, ?)`).bind(a.id, f.nom, f.cognoms, a.usuario ?? null, a.activo ? 1 : 0));
+    out.push(db.prepare(`INSERT INTO matricules (alumne_id, curs_id, classe_id, ordre) VALUES (?, ?, ?, (SELECT coalesce(max(ordre), 0) + 1 FROM matricules WHERE classe_id = ?))`)
+      .bind(a.id, despues.curso.id, a.claseId, a.claseId));
+  }
+  for (const [x, a] of alu.cambiados) {
+    const fx = filaAlumno(x);
+    const fa = filaAlumno(a);
+    if (fx.nom !== fa.nom || fx.cognoms !== fa.cognoms) out.push(db.prepare(`UPDATE alumnes SET nom = ?, cognoms = ? WHERE id = ?`).bind(fa.nom, fa.cognoms, a.id));
+    if ((x.usuario ?? null) !== (a.usuario ?? null)) out.push(db.prepare(`UPDATE alumnes SET usuari = ? WHERE id = ?`).bind(a.usuario ?? null, a.id));
+    if (x.activo !== a.activo) {
+      out.push(db.prepare(`UPDATE alumnes SET actiu = ? WHERE id = ?`).bind(a.activo ? 1 : 0, a.id));
+      // De baja: fuera de la web del alumnado al momento.
+      if (!a.activo) out.push(db.prepare(`UPDATE sessions_alumne SET revocada = 1 WHERE alumne_id = ? AND revocada = 0`).bind(a.id));
+    }
+    if (x.claseId !== a.claseId) out.push(db.prepare(`UPDATE matricules SET classe_id = ? WHERE alumne_id = ? AND curs_id = ?`).bind(a.claseId, a.id, despues.curso.id));
+  }
+  const cla = diff(antes, despues, s => s.clases, x => x.id);
+  if (cla.nuevos.length || cla.borrados.length) throw regla('Es classes se creen damb eth cambi de cors.');
+  for (const [x, c] of cla.cambiados) {
+    if (x.tutorId !== c.tutorId) out.push(db.prepare(`UPDATE classes SET tutor_id = ? WHERE id = ?`).bind(c.tutorId, c.id));
+  }
+  const esc = diff(antes, despues, s => s.escenarios, x => x.id);
+  if (esc.borrados.length) throw regla('Es scenaris non s’esborren: se desactiven.');
+  for (const e of esc.nuevos) {
+    out.push(db.prepare(`INSERT INTO escenaris (id, nom, color, emoji, descripcio, espai, actiu, icona) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(e.id, e.nombre, e.color, e.emoji, e.descripcion, e.espacio, e.activo ? 1 : 0, e.icono));
+  }
+  for (const [x, e] of esc.cambiados) {
+    const { responsables: _rx, caratula: _cx, ...rx } = x;
+    const { responsables: _re, caratula: _ce, ...re } = e;
+    if (!igual(rx, re)) {
+      out.push(db.prepare(`UPDATE escenaris SET nom = ?, color = ?, emoji = ?, descripcio = ?, espai = ?, actiu = ?, icona = ? WHERE id = ?`)
+        .bind(e.nombre, e.color, e.emoji, e.descripcion, e.espacio, e.activo ? 1 : 0, e.icono, e.id));
+    }
+  }
+  for (const e of [...esc.nuevos.map(x => [undefined, x] as const), ...esc.cambiados]) {
+    const [x, d] = e;
+    for (const et of ETAPAS) {
+      const a = x?.responsables[et];
+      const b = d.responsables[et];
+      if (igual(a, b)) continue;
+      if (b === undefined) out.push(db.prepare(`DELETE FROM escenaris_etapa WHERE escenari_id = ? AND etapa = ?`).bind(d.id, et));
+      else {
+        out.push(db.prepare(`INSERT INTO escenaris_etapa (escenari_id, etapa, responsables) VALUES (?, ?, ?)
+          ON CONFLICT (escenari_id, etapa) DO UPDATE SET responsables = excluded.responsables`).bind(d.id, et, JSON.stringify(b)));
+      }
+    }
+  }
+  return out;
 }
 
 type ResultadoRegla = { ok: true; estado: EstadoEscenaris } | { ok: false; mensaje: string; conflicto?: unknown };

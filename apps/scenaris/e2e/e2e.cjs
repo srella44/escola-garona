@@ -11,7 +11,9 @@
  * Recorre: acceso del profesorado y primer acceso con código; registro de elecciones con cupo, 4.ª del
  * tutor y 5.ª de la dirección con motivo; web del alumnado cerrada → abierta por la dirección → el
  * alumno elige → el tutor lo ve y lo revisa; rúbrica del 1.er trimestre; texto compartido del 2.º con
- * conflicto (409) y cierre del turno; validación del informe; bloqueo por intentos. En cada pantalla:
+ * conflicto (409) y cierre del turno; validación del informe; consola de la dirección (docente nuevo y su
+ * activación, alumno nuevo, importación con una fila errónea, tutor, responsable de escenario y carátula
+ * generada al vuelo que se ve en la tarjeta del alumno); bloqueo por intentos. En cada pantalla:
  * sin errores en la consola ni de la página (salvo los 4xx provocados a propósito) y sin desbordamiento.
  */
 const { spawn, execSync } = require('node:child_process');
@@ -228,8 +230,8 @@ async function main() {
       await web.captura('barrada');
     });
     await paso('dirección · abre la web del alumnado para un turno', async () => {
-      await menuMes(d, 'Scenaris');
-      await d.getByRole('heading', { name: 'Scenaris', exact: true }).waitFor();
+      await menuMes(d, 'Web der alumnat');
+      await d.getByRole('heading', { name: 'Web der alumnat', exact: true }).waitFor();
       await d.getByRole('switch', { name: '3au trimèstre · Torn 1: web der alumnat' }).click();
       await aviso(d, /Web der alumnat dubèrta/);
       await d.getByTestId('estat-web').getByText('Web der alumnat dubèrta').waitFor();
@@ -282,9 +284,10 @@ async function main() {
     const m = dar.page;
     let codi;
     await paso('administración · código de activación de un solo uso', async () => {
-      await menuMes(d, 'Centre');
-      await d.getByRole('heading', { name: 'Centre' }).waitFor();
-      await d.getByRole('button', { name: 'Còdi d’accès entà Mèstre Dàrius' }).click();
+      await menuMes(d, 'Professorat');
+      await d.getByRole('heading', { name: 'Professorat' }).waitFor();
+      await d.getByRole('list', { name: 'Professorat' }).getByRole('button', { name: 'Mèstre Dàrius · Mèstre' }).click();
+      await d.getByRole('dialog', { name: 'Mèstre Dàrius' }).getByRole('button', { name: /Restablir eth PIN/ }).click();
       codi = (await d.getByTestId('codi-acces').textContent()).trim();
       if (!/^\d{6}$/.test(codi)) throw new Error(`código ${codi}`);
       await cerrarHoja(d);
@@ -438,6 +441,131 @@ async function main() {
       await t.getByText('Validat per Mèstra Aura').waitFor();
       await tutor.captura('informe-validat');
       sinErrores(tutor, 'tutor');
+    });
+
+    // ---------------------------------------------------------------- Consòla de la dirección
+    /** Abre una sección desde la lista de la Consòla (Mès › Consòla › Seccions). */
+    const seccion = async nombre => {
+      await menuMes(d, 'Seccions');
+      await d.getByRole('list', { name: 'Seccions dera consòla' }).getByRole('button', { name: new RegExp(`^${nombre}`) }).click();
+      await d.getByRole('heading', { name: nombre, exact: true }).waitFor();
+    };
+    let codiNou;
+    await paso('consola · docente nuevo: alta y código de activación en un paso', async () => {
+      await seccion('Professorat');
+      await d.getByRole('button', { name: 'Nau docent' }).click();
+      const h = d.getByRole('dialog', { name: 'Nau docent' });
+      await h.getByLabel('Nòm').fill('Mèstra Provisionau (demo)');
+      if ((await h.getByLabel('Usatgèr').inputValue()) !== 'provisionau.demo') throw new Error('usuario propuesto');
+      await h.getByRole('button', { name: 'Crear e generar còdi d’accès' }).click();
+      codiNou = (await d.getByTestId('codi-acces').textContent()).trim();
+      if (!/^\d{6}$/.test(codiNou)) throw new Error(`código ${codiNou}`);
+      await dir.captura('consola-docent-codi');
+      await cerrarHoja(d);
+    });
+    await paso('consola · el docente nuevo activa su cuenta con el código', async () => {
+      const n = await abrir(browser, 'docent-nau');
+      ctxs.push(n);
+      await n.page.goto(BASE);
+      await n.page.getByRole('button', { name: /Prumèr accès/ }).click();
+      const f = n.page.locator('form');
+      await f.getByLabel('Usatgèr').fill('provisionau.demo');
+      await f.getByLabel('Còdi d’activacion').fill(codiNou);
+      await f.getByLabel('PIN nau').fill(PIN_NOU);
+      await f.getByLabel('Repetís-lo').fill(PIN_NOU);
+      await f.getByRole('button', { name: 'Activar e entrar' }).click();
+      await inici(n.page);
+      sinErrores(n, 'docent-nau');
+    });
+    await paso('consola · alumno nuevo con usuario escolar propuesto', async () => {
+      await seccion('Alumnat');
+      await d.getByRole('button', { name: 'Nau alumne' }).click();
+      const h = d.getByRole('dialog', { name: 'Nau alumne' });
+      await h.getByLabel('Nòm', { exact: true }).fill('Nora');
+      await h.getByLabel('Cognòms').fill('Pradèr Lana');
+      await h.getByLabel('Classa').selectOption({ label: '4au A' });
+      const u = await h.getByLabel(/Usatgèr escolar/).inputValue();
+      if (u !== 'n.prader2017') throw new Error(`usuario propuesto ${u}`);
+      await dir.captura('consola-alumne-nau');
+      await h.getByRole('button', { name: 'Crear alumne' }).click();
+      await aviso(d, /Nora Pradèr Lana creat/);
+      const s = await estado(d);
+      if (!s.alumnos.some(a => a.usuario === 'n.prader2017' && a.claseId === 'c-4a')) throw new Error('alumno no guardado');
+    });
+    await paso('consola · importación con vista previa: una fila con error se salta', async () => {
+      await d.getByRole('button', { name: 'Importar' }).click();
+      const h = d.getByRole('dialog', { name: 'Importar alumnat' });
+      await h.getByLabel('Files entà importar').fill('Nòm;Cognòms;Classa;Usatgèr\nPau;Tuca Sola;4B;\nOna;Sèrra Pont;9au Z;\nGina;Fontan;5au A;g.fontan.demo\n');
+      await h.getByRole('button', { name: 'Veir era vista prèvia' }).click();
+      const r = h.getByTestId('resum-importacio');
+      await r.getByText('2 naui').waitFor();
+      await r.getByText('1 damb error').waitFor();
+      await h.getByText('Classa «9au Z» desconeishuda.').waitFor();
+      await dir.captura('consola-importar-previa');
+      await h.getByRole('button', { name: 'Importar 2 alumnes' }).click();
+      await aviso(d, /2 alumnes importadi/);
+      const s = await estado(d);
+      if (!s.alumnos.some(a => a.usuario === 'g.fontan.demo' && a.claseId === 'c-5a') || !s.alumnos.some(a => a.nombre === 'Pau Tuca Sola')) throw new Error('importación');
+      if (s.alumnos.some(a => a.nombre.startsWith('Ona Sèrra'))) throw new Error('la fila errónea se ha importado');
+    });
+    await paso('consola · tutor de una clase', async () => {
+      await seccion('Tutories');
+      await d.getByLabel('Tutor de 5au B').selectOption({ label: 'Mèstre Dàrius' });
+      await aviso(d, /5au B: Mèstre Dàrius/);
+      await dir.captura('consola-tutories');
+      const s = await estado(d);
+      if (s.clases.find(c => c.nombre === '5au B').tutorId !== 'd-m1') throw new Error('tutor no guardado');
+    });
+    await paso('consola · segundo responsable de un escenario en Cicle superior', async () => {
+      await seccion('Scenaris');
+      await d.getByRole('list', { name: 'Catalòg de scenaris' }).getByRole('button', { name: 'Òrt', exact: true }).click();
+      await d.getByRole('heading', { name: 'Òrt' }).waitFor();
+      const et = d.getByRole('main').locator('li', { hasText: 'Cicle superior' });
+      await et.getByLabel('Responsable 2').selectOption({ label: 'Mèstre Bòrt' });
+      await d.getByRole('button', { name: 'Sauvar', exact: true }).click();
+      await aviso(d, /Òrt sauvat/);
+      const s = await estado(d);
+      const r = s.escenarios.find(e => e.nombre === 'Òrt').responsables['Cicle superior'];
+      if (r.join() !== 'd-m2,d-t4b') throw new Error(`responsables ${r}`);
+    });
+    await paso('consola · carátula (PNG generado al vuelo) → se ve en la tarjeta del alumno', async () => {
+      const b64 = await d.evaluate(() => {
+        const c = document.createElement('canvas');
+        c.width = 600; c.height = 840;
+        const g = c.getContext('2d');
+        g.fillStyle = '#527B2A'; g.fillRect(0, 0, 600, 840);
+        g.fillStyle = '#FFD34D'; g.beginPath(); g.arc(300, 380, 160, 0, 7); g.fill();
+        g.fillStyle = '#fff'; g.font = 'bold 90px sans-serif'; g.textAlign = 'center'; g.fillText('ÒRT', 300, 140);
+        return c.toDataURL('image/png').split(',')[1];
+      });
+      await d.getByTestId('fichèr-caratula').setInputFiles({ name: 'cartel-demo.png', mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') });
+      await aviso(d, /Caratula de Òrt pujada/);
+      await d.getByTestId('caratula-escenari').locator('img.car-img').waitFor();
+      await dir.captura('consola-escenari-caratula', true);
+      const s = await estado(d);
+      const v = s.escenarios.find(e => e.nombre === 'Òrt').caratula;
+      if (!/^[0-9a-f]{32}$/.test(v || '')) throw new Error('sin versión de carátula');
+      // Abre un turno y entra el alumno nuevo: la tarjeta de Òrt lleva el cartel.
+      await d.getByRole('main').getByRole('button', { name: 'Scenaris', exact: true }).click();
+      await menuMes(d, 'Web der alumnat');
+      await d.getByRole('switch', { name: '3au trimèstre · Torn 1: web der alumnat' }).click();
+      await aviso(d, /Web der alumnat dubèrta/);
+      const a = await abrir(browser, 'alumne-nau');
+      ctxs.push(a);
+      await a.page.goto(`${BASE}/alumnat`);
+      await a.page.getByLabel('Er usatgèr').fill('n.prader2017');
+      await a.page.getByRole('button', { name: 'Entrar' }).click();
+      await a.page.getByRole('heading', { name: 'Bon dia, Nora!' }).waitFor();
+      const img = a.page.getByRole('button', { name: /^Òrt/ }).locator('img.car-img');
+      await img.waitFor();
+      await img.scrollIntoViewIfNeeded();
+      await a.page.waitForFunction(el => el.complete && el.naturalWidth > 0, await img.elementHandle());
+      const src = await img.getAttribute('src');
+      if (src !== `/api/caratules/${s.escenarios.find(e => e.nombre === 'Òrt').id}?v=${v}`) throw new Error(`src ${src}`);
+      await a.captura('tarja-caratula');
+      sinErrores(a, 'alumne-nau');
+      await d.getByRole('switch', { name: '3au trimèstre · Torn 1: web der alumnat' }).click();
+      await aviso(d, /Web der alumnat barrada/);
     });
 
     // ---------------------------------------------------------------- Bloqueos

@@ -41,10 +41,26 @@ describe('esquema D1 «escola»', () => {
     const { db } = base();
     const tablas = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all().map(r => r.name);
     expect(tablas).toEqual([
-      'ajustos', 'alumnes', 'classes', 'configuracio', 'credencials', 'cursos', 'docents', 'eleccions', 'escenaris', 'escenaris_etapa', 'indicadors',
+      'ajustos', 'alumnes', 'caratules', 'classes', 'configuracio', 'credencials', 'cursos', 'docents', 'eleccions', 'escenaris', 'escenaris_etapa', 'indicadors',
       'informes', 'intents_ip', 'intents_usuari', 'matricules', 'notes', 'participacions', 'peticions_ip', 'registre', 'rubriques', 'sessions_alumne',
       'sessions_auth', 'torns', 'trimestres', 'versions_text',
     ]);
+  });
+
+  it('carátulas: tipo, tamaño y versión; forma de las carátulas en la configuración', () => {
+    const { db, run, falla } = base();
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47]);
+    run(`INSERT INTO caratules (escenari_id, mime, mida, contingut, versio) VALUES ('e1', 'image/png', 4, ?, 'abcdef0123456789')`, png);
+    falla(/UNIQUE|PRIMARY/, `INSERT INTO caratules (escenari_id, mime, mida, contingut, versio) VALUES ('e1', 'image/png', 4, ?, 'abcdef0123456789')`, png);
+    falla(/CHECK/, `INSERT INTO caratules (escenari_id, mime, mida, contingut, versio) VALUES ('e2', 'image/svg+xml', 4, ?, 'abcdef0123456789')`, png);
+    falla(/CHECK/, `INSERT INTO caratules (escenari_id, mime, mida, contingut, versio) VALUES ('e2', 'image/png', 5, ?, 'abcdef0123456789')`, png);
+    falla(/CHECK/, `INSERT INTO caratules (escenari_id, mime, mida, contingut, versio) VALUES ('e2', 'image/png', 4, ?, 'NO-HEX!!')`, png);
+    falla(/FOREIGN KEY/, `INSERT INTO caratules (escenari_id, mime, mida, contingut, versio) VALUES ('e9', 'image/png', 4, ?, 'abcdef0123456789')`, png);
+    expect(db.prepare(`SELECT valor FROM configuracio WHERE clau = 'forma_caratula'`).get().valor).toBe('adhesiu');
+    run(`UPDATE configuracio SET valor = 'arc' WHERE clau = 'forma_caratula'`);
+    falla(/CHECK/, `UPDATE configuracio SET valor = 'cercle' WHERE clau = 'forma_caratula'`);
+    falla(/CHECK/, `INSERT INTO configuracio (clau, valor) VALUES ('auta', '1')`);
+    expect(db.prepare(`SELECT cognoms FROM alumnes WHERE id = '4a-1'`).get().cognoms).toBe('');
   });
 
   it('icono del escenario (clave corta) y descriptores de nivel (4 textos o nada)', () => {

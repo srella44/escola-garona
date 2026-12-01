@@ -59,7 +59,17 @@ export function DatosProvider({ inicial, yo, alCaducar, children }: {
     }
     ref.current = local.estado;
     setEstado(local.estado);
-    if (fuente.modo === 'demo') return fuente.accion(a, local.estado);
+    // Demo: la fuente vuelve a aplicar la regla sobre su estado (con sus ids) y la pantalla se queda con ese.
+    if (fuente.modo === 'demo') {
+      return fuente.accion(a, local.estado).then(async r => {
+        if (r.ok) {
+          const e = await fuente.estado();
+          ref.current = e.estado;
+          setEstado(e.estado);
+        }
+        return r;
+      });
+    }
     setPendientes(n => n + 1);
     const p = cola.current.then(async (): Promise<ResultadoAccion> => {
       try {

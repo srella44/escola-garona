@@ -4,9 +4,10 @@ import type { Ctx, Env, Usuario } from './tipos';
 export type Manejador = (ctx: Ctx, b: Cuerpo) => Promise<Response> | Response;
 /**
  * Quién puede llamar: cualquiera, un docente con sesión, la dirección (rol direccio o admin), la
- * administración (cuentas) o un alumno con sesión de la web de elección.
+ * administración (cuentas), un alumno con sesión de la web de elección o cualquiera de los dos (`sesion`:
+ * las carátulas, que se ven en las dos webs).
  */
-export type Acceso = 'publico' | 'docent' | 'direccio' | 'admin' | 'alumne';
+export type Acceso = 'publico' | 'docent' | 'direccio' | 'admin' | 'alumne' | 'sesion';
 export interface Ruta {
   m: 'GET' | 'POST'; p: string; a: Acceso; f: Manejador;
   /** Ruta que solo existe con cierta configuración (si devuelve false, 404 como cualquier adreça inexistente). */

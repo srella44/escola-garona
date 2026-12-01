@@ -4,7 +4,7 @@ import { ListaGrupos, abierta, agrupar, nombresResponsables } from '../component
 import { Cabecera, Chips, LeyendaPuntos, Segmentado, Vacio } from '../ui';
 import { esDireccion, contarEstados, type Escenario } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
-import { PastillaEsc } from '../componentes/Escenario';
+import { Caratula } from '../componentes/Caratula';
 
 /*
  * «Es mèns scenaris» (los que imparto) o «Scenari» (catálogo completo).
@@ -42,7 +42,7 @@ export function VistaScenaris({ mios = false }: { mios?: boolean }) {
             return (
               <section key={e.id}>
                 <h2 className="mb-1.5 flex flex-wrap items-baseline gap-x-2 px-1">
-                  <span className="inline-flex items-center gap-2 font-black"><PastillaEsc e={e} mida="sm" tono="fuerte" /> {e.nombre}</span>
+                  <span className="inline-flex items-center gap-2.5 font-black"><Caratula e={e} forma={estado.config.formaCaratula} mida="xs" inclinada={false} className="w-10" /> {e.nombre}</span>
                   <span className="text-xs text-suau">{e.espacio} · {nombresResponsables(estado, todosResponsables(e))}</span>
                 </h2>
                 {!mios && <p className="mb-1.5 px-1 text-xs text-suau">{e.descripcion}</p>}

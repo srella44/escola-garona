@@ -7,6 +7,7 @@ import {
 } from '../componentes/comun';
 import { Boton, Chips, Etiqueta, Interruptor, Modal, Progreso, Segmentado, Vacio } from '../ui';
 import { PastillaEsc, Plazas, varEsc } from '../componentes/Escenario';
+import { Caratula } from '../componentes/Caratula';
 import { escenario, esDireccion, eleccionDe, participacionDe, ocupadas, realizado, tieneDatos, type Eleccion, type TurnoEleccion } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 
@@ -228,7 +229,8 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
         <ul className="grid grid-cols-2 gap-2">
           {estado.escenarios.filter(e => e.activo).map(e => (
             <li key={e.id} style={varEsc(e)} className="esc-fons esc-borde flex flex-col gap-1.5 rounded-3xl border-2 p-2.5">
-              <span className="flex items-center gap-2"><PastillaEsc e={e} mida="sm" tono="fuerte" /><span className="truncate text-sm font-black">{e.nombre}</span></span>
+              <Caratula e={e} forma={estado.config.formaCaratula} mida="sm" peu={false} className="mx-auto w-[70%] pt-1.5 pb-1" />
+              <span className="truncate text-sm font-black">{e.nombre}</span>
               <Plazas n={ocup(e.id)} cupo={CUPO} compacta />
             </li>
           ))}
@@ -342,7 +344,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
                         <button key={e.id} type="button" aria-pressed={mio} onClick={() => (mio ? avanzar(estado, a.id, t) : guardar(a.id, t, e.id))}
                           style={varEsc(e)}
                           className={`esc-fons flex min-h-[5.5rem] flex-col items-start justify-between gap-1.5 rounded-3xl border-2 p-2.5 text-left transition ${mio ? 'border-irange shadow-[0_0_0_2px_var(--color-irange)]' : 'esc-borde hover:brightness-[.98]'}`}>
-                          <span className="flex w-full items-center justify-between gap-1"><PastillaEsc e={e} tono="fuerte" />{mio && <Etiqueta tono="blau">ARA</Etiqueta>}</span>
+                          <span className="flex w-full items-center justify-between gap-1"><Caratula e={e} forma={estado.config.formaCaratula} mida="xs" inclinada={false} className="w-11" />{mio && <Etiqueta tono="blau">ARA</Etiqueta>}</span>
                           <span className="text-sm leading-tight font-black">{e.nombre}</span>
                           <span className="w-full"><Plazas n={n} cupo={CUPO} compacta /></span>
                         </button>

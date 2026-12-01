@@ -1,11 +1,11 @@
 import {
-  alumno, anotar, claseDe, disponibleEnEtapa, esDireccion, escenario, esTutorDe, fallo, nombreAlumno, puedeAsignar, responsablesDe, rubricaPara, trimCorto, trimestre,
+  alumno, anotar, claseDe, nombreCorto, disponibleEnEtapa, esDireccion, escenario, esTutorDe, fallo, nombreAlumno, puedeAsignar, responsablesDe, rubricaPara, trimCorto, trimestre,
 } from './base';
 import { CUPO, ocupacion, yaRealizado, type Plaza } from './plazas';
 import { eligeElAlumno, etapaDe } from './etapas';
 import { validarEleccion, type ErrorEleccion } from './eleccion';
 import { turnoAdmiteNivel, turnoOfreceEscenario } from './turnos';
-import type { Docente, Eleccion, IconoEscenario, EstadoEscenaris, Participacion, Resultado, TipoPlazaEleccion, TurnoEleccion } from './tipos';
+import type { Docente, Eleccion, FormaCaratula, IconoEscenario, EstadoEscenaris, Participacion, Resultado, TipoPlazaEleccion, TurnoEleccion } from './tipos';
 
 /*
  * Elecciones sobre el estado: registrar (tutor, dirección o alumno), turno no realizado, suprimir,
@@ -321,9 +321,15 @@ export function puedeVerAlumno(s: EstadoEscenaris, d: Docente, alumnoId: string)
 
 /* ---------- Vista del alumno (datos mínimos, ADR 0004) ---------- */
 
-export interface EscenarioPublico { escenarioId: string; nombre: string; color: string; icono: IconoEscenario; emoji: string; descripcion: string; espacio: string }
+export interface EscenarioPublico {
+  escenarioId: string; nombre: string; color: string; icono: IconoEscenario; emoji: string; descripcion: string; espacio: string;
+  /** Versión de la carátula (null = ilustración generada). */
+  caratula: string | null;
+}
 export interface VistaAlumno {
   obert: true;
+  /** Forma de las carátulas que ha elegido la dirección. */
+  forma: FormaCaratula;
   alumne: { nom: string; classe: string };
   torns: { id: string; nom: string; trimestre: string; eleccio: { escenariId: string | null } | null; opcions: (OpcionAlumno & EscenarioPublico)[] }[];
   escenaris: EscenarioPublico[];
@@ -332,7 +338,7 @@ export interface VistaAlumno {
 
 export function escenarioPublico(s: EstadoEscenaris, id: string): EscenarioPublico {
   const e = escenario(s, id)!;
-  return { escenarioId: e.id, nombre: e.nombre, color: e.color, icono: e.icono, emoji: e.emoji, descripcion: e.descripcion, espacio: e.espacio };
+  return { escenarioId: e.id, nombre: e.nombre, color: e.color, icono: e.icono, emoji: e.emoji, descripcion: e.descripcion, espacio: e.espacio, caratula: e.caratula ?? null };
 }
 
 /**
@@ -347,7 +353,8 @@ export function vistaAlumno(s: EstadoEscenaris, alumnoId: string): VistaAlumno |
   const tri = (id: string) => trimestre(s, id);
   return {
     obert: true,
-    alumne: { nom: a.nombre, classe: cl.nombre },
+    forma: s.config.formaCaratula ?? 'adhesiu',
+    alumne: { nom: nombreCorto(a), classe: cl.nombre },
     torns: turnosAbiertosAlumno(s, a.id).map(t => {
       const el = eleccionDe(s, a.id, t.trimestreId, t.numero);
       return {

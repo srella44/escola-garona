@@ -1,4 +1,4 @@
-import type { Docente, EstadoEscenaris, RolDocente } from '@garona/reglas-escenarios';
+import type { Docente, EstadoEscenaris, FilaPrevista, RolDocente } from '@garona/reglas-escenarios';
 import { ErrorFuente, type Accion, type CuentaDocente, type DatosAlumno, type Fuente, type PendienteEnlace, type Perfil, type ResultadoAccion } from './tipos';
 
 /*
@@ -29,6 +29,14 @@ async function pedir<T = Datos>(metodo: 'GET' | 'POST', ruta: string, cuerpo?: u
   return datos as T;
 }
 
+/** Bytes de un fichero en base64 (en trozos: `btoa` no admite cadenas enormes de golpe). */
+async function aBase64(b: Blob): Promise<string> {
+  const u = new Uint8Array(await b.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
 /** Petición de cada acción (ruta y cuerpo con los nombres de la API). */
 function peticion(a: Accion): [string, Datos] {
   const av = (id: string, que: string) => `/api/avaloracions/${enc(id)}/${que}`;
@@ -52,6 +60,15 @@ function peticion(a: Accion): [string, Datos] {
     case 'enlace': return ['/api/direccio/enlac', { actiu: a.activo }];
     case 'modoMedia': return ['/api/direccio/mitjana', { mode: a.modo }];
     case 'trimestre': return [`/api/direccio/trimestres/${enc(a.trimestreId)}`, { barrat: a.cerrado }];
+    case 'alumno': return ['/api/direccio/alumnes', { id: a.id, nom: a.datos.nombrePila, cognoms: a.datos.apellidos, classeId: a.datos.claseId, usuari: a.datos.usuario }];
+    case 'bajaAlumno': return [`/api/direccio/alumnes/${enc(a.id)}/actiu`, { actiu: a.activo }];
+    case 'tutor': return [`/api/direccio/classes/${enc(a.claseId)}/tutor`, { docentId: a.docenteId }];
+    case 'responsables': return [`/api/direccio/escenaris/${enc(a.escenarioId)}/responsables`, { etapa: a.etapa, docents: a.docentes, obertes: a.abiertas }];
+    case 'escenario': return ['/api/direccio/escenaris', {
+      id: a.id, nom: a.datos.nombre, descripcio: a.datos.descripcion, espai: a.datos.espacio, color: a.datos.color, icona: a.datos.icono, actiu: a.datos.activo,
+      responsables: a.datos.responsables, obertes: a.abiertas,
+    }];
+    case 'formaCaratula': return ['/api/direccio/caratules/forma', { forma: a.forma }];
   }
 }
 
@@ -83,6 +100,16 @@ export function crearFuenteApi(): Fuente {
     altaDocente: async (nom: string, usuari: string, rol: RolDocente) => { await pedir('POST', '/api/admin/docents', { nom, usuari, rol }); },
     codigo: async id => pedir<{ codi: string; caduca: string }>('POST', `/api/admin/docents/${enc(id)}/codi`),
     desbloquear: async id => { await pedir('POST', `/api/admin/docents/${enc(id)}/desblocar`); },
+    editarDocente: async (id, nom, rol) => { await pedir('POST', `/api/admin/docents/${enc(id)}`, { nom, rol }); },
+    activarDocente: async (id, actiu) => { await pedir('POST', `/api/admin/docents/${enc(id)}/actiu`, { actiu }); },
+    importarAlumnos: async (filas, importar) => pedir<{ files: FilaPrevista[]; creats: number }>('POST', '/api/direccio/alumnes/importar', {
+      files: filas.map(f => ({ nom: f.nombre, cognoms: f.apellidos, classe: f.clase, usuari: f.usuario })), importar,
+    }),
+    subirCaratula: async (id, imagen, dim) => (await pedir<{ versio: string }>('POST', `/api/direccio/escenaris/${enc(id)}/caratula`, {
+      mime: imagen.type, contingut: await aBase64(imagen), ...dim,
+    })).versio,
+    quitarCaratula: async id => { await pedir('POST', `/api/direccio/escenaris/${enc(id)}/caratula/treir`); },
+    urlCaratula: (id, version) => `/api/caratules/${enc(id)}?v=${enc(version)}`,
     enlacePendientes: async () => pedir<{ actiu: boolean; pendents: PendienteEnlace[] }>('GET', '/api/direccio/enlac'),
     webAlumnat: async () => pedir<{ obert: boolean; sessio: boolean }>('GET', '/api/alumnat/web'),
     entrarAlumno: async usuari => { await pedir('POST', '/api/alumnat/entrar', { usuari }); },

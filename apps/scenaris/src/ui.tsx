@@ -78,11 +78,12 @@ export function Confirmar({ titulo, children, textoOk, peligro, onOk, onCerrar }
   );
 }
 
-export function Selector<T extends string>({ valor, opciones, onCambio, etiqueta, className = '' }:
-  { valor: T; opciones: { v: T; t: string; disabled?: boolean }[]; onCambio: (v: T) => void; etiqueta: string; className?: string }) {
+export function Selector<T extends string>({ valor, opciones, onCambio, etiqueta, className = '', oculta = false }:
+  { valor: T; opciones: { v: T; t: string; disabled?: boolean }[]; onCambio: (v: T) => void; etiqueta: string; className?: string;
+    /** Etiqueta solo para lectores de pantalla (filas donde ya se ve de qué es). */ oculta?: boolean }) {
   return (
     <label className={`flex min-w-0 flex-col gap-1 text-xs font-semibold text-suau ${className}`}>
-      {etiqueta}
+      {oculta ? <span className="sr-only">{etiqueta}</span> : etiqueta}
       <select value={valor} onChange={e => onCambio(e.target.value as T)}
         className="min-h-11 w-full min-w-0 rounded-2xl border-2 border-linha bg-superficie px-3 text-sm font-semibold text-tinta">
         {opciones.map(o => <option key={o.v} value={o.v} disabled={o.disabled}>{o.t}</option>)}
@@ -149,7 +150,7 @@ export function Cifra({ n, t, tono }: { n: ReactNode; t: string; tono?: 'avis' |
 }
 
 export function Avatar({ nombre, className = '' }: { nombre: string; className?: string }) {
-  const ini = nombre.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  const ini = nombre.split(/\s+/).filter(p => /^\p{L}/u.test(p)).map(p => p[0]).join('').slice(0, 2).toUpperCase();
   return <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full bg-fons text-sm font-extrabold text-suau ${className}`}>{ini}</span>;
 }
 
@@ -251,7 +252,7 @@ export function Campo({ etiqueta, className = '', ...p }: InputHTMLAttributes<HT
   return (
     <label className={`flex min-w-0 flex-col gap-1 text-xs font-semibold text-suau ${className}`}>
       {etiqueta}
-      <input {...p} className="min-h-12 min-w-0 rounded-2xl border-2 border-linha bg-superficie px-3 text-base font-semibold text-tinta outline-none focus:border-blau/60" />
+      <input {...p} className="min-h-12 min-w-0 rounded-2xl border-2 border-linha bg-superficie px-3 text-base font-semibold text-tinta outline-none focus:border-blau/60 disabled:bg-fons disabled:text-suau" />
     </label>
   );
 }

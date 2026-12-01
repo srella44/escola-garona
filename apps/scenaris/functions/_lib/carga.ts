@@ -1,6 +1,6 @@
 import {
-  ETAPAS, ICONOS_ESCENARIO, MODO_MEDIA_POR_DEFECTO, NIVELES, type Alumno, type Ajuste, type Clase, type Docente, type DocumentoTexto, type Eleccion, type Escenario,
-  type EstadoEscenaris, type Etapa, type IconoEscenario, type Indicador, type Nivel, type Nota, type Participacion, type Rubrica, type RolDocente, type Trimestre,
+  ETAPAS, FORMAS_CARATULA, ICONOS_ESCENARIO, MODO_MEDIA_POR_DEFECTO, NIVELES, type Alumno, type Ajuste, type Clase, type Docente, type DocumentoTexto, type Eleccion, type Escenario,
+  type EstadoEscenaris, type Etapa, type FormaCaratula, type IconoEscenario, type Indicador, type Nivel, type Nota, type Participacion, type Rubrica, type RolDocente, type Trimestre,
   type TurnoEleccion, type VersionTexto,
 } from '@garona/reglas-escenarios';
 import { filas, filasEn, str, type R } from './db';
@@ -34,6 +34,16 @@ const descriptores = (v: unknown): Pick<Indicador, 'descriptores'> => {
 export const notaDeBd = (v: unknown): Nota => (Number(v) === 0 ? 'NO' : Number(v));
 export const notaABd = (v: Nota) => (v === 'NO' ? 0 : v);
 
+/** Alumno: nombre completo para mostrar y, si los apellidos van aparte (altas de la consola), sus partes. */
+const aAlumno = (r: R, usuarios: boolean): Alumno => {
+  const nom = String(r.nom);
+  const cognoms = String(r.cognoms ?? '').trim();
+  return {
+    id: String(r.id), nombre: cognoms ? `${nom} ${cognoms}` : nom, claseId: String(r.classe_id),
+    ...(cognoms ? { nombrePila: nom, apellidos: cognoms } : {}), ...(usuarios && r.usuari ? { usuario: String(r.usuari) } : {}),
+  };
+};
+
 const aEleccion = (r: R): Eleccion => ({
   id: String(r.id), alumnoId: String(r.alumne_id), claseId: String(r.classe_id), trimestreId: String(r.trimestre_id), turno: Number(r.torn),
   escenarioId: str(r.escenari_id), origen: r.origen === 'Alumne' ? 'Alumne' : 'Mèstre', estado: String(r.estat) as Eleccion['estado'],
@@ -65,8 +75,11 @@ export class Carga {
     this.s = s;
   }
 
-  /** Catálogo del curso actual. `usuarios`: incluir el usuario escolar del alumnado (solo dirección). */
-  static async abrir(ctx: Ctx, op: { usuarios?: boolean } = {}): Promise<Carga> {
+  /**
+   * Catálogo del curso actual. `usuarios`: incluir el usuario escolar del alumnado (solo dirección);
+   * `bajas`: también el alumnado de baja del curso (consola de la dirección).
+   */
+  static async abrir(ctx: Ctx, op: { usuarios?: boolean; bajas?: boolean } = {}): Promise<Carga> {
     const db = ctx.db;
     const curso = await db.prepare(`SELECT id, nom FROM cursos WHERE estat = 'Actiu'`).first<R>();
     if (!curso) throw new ErrorApi(409, 'sense_curs', 'Non i a cap cors actiu.');
@@ -74,10 +87,10 @@ export class Carga {
     const [tri, cla, alu, doc, esc, eta, rub, ind, tor, cfg] = await db.batch([
       db.prepare(`SELECT * FROM trimestres WHERE curs_id = ? ORDER BY numero`).bind(c),
       db.prepare(`SELECT * FROM classes WHERE curs_id = ?`).bind(c),
-      db.prepare(`SELECT a.id, a.nom, a.usuari, m.classe_id FROM alumnes a JOIN matricules m ON m.alumne_id = a.id
-        WHERE m.curs_id = ? AND a.actiu = 1 ORDER BY m.classe_id, m.ordre, a.nom`).bind(c),
+      db.prepare(`SELECT a.id, a.nom, a.cognoms, a.usuari, a.actiu, m.classe_id FROM alumnes a JOIN matricules m ON m.alumne_id = a.id
+        WHERE m.curs_id = ? AND (a.actiu = 1 OR ? = 1) ORDER BY m.classe_id, m.ordre, a.nom`).bind(c, op.bajas ? 1 : 0),
       db.prepare(`SELECT id, nom, rol FROM docents WHERE actiu = 1 ORDER BY nom`),
-      db.prepare(`SELECT * FROM escenaris ORDER BY nom`),
+      db.prepare(`SELECT e.*, k.versio AS caratula FROM escenaris e LEFT JOIN caratules k ON k.escenari_id = e.id ORDER BY e.nom`),
       db.prepare(`SELECT * FROM escenaris_etapa`),
       db.prepare(`SELECT * FROM rubriques`),
       db.prepare(`SELECT i.* FROM indicadors i JOIN rubriques r ON r.id = i.rubrica_id WHERE r.activa = 1
@@ -93,9 +106,9 @@ export class Carga {
     const clases: Clase[] = res(cla).map(r => ({ id: String(r.id), nombre: String(r.nom), nivel: String(r.nivell) as Nivel, grupo: String(r.grup), tutorId: str(r.tutor_id) }))
       .sort((a, b) => NIVELES.indexOf(a.nivel) - NIVELES.indexOf(b.nivel) || a.grupo.localeCompare(b.grupo));
     const orden = new Map(clases.map((x, i) => [x.id, i]));
-    const alumnos: Alumno[] = res(alu).map(r => ({
-      id: String(r.id), nombre: String(r.nom), claseId: String(r.classe_id), ...(op.usuarios && r.usuari ? { usuario: String(r.usuari) } : {}),
-    })).sort((a, b) => (orden.get(a.claseId) ?? 0) - (orden.get(b.claseId) ?? 0));
+    const todos = res(alu).map(r => ({ activo: Number(r.actiu) === 1, a: aAlumno(r, !!op.usuarios) }))
+      .sort((a, b) => (orden.get(a.a.claseId) ?? 0) - (orden.get(b.a.claseId) ?? 0));
+    const alumnos = todos.filter(x => x.activo).map(x => x.a);
     const docentes: Docente[] = res(doc).map(r => ({ id: String(r.id), nombre: String(r.nom), rol: String(r.rol) as RolDocente }));
     const etapas = res(eta);
     const escenarios: Escenario[] = res(esc).map(r => {
@@ -106,7 +119,7 @@ export class Carga {
       }
       return {
         id: String(r.id), nombre: String(r.nom), color: String(r.color), icono: icono(r.icona), emoji: String(r.emoji), descripcion: String(r.descripcio), espacio: String(r.espai),
-        activo: Number(r.actiu) === 1, responsables,
+        activo: Number(r.actiu) === 1, responsables, caratula: str(r.caratula),
       };
     });
     const inds = res(ind);
@@ -123,9 +136,13 @@ export class Carga {
     }));
     const conf = Object.fromEntries(res(cfg).map(r => [String(r.clau), String(r.valor)]));
     return new Carga(ctx, {
-      curso: { id: c, nombre: String(curso.nom) }, trimestres, clases, alumnos, docentes, escenarios, rubricas, turnos,
+      curso: { id: c, nombre: String(curso.nom) }, trimestres, clases, alumnos, ...(op.bajas ? { bajas: todos.filter(x => !x.activo).map(x => x.a) } : {}),
+      docentes, escenarios, rubricas, turnos,
       elecciones: [], historico: [], participaciones: [], versiones: [], documentos: [], ajustes: [],
-      config: { enlace: conf.enlac === '1', modoMedia: conf.mode_mitjana === 'celdas' ? 'celdas' : MODO_MEDIA_POR_DEFECTO },
+      config: {
+        enlace: conf.enlac === '1', modoMedia: conf.mode_mitjana === 'celdas' ? 'celdas' : MODO_MEDIA_POR_DEFECTO,
+        formaCaratula: (FORMAS_CARATULA as readonly string[]).includes(conf.forma_caratula) ? conf.forma_caratula as FormaCaratula : 'adhesiu',
+      },
       registro: [],
     });
   }

@@ -24,7 +24,7 @@ marcador y ningún secreto.
 
 ## Primer despliegue
 1. Crear la D1 y poner su id en `wrangler.toml` (commit).
-2. `cd apps/scenaris && npx wrangler d1 migrations apply escola --remote` (aplica `0001` y `0002`, icono de escenario y descriptores de nivel, ADR 0010).
+2. `cd apps/scenaris && npx wrangler d1 migrations apply escola --remote` (aplica `0001`, `0002` —icono de escenario y descriptores de nivel, ADR 0010— y `0003` —apellidos, carátulas y su forma, ADR 0012—).
 3. Crear el proyecto de Pages (Git), enlace D1 `ESCOLA` y los secretos; publicar.
 4. **Datos de producción** (nunca en el repositorio): curso actual (`cursos` con `estat = 'Actiu'`), sus 3 trimestres
    (`mode` `rubrica`/`escrita`/`rubrica`), clases, alumnado con su usuario escolar normalizado y matrículas,

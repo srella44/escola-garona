@@ -1,29 +1,19 @@
-import { useEffect, useState } from 'react';
-import { Building2, ChevronRight, ClipboardCheck, LayoutGrid, RotateCcw, Shield, SlidersHorizontal } from 'lucide-react';
-import { useSesion, type Ruta } from '../sesion';
-import {
-  alumnosDeClase, claseDeAlumno, clasesConAlumnos,
-} from '../componentes/comun';
-import { BarraApilada, Boton, Buscador, Cabecera, Campo, Chips, COLOR_ESTADO, Etiqueta, Modal, Progreso, Segmentado, Selector, Tarjeta, Vacio } from '../ui';
-import { docente, contarEstados, EXPLICACION_MEDIA, type ModoMedia, type RolDocente } from '@garona/reglas-escenarios';
+import { useState } from 'react';
+import { CalendarRange, ChartColumn, ChevronRight, LayoutGrid, Lock, LockOpen, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { useSesion } from '../sesion';
+import { claseDeAlumno, clasesConAlumnos } from '../componentes/comun';
+import { BarraApilada, Boton, Buscador, COLOR_ESTADO, Confirmar, Etiqueta, Progreso, Segmentado, Selector, Tarjeta, Vacio } from '../ui';
+import { contarEstados, EXPLICACION_MEDIA, FORMAS_CARATULA, type ModoMedia } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
-import { mensajeError, type CuentaDocente } from '../fuente/tipos';
 import { useDatos } from '../datos';
-
-/** Accesos a las secciones de la consola (una fila de chips: en el móvil, a un toque). */
-export function SeccionesConsola() {
-  const { ruta, raiz } = useSesion();
-  const sec: { t: string; r: Ruta }[] = [
-    { t: 'Progrès', r: { v: 'resum' } }, { t: 'Centre', r: { v: 'centre' } }, { t: 'Scenaris', r: { v: 'adminScenaris' } },
-    { t: 'Avaloracions', r: { v: 'adminAvaloracions' } }, { t: 'Configuracion', r: { v: 'config' } },
-  ];
-  return <div data-sense-lliscar><Chips valor={ruta.v} onCambio={v => raiz(sec.find(x => x.r.v === v)!.r)} opciones={sec.map(x => ({ v: x.r.v, t: x.t }))} /></div>;
-}
+import { CabeceraConsola } from './consola/Consola';
+import { NOMBRE_FORMA } from './consola/Scenaris';
+import { Caratula } from '../componentes/Caratula';
 
 /*
  * Consola · Resum. En Zite: cabecera decorativa, cuatro cifras de inventario (alumnos, clases,
  * escenarios) y cuatro tarjetas-enlace. Aquí: dónde va retrasada la evaluación (por clase y
- * por docente) y el estado de los informes; las secciones, en una fila de chips.
+ * por docente) y el estado de los informes.
  */
 export function VistaResum() {
   const { estado } = useDatos();
@@ -45,8 +35,7 @@ export function VistaResum() {
   const color = (pct: number) => (pct >= 80 ? 'var(--color-ok-viu)' : pct >= 50 ? 'var(--color-avis-viu)' : 'var(--color-error-viu)');
   return (
     <div className="space-y-4">
-      <Cabecera titulo="Consòla" icono={<Shield />} subtitulo={`${estado.curso.nombre} · on cau actuar.`} />
-      <SeccionesConsola />
+      <CabeceraConsola titulo="Progrès" icono={<ChartColumn />} subtitulo={`${estado.curso.nombre} · on va endarrèr era avaloracion.`} />
       <Tarjeta>
         <p className="mb-2 text-sm"><b className="text-2xl font-black">{validas ? Math.round((c.Acabada / validas) * 100) : 0}%</b> des avaloracions acabades · {c.Pendent + c['En cors']} pendentes</p>
         <BarraApilada partes={[
@@ -96,141 +85,104 @@ export function VistaResum() {
   );
 }
 
-/** Consola · Centre: buscar un alumno (con su usuario escolar, para ayudarle en la web), clases y profesorado. */
-export function VistaCentre() {
-  const { estado, yo } = useDatos();
-  const [q, setQ] = useState('');
-  const norm = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-  const res = q.trim() ? estado.alumnos.filter(a => norm(`${a.nombre} ${a.usuario ?? ''}`).includes(norm(q.trim()))).slice(0, 30) : [];
-  const conAlumnos = clasesConAlumnos(estado);
-  return (
-    <div className="space-y-4">
-      <Cabecera titulo="Centre" icono={<Building2 />} subtitulo="Alumnes, classes, tutors e professorat." />
-      <SeccionesConsola />
-      <Buscador valor={q} onCambio={setQ} placeholder="Cercar alumne o usatgèr…" />
-      {q.trim() && (res.length ? (
-        <ul className="divide-y-2 divide-linha overflow-hidden rounded-2xl bg-superficie border-2 border-linha">
-          {res.map(a => (
-            <li key={a.id} className="flex min-h-12 items-center justify-between gap-3 px-4 text-sm">
-              <span className="font-semibold">{a.nombre} <span className="font-normal text-suau">· {claseDeAlumno(estado, a.id).nombre}</span></span>
-              {a.usuario && <code className="rounded bg-fons px-1.5 text-xs">{a.usuario}</code>}
-            </li>
-          ))}
-        </ul>
-      ) : <Vacio>Cap d’alumne trobat.</Vacio>)}
-      <Tarjeta className="p-0">
-        <h2 className="px-4 pt-3 pb-1 font-bold">Classes damb alumnat</h2>
-        <ul className="divide-y-2 divide-linha">
-          {conAlumnos.map(c => (
-            <li key={c.id} className="flex min-h-12 items-center justify-between gap-3 px-4 text-sm">
-              <span className="font-semibold">{c.nombre}</span>
-              <span className="text-suau">{c.tutorId ? docente(estado, c.tutorId)?.nombre : 'sense tutor'} · {alumnosDeClase(estado, c.id).length} alumnes</span>
-            </li>
-          ))}
-        </ul>
-      </Tarjeta>
-      {yo.rol === 'admin' && <Professorat />}
-      <Pendiente texto="Importacion d’Excel, altes e traslats d’alumnat e cambi de cors: era règla ja ei en paquet (planCambioCurso); era pantalla vien dempús." />
-    </div>
-  );
-}
-
-const ROLES: Record<RolDocente, string> = { mestre: 'Mèstre', direccio: 'Direccion', admin: 'Administracion' };
-
-/** Cuentas del profesorado (solo administración): alta, código de activación de un solo uso y desbloqueo. */
-function Professorat() {
-  const { avisar } = useDatos();
-  const [lista, setLista] = useState<CuentaDocente[] | null>(null);
-  const [nuevo, setNuevo] = useState({ nom: '', usuari: '', rol: 'mestre' as RolDocente });
-  const [codigo, setCodigo] = useState<{ nom: string; codi: string; caduca: string } | null>(null);
-  const cargar = () => fuente.docentes().then(setLista).catch(e => avisar('error', mensajeError(e)));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void cargar(); }, []);
-  const hacer = async (f: () => Promise<unknown>, ok: string) => {
-    try { await f(); avisar('ok', ok); await cargar(); } catch (e) { avisar('error', mensajeError(e)); }
-  };
-  return (
-    <Tarjeta className="p-0" >
-      <h2 className="px-4 pt-3 pb-1 font-bold" id="professorat">Professorat e accèssi</h2>
-      <p className="px-4 pb-2 text-xs text-suau">Usatgèr + PIN de 4 chifres. Eth prumèr accès, damb un còdi d’un solet usatge (72 h) que balhes ara persona.</p>
-      <ul className="divide-y-2 divide-linha" aria-labelledby="professorat">
-        {(lista ?? []).map(d => (
-          <li key={d.id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
-            <span className="min-w-0 flex-1"><b>{d.nom}</b> <span className="text-suau">· {d.usuari} · {ROLES[d.rol]}</span></span>
-            {d.blocatFins ? <Etiqueta tono="error">Blocat</Etiqueta> : d.acces === 'actiu' ? <Etiqueta tono="ok">Accès actiu</Etiqueta> : d.acces === 'codi' ? <Etiqueta tono="avis">Còdi pendent</Etiqueta> : <Etiqueta>Sense accès</Etiqueta>}
-            {d.blocatFins && <Boton variante="suave" onClick={() => void hacer(() => fuente.desbloquear(d.id), 'Compde desblocat.')}>Desblocar</Boton>}
-            <Boton variante="suave" aria-label={`Còdi d’accès entà ${d.nom}`} onClick={() => void fuente.codigo(d.id).then(c => { setCodigo({ nom: d.nom, ...c }); void cargar(); }).catch(e => avisar('error', mensajeError(e)))}>Còdi d’accès</Boton>
-          </li>
-        ))}
-      </ul>
-      <form className="grid gap-2 border-t border-linha p-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end" onSubmit={e => {
-        e.preventDefault();
-        void hacer(() => fuente.altaDocente(nuevo.nom, nuevo.usuari, nuevo.rol), 'Docent creat: ara genère eth sòn còdi d’accès.').then(() => setNuevo({ nom: '', usuari: '', rol: 'mestre' }));
-      }}>
-        <Campo etiqueta="Nòm" value={nuevo.nom} onChange={e => setNuevo({ ...nuevo, nom: e.target.value })} />
-        <Campo etiqueta="Usatgèr" autoCapitalize="none" placeholder="nòm.cognòm" value={nuevo.usuari} onChange={e => setNuevo({ ...nuevo, usuari: e.target.value })} />
-        <Selector etiqueta="Ròtle" valor={nuevo.rol} onCambio={v => setNuevo({ ...nuevo, rol: v })} opciones={(Object.keys(ROLES) as RolDocente[]).map(r => ({ v: r, t: ROLES[r] }))} />
-        <Boton type="submit" disabled={!nuevo.nom.trim() || !nuevo.usuari.trim()}>Crear</Boton>
-      </form>
-      {codigo && (
-        <Modal titulo={`Còdi d’accès · ${codigo.nom}`} onCerrar={() => setCodigo(null)}>
-          <p className="text-center font-mono text-4xl font-extrabold tracking-[.3em]" data-testid="codi-acces">{codigo.codi}</p>
-          <p className="mt-3 text-sm text-suau">Balha-li aguest còdi en persona. Ei d’un solet usatge e cadufe en 72 h. Eth PIN anterior ja non vau e es sessions dubèrtes se barren. Non se tornarà a mostrar.</p>
-        </Modal>
-      )}
-    </Tarjeta>
-  );
-}
-
-/** Consola · Avaloracions: rúbricas activas por etapa (versionadas) y accesos al seguimiento. */
-export function VistaAvaloracionsAdmin() {
-  const { estado } = useDatos();
+/**
+ * Consòla › Trimèstres: barrar o tornar a dubrir cada trimestre (con lo que supone, dicho antes) y las rúbricas
+ * activas por etapa (versionadas), con acceso al seguimiento general.
+ */
+export function VistaTrimestres() {
+  const { estado, ejecutar } = useDatos();
   const { raiz } = useSesion();
+  const [cerrar, setCerrar] = useState<{ id: string; nombre: string; cerrado: boolean } | null>(null);
   return (
     <div className="space-y-4">
-      <Cabecera titulo="Avaloracions" icono={<ClipboardCheck />} subtitulo="Seguiment, rubriques versionades e barrada de trimèstre." />
-      <SeccionesConsola />
+      <CabeceraConsola titulo="Trimèstres" icono={<CalendarRange />} subtitulo="Barrar trimèstres e rubriques actives." />
+      <ul className="space-y-2">
+        {estado.trimestres.map(t => {
+          const c = contarEstados(estado.participaciones.filter(p => p.trimestreId === t.id));
+          const abiertas = c.Pendent + c['En cors'];
+          return (
+            <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-3xl border-2 border-linha bg-superficie p-3">
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2 font-black">{t.nombre} <Etiqueta tono={t.cerrado ? 'error' : 'ok'}>{t.cerrado ? 'Barrat' : 'Dubèrt'}</Etiqueta></span>
+                <span className="block text-xs font-semibold text-suau">{t.modo === 'escrita' ? 'Comentari compartit' : 'Rubrica'} · {c.Acabada} acabades · {abiertas} pendentes</span>
+              </span>
+              <Boton variante={t.cerrado ? 'secundario' : 'primario'} onClick={() => setCerrar({ id: t.id, nombre: t.nombre, cerrado: !t.cerrado })}>
+                {t.cerrado ? <><LockOpen size={15} /> Dubrir</> : <><Lock size={15} /> Barrar</>}
+              </Boton>
+            </li>
+          );
+        })}
+      </ul>
       <Boton variante="secundario" onClick={() => raiz({ v: 'seguiment', general: true })}><LayoutGrid size={16} /> Seguiment generau</Boton>
+      <h2 className="px-1 pt-2 text-lg font-black">Rubriques</h2>
       {!estado.rubricas.length && <Vacio>Encara non i a rubriques.</Vacio>}
       {estado.rubricas.map(r => {
         const areas = [...new Set(r.indicadores.map(i => i.area))];
         return (
-          <Tarjeta key={r.id}>
-            <h2 className="mb-1 font-bold">{r.nombre} · version {r.version}</h2>
-            <p className="mb-3 text-xs text-suau">{r.etapa} · {r.indicadores.length} indicadors · {r.activa ? 'activa' : 'non activa'}</p>
-            {areas.map(area => {
-              const inds = r.indicadores.filter(i => i.area === area);
-              return (
-                <div key={area} className="mb-3">
-                  <p className="text-xs font-bold tracking-wider text-suau uppercase">{inds[0].areaTitulo}</p>
-                  {[...new Set(inds.map(i => i.bloque))].map(b => (
-                    <p key={b} className="text-sm"><b>{b}</b> · {inds.find(i => i.bloque === b)!.bloqueTitulo} <span className="text-suau">({inds.filter(i => i.bloque === b).length})</span></p>
-                  ))}
-                </div>
-              );
-            })}
-          </Tarjeta>
+          <details key={r.id} className="group rounded-3xl border-2 border-linha bg-superficie">
+            <summary className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2">
+              <span className="min-w-0 flex-1"><b>{r.nombre} · v{r.version}</b><span className="block text-xs text-suau">{r.etapa} · {r.indicadores.length} indicadors · {r.activa ? 'activa' : 'non activa'}</span></span>
+              <ChevronRight size={18} className="text-suau transition group-open:rotate-90" />
+            </summary>
+            <div className="px-4 pb-3">
+              {areas.map(area => {
+                const inds = r.indicadores.filter(i => i.area === area);
+                return (
+                  <div key={area} className="mb-3">
+                    <p className="text-xs font-bold tracking-wider text-suau uppercase">{inds[0].areaTitulo}</p>
+                    {[...new Set(inds.map(i => i.bloque))].map(b => (
+                      <p key={b} className="text-sm"><b>{b}</b> · {inds.find(i => i.bloque === b)!.bloqueTitulo} <span className="text-suau">({inds.filter(i => i.bloque === b).length})</span></p>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          </details>
         );
       })}
-      <Pendiente texto="Version naua de rubrica e anullacion d’avaloracions damb còpia recuperabla: pendents (era base ja guarde era version de cada avaloracion). Barrar trimèstres: Consòla › Scenaris." />
+      <p className="rounded-2xl border border-dashed border-linha bg-superficie/60 p-4 text-sm text-suau">Version naua de rubrica e anullacion d’avaloracions damb còpia recuperabla: pendents (era base ja guarde era version de cada avaloracion).</p>
+      {cerrar && (
+        <Confirmar titulo={cerrar.cerrado ? `Barrar eth ${cerrar.nombre}?` : `Tornar a dubrir eth ${cerrar.nombre}?`} textoOk={cerrar.cerrado ? 'Barrar' : 'Dubrir'} peligro={cerrar.cerrado}
+          onCerrar={() => setCerrar(null)} onOk={() => { const c = cerrar; setCerrar(null); void ejecutar({ t: 'trimestre', trimestreId: c.id, cerrado: c.cerrado }); }}>
+          {cerrar.cerrado
+            ? <p>Ja non se podràn cambiar eleccions, nòtes, tèxtes ni ajustaments d’aguest trimèstre, e era web der alumnat se barre. Sonque era direccion lo pòt tornar a dubrir.</p>
+            : <p>Eth profesorat poderà tornar a cambiar eleccions e avaloracions d’aguest trimèstre.</p>}
+        </Confirmar>
+      )}
     </div>
   );
 }
 
-/** Consola · Configuracion: regla de la media, registro de cambios y (demo) reinicio. */
+/** Consòla › Configuracion: regla de la media, forma de las carátulas, registro de cambios y (demo) reinicio. */
 export function VistaConfig() {
   const { estado, ejecutar, avisar, recargar } = useDatos();
   const [q, setQ] = useState('');
   const registro = estado.registro.filter(r => `${r.accion} ${r.quien} ${r.detalle}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="space-y-4">
-      <Cabecera titulo="Configuracion" icono={<SlidersHorizontal />} subtitulo="Règla dera mèdia e registre de cambis." />
-      <SeccionesConsola />
+      <CabeceraConsola titulo="Configuracion" icono={<SlidersHorizontal />} subtitulo="Règla dera mèdia, caratules e registre de cambis." />
       <Tarjeta>
         <h2 className="mb-2 font-bold">Mèdia de blòc e d’area</h2>
         <Selector etiqueta="Règla deth centre" valor={estado.config.modoMedia} onCambio={m => void ejecutar({ t: 'modoMedia', modo: m as ModoMedia })}
           opciones={[{ v: 'medias', t: 'Mèdia des mèdies de cada indicador (per defècte)' }, { v: 'celdas', t: 'Totes es cèlules (coma en Zite)' }]} />
         <p className="mt-2 text-sm text-suau">{EXPLICACION_MEDIA[estado.config.modoMedia]}</p>
+      </Tarjeta>
+      <Tarjeta>
+        <h2 className="mb-1 font-bold">Forma des caratules</h2>
+        <p className="mb-3 text-sm text-suau">Coma se ven es cartèls des scenaris, tanben ena web der alumnat. Eth cartèl se ve sencer.</p>
+        <div className="grid grid-cols-3 gap-3" role="group" aria-label="Forma des caratules">
+          {FORMAS_CARATULA.map(f => {
+            const e = estado.escenarios[0];
+            const on = (estado.config.formaCaratula ?? 'adhesiu') === f;
+            return (
+              <button key={f} type="button" aria-pressed={on} onClick={() => void ejecutar({ t: 'formaCaratula', forma: f })}
+                className={`flex flex-col items-center gap-2 rounded-3xl border-2 p-3 pt-4 text-sm font-extrabold ${on ? 'border-irange bg-sorelh-suau' : 'border-linha hover:bg-fons'}`}>
+                {e && <Caratula e={e} forma={f} mida="sm" className="w-full max-w-24" />}
+                {NOMBRE_FORMA[f]}
+              </button>
+            );
+          })}
+        </div>
       </Tarjeta>
       <Tarjeta>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -250,8 +202,4 @@ export function VistaConfig() {
       </Tarjeta>
     </div>
   );
-}
-
-function Pendiente({ texto }: { texto: string }) {
-  return <p className="rounded-2xl border border-dashed border-linha bg-superficie/60 p-4 text-sm text-suau">{texto}</p>;
 }

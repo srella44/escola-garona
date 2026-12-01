@@ -10,3 +10,5 @@ export * from './textos';
 export * from './informes';
 export * from './curso';
 export * from './momento';
+export * from './gestion';
+export * from './importacion';

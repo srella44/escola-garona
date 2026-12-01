@@ -1,6 +1,7 @@
 import { normalizarUsuarioEscolar } from '@garona/acceso';
 import {
-  enlazarPendientes, escenario, nombreAlumno, registrarEleccion, trimestre, turnosAbiertosAlumno, vistaAlumno,
+  cambiarCaratula, enlazarPendientes, escenario, importarAlumnos, limpiarDocente, motivoNoBaja, motivoNoCambioRol, nombreAlumno, previaImportacion,
+  registrarEleccion, trimestre, turnosAbiertosAlumno, vistaAlumno,
   type Docente, type EstadoEscenaris, type RolDocente,
 } from '@garona/reglas-escenarios';
 import { estadoInicial, USUARIOS_DOCENTES } from '@garona/reglas-escenarios/semilla';
@@ -15,7 +16,12 @@ import { ErrorFuente, type ControlDemo, type CuentaDocente, type Fuente, type Pe
 
 
 export function crearFuenteDemo(): Fuente {
-  let estado: EstadoEscenaris = estadoInicial();
+  const inicial = (): EstadoEscenaris => ({ ...estadoInicial(), bajas: [] });
+  let estado: EstadoEscenaris = inicial();
+  /** Cuentas dadas de baja (en la app real, `docents.actiu = 0`). */
+  let inactivos: Docente[] = [];
+  /** Carátulas subidas en la demo: versión → URL `blob:` (la CSP de la app la admite). */
+  const caratulas = new Map<string, string>();
   let persona = 'd-t4b';
   let alumnoId: string | null = null;
   const intentos = { fallos: 0, hasta: 0 };
@@ -27,7 +33,7 @@ export function crearFuenteDemo(): Fuente {
     personas: estado.docentes,
     persona: () => persona,
     setPersona: id => { persona = id; },
-    reiniciar: () => { estado = estadoInicial(); alumnoId = null; },
+    reiniciar: () => { estado = inicial(); inactivos = []; alumnoId = null; },
     simularEdicion: partId => {
       const p = estado.participaciones.find(x => x.id === partId);
       if (!p) return;
@@ -57,14 +63,63 @@ export function crearFuenteDemo(): Fuente {
       if (r.ok) estado = r.estado;
       return r;
     },
-    docentes: async () => estado.docentes.map((d): CuentaDocente => ({
-      id: d.id, nom: d.nombre, usuari: USUARIOS_DOCENTES[d.id] ?? d.id, rol: d.rol, actiu: true, acces: 'actiu', intents: 0, blocatFins: null,
-    })),
+    docentes: async () => [...estado.docentes.map(d => ({ d, actiu: true })), ...inactivos.map(d => ({ d, actiu: false }))].map(({ d, actiu }): CuentaDocente => ({
+      id: d.id, nom: d.nombre, usuari: USUARIOS_DOCENTES[d.id] ?? d.id, rol: d.rol, actiu, acces: actiu ? 'actiu' : 'sense', intents: 0, blocatFins: null,
+    })).sort((a, b) => Number(b.actiu) - Number(a.actiu) || a.nom.localeCompare(b.nom)),
     altaDocente: async (nom: string, usuari: string, rol: RolDocente) => {
+      const l = limpiarDocente({ nombre: nom, usuario: usuari, rol });
+      if (!l.ok) throw new ErrorFuente(422, l.mensaje, 'regla');
+      if (Object.values(USUARIOS_DOCENTES).includes(l.datos.usuario)) throw new ErrorFuente(409, 'Aguest usatgèr ja existís.', 'conflicte');
       const id = `d-nou-${++n}`;
-      USUARIOS_DOCENTES[id] = usuari;
-      estado = { ...estado, docentes: [...estado.docentes, { id, nombre: nom, rol }] };
+      USUARIOS_DOCENTES[id] = l.datos.usuario;
+      estado = { ...estado, docentes: [...estado.docentes, { id, nombre: l.datos.nombre, rol: l.datos.rol }] };
     },
+    editarDocente: async (id, nom, rol) => {
+      const d = estado.docentes.find(x => x.id === id) ?? inactivos.find(x => x.id === id);
+      if (!d) throw new ErrorFuente(404, 'Docent non trobat.', 'no_trobat');
+      const l = limpiarDocente({ nombre: nom, usuario: USUARIOS_DOCENTES[id] ?? 'demo', rol });
+      if (!l.ok) throw new ErrorFuente(422, l.mensaje, 'regla');
+      const m = motivoNoCambioRol(yo(), id, d.rol, l.datos.rol, estado.docentes.filter(x => x.rol === 'admin').length);
+      if (m) throw new ErrorFuente(422, m, 'regla');
+      const cambia = (x: Docente) => (x.id === id ? { ...x, nombre: l.datos.nombre, rol: l.datos.rol } : x);
+      estado = { ...estado, docentes: estado.docentes.map(cambia) };
+      inactivos = inactivos.map(cambia);
+    },
+    activarDocente: async (id, actiu) => {
+      if (actiu) {
+        const d = inactivos.find(x => x.id === id);
+        if (d) { inactivos = inactivos.filter(x => x !== d); estado = { ...estado, docentes: [...estado.docentes, d] }; }
+        return;
+      }
+      const d = estado.docentes.find(x => x.id === id);
+      if (!d) return;
+      const m = motivoNoBaja(estado, yo(), id, estado.docentes.filter(x => x.rol === 'admin').length, d.rol === 'admin');
+      if (m) throw new ErrorFuente(422, m, 'regla');
+      estado = { ...estado, docentes: estado.docentes.filter(x => x.id !== id) };
+      inactivos = [...inactivos, d];
+    },
+    importarAlumnos: async (filas, importar) => {
+      const previa = previaImportacion(estado, filas);
+      if (!importar) return { files: previa, creats: 0 };
+      const r = importarAlumnos(estado, yo(), previa, () => `a-imp-${++n}`, instante());
+      if (!r.ok) throw new ErrorFuente(422, r.mensaje, 'regla');
+      estado = r.estado;
+      return { files: previa, creats: r.creados.length };
+    },
+    subirCaratula: async (id, imagen) => {
+      const version = `demo${++n}`;
+      const r = cambiarCaratula(estado, yo(), id, version, instante());
+      if (!r.ok) throw new ErrorFuente(422, r.mensaje, 'regla');
+      caratulas.set(version, URL.createObjectURL(imagen));
+      estado = r.estado;
+      return version;
+    },
+    quitarCaratula: async id => {
+      const r = cambiarCaratula(estado, yo(), id, null, instante());
+      if (!r.ok) throw new ErrorFuente(422, r.mensaje, 'regla');
+      estado = r.estado;
+    },
+    urlCaratula: (_id, version) => caratulas.get(version) ?? '',
     codigo: async () => ({ codi: '246810', caduca: new Date(Date.now() + 72 * 3600_000).toISOString() }),
     desbloquear: async () => undefined,
     enlacePendientes: async () => ({

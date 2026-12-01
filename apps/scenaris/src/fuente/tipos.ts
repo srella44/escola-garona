@@ -1,4 +1,7 @@
-import type { Docente, EstadoEscenaris, ModoMedia, Nota, RolDocente, VistaAlumno } from '@garona/reglas-escenarios';
+import type {
+  DatosAlumno as DatosAlumnoRegla, DatosEscenario, Docente, EntradaImportacion, EstadoEscenaris, Etapa, FilaPrevista, FormaCaratula, ModoMedia, Nota,
+  RolDocente, VistaAlumno,
+} from '@garona/reglas-escenarios';
 
 /*
  * Fuente de datos de la interfaz. Las mismas pantallas funcionan sobre:
@@ -29,7 +32,14 @@ export type Accion =
   | { t: 'nuevoTurno'; trimestreId: string }
   | { t: 'enlace'; activo: boolean }
   | { t: 'modoMedia'; modo: ModoMedia }
-  | { t: 'trimestre'; trimestreId: string; cerrado: boolean };
+  | { t: 'trimestre'; trimestreId: string; cerrado: boolean }
+  /* Consola de la dirección */
+  | { t: 'alumno'; id: string | null; datos: DatosAlumnoRegla }
+  | { t: 'bajaAlumno'; id: string; activo: boolean }
+  | { t: 'tutor'; claseId: string; docenteId: string | null }
+  | { t: 'responsables'; escenarioId: string; etapa: Etapa; docentes: string[] | null; abiertas: boolean }
+  | { t: 'escenario'; id: string | null; datos: DatosEscenario; abiertas: boolean }
+  | { t: 'formaCaratula'; forma: FormaCaratula };
 
 export type ResultadoAccion =
   | { ok: true; estado: EstadoEscenaris; extra?: Record<string, unknown> }
@@ -71,7 +81,16 @@ export interface Fuente {
   altaDocente(nom: string, usuari: string, rol: RolDocente): Promise<void>;
   codigo(docenteId: string): Promise<{ codi: string; caduca: string }>;
   desbloquear(docenteId: string): Promise<void>;
+  editarDocente(docenteId: string, nom: string, rol: RolDocente): Promise<void>;
+  activarDocente(docenteId: string, actiu: boolean): Promise<void>;
   enlacePendientes(): Promise<{ actiu: boolean; pendents: PendienteEnlace[] }>;
+  /** Importación de alumnado: vista previa (y, con `importar`, crea las filas buenas). */
+  importarAlumnos(filas: EntradaImportacion[], importar: boolean): Promise<{ files: FilaPrevista[]; creats: number }>;
+  /** Carátula ya reducida (WebP o JPEG) de un escenario; devuelve la versión nueva. */
+  subirCaratula(escenarioId: string, imagen: Blob, dim: { amplada: number; nautada: number }): Promise<string>;
+  quitarCaratula(escenarioId: string): Promise<void>;
+  /** Dirección de la imagen de una carátula (versión en la URL: caché larga). */
+  urlCaratula(escenarioId: string, version: string): string;
   /* Alumnado */
   webAlumnat(): Promise<{ obert: boolean; sessio: boolean }>;
   entrarAlumno(usuari: string): Promise<void>;

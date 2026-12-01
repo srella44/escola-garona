@@ -22,7 +22,13 @@ import { VistaSeguimiento } from './vistas/VistaSeguimiento';
 import { VistaScenaris } from './vistas/VistaScenaris';
 import { VistaElecciones } from './vistas/VistaElecciones';
 import { VistaDireccion } from './vistas/VistaDireccion';
-import { VistaAvaloracionsAdmin, VistaCentre, VistaConfig, VistaResum } from './vistas/VistaAdmin';
+import { VistaConfig, VistaResum, VistaTrimestres } from './vistas/VistaAdmin';
+import { VistaConsola } from './vistas/consola/Consola';
+import { VistaConsolaAlumnat } from './vistas/consola/Alumnat';
+import { VistaConsolaProfessorat } from './vistas/consola/Professorat';
+import { VistaConsolaTutories } from './vistas/consola/Tutories';
+import { VistaConsolaEscenari, VistaConsolaScenaris } from './vistas/consola/Scenaris';
+import { esDireccion } from '@garona/reglas-escenarios';
 import { trimestreDe } from './componentes/comun';
 import { Boton, Cargando } from './ui';
 
@@ -102,7 +108,7 @@ function Marco() {
 }
 
 /** Pantallas de primer nivel: al entrar en una, se vuelve a leer el estado (lo que han hecho los demás). */
-const PRIMER_NIVEL = new Set(['inici', 'avalorar', 'alumnat', 'informes', 'tutoria', 'eleccions', 'seguiment', 'mesScenaris', 'scenaris', 'resum', 'centre', 'adminScenaris', 'adminAvaloracions', 'config']);
+const PRIMER_NIVEL = new Set(['inici', 'avalorar', 'alumnat', 'informes', 'tutoria', 'eleccions', 'seguiment', 'mesScenaris', 'scenaris', 'consola', 'cAlumnat', 'cProfessorat', 'cTutories', 'cScenaris', 'cWeb', 'cTrimestres', 'resum', 'config']);
 
 function Pantalla() {
   const { ruta } = useSesion();
@@ -136,11 +142,22 @@ function Pantalla() {
     case 'scenaris': return <VistaScenaris key={k} />;
     case 'seguiment': return <VistaSeguimiento key={k + ruta.general} general={ruta.general} />;
     case 'eleccions': return <VistaElecciones key={k + (ruta.claseId ?? '') + (ruta.turnoId ?? '')} claseInicial={ruta.claseId} turnoInicial={ruta.turnoId} />;
-    case 'resum': return <VistaResum key={k} />;
-    case 'centre': return <VistaCentre key={k} />;
-    case 'adminScenaris': return <VistaDireccion key={k} />;
-    case 'adminAvaloracions': return <VistaAvaloracionsAdmin key={k} />;
-    case 'config': return <VistaConfig key={k} />;
+    case 'consola': case 'cAlumnat': case 'cProfessorat': case 'cTutories': case 'cScenaris': case 'cEscenari': case 'cWeb': case 'cTrimestres':
+    case 'resum': case 'config':
+      // La Consòla es solo de la dirección (el servidor lo vuelve a comprobar en cada ruta).
+      if (!esDireccion(yo)) return <VistaInici key={k} />;
+      switch (ruta.v) {
+        case 'consola': return <VistaConsola key={k} />;
+        case 'cAlumnat': return <VistaConsolaAlumnat key={k} />;
+        case 'cProfessorat': return <VistaConsolaProfessorat key={k} />;
+        case 'cTutories': return <VistaConsolaTutories key={k} />;
+        case 'cScenaris': return <VistaConsolaScenaris key={k} />;
+        case 'cEscenari': return <VistaConsolaEscenari key={k + (ruta.id ?? 'nau')} id={ruta.id} />;
+        case 'cWeb': return <VistaDireccion key={k} />;
+        case 'cTrimestres': return <VistaTrimestres key={k} />;
+        case 'resum': return <VistaResum key={k} />;
+        default: return <VistaConfig key={k} />;
+      }
     case 'avalorar': return <VistaAvalorar key={k} />;
     case 'indicador': return <VistaIndicador key={k + ruta.clave + ruta.rubricaId} ruta={ruta} />;
     case 'alumnat': return <VistaAlumnat key={k} />;

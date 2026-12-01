@@ -12,6 +12,12 @@ export const escenario = (s: EstadoEscenaris, id: string | null | undefined): Es
 export const trimestre = (s: EstadoEscenaris, id: string): Trimestre | undefined => s.trimestres.find(t => t.id === id);
 export const docente = (s: EstadoEscenaris, id: string | null | undefined): Docente | undefined => s.docentes.find(d => d.id === id);
 export const nombreAlumno = (s: EstadoEscenaris, id: string) => alumno(s, id)?.nombre ?? '—';
+/** Nombre de pila e inicial del primer apellido («Arnau S.»): lo que ve el propio alumno en su web. */
+export function nombreCorto(a: Pick<Alumno, 'nombre' | 'nombrePila' | 'apellidos'>): string {
+  if (a.nombrePila === undefined) return a.nombre;
+  const ini = (a.apellidos ?? '').trim()[0];
+  return ini ? `${a.nombrePila} ${ini.toUpperCase()}.` : a.nombrePila;
+}
 export const alumnosDeClase = (s: EstadoEscenaris, claseId: string) => s.alumnos.filter(a => a.claseId === claseId);
 export const etapaDeAlumno = (s: EstadoEscenaris, alumnoId: string): Etapa | undefined => {
   const c = claseDe(s, alumnoId);

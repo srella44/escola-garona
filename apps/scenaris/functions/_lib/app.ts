@@ -10,6 +10,7 @@ import { RUTAS_INFORMES } from './rutas/informes';
 import { RUTAS_DIRECCIO } from './rutas/direccio';
 import { RUTAS_ADMIN } from './rutas/admin';
 import { RUTAS_ALUMNAT } from './rutas/alumnat';
+import { RUTAS_GESTIO } from './rutas/gestio';
 
 /*
  * Enrutador de la API (una sola Pages Function: functions/api/[[ruta]].ts). Cada ruta declara quién la
@@ -18,7 +19,7 @@ import { RUTAS_ALUMNAT } from './rutas/alumnat';
  */
 
 export const RUTAS: Ruta[] = [
-  ...RUTAS_ACCESO, ...RUTAS_ESTAT, ...RUTAS_ELECCIONS, ...RUTAS_AVALORACIONS, ...RUTAS_INFORMES, ...RUTAS_DIRECCIO, ...RUTAS_ADMIN, ...RUTAS_ALUMNAT,
+  ...RUTAS_ACCESO, ...RUTAS_ESTAT, ...RUTAS_ELECCIONS, ...RUTAS_AVALORACIONS, ...RUTAS_INFORMES, ...RUTAS_DIRECCIO, ...RUTAS_ADMIN, ...RUTAS_ALUMNAT, ...RUTAS_GESTIO,
 ];
 
 const COMPILADAS = RUTAS.map(r => {
@@ -29,6 +30,10 @@ const COMPILADAS = RUTAS.map(r => {
 
 function autorizar(a: Acceso, ctx: Ctx) {
   if (a === 'publico') return;
+  if (a === 'sesion') {
+    if (!ctx.usuario && !ctx.alumno) throw noAutenticat();
+    return;
+  }
   if (a === 'alumne') {
     if (!ctx.alumno) throw new ErrorApi(401, 'no_autenticat', 'Cau tornar a entrar damb er usatgèr.');
     return;
@@ -72,6 +77,7 @@ export async function manejar(req: Request, env: Env, op: Opciones = {}): Promis
     if (metodo !== 'GET') comprobarCsrf(ctx);
     if (c.r.a === 'alumne' || url.pathname.startsWith('/api/alumnat/')) ctx.alumno = await alumnoDeSesion(ctx);
     else ctx.usuario = await usuarioDeSesion(ctx);
+    if (c.r.a === 'sesion' && !ctx.usuario) ctx.alumno = await alumnoDeSesion(ctx);
     autorizar(c.r.a, ctx);
     const cuerpo = metodo === 'POST' ? await leerCuerpo(req, c.r.max) : {};
     return await c.r.f(ctx, cuerpo);

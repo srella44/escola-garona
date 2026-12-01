@@ -6,6 +6,7 @@ import { ErrorFuente, mensajeError } from '../fuente/tipos';
 import { Logo } from '../componentes/Marco';
 import { Creditos } from '../componentes/Creditos';
 import { IconoEsc, Plazas, varEsc } from '../componentes/Escenario';
+import { Caratula } from '../componentes/Caratula';
 import { Boton } from '../ui';
 
 /*
@@ -113,6 +114,8 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
   const [fet, setFet] = useState<{ esc: EscenarioPublico; torn: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const escenarioDe = (id: string | null) => v.escenaris.find(e => e.escenarioId === id);
+  /** Lo que necesita la carátula de un escenario público. */
+  const car = (e: EscenarioPublico) => ({ id: e.escenarioId, nombre: e.nombre, color: e.color, icono: e.icono, caratula: e.caratula });
   const nom = v.alumne.nom.split(' ')[0];
 
   const confirmar = async () => {
@@ -156,9 +159,13 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
             <section key={t.id} className="mb-8" aria-label={`${t.trimestre} · ${t.nom}`}>
               <Pasos actual={3} />
               <div className="overflow-hidden rounded-[2rem] border-2 border-linha bg-superficie" style={varEsc(esc)}>
-                <div className="cromo-art grid h-36 place-items-center">
-                  <span className="gran-icona esc-icono relative z-10 grid size-20 place-items-center rounded-[28px]"><IconoEsc e={esc} size={42} strokeWidth={2.1} /></span>
-                </div>
+                {esc ? (
+                  <div className="esc-fons flex justify-center px-6 pt-6 pb-2"><Caratula e={car(esc)} forma={v.forma} mida="lg" className="max-w-56" /></div>
+                ) : (
+                  <div className="cromo-art grid h-36 place-items-center">
+                    <span className="gran-icona esc-icono relative z-10 grid size-20 place-items-center rounded-[28px]"><IconoEsc e={esc} size={42} strokeWidth={2.1} /></span>
+                  </div>
+                )}
                 <div className="p-5 text-center">
                   <p className="text-sm font-black text-ok">Fèt! · {t.trimestre} · {t.nom}</p>
                   <p className="esc-tinta mt-1 text-3xl font-black">{esc?.nombre ?? 'ABSENT'}</p>
@@ -187,7 +194,7 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
                     onClick={() => setSeleccion(marcado ? null : { turnoId: t.id, esc: e })}
                     className={`cromo relative flex flex-col overflow-hidden rounded-[1.75rem] border-2 border-linha bg-superficie text-left disabled:cursor-not-allowed ${marcado ? 'cromo-sel' : ''} ${off ? 'opacity-60 grayscale-[.7]' : ''}`}>
                     {marcado && <span className="absolute top-2 right-2 z-10 grid size-8 place-items-center rounded-full bg-irange text-white shadow"><Check size={18} strokeWidth={3} /></span>}
-                    <span className="cromo-art grid h-24 place-items-center"><IconoEsc e={e} size={44} strokeWidth={2.2} className="relative z-10" /></span>
+                    <span className="esc-fons block px-3.5 pt-3.5 pb-1"><Caratula e={car(e)} forma={v.forma} peu={false} /></span>
                     <span className="flex flex-1 flex-col gap-1 p-3">
                       <span className="nom-esc text-[17px] leading-tight font-black">{e.nombre}</span>
                       <span className="line-clamp-3 text-[13px] leading-snug font-semibold text-suau">{e.descripcion}</span>

@@ -59,10 +59,10 @@ export function VistaInici() {
   }
   if (esDireccion(yo)) {
     const enlaces = estado.elecciones.filter(e => e.estado === 'Enregistrada').length;
-    if (enlaces) tareas.push({ k: 'enl', icono: <Ic color="#5647af"><Link2 size={21} /></Ic>, t: `${enlaces} eleccions sense avaloracion`, d: 'Consòla · enlaç pendent', r: { v: 'adminScenaris' } });
+    if (enlaces) tareas.push({ k: 'enl', icono: <Ic color="#5647af"><Link2 size={21} /></Ic>, t: `${enlaces} eleccions sense avaloracion`, d: 'Consòla · enlaç pendent', r: { v: 'cWeb' } });
     const web = estado.turnos.filter(t => t.abierto);
     if (web.length) tareas.push({ k: 'web', icono: <Ic color="#21a366"><Radio size={21} /></Ic>, t: 'Web der alumnat dubèrta',
-      d: web.map(t => `${trimCorto(estado, t.trimestreId)} · ${t.nombre}`).join(', '), r: { v: 'adminScenaris' } });
+      d: web.map(t => `${trimCorto(estado, t.trimestreId)} · ${t.nombre}`).join(', '), r: { v: 'cWeb' } });
   }
   const visibles = totes ? tareas : tareas.slice(0, 4);
 

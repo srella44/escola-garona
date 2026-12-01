@@ -18,7 +18,7 @@ import { docenteDe, type Ctx } from '../tipos';
 async function estat(ctx: Ctx) {
   const u = ctx.usuario!;
   const dir = esDireccion(u);
-  const c = await Carga.abrir(ctx, { usuarios: dir });
+  const c = await Carga.abrir(ctx, { usuarios: dir, bajas: dir });
   const curso = c.s.curso.id;
   const enCurso = `(SELECT id FROM trimestres WHERE curs_id = ?)`;
   await c.elecciones(`t.curs_id = ?`, curso);

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
-  Bell, BookOpen, Building2, ChartColumn, ChevronDown, ClipboardCheck, ClipboardList, FileText, GraduationCap, House, LayoutGrid,
-  ListChecks, Menu, Plus, Radio, Settings2, Shield, SlidersHorizontal, Star, UserRound, Users, X,
+  Bell, BookOpen, ChartColumn, ChevronDown, ClipboardCheck, ClipboardList, FileText, GraduationCap, House, LayoutGrid,
+  ListChecks, Menu, Plus, Settings2, Shield, Star, UserRound, Users, X,
 } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
 import { Perfil } from './Perfil';
@@ -9,6 +9,7 @@ import { Modal } from '../ui';
 import { esDireccion, puedeAsignar, avisosDe, type Docente, type RolDocente } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 import { clasesConAlumnos } from './comun';
+import { SECCIONES } from '../vistas/consola/Consola';
 
 export const ROL: Record<RolDocente, string> = { admin: 'Administracion', direccio: 'Direccion', mestre: 'Mèstre' };
 
@@ -111,7 +112,7 @@ export function BarraSuperior() {
 type Entrada = { t: string; icono: typeof House; ruta: Ruta; activa: (r: Ruta) => boolean };
 
 /** Pantallas de trabajo concentrado: sin barra inferior (llevan su propia barra de acción abajo). */
-export const sinNavInferior = (r: Ruta) => r.v === 'ficha' || r.v === 'indicador';
+export const sinNavInferior = (r: Ruta) => r.v === 'ficha' || r.v === 'indicador' || r.v === 'cEscenari';
 
 /**
  * Las cuatro pestañas de la barra inferior (la del centro, elevada, es la tarea principal), las mismas para
@@ -229,11 +230,8 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
       {esDireccion(yo) && (
         <div className="mt-4 border-t-2 border-linha pt-3">
           <Grupo id="admin" t="Consòla" icono={Shield}>
-            <Item sub e={e('Progrès e resum', ChartColumn, { v: 'resum' })} />
-            <Item sub e={e('Centre', Building2, { v: 'centre' })} />
-            <Item sub e={e('Scenaris', Radio, { v: 'adminScenaris' })} />
-            <Item sub e={e('Avaloracions', ClipboardCheck, { v: 'adminAvaloracions' })} />
-            <Item sub e={e('Configuracion', SlidersHorizontal, { v: 'config' })} />
+            <Item sub e={e('Seccions', LayoutGrid, { v: 'consola' })} />
+            {SECCIONES.map(x => <Item key={x.r.v} sub e={e(x.t, x.icono, x.r, r => r.v === x.r.v || (x.r.v === 'cScenaris' && r.v === 'cEscenari'))} />)}
           </Grupo>
         </div>
       )}

@@ -17,7 +17,9 @@ export type Ruta =
   | { v: 'scenaris' }
   | { v: 'seguiment'; general: boolean }
   | { v: 'eleccions'; claseId?: string; turnoId?: string }
-  | { v: 'resum' } | { v: 'centre' } | { v: 'adminScenaris' } | { v: 'adminAvaloracions' } | { v: 'config' };
+  /* Consòla (dirección y administración): la lista de secciones y cada sección. */
+  | { v: 'consola' } | { v: 'cAlumnat' } | { v: 'cProfessorat' } | { v: 'cTutories' } | { v: 'cScenaris' }
+  | { v: 'cEscenari'; id: string | null } | { v: 'cWeb' } | { v: 'cTrimestres' } | { v: 'resum' } | { v: 'config' };
 
 interface Sesion {
   ruta: Ruta;
@@ -35,13 +37,15 @@ interface Sesion {
 }
 
 const Ctx = createContext<Sesion | null>(null);
+const SECCIONES_CONSOLA = new Set(['cAlumnat', 'cProfessorat', 'cTutories', 'cScenaris', 'cEscenari', 'cWeb', 'cTrimestres', 'resum', 'config']);
 
 export function SesionProvider({ salir, verAlumnat, children }: { salir: () => void; verAlumnat: () => void; children: ReactNode }) {
   const [pila, setPila] = useState<Ruta[]>([{ v: 'inici' }]);
   const ruta = pila[pila.length - 1];
   const ir = useCallback((r: Ruta) => setPila(p => [...p, r]), []);
   const reemplazar = useCallback((r: Ruta) => setPila(p => [...p.slice(0, -1), r]), []);
-  const raiz = useCallback((r: Ruta) => setPila(r.v === 'inici' ? [r] : [{ v: 'inici' }, r]), []);
+  // Las secciones de la Consòla vuelven a la lista de secciones.
+  const raiz = useCallback((r: Ruta) => setPila(r.v === 'inici' ? [r] : SECCIONES_CONSOLA.has(r.v) ? [{ v: 'inici' }, { v: 'consola' }, r] : [{ v: 'inici' }, r]), []);
   const tornar = useCallback(() => setPila(p => (p.length > 1 ? p.slice(0, -1) : p)), []);
   // Cada pantalla nueva empieza arriba (la pila cambia de longitud o de vista).
   const clave = `${pila.length}:${ruta.v}`;

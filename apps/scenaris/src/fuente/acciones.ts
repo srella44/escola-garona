@@ -1,6 +1,7 @@
 import {
   ajustar, alternarAbsencia, alternarTurnoAlumnado, barrarTorn, cerrarParticipacion, cerrarTrimestre, crearTurno, fijarEnlace, fijarModoMedia,
   guardarTexto, marcarNoRealizado, ponerNotas, reabrirInforme, reabrirParticipacion, reabrirTorn, registrarEleccion, revisarInforme, suprimirEleccion,
+  alternarBajaAlumno, asignarResponsables, asignarTutor, fijarFormaCaratula, guardarAlumno, guardarEscenario,
   type Docente, type EstadoEscenaris,
 } from '@garona/reglas-escenarios';
 import type { Accion, ResultadoAccion } from './tipos';
@@ -42,5 +43,20 @@ export function aplicar(s: EstadoEscenaris, a: Accion, yo: Docente, instante: st
     }
     case 'modoMedia': return fijarModoMedia(s, yo, a.modo, instante);
     case 'trimestre': return cerrarTrimestre(s, yo, a.trimestreId, a.cerrado, instante);
+    case 'alumno': {
+      const r = guardarAlumno(s, yo, a.id, a.datos, idNuevo(), instante);
+      return r.ok ? { ok: true, estado: r.estado, extra: { id: r.alumno.id } } : r;
+    }
+    case 'bajaAlumno': return alternarBajaAlumno(s, yo, a.id, a.activo, instante);
+    case 'tutor': return asignarTutor(s, yo, a.claseId, a.docenteId, instante);
+    case 'responsables': {
+      const r = asignarResponsables(s, yo, a.escenarioId, a.etapa, a.docentes, instante, { abiertas: a.abiertas });
+      return r.ok ? { ok: true, estado: r.estado, extra: { actualizades: r.actualizadas } } : r;
+    }
+    case 'escenario': {
+      const r = guardarEscenario(s, yo, a.id, a.datos, idNuevo(), instante, { abiertas: a.abiertas });
+      return r.ok ? { ok: true, estado: r.estado, extra: { id: r.escenario.id, actualizades: r.actualizadas } } : r;
+    }
+    case 'formaCaratula': return fijarFormaCaratula(s, yo, a.forma, instante);
   }
 }

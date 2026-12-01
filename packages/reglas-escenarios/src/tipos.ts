@@ -15,9 +15,12 @@ export interface Docente { id: string; nombre: string; rol: RolDocente }
 export interface Clase { id: string; nombre: string; nivel: Nivel; grupo: string; tutorId: string | null }
 
 export interface Alumno {
+  /** `nombre`: nombre completo para mostrar (nombre de pila + apellidos). */
   id: string; nombre: string; claseId: string;
   /** Usuario del correo escolar (la parte antes de @). Solo lo ve la dirección (y el servidor). */
   usuario?: string;
+  /** Partes del nombre (consola de la dirección). Sin ellas, `nombre` es el nombre de pila. */
+  nombrePila?: string; apellidos?: string;
 }
 
 /**
@@ -36,6 +39,8 @@ export interface Escenario {
   descripcion: string; espacio: string; activo: boolean;
   /** Responsables (1 o 2 docentes) por etapa. Etapa sin entrada = no disponible en esa etapa. */
   responsables: Partial<Record<Etapa, string[]>>;
+  /** Versión de la carátula (cartel) subida; null o ausente = ilustración generada con color e icono. */
+  caratula?: string | null;
 }
 
 /** 1.º y 3.º: rúbrica; 2.º: texto cualitativo compartido. */
@@ -125,13 +130,21 @@ export interface Configuracion {
   /** Enlace elección → evaluación (desactivado por defecto). */
   enlace: boolean;
   modoMedia: ModoMedia;
+  /** Forma con que se ven las carátulas de los escenarios (por defecto «adhesiu»). */
+  formaCaratula?: FormaCaratula;
 }
+
+/** Formas de la carátula de un escenario: pegatina orgánica, polaroid con cinta o ventana en arco. */
+export const FORMAS_CARATULA = ['adhesiu', 'polaroid', 'arc'] as const;
+export type FormaCaratula = (typeof FORMAS_CARATULA)[number];
 
 export interface EstadoEscenaris {
   curso: { id: string; nombre: string };
   trimestres: Trimestre[];
   clases: Clase[];
   alumnos: Alumno[];
+  /** Alumnado dado de baja (matriculado en el curso, inactivo). Solo lo carga la dirección. */
+  bajas?: Alumno[];
   docentes: Docente[];
   escenarios: Escenario[];
   rubricas: Rubrica[];

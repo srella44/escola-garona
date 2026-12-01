@@ -18,7 +18,8 @@
     "@garona/reglas-escenarios": "*",
     "lucide-react": "^1.80.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "read-excel-file": "^9.3.20"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261109.1",
