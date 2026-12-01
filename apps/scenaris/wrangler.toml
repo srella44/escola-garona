@@ -7,8 +7,8 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "ESCOLA"
 database_name = "escola"
-# MARCADOR: poner aquí el id de la D1 de producción (`npx wrangler d1 create escola`). El id no es secreto.
-database_id = "00000000-0000-0000-0000-000000000000"
+# D1 de producción (creada el 2026-12-01 en Europa occidental). El id no es secreto.
+database_id = "ac4f4be0-b3b2-4afb-a3c5-ded622925af9"
 migrations_dir = "../../migrations/escola"
 
 # Secretos (nunca en este fichero ni en el repositorio; `npx wrangler pages secret put <NOMBRE>`):
