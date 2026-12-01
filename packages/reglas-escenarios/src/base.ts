@@ -1,3 +1,4 @@
+import { esResponsable, sustitutoDe, sustituyeEn, tutorEfectivo } from './efectivo';
 import { etapaDe, type Etapa } from './etapas';
 import type {
   Alumno, Clase, Docente, Escenario, EstadoEscenaris, Indicador, Participacion, Registro, Rubrica, Trimestre,
@@ -26,14 +27,29 @@ export const etapaDeAlumno = (s: EstadoEscenaris, alumnoId: string): Etapa | und
 
 /** Dirección y administración deciden lo mismo en las reglas; la administración además gestiona cuentas. */
 export const esDireccion = (d: Pick<Docente, 'rol'>) => d.rol === 'direccio' || d.rol === 'admin';
-export const esTutorDe = (s: EstadoEscenaris, d: Pick<Docente, 'id'>, claseId: string) => clase(s, claseId)?.tutorId === d.id;
-export const clasesTutor = (s: EstadoEscenaris, d: Pick<Docente, 'id'>) => s.clases.filter(c => c.tutorId === d.id);
-/** Puede registrar elecciones de esa clase: su tutor o la dirección. */
+/**
+ * Tutor de la clase HOY: el tutor guardado o, si está de baja, su sustituto (ADR 0013). El titular de baja
+ * no lo es mientras dura la baja (solo consulta).
+ */
+export const esTutorDe = (s: EstadoEscenaris, d: Pick<Docente, 'id'>, claseId: string) => tutorEfectivo(s, clase(s, claseId)) === d.id;
+export const clasesTutor = (s: EstadoEscenaris, d: Pick<Docente, 'id'>) => s.clases.filter(c => tutorEfectivo(s, c) === d.id);
+/** Puede registrar elecciones de esa clase: su tutor (efectivo) o la dirección. */
 export const puedeAsignar = (s: EstadoEscenaris, d: Docente, claseId?: string) =>
   esDireccion(d) || (claseId ? esTutorDe(s, d, claseId) : clasesTutor(s, d).length > 0);
-/** Solo los responsables de la participación (o la dirección) evalúan. */
-export const puedeEvaluar = (d: Docente, p: Pick<Participacion, 'responsables'>) => esDireccion(d) || p.responsables.includes(d.id);
+/** Solo los responsables efectivos de la participación (o la dirección) evalúan. */
+export const puedeEvaluar = (s: EstadoEscenaris, d: Docente, p: Pick<Participacion, 'responsables'>) => esDireccion(d) || esResponsable(s, d.id, p);
 
+/**
+ * Nombre con que firma `yo` una acción sobre algo de esos titulares: «Mèstra Nora (substitucion de Mèstra Aura)»
+ * si lo hace sustituyendo a uno de baja; si no, su nombre. También da el id del titular (o null).
+ */
+export function firma(s: EstadoEscenaris, yo: Pick<Docente, 'id' | 'nombre'>, titulares: readonly (string | null | undefined)[]): { nombre: string; sustituyeA: string | null } {
+  const t = sustituyeEn(s, yo.id, titulares);
+  return { nombre: t ? `${yo.nombre} (substitucion de ${docente(s, t)?.nombre ?? '—'})` : yo.nombre, sustituyeA: t };
+}
+/** «Mèstra Nora (substitucion de Mèstra Aura)» para un autor guardado. */
+export const nombreAutor = (s: EstadoEscenaris, autorId: string | null | undefined, sustituyeA?: string | null) =>
+  autorId ? `${docente(s, autorId)?.nombre ?? '—'}${sustituyeA ? ` (substitucion de ${docente(s, sustituyeA)?.nombre ?? '—'})` : ''}` : '';
 /** Responsables de un escenario en una etapa (lista vacía = sin configurar). */
 export const responsablesDe = (e: Escenario | undefined, etapa: Etapa | undefined) => (e && etapa ? e.responsables[etapa] ?? [] : []);
 /** El escenario existe en esa etapa (tiene entrada de responsables). */
@@ -73,5 +89,14 @@ export const trimCorto = (t: Pick<Trimestre, 'numero'> | undefined) => (t ? `${t
 /** «Mèstra Aura e Mèstre Dàrius» */
 export function nombresDocentes(s: EstadoEscenaris, ids: readonly string[]) {
   const n = ids.map(id => docente(s, id)?.nombre ?? '—');
+  return n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '';
+}
+
+/** Como `nombresDocentes`, pero con quien lo hace hoy: «Mèstra Elna (substitucion de Mèstra Aura)». */
+export function nombresHoy(s: EstadoEscenaris, ids: readonly string[]) {
+  const n = ids.map(id => {
+    const x = sustitutoDe(s, id);
+    return x ? `${docente(s, x)?.nombre ?? '—'} (substitucion de ${docente(s, id)?.nombre ?? '—'})` : docente(s, id)?.nombre ?? '—';
+  });
   return n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '';
 }

@@ -13,7 +13,8 @@
  * alumno elige → el tutor lo ve y lo revisa; rúbrica del 1.er trimestre; texto compartido del 2.º con
  * conflicto (409) y cierre del turno; validación del informe; consola de la dirección (docente nuevo y su
  * activación, alumno nuevo, importación con una fila errónea, tutor, responsable de escenario y carátula
- * generada al vuelo que se ve en la tarjeta del alumno); pestaña «Classes» con «Agrupar» recordado; actualización obligatoria (app vieja → 409 VERSION y
+ * generada al vuelo que se ve en la tarjeta del alumno); baja temporal con sustituto nuevo (código, evalúa como suyo, «Fin dera baixa» y
+ * la titular ve la autoría); pestaña «Classes» con «Agrupar» recordado; actualización obligatoria (app vieja → 409 VERSION y
  * pantalla «Ia ua version naua» con aviso de rúbrica o texto sin sauvar; despliegue nuevo → «Actualizant…»);
  * bloqueo por intentos. En cada pantalla:
  * sin errores en la consola ni de la página (salvo los 4xx provocados a propósito) y sin desbordamiento.
@@ -69,7 +70,14 @@ async function abrir(browser, nombre, op = {}) {
     await page.waitForTimeout(300);
     await page.screenshot({ path: f, fullPage: completa });
     const [a, b] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
-    if (a > b) errores.push(`desbordamiento horizontal en «${etiqueta}»: ${a} > ${b}`);
+    if (a > b) {
+      const culpable = await page.evaluate(() => {
+        const w = window.innerWidth;
+        const el = [...document.querySelectorAll('body *')].reverse().find(x => x.getBoundingClientRect().right > w + 1 && x.getBoundingClientRect().width > 0);
+        return el ? `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} «${(el.textContent || '').trim().slice(0, 40)}»` : '';
+      });
+      errores.push(`desbordamiento horizontal en «${etiqueta}»: ${a} > ${b} ${culpable}`);
+    }
   };
   return { ctx, page, errores, captura };
 }
@@ -523,12 +531,20 @@ async function main() {
     await paso('consola · importación con vista previa: una fila con error se salta', async () => {
       await d.getByRole('button', { name: 'Importar' }).click();
       const h = d.getByRole('dialog', { name: 'Importar alumnat' });
-      await h.getByLabel('Files entà importar').fill('Nòm;Cognòms;Classa;Usatgèr\nPau;Tuca Sola;4B;\nOna;Sèrra Pont;9au Z;\nGina;Fontan;5au A;g.fontan.demo\n');
+      // Cabeceras como las de un fichero de secretaría: dos apellidos y «Nom d’usuari» (usuario del correo escolar).
+      await h.getByLabel('Files entà importar').fill('Nom;Primer cognom;Segon cognom;Grup classe;Nom d’usuari\nPau;Tuca;Sola;4B;\nOna;Sèrra;Pont;9au Z;\n'
+        + 'Gina;Fontan;;5au A;g.fontan.demo\nIu;Vidal;;5au A;G.Fontan.demo\n');
       await h.getByRole('button', { name: 'Veir era vista prèvia' }).click();
       const r = h.getByTestId('resum-importacio');
       await r.getByText('2 naui').waitFor();
-      await r.getByText('1 damb error').waitFor();
+      await r.getByText('2 damb error').waitFor();
       await h.getByText('Classa «9au Z» desconeishuda.').waitFor();
+      await h.getByText('Er usatgèr «g.fontan.demo» ja ei ena fila 3.').waitFor();
+      await h.getByTestId('resum-usatgers').getByText('Usatgèrs: 1 deth fichèr · 1 prepausats (cèla vueta).').waitFor();
+      await h.getByText(/^Colomnes/).click();
+      if (await h.getByLabel('Usatgèr escolar').inputValue() !== '4' || await h.getByLabel('Segon cognòm').inputValue() !== '2') throw new Error('columnas detectadas');
+      await dir.captura('consola-importar-colomnes');
+      await h.getByText(/^Colomnes/).click();
       await dir.captura('consola-importar-previa');
       await h.getByRole('button', { name: 'Importar 2 alumnes' }).click();
       await aviso(d, /2 alumnes importadi/);
@@ -594,6 +610,109 @@ async function main() {
       sinErrores(a, 'alumne-nau');
       await d.getByRole('switch', { name: '3au trimèstre · Torn 1: web der alumnat' }).click();
       await aviso(d, /Web der alumnat barrada/);
+    });
+
+    // ---------------------------------------------------------------- Baja temporal con sustituto (ADR 0013)
+    const sub = await abrir(browser, 'substitut', { permitidos: [/status of 4\d\d/] });
+    ctxs.push(sub);
+    const su = sub.page;
+    let codiSub;
+    let partArt;
+    await paso('baja · «Baixa temporau» de Mèstra Aura con un sustituto nuevo (cuenta y código en un paso)', async () => {
+      await seccion('Professorat');
+      await d.getByRole('list', { name: 'Professorat' }).getByRole('button', { name: 'Mèstra Aura · Mèstre' }).click();
+      await d.getByRole('dialog', { name: 'Mèstra Aura' }).getByRole('button', { name: 'Baixa temporau' }).click();
+      const h = d.getByRole('dialog', { name: 'Baixa temporau · Mèstra Aura' });
+      await h.getByText(/tutoria de 4au A/).waitFor();
+      await h.getByRole('group', { name: 'Tipe de substitut' }).getByRole('button', { name: 'Nau docent' }).click();
+      await h.getByLabel('Nòm').fill('Mèstra Substituta (demo)');
+      if ((await h.getByLabel('Usatgèr').inputValue()) !== 'substituta.demo') throw new Error('usuario propuesto del sustituto');
+      await dir.captura('baixa-fuelha');
+      await h.getByRole('button', { name: 'Crear substitut e començar era baixa' }).click();
+      codiSub = (await d.getByTestId('codi-acces').textContent()).trim();
+      if (!/^\d{6}$/.test(codiSub)) throw new Error(`código ${codiSub}`);
+      await cerrarHoja(d);
+      const lista = d.getByRole('list', { name: 'Professorat' });
+      await lista.locator('li', { hasText: 'Mèstra Aura' }).getByText('De baixa', { exact: true }).waitFor();
+      await lista.locator('li', { hasText: 'Mèstra Substituta (demo)' }).getByText('Substitucion', { exact: true }).waitFor();
+      await dir.captura('professorat-substitucion');
+    });
+    await paso('baja · «Substitucion» en Tutories y Scenaris', async () => {
+      await seccion('Tutories');
+      const fila4a = d.getByRole('main').locator('li', { hasText: '4au A' });
+      await fila4a.getByText('Substitucion', { exact: true }).waitFor();
+      await fila4a.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await dir.captura('tutories-substitucion');
+      await seccion('Scenaris');
+      await d.getByRole('list', { name: 'Catalòg de scenaris' }).locator('li', { hasText: 'Talhèr d’art' }).getByText('Substitucion', { exact: true }).waitFor();
+    });
+    await paso('baja · la titular solo consulta: aviso en «Inici» y la API le rechaza las notas', async () => {
+      await t.goto(BASE);
+      await inici(t);
+      await t.getByTestId('avis-baixa').getByText(/Mèstra Substituta \(demo\)/).waitFor();
+      await tutor.captura('inici-titular-de-baixa');
+      const s = await estado(t);
+      partArt = s.participaciones.find(p => p.responsables.includes('d-t4a') && p.trimestreId === 't1' && (p.estado === 'Pendent' || p.estado === 'En cors'));
+      if (!partArt) throw new Error('sin evaluación abierta de Talhèr d’art');
+      const ind = s.rubricas.find(r => r.id === partArt.rubricaId).indicadores[0].id;
+      const r = await post(t, `/api/avaloracions/${partArt.id}/notes`, { canvis: { [ind]: 2 } });
+      if (r.status() !== 422) throw new Error(`la titular de baja escribe: ${r.status()}`);
+    });
+    await paso('baja · el sustituto entra con el código y evalúa como suyo el trabajo de la titular', async () => {
+      await su.goto(BASE);
+      await su.getByRole('button', { name: /Prumèr accès/ }).click();
+      const f = su.locator('form');
+      await f.getByLabel('Usatgèr').fill('substituta.demo');
+      await f.getByLabel('Còdi d’activacion').fill(codiSub);
+      await f.getByLabel('PIN nau').fill(PIN_NOU);
+      await f.getByLabel('Repetís-lo').fill(PIN_NOU);
+      await f.getByRole('button', { name: 'Activar e entrar' }).click();
+      await inici(su);
+      await sub.captura('inici-substitut');
+      await su.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Avalorar' }).click();
+      await su.getByRole('group', { name: 'Mòde d’avalorar' }).getByRole('button', { name: /Per alumne/ }).click();
+      await su.getByRole('main').locator('li', { hasText: '1èr trim.' }).getByRole('button', { name: /^Avalorar / }).first().click();
+      await su.getByTestId('barra-rubrica').waitFor();
+      const libre = su.getByRole('group', { name: /^Indicador / }).locator('button[aria-pressed="false"]', { hasText: /^3$/ }).first();
+      await libre.click();
+      await su.getByText('Se sauve sol.').waitFor();
+      await su.getByRole('button', { name: 'Barrar avaloracion' }).click();
+      const conf = su.getByRole('dialog', { name: 'Rubrica incompleta' });
+      if (await conf.isVisible().catch(() => false)) await conf.getByRole('button', { name: 'Barrar parièr' }).click();
+      await su.getByText('Avaloracion acabada.').waitFor();
+      await su.getByTestId('autoria').getByText('Avalorat per Mèstra Substituta (demo) (substitucion de Mèstra Aura)').waitFor();
+      await sub.captura('rubrica-substitut');
+      const p = (await estado(su)).participaciones.find(x => x.id === partArt.id);
+      if (!p || p.estado !== 'Acabada' || p.sustituyeA !== 'd-t4a') throw new Error(`evaluación del sustituto: ${JSON.stringify(p && { estado: p.estado, sustituyeA: p.sustituyeA })}`);
+      sinErrores(sub, 'substitut');
+    });
+    await paso('baja · «Fin dera baixa»: todo vuelve a la titular, que ve el trabajo firmado por el sustituto', async () => {
+      await seccion('Professorat');
+      await d.getByRole('list', { name: 'Professorat' }).getByRole('button', { name: 'Mèstra Aura · Mèstre' }).click();
+      const h = d.getByRole('dialog', { name: 'Mèstra Aura' });
+      await h.getByRole('button', { name: 'Fin dera baixa' }).click();
+      await h.getByRole('button', { name: 'Confirmar era fin' }).click();
+      await aviso(d, /Mèstra Aura torne a auer es sues tasques/);
+      await cerrarHoja(d);
+      if (await d.getByRole('list', { name: 'Professorat' }).getByText('De baixa', { exact: true }).count()) throw new Error('sigue de baja');
+      // El sustituto ya no puede; la titular sí.
+      const s = await estado(t);
+      const otra = s.participaciones.find(p => p.responsables.includes('d-t4a') && p.trimestreId === 't2' && p.estado !== 'Acabada' && p.estado !== 'ABSENT');
+      const doc = s.documentos.find(x => x.alumnoId === otra.alumnoId && x.trimestreId === 't2');
+      const rs = await post(su, `/api/avaloracions/${otra.id}/text`, { texte: `${doc?.texto ?? ''} Pròva.`, revisio: doc?.revision ?? 0 });
+      if (rs.status() !== 422) throw new Error(`el sustituto escribe después de la baja: ${rs.status()}`);
+      const nom = s.alumnos.find(a => a.id === partArt.alumnoId).nombre;
+      await t.goto(BASE);
+      await inici(t);
+      if (await t.getByTestId('avis-baixa').count()) throw new Error('aviso de baja después del fin');
+      await t.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Classes' }).click();
+      await t.getByRole('main').getByLabel('Cercar un alumne…').fill(nom.split(' ')[0]);
+      await t.getByRole('main').locator('ul li button', { hasText: nom }).first().click();
+      await t.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^1èr/ }).click();
+      await t.getByRole('list', { name: 'Scenaris deth trimèstre' }).getByRole('button', { name: new RegExp(`Torn ${partArt.turno}`) }).click();
+      await t.getByTestId('autoria').getByText('Avalorat per Mèstra Substituta (demo) (substitucion de Mèstra Aura)').waitFor();
+      await tutor.captura('titular-veu-autoria');
+      sinErrores(tutor, 'tutor (baixa)');
     });
 
     // ---------------------------------------------------------------- Actualización obligatoria (ADR 0011)

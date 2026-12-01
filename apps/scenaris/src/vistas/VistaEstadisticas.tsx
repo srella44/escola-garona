@@ -1,4 +1,4 @@
-import { etapaDe } from '@garona/reglas-escenarios';
+import { esResponsable, etapaDe } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import {
   abierta, alumnosDeClase, claseDeAlumno, clasesConAlumnos,
@@ -24,7 +24,7 @@ export function VistaEstadisticas({ claseId }: { claseId: string }) {
   const c = contarEstados(parts);
   const validas = parts.length - c.ABSENT;
   const pct = validas ? Math.round((c.Acabada / validas) * 100) : 0;
-  const porDocente = estado.docentes.map(d => ({ d, n: parts.filter(p => abierta(p) && p.responsables.includes(d.id)).length }))
+  const porDocente = estado.docentes.map(d => ({ d, n: parts.filter(p => abierta(p) && esResponsable(estado, d.id, p)).length }))
     .filter(x => x.n > 0).sort((a, b) => b.n - a.n);
   const sinEleccion = estado.turnos.map(t => ({ t, n: alumnos.filter(a => !eleccionDe(estado, a.id, t.trimestreId, t.numero)).length })).filter(x => x.n);
   const elecciones = deClase(estado.elecciones).filter(e => e.escenarioId);

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, Lock, Plus, ShieldAlert, Trash2, UserX, Zap } from 'lucide-react';
-import { CUPO } from '@garona/reglas-escenarios';
+import { esTutorDe, CUPO } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import {
   alumnosDeClase, nombresResponsables, trimestreDe, clasesConAlumnos,
@@ -28,7 +28,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
   const { estado, ejecutar, avisar, yo } = useDatos();
   const { verAlumnat } = useSesion();
   const esAdmin = esDireccion(yo);
-  const misClases = esAdmin ? clasesConAlumnos(estado) : clasesConAlumnos(estado).filter(c => c.tutorId === yo.id);
+  const misClases = esAdmin ? clasesConAlumnos(estado) : clasesConAlumnos(estado).filter(c => esTutorDe(estado, yo, c.id));
   const [claseId, setClaseId] = useState(misClases.find(c => c.id === claseInicial)?.id ?? misClases[0]?.id ?? '');
   // Turno por defecto: el indicado, o el primero en el que a algún alumno de la clase le falta la elección.
   const [turnoId, setTurnoId] = useState(() => {

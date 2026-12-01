@@ -43,7 +43,7 @@ describe('esquema D1 «escola»', () => {
     expect(tablas).toEqual([
       'ajustos', 'alumnes', 'caratules', 'classes', 'configuracio', 'credencials', 'cursos', 'docents', 'eleccions', 'escenaris', 'escenaris_etapa', 'indicadors',
       'informes', 'intents_ip', 'intents_usuari', 'matricules', 'notes', 'participacions', 'peticions_ip', 'registre', 'rubriques', 'sessions_alumne',
-      'sessions_auth', 'torns', 'trimestres', 'versions_text',
+      'sessions_auth', 'substitucions', 'torns', 'trimestres', 'versions_text',
     ]);
   });
 
@@ -156,5 +156,27 @@ describe('esquema D1 «escola»', () => {
     falla(/sonque se pòt apondre/, `UPDATE registre SET accio = 'y'`);
     falla(/sonque se pòt apondre/, `DELETE FROM registre`);
     falla(/UNIQUE/, `INSERT INTO cursos (id, nom, estat) VALUES ('c27', '2027–2028', 'Actiu')`);
+  });
+
+  it('bajas temporales: historial de solo añadir, sin solapes y acabar una sola vez', () => {
+    const { run, falla } = base();
+    run(`INSERT INTO docents (id, nom, usuari, rol) VALUES ('d3', 'Mèstre demo 3', 'mestre3.demo', 'mestre'), ('d4', 'Mèstre demo 4', 'mestre4.demo', 'mestre')`);
+    const baixa = (id, titular, substitut, inici, prevista = null) => run(
+      `INSERT INTO substitucions (id, curs_id, titular_id, substitut_id, inici, fi_prevista) VALUES (?, 'c26', ?, ?, ?, ?)`, id, titular, substitut, inici, prevista);
+    falla(/CHECK/, `INSERT INTO substitucions (id, curs_id, titular_id, substitut_id, inici) VALUES ('x', 'c26', 'd1', 'd1', '2027-02-01')`);
+    falla(/CHECK/, `INSERT INTO substitucions (id, curs_id, titular_id, substitut_id, inici) VALUES ('x', 'c26', 'd1', 'd3', '2027-02-30')`);
+    falla(/CHECK/, `INSERT INTO substitucions (id, curs_id, titular_id, substitut_id, inici, fi_prevista) VALUES ('x', 'c26', 'd1', 'd3', '2027-02-10', '2027-02-01')`);
+    baixa('b1', 'd1', 'd3', '2027-02-01', '2027-02-10');
+    expect(() => baixa('b2', 'd1', 'd4', '2027-02-10')).toThrow(/ja i a ua baixa/);
+    expect(() => baixa('b2', 'd3', 'd4', '2027-02-05')).toThrow(/ja i a ua baixa/); // el sustituto no se va de baja a la vez
+    expect(() => baixa('b2', 'd4', 'd1', '2027-02-05')).toThrow(/ja i a ua baixa/); // el titular de baja no sustituye
+    baixa('b2', 'd1', 'd4', '2027-02-11'); // bajas seguidas
+    baixa('b3', 'd2', 'd4', '2027-02-11'); // un sustituto cubre a dos
+    falla(/sonque se pòt acabar/, `UPDATE substitucions SET substitut_id = 'd2' WHERE id = 'b2'`);
+    falla(/sonque se pòt acabar/, `UPDATE substitucions SET inici = '2027-02-12' WHERE id = 'b2'`);
+    run(`UPDATE substitucions SET fi = '2027-02-20', acabat_per = 'd2', acabat_at = '2027-02-20T08:00:00Z' WHERE id = 'b2'`);
+    falla(/sonque se pòt acabar/, `UPDATE substitucions SET fi = '2027-02-21' WHERE id = 'b2'`);
+    falla(/s’esborren/, `DELETE FROM substitucions WHERE id = 'b1'`);
+    baixa('b4', 'd1', 'd3', '2027-02-20'); // el día de «fi» el titular ya ha vuelto
   });
 });

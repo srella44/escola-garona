@@ -69,6 +69,8 @@ export interface Eleccion {
   plaza: TipoPlazaEleccion;
   motivo?: string;
   autorId?: string | null;
+  /** Titular al que sustituía quien registró la elección (baja temporal), si fue el caso. */
+  sustituyeA?: string | null;
   /** Instante de la elección (trazabilidad: «triat per er alumne a les 10:42»). */
   at?: string;
 }
@@ -95,6 +97,10 @@ export interface Participacion {
   estadoAnterior?: EstadoParticipacion;
   /** indicadorId → nota */
   notas: Record<string, Nota>;
+  /** Último docente que puso notas o cerró la evaluación (autoría). */
+  autorId?: string | null;
+  /** Si ese docente lo hizo sustituyendo a un responsable de baja: el titular. */
+  sustituyeA?: string | null;
 }
 
 /** Ajuste final de una media (indicador `item:`, bloque `block:` o área `area:`). */
@@ -111,6 +117,8 @@ export interface VersionTexto {
   autorId: string; texto: string; at: string;
   /** Revisión del documento que crea este guardado (1, 2, 3…). Única por alumno y trimestre. */
   revision: number;
+  /** Si el autor escribía sustituyendo a un responsable de baja: el titular. */
+  sustituyeA?: string | null;
 }
 
 export type EstadoInforme = 'Pendent' | 'En cors' | 'Entà revisar' | 'Validat' | 'Barrat';
@@ -138,8 +146,26 @@ export interface Configuracion {
 export const FORMAS_CARATULA = ['adhesiu', 'polaroid', 'arc'] as const;
 export type FormaCaratula = (typeof FORMAS_CARATULA)[number];
 
+/**
+ * Baja temporal de un docente (enfermedad…) con su sustituto. Mientras dura, el sustituto tiene todas las
+ * asignaciones del titular (tutorías y responsabilidades de escenario) y el titular solo consulta.
+ * Fechas «AAAA-MM-DD» (día del centro, Europe/Madrid). Vigente si `inicio ≤ D`, `D ≤ finPrevista` (si la hay)
+ * y `D < fin` (si se ha acabado a mano: el día de `fin` el titular ya vuelve).
+ */
+export interface Sustitucion {
+  id: string; titularId: string; sustitutoId: string;
+  inicio: string; finPrevista: string | null; fin: string | null;
+}
+
 export interface EstadoEscenaris {
   curso: { id: string; nombre: string };
+  /**
+   * Día de hoy en el centro («AAAA-MM-DD»): con él se deciden las sustituciones vigentes. Lo pone quien carga
+   * el estado (el servidor, con la hora de la petición; la demo, con el reloj). Sin él, ninguna baja está vigente.
+   */
+  hoy?: string;
+  /** Bajas temporales del profesorado del curso (con su historial). */
+  sustituciones?: Sustitucion[];
   trimestres: Trimestre[];
   clases: Clase[];
   alumnos: Alumno[];

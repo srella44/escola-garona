@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, FileUp, RefreshCw, Undo2, UserMinus, UserPlus, Users } from 'lucide-react';
 import {
   anyoNacimiento, CAMPOS_IMPORTACION, clase as claseDe, entradasConMapeo, guardarAlumno, MAX_FILAS_IMPORTACION, pareceCabecera, partesNombre, parsearCsv,
-  resumenPrevia, sugerirMapeo, sugerirUsuario, textoCelda, usuariosOcupados,
+  resumenPrevia, resumenUsuarios, sugerirMapeo, sugerirUsuario, textoCelda, usuariosOcupados,
   type Alumno, type EstadoFilaImportacion, type FilaPrevista, type Mapeo,
 } from '@garona/reglas-escenarios';
 import { useDatos } from '../../datos';
@@ -196,6 +196,7 @@ function HojaImportar({ cerrar }: { cerrar: () => void }) {
     return () => { vigente = false; };
   }, [tabla, listo, entradas]);
   const res = previa ? resumenPrevia(previa) : null;
+  const us = previa ? resumenUsuarios(previa) : null;
   const importar = async () => {
     setOcupado(true);
     try {
@@ -213,7 +214,7 @@ function HojaImportar({ cerrar }: { cerrar: () => void }) {
     <Modal titulo="Importar alumnat" onCerrar={cerrar}>
       {!tabla ? (
         <div className="space-y-3">
-          <p className="text-sm text-suau">Ua fila per alumne: <b>nòm</b>, <b>cognòms</b>, <b>classa</b> (p. ex. «4au A» o «4A») e, se vòs, <b>usatgèr</b>. Sense usatgèr, se’n prepause un. Era prumèra fila pòt èster era capçalera.</p>
+          <p className="text-sm text-suau">Ua fila per alumne: <b>nòm</b>, <b>cognòms</b>, <b>classa</b> (p. ex. «4au A» o «4A») e <b>usatgèr</b> escolar. Se se coneish era capçalera («Usuari», «Nom d’usuari», «Username», «Correu»…), es colomnes se trien soletes. Cèla d’usatgèr vueta: se’n prepause un.</p>
           <label className="flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-3xl border-2 border-dashed border-linha bg-fons/60 p-4 text-center hover:border-blau/40">
             <FileSpreadsheet className="text-blau" aria-hidden />
             <span className="font-extrabold text-blau">Triar un fichèr Excel o CSV</span>
@@ -252,6 +253,13 @@ function HojaImportar({ cerrar }: { cerrar: () => void }) {
               {res.error > 0 && <Etiqueta tono="error">{res.error} damb error</Etiqueta>}
             </div>
           )}
+          {us && res && res.crear > 0 && (
+            <p className="px-1 text-xs font-semibold text-suau" data-testid="resum-usatgers">
+              {mapeo.usuario === undefined
+                ? 'Sense colomna d’usatgèr: se prepause un entà cada alumne.'
+                : `Usatgèrs: ${us.fichero} deth fichèr${us.sugeridos ? ` · ${us.sugeridos} prepausats (cèla vueta)` : ''}.`}
+            </p>
+          )}
           {res && res.error > 0 && (
             <label className="flex min-h-9 items-center gap-2 text-sm font-semibold">
               <input type="checkbox" className="size-5 accent-[var(--color-blau)]" checked={soloErrores} onChange={e => setSoloErrores(e.target.checked)} /> Mostrar sonque es errors
@@ -265,7 +273,7 @@ function HojaImportar({ cerrar }: { cerrar: () => void }) {
                   <span className="w-6 shrink-0 pt-0.5 text-right font-mono text-xs text-suau">{f.n}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-extrabold">{`${f.nombrePila} ${f.apellidos}`.trim() || '—'}</span>
-                    <span className="block truncate text-xs text-suau">{f.clase || '—'}{f.usuario ? <> · <code>{f.usuario}</code></> : null}</span>
+                    <span className="block truncate text-xs text-suau">{f.clase || '—'}{f.usuario ? <> · <code className={f.usuarioSugerido ? '' : 'font-bold text-tinta'}>{f.usuario}</code></> : null}</span>
                     {f.mensaje && <span className={`block text-xs font-semibold ${f.estado === 'error' ? 'text-error' : 'text-suau'}`}>{f.mensaje}</span>}
                   </span>
                   <Etiqueta tono={TONO[f.estado]}>{TXT[f.estado]}</Etiqueta>

@@ -461,7 +461,7 @@ export async function desbloquear(ctx: Ctx, docenteId: string): Promise<Response
  * sesiones abiertas del docente. Devuelve el código en claro (solo para la respuesta) y las
  * sentencias del lote (incluida la entrada del registro con `actor` y `accio`).
  */
-async function emitirCodigo(ctx: Ctx, docenteId: string, nombre: string, actor: { id: string | null; nombre: string }, accio: string) {
+export async function emitirCodigo(ctx: Ctx, docenteId: string, nombre: string, actor: { id: string | null; nombre: string }, accio: string) {
   const codi = codigoNuevo();
   const sal = salNueva();
   const caduca = caducidadCodigo(ctx.instante, POLITICA);

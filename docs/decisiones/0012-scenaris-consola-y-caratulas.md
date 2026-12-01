@@ -28,7 +28,8 @@ poner el cartel de cada escenario (los pósteres de la escuela) como carátula, 
   CSV, en fichero o pegado; vista previa calculada por el servidor (errores, repetidos en el fichero, ya
   existentes) y «Importar N» crea solo las filas buenas en un lote.
 - **Responsables:** se mantienen **por escenario y etapa** (lo que dice la especificación; el catálogo es del
-  centro, no del curso). Cada evaluación guarda sus responsables al crearse; al cambiarlos se puede (por
+  centro, no del curso), **para todo el curso escolar** (no cambian por trimestre ni turno; confirmado por el
+  usuario el 2026-12-01). Las bajas temporales no los cambian: ver ADR 0013. Cada evaluación guarda sus responsables al crearse; al cambiarlos se puede (por
   defecto sí) pasar los nuevos a las evaluaciones aún abiertas de trimestres no barrados; las acabadas no cambian.
 - **Carátulas:** tabla `caratules` en D1 (una por escenario, WebP/JPEG/PNG ≤ 600 kB, tipo comprobado por los
   bytes, `versio` = SHA-256 → ETag). La interfaz reduce el cartel antes de subirlo (1200 px, ~300 kB, WebP; JPEG
@@ -43,5 +44,6 @@ poner el cartel de cada escenario (los pósteres de la escuela) como carátula, 
 
 ## Consecuencias
 - Aplicar `migrations/escola/0003_consola_caratules.sql` al desplegar.
-- Por confirmar: forma por defecto «adhesiu»; responsables por etapa (no por curso/turno); el formato del usuario
-  propuesto; la baja del alumnado no borra nada.
+- Confirmado (2026-12-01): responsables por escenario y etapa, para todo el curso. El usuario escolar lo traerá el
+  fichero de importación (columna de usuario, ver `importacion.ts`); el propuesto solo rellena celdas vacías.
+- Por confirmar: forma por defecto «adhesiu»; la baja del alumnado no borra nada.

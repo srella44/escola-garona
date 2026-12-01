@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { ETAPAS, NIVELES, etapaDe, pendientesClase, trimCorto, trimestreActual, turnoActual, type Clase } from '@garona/reglas-escenarios';
+import { esTutorDe, ETAPAS, NIVELES, etapaDe, pendientesClase, trimCorto, trimestreActual, turnoActual, type Clase } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import { BuscadorAlumnos, ESTILO_NIVEL, alumnosDeClase } from '../componentes/comun';
 import { varEsc } from '../componentes/Escenario';
@@ -39,7 +39,7 @@ export function VistaAlumnat() {
                 <li key={n} className="grid grid-cols-[3.5rem_1fr] items-center gap-2">
                   <span className="text-[1.6rem] leading-none font-black" style={{ color: ESTILO_NIVEL[n].color }}>{n}</span>
                   <span className="grid grid-cols-3 gap-2">
-                    {estado.clases.filter(c => c.nivel === n).map(c => <Pastilla key={c.id} c={c} propia={c.tutorId === yo.id} trimestreId={tri?.id ?? ''} abrir={() => ir({ v: 'clase', claseId: c.id })} />)}
+                    {estado.clases.filter(c => c.nivel === n).map(c => <Pastilla key={c.id} c={c} propia={esTutorDe(estado, yo, c.id)} trimestreId={tri?.id ?? ''} abrir={() => ir({ v: 'clase', claseId: c.id })} />)}
                   </span>
                 </li>
               ))}

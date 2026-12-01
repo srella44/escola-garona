@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Lock, Zap } from 'lucide-react';
 import { useSesion } from '../sesion';
 import { Boton, Confirmar } from '../ui';
-import {
+import { estaDeBaja, nombreAutor, nombresHoy,
   deshacerRelleno, escenario, indicadoresDe, puedeEvaluar, siguientePendiente, rellenarBloque, siguienteIndicadorVacio, resumenBloque,
   type Docente, type Nota, type Participacion,
 } from '@garona/reglas-escenarios';
@@ -50,7 +50,7 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
   const raiz = useRef<HTMLDivElement>(null);
 
   const cerrada = p.estado === 'Acabada';
-  const puede = puedeEvaluar(yo, p);
+  const puede = puedeEvaluar(estado, yo, p);
   const bloqueada = cerrada || !puede || p.estado === 'ABSENT';
   const valorados = INDICADORES.filter(i => p.notas[i.id] !== undefined).length;
   const puntuados = INDICADORES.filter(i => typeof p.notas[i.id] === 'number').length;
@@ -158,8 +158,13 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
       )}
       {!puede && (
         <p className="flex items-center gap-2 rounded-3xl border-2 border-linha bg-superficie p-3 text-sm text-suau">
-          <Lock size={16} className="shrink-0" /> Consulta e avaloracions: avaloren es responsables d’aguest scenari.
+          <Lock size={16} className="shrink-0" /> {estaDeBaja(estado, yo.id) && p.responsables.includes(yo.id)
+            ? `Ès de baixa temporau: ara avalore ${nombresHoy(estado, p.responsables)}.`
+            : 'Consulta e avaloracions: avaloren es responsables d’aguest scenari.'}
         </p>
+      )}
+      {p.autorId && (p.sustituyeA || p.autorId !== yo.id) && (
+        <p className="px-1 text-xs font-semibold text-suau" data-testid="autoria">Avalorat per {nombreAutor(estado, p.autorId, p.sustituyeA)}</p>
       )}
 
       {BLOQUES.map(bloque => {

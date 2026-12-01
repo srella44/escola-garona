@@ -2,13 +2,16 @@ import {
   alternarBajaAlumno, anyoNacimiento, asignarResponsables, asignarTutor, candidatosUsuario, cambiarCaratula, claseDeTexto, ETAPAS, fijarFormaCaratula,
   FORMAS_CARATULA, guardarAlumno, guardarEscenario, ICONOS_ESCENARIO, importarAlumnos, MAX_CARATULA, MAX_FILAS_IMPORTACION, normalizarUsuarioAlumno,
   previaImportacion, validarCaratula, type EntradaImportacion, type Etapa, type IconoEscenario,
+  acabarSustitucion, crearSustitucion, limpiarDocente, type EstadoEscenaris,
 } from '@garona/reglas-escenarios';
+import { emitirCodigo } from '../acceso';
 import { Carga } from '../carga';
 import { quien, type Ruta } from '../comun';
 import { hex } from '../cripto';
 import { anotacion, fila, filasEn } from '../db';
 import { ejecutar } from '../guardar';
-import { booleano, ErrorApi, invalid, json, noTrobat, texto, uno, type Cuerpo } from '../http';
+import { booleano, ErrorApi, invalid, json, noTrobat, prohibit, regla, texto, uno, type Cuerpo } from '../http';
+import { sentenciasCambios } from '../guardar';
 import { docenteDe, type Ctx } from '../tipos';
 
 /*
@@ -133,6 +136,51 @@ async function forma(ctx: Ctx, b: Cuerpo) {
   return json({ ok: true });
 }
 
+/* ---------------------------------------------------------------- Bajas temporales (ADR 0013) */
+
+/**
+ * POST /api/direccio/baixes {titularId, substitutId | nouSubstitut: {nom, usuari}, inici, fiPrevista?}: baja temporal
+ * con sustituto. Con `nouSubstitut` (solo la administración: es una cuenta nueva), en el mismo lote se crea la
+ * cuenta (rol mestre), su código de activación y la baja; el código vuelve solo en esta respuesta.
+ */
+async function baixa(ctx: Ctx, b: Cuerpo) {
+  const titularId = texto(b, 'titularId', { max: 80 });
+  const inicio = texto(b, 'inici', { max: 10 });
+  const finPrevista = b.fiPrevista === null || b.fiPrevista === undefined || b.fiPrevista === '' ? null : texto(b, 'fiPrevista', { max: 10 });
+  const nou = b.nouSubstitut;
+  const c = await Carga.abrir(ctx);
+  const u = ctx.usuario!;
+  if (nou === undefined || nou === null) {
+    const r = await ejecutar(ctx, c.s, crearSustitucion(c.s, yo(ctx), { titularId, sustitutoId: texto(b, 'substitutId', { max: 80 }), inicio, finPrevista }, ctx.uuid(), ctx.instante), quien(u));
+    return json({ ok: true, id: r.sustitucion.id }, 201);
+  }
+  if (u.rol !== 'admin') throw prohibit('Sonque era administracion crea compdes naus: tria un docent qu’existisque.');
+  if (typeof nou !== 'object' || Array.isArray(nou)) throw invalid('«nouSubstitut» non valid.');
+  const l = limpiarDocente({ nombre: texto(nou as Cuerpo, 'nom', { max: 80 }), usuario: texto(nou as Cuerpo, 'usuari', { max: 60 }), rol: 'mestre' });
+  if (!l.ok) throw regla(l.mensaje);
+  if (await fila(ctx.db, `SELECT 1 AS x FROM docents WHERE usuari = ?`, l.datos.usuario)) throw new ErrorApi(409, 'conflicte', 'Aguest usatgèr ja existís.');
+  // La regla decide con la cuenta nueva ya en el estado (como un docente activo más).
+  const docId = ctx.uuid();
+  const conNuevo: EstadoEscenaris = { ...c.s, docentes: [...c.s.docentes, { id: docId, nombre: l.datos.nombre, rol: 'mestre' }] };
+  const r = crearSustitucion(conNuevo, yo(ctx), { titularId, sustitutoId: docId, inicio, finPrevista }, ctx.uuid(), ctx.instante);
+  if (!r.ok) throw regla(r.mensaje);
+  const codigo = await emitirCodigo(ctx, docId, l.datos.nombre, quien(u), 'Còdi d’accès generat');
+  await ctx.db.batch([
+    ctx.db.prepare(`INSERT INTO docents (id, nom, usuari, rol) VALUES (?, ?, ?, 'mestre')`).bind(docId, l.datos.nombre, l.datos.usuario),
+    anotacion(ctx.db, quien(u), 'Docent creat', `${l.datos.nombre} · ${l.datos.usuario} · mestre (substitut)`, ['docent', docId]),
+    ...codigo.sentencias,
+    ...sentenciasCambios(ctx, conNuevo, r.estado, quien(u)),
+  ]);
+  return json({ ok: true, id: r.sustitucion.id, substitutId: docId, codi: codigo.codi, caduca: codigo.caduca }, 201);
+}
+
+/** POST /api/direccio/baixes/:id/fi: «Fin dera baixa» (hoy; una programada se anula). */
+async function fiBaixa(ctx: Ctx) {
+  const c = await Carga.abrir(ctx);
+  await ejecutar(ctx, c.s, acabarSustitucion(c.s, yo(ctx), ctx.params.id, ctx.instante), quien(ctx.usuario!));
+  return json({ ok: true });
+}
+
 /* ---------------------------------------------------------------- Carátulas */
 
 /** Base64 → bytes (el fichero viaja en JSON: así el POST conserva la protección CSRF de siempre). */
@@ -225,5 +273,7 @@ export const RUTAS_GESTIO: Ruta[] = [
   { m: 'POST', p: '/api/direccio/escenaris/:id/caratula', a: 'direccio', f: subirCaratula, max: MAX_CUERPO_CARATULA + 500 },
   { m: 'POST', p: '/api/direccio/escenaris/:id/caratula/treir', a: 'direccio', f: treirCaratula, max: 100 },
   { m: 'POST', p: '/api/direccio/caratules/forma', a: 'direccio', f: forma, max: 200 },
+  { m: 'POST', p: '/api/direccio/baixes', a: 'direccio', f: baixa, max: 1_000 },
+  { m: 'POST', p: '/api/direccio/baixes/:id/fi', a: 'direccio', f: fiBaixa, max: 100 },
   { m: 'GET', p: '/api/caratules/:id', a: 'sesion', f: caratula },
 ];

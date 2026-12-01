@@ -39,7 +39,10 @@ export type Accion =
   | { t: 'tutor'; claseId: string; docenteId: string | null }
   | { t: 'responsables'; escenarioId: string; etapa: Etapa; docentes: string[] | null; abiertas: boolean }
   | { t: 'escenario'; id: string | null; datos: DatosEscenario; abiertas: boolean }
-  | { t: 'formaCaratula'; forma: FormaCaratula };
+  | { t: 'formaCaratula'; forma: FormaCaratula }
+  /* Bajas temporales del profesorado (ADR 0013) */
+  | { t: 'baja'; titularId: string; sustitutoId: string; inicio: string; finPrevista: string | null }
+  | { t: 'finBaja'; id: string };
 
 export type ResultadoAccion =
   | { ok: true; estado: EstadoEscenaris; extra?: Record<string, unknown> }
@@ -84,6 +87,8 @@ export interface Fuente {
   editarDocente(docenteId: string, nom: string, rol: RolDocente): Promise<void>;
   activarDocente(docenteId: string, actiu: boolean): Promise<void>;
   enlacePendientes(): Promise<{ actiu: boolean; pendents: PendienteEnlace[] }>;
+  /** Baja temporal con un sustituto NUEVO (solo administración): cuenta, código de activación y baja en un paso. */
+  bajaConSustitutoNuevo(d: { titularId: string; nom: string; usuari: string; inicio: string; finPrevista: string | null }): Promise<{ codi: string; caduca: string }>;
   /** Importación de alumnado: vista previa (y, con `importar`, crea las filas buenas). */
   importarAlumnos(filas: EntradaImportacion[], importar: boolean): Promise<{ files: FilaPrevista[]; creats: number }>;
   /** Carátula ya reducida (WebP o JPEG) de un escenario; devuelve la versión nueva. */

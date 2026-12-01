@@ -55,6 +55,8 @@ Especificación funcional extraída del código de Zite (`avaloracion-scenaris-e
 - Solo los **responsables** de la participación (los configurados para escenario + etapa) o la administración.
 - El tutor asigna/registra elecciones y revisa el informe, pero no puntúa escenarios ajenos.
 - Ciclos de un docente = tutoría ∪ escenarios que imparte (configuración, rotaciones, participaciones). Determina qué ve en «Scenari» y «Seguiment».
+- Los responsables se configuran por escenario y etapa **para todo el curso** (confirmado 2026-12-01).
+- **Baja temporal** (2026-12-01, ADR 0013): la dirección registra la baja de un docente con un sustituto (existente o cuenta nueva con código), inicio y fin prevista opcional. Mientras dura, el sustituto es a todos los efectos el tutor y el responsable en lugar del titular (evaluar, texto del 2.º trimestre, informes, elecciones de la tutoría); el titular conserva la cuenta y solo consulta. Al acabar, todo vuelve al titular; lo hecho queda firmado «X (substitucion de Y)». Sin solapes para el mismo titular; un sustituto puede cubrir a varias personas.
 
 ### 5.2 Trimestres 1 y 3 · rúbrica
 - **Tiene que ser rápida** (pantalla más usada; ~26 indicadores): progreso fijo arriba, avance automático al siguiente pendiente, relleno rápido de un bloque (solo los vacíos), bloques completos plegados, «Següent alumne pendent» al cerrar.

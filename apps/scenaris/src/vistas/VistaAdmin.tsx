@@ -3,7 +3,7 @@ import { CalendarRange, ChartColumn, ChevronRight, LayoutGrid, Lock, LockOpen, R
 import { useSesion } from '../sesion';
 import { claseDeAlumno, clasesConAlumnos } from '../componentes/comun';
 import { BarraApilada, Boton, Buscador, COLOR_ESTADO, Confirmar, Etiqueta, Progreso, Segmentado, Selector, Tarjeta, Vacio } from '../ui';
-import { contarEstados, EXPLICACION_MEDIA, FORMAS_CARATULA, type ModoMedia } from '@garona/reglas-escenarios';
+import { esResponsable, contarEstados, EXPLICACION_MEDIA, FORMAS_CARATULA, type ModoMedia } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { useDatos } from '../datos';
 import { CabeceraConsola } from './consola/Consola';
@@ -28,7 +28,7 @@ export function VistaResum() {
   };
   const porClase = clasesConAlumnos(estado).map(cl => ({ cl, ...fila(deTri.filter(p => claseDeAlumno(estado, p.alumnoId).id === cl.id)) }))
     .sort((x, y) => x.pct - y.pct);
-  const porDocente = estado.docentes.map(d => ({ d, ...fila(deTri.filter(p => p.responsables.includes(d.id))) }))
+  const porDocente = estado.docentes.map(d => ({ d, ...fila(deTri.filter(p => esResponsable(estado, d.id, p))) }))
     .filter(x => x.total).sort((x, y) => x.pct - y.pct || y.pend - x.pend);
   const media = porDocente.length ? porDocente.reduce((a, x) => a + x.pct, 0) / porDocente.length : 100;
   const validas = estado.participaciones.length - c.ABSENT;

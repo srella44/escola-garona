@@ -40,8 +40,8 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
   const conPart = filas.flatMap(f => (f.p ? [f.p] : []));
   const elegida = conPart.find(p => p.id === ruta.partId)
     ?? (ruta.turno !== undefined ? conPart.find(p => p.turno === ruta.turno) : undefined)
-    ?? conPart.find(p => puedeEvaluar(yo, p) && abierta(p))
-    ?? conPart.find(p => puedeEvaluar(yo, p))
+    ?? conPart.find(p => puedeEvaluar(estado, yo, p) && abierta(p))
+    ?? conPart.find(p => puedeEvaluar(estado, yo, p))
     ?? conPart[0];
   const doc = tri.modo === 'escrita' ? documentoDe(estado, alumnoId, trimestreId) : null;
   // Al llegar desde «Inici» o un grupo, bajar directo a la rúbrica o al texto (después del «volver arriba»).
@@ -98,7 +98,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
               className="hidden size-11 place-items-center rounded-2xl bg-blau text-white hover:bg-blau-fosc disabled:opacity-30 sm:grid"><ChevronRight size={20} /></button>
           </>
         )}
-        {grupo && tri.modo === 'rubrica' && elegida && puedeEvaluar(yo, elegida) && (
+        {grupo && tri.modo === 'rubrica' && elegida && puedeEvaluar(estado, yo, elegida) && (
           <button type="button" onClick={() => { guardarModo('indicador'); ir(rutaGrupo(estado, yo, grupo, 'indicador')); }}
             className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-linha bg-superficie px-2.5 text-xs font-extrabold text-blau hover:bg-fons">
             <ListChecks size={16} /> Per indicador
@@ -129,7 +129,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
 
       {!filas.length && <Vacio>Encara non i a torns en {tri.nombre}.</Vacio>}
       {filas.length > 0 && (
-        <ul className="grid gap-2 sm:grid-cols-3" aria-label="Scenaris deth trimèstre">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Scenaris deth trimèstre">
           {filas.map(f => {
             const esc = escenario(estado, f.p?.escenarioId ?? f.eleccion?.escenarioId ?? null);
             const sel = !!f.p && f.p.id === elegida?.id;
@@ -154,7 +154,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
                   <PastillaEsc e={esc} />
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate text-sm font-extrabold">{esc!.nombre}</span>
-                    <span className="block truncate text-xs text-suau">Torn {p.turno} · {puedeEvaluar(yo, p) ? nombresResponsables(estado, p.responsables) : 'consulta'}</span>
+                    <span className="block truncate text-xs text-suau">Torn {p.turno} · {puedeEvaluar(estado, yo, p) ? nombresResponsables(estado, p.responsables) : 'consulta'}</span>
                   </span>
                   <span className="size-3 shrink-0 rounded-full" style={{ background: COLOR_ESTADO[p.estado] }} aria-hidden />
                   <span className="sr-only">{p.estado}</span>
@@ -170,7 +170,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
           <div className="flex items-center gap-2 px-1 text-sm">
             <span className="min-w-0 truncate font-black">{escenario(estado, elegida.escenarioId)?.nombre} · Torn {elegida.turno}</span>
             <EstadoChip estado={elegida.estado} />
-            {(puedeEvaluar(yo, elegida) || esTutorDe(estado, yo, clase.id)) && doc?.estado !== 'Validat' && (
+            {(puedeEvaluar(estado, yo, elegida) || esTutorDe(estado, yo, clase.id)) && doc?.estado !== 'Validat' && (
               <button type="button" onClick={() => absencia(elegida)}
                 className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-suau hover:bg-fons">
                 <UserX size={15} /> {elegida.estado === 'ABSENT' ? 'Desmercar absència' : 'Absència'}

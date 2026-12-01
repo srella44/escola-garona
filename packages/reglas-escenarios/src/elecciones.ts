@@ -1,6 +1,7 @@
 import {
-  alumno, anotar, claseDe, nombreCorto, disponibleEnEtapa, esDireccion, escenario, esTutorDe, fallo, nombreAlumno, puedeAsignar, responsablesDe, rubricaPara, trimCorto, trimestre,
+  alumno, anotar, claseDe, nombreCorto, disponibleEnEtapa, esDireccion, escenario, esTutorDe, fallo, firma, nombreAlumno, puedeAsignar, responsablesDe, rubricaPara, trimCorto, trimestre,
 } from './base';
+import { esResponsable } from './efectivo';
 import { CUPO, ocupacion, yaRealizado, type Plaza } from './plazas';
 import { eligeElAlumno, etapaDe } from './etapas';
 import { validarEleccion, type ErrorEleccion } from './eleccion';
@@ -123,13 +124,15 @@ export function registrarEleccion(s: EstadoEscenaris, p: PeticionRegistro, actor
     origen: esAlumno(actor) ? 'Alumne' : 'Mèstre', estado: 'Enregistrada', plaza: r.tipo,
     ...(r.tipo === 'administracion' ? { motivo: p.motivo!.trim() } : {}),
     autorId: esAlumno(actor) ? null : actor.id, at: instante,
+    ...(esAlumno(actor) ? {} : { sustituyeA: firma(s, actor, [cl.tutorId]).sustituyeA }),
   };
+  const quien = esAlumno(actor) ? actor.nombre : firma(s, actor, [cl.tutorId]).nombre;
   let estado: EstadoEscenaris = { ...sinEsta, elecciones: [...s.elecciones.filter(e => e.id !== eleccion.id), eleccion] };
   const detalle = `${a.nombre} · ${cl.nombre} · ${esc.nombre} · ${tri.nombre} · Torn ${p.turno} · ${r.ocupadasDespues}/${CUPO}`;
-  if (r.tipo === 'administracion') estado = anotar(estado, actor.nombre, 'Plaça excepcionau (direccion)', `${detalle} · Motiu: ${p.motivo!.trim()}`, instante);
-  else if (r.tipo === 'cuarta') estado = anotar(estado, actor.nombre, '4a plaça (tutor)', detalle, instante);
-  else if (previa) estado = anotar(estado, actor.nombre, 'Eleccion corregida', detalle, instante);
-  else if (esAlumno(actor)) estado = anotar(estado, actor.nombre, 'Eleccion der alumne', detalle, instante);
+  if (r.tipo === 'administracion') estado = anotar(estado, quien, 'Plaça excepcionau (direccion)', `${detalle} · Motiu: ${p.motivo!.trim()}`, instante);
+  else if (r.tipo === 'cuarta') estado = anotar(estado, quien, '4a plaça (tutor)', detalle, instante);
+  else if (previa) estado = anotar(estado, quien, 'Eleccion corregida', detalle, instante);
+  else if (esAlumno(actor)) estado = anotar(estado, quien, 'Eleccion der alumne', detalle, instante);
   if (s.config.enlace) estado = enlazarEleccion(estado, eleccion.id).estado;
   return { ok: true, estado, tipo: r.tipo };
 }
@@ -156,6 +159,7 @@ export function marcarNoRealizado(s: EstadoEscenaris, actor: Docente, alumnoId: 
   const eleccion: Eleccion = {
     id: previa?.id ?? idEleccion(alumnoId, trimestreId, turno), alumnoId, claseId: claseDe(s, alumnoId)!.id, trimestreId, turno,
     escenarioId: null, origen: 'Mèstre', estado: 'ABSENT', plaza: 'normal', autorId: actor.id, at: instante,
+    sustituyeA: firma(s, actor, [claseDe(s, alumnoId)!.tutorId]).sustituyeA,
   };
   return {
     ok: true,
@@ -163,7 +167,7 @@ export function marcarNoRealizado(s: EstadoEscenaris, actor: Docente, alumnoId: 
       ...s,
       elecciones: [...s.elecciones.filter(e => e.id !== eleccion.id), eleccion],
       participaciones: s.participaciones.filter(p => p.id !== part?.id),
-    }, actor.nombre, 'Torn non realizat (ABSENT)', `${nombreAlumno(s, alumnoId)} · Torn ${turno}`, instante),
+    }, firma(s, actor, [claseDe(s, alumnoId)!.tutorId]).nombre, 'Torn non realizat (ABSENT)', `${nombreAlumno(s, alumnoId)} · Torn ${turno}`, instante),
   };
 }
 
@@ -182,7 +186,7 @@ export function suprimirEleccion(s: EstadoEscenaris, actor: Docente, alumnoId: s
       ...s,
       elecciones: s.elecciones.filter(e => e.id !== el.id),
       participaciones: s.participaciones.filter(p => p.id !== part?.id),
-    }, actor.nombre, el.estado === 'ABSENT' ? 'Torn non realizat desmercat' : 'Eleccion suprimida',
+    }, firma(s, actor, [claseDe(s, alumnoId)!.tutorId]).nombre, el.estado === 'ABSENT' ? 'Torn non realizat desmercat' : 'Eleccion suprimida',
     `${nombreAlumno(s, alumnoId)} · Torn ${turno}${esc ? ` · ${esc.nombre}` : ''}`, instante),
   };
 }
@@ -316,7 +320,7 @@ export function opcionesTurno(s: EstadoEscenaris, alumnoId: string, t: TurnoElec
 /** ¿El docente puede ver la ficha del alumno? (tutor, dirección o responsable de alguna de sus evaluaciones). */
 export function puedeVerAlumno(s: EstadoEscenaris, d: Docente, alumnoId: string) {
   const cl = claseDe(s, alumnoId);
-  return esDireccion(d) || (!!cl && esTutorDe(s, d, cl.id)) || s.participaciones.some(p => p.alumnoId === alumnoId && p.responsables.includes(d.id));
+  return esDireccion(d) || (!!cl && esTutorDe(s, d, cl.id)) || s.participaciones.some(p => p.alumnoId === alumnoId && esResponsable(s, d.id, p));
 }
 
 /* ---------- Vista del alumno (datos mínimos, ADR 0004) ---------- */

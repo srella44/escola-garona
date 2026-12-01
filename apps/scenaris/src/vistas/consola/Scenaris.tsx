@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ImageOff, ImageUp, Plus, Shapes } from 'lucide-react';
 import {
-  COLORES_ESCENARIO, esColor, ETAPAS, FORMAS_CARATULA, guardarEscenario, ICONOS_ESCENARIO, MAX_FRASE_ESCENARIO, NIVELES_ETAPA, nombresDocentes,
+  COLORES_ESCENARIO, esColor, ETAPAS, FORMAS_CARATULA, guardarEscenario, ICONOS_ESCENARIO, MAX_FRASE_ESCENARIO, NIVELES_ETAPA, nombresHoy, estaDeBaja,
   type DatosEscenario, type Escenario, type Etapa, type FormaCaratula,
 } from '@garona/reglas-escenarios';
 import { useDatos } from '../../datos';
@@ -40,13 +40,14 @@ export function VistaConsolaScenaris() {
                   className="flex min-h-20 w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-fons/60">
                   <Caratula e={e} forma={forma} mida="xs" inclinada={false} className="w-14 shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-x-2 font-black">{e.nombre}{!e.activo && <Etiqueta>Inactiu</Etiqueta>}{e.caratula && <Etiqueta tono="info">Cartèl</Etiqueta>}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 font-black">{e.nombre}{!e.activo && <Etiqueta>Inactiu</Etiqueta>}{e.caratula && <Etiqueta tono="info">Cartèl</Etiqueta>}
+                      {etapas.some(et => e.responsables[et]!.some(id => estaDeBaja(estado, id))) && <Etiqueta tono="avis">Substitucion</Etiqueta>}</span>
                     {!etapas.length && <span className="block text-xs font-semibold text-avis">Non disponible en cap d’etapa</span>}
                     {etapas.map(et => {
                       const l = e.responsables[et]!;
                       return (
                         <span key={et} className="block truncate text-xs text-suau">
-                          {et} · {l.length ? nombresDocentes(estado, l) : <b className="text-avis">sense responsable</b>}
+                          {et} · {l.length ? nombresHoy(estado, l) : <b className="text-avis">sense responsable</b>}
                         </span>
                       );
                     })}

@@ -1,4 +1,4 @@
-import { esDireccion, type Registro } from '@garona/reglas-escenarios';
+import { clasesTutor, esDireccion, sustituidosPor, type Registro } from '@garona/reglas-escenarios';
 import { perfil } from '../acceso';
 import { Carga } from '../carga';
 import { filas } from '../db';
@@ -13,7 +13,8 @@ import { docenteDe, type Ctx } from '../tipos';
  *   escenarios del alumnado actual (solo alumno y escenario, para «JA REALIZAT»);
  * - dirección: todas las evaluaciones, textos, informes y ajustes del curso; usuarios escolares; registro;
  * - resto del profesorado: solo el alumnado de su tutoría y el que pasa por sus escenarios (sus
- *   evaluaciones con notas, textos e informes); sin usuarios escolares ni registro.
+ *   evaluaciones con notas, textos e informes); sin usuarios escolares ni registro. Con una baja temporal
+ *   vigente (ADR 0013), el sustituto ve también lo del titular, y el titular sigue viendo lo suyo (consulta).
  */
 async function estat(ctx: Ctx) {
   const u = ctx.usuario!;
@@ -27,11 +28,14 @@ async function estat(ctx: Ctx) {
     await c.participaciones(`p.trimestre_id IN ${enCurso}`, curso);
     await c.textos(c.s.alumnos.map(a => a.id));
   } else {
+    // Yo y las personas a las que hoy sustituyo.
+    const ids = [u.id, ...sustituidosPor(c.s, u.id)];
+    const lista = ids.map(() => '?').join(', ');
     await c.participaciones(`p.trimestre_id IN ${enCurso} AND p.alumne_id IN (
-      SELECT m.alumne_id FROM matricules m JOIN classes cl ON cl.id = m.classe_id WHERE m.curs_id = ? AND cl.tutor_id = ?
-      UNION SELECT p2.alumne_id FROM participacions p2, json_each(p2.responsables) j WHERE j.value = ? AND p2.trimestre_id IN ${enCurso})`,
-    curso, curso, u.id, u.id, curso);
-    const tutor = new Set(c.s.clases.filter(x => x.tutorId === u.id).map(x => x.id));
+      SELECT m.alumne_id FROM matricules m JOIN classes cl ON cl.id = m.classe_id WHERE m.curs_id = ? AND cl.tutor_id IN (${lista})
+      UNION SELECT p2.alumne_id FROM participacions p2, json_each(p2.responsables) j WHERE j.value IN (${lista}) AND p2.trimestre_id IN ${enCurso})`,
+    curso, curso, ...ids, ...ids, curso);
+    const tutor = new Set([...clasesTutor(c.s, u), ...c.s.clases.filter(x => x.tutorId === u.id)].map(x => x.id));
     const visibles = new Set([...c.s.participaciones.map(p => p.alumnoId), ...c.s.alumnos.filter(a => tutor.has(a.claseId)).map(a => a.id)]);
     await c.textos([...visibles]);
   }

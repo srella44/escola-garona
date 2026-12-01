@@ -1,4 +1,4 @@
-import { anotar, claseDe, esDireccion, esTutorDe, fallo, nombreAlumno, puedeEvaluar, trimestre } from './base';
+import { anotar, claseDe, esDireccion, esTutorDe, fallo, firma, nombreAlumno, puedeEvaluar, trimestre } from './base';
 import type { DocumentoTexto, Docente, EstadoEscenaris, EstadoInforme, Participacion, Resultado, VersionTexto } from './tipos';
 
 /*
@@ -111,7 +111,7 @@ function comprobarTurnoAbierto(s: EstadoEscenaris, yo: Docente, p: Participacion
   if (!tri) return 'Trimèstre non trobat.';
   if (tri.modo !== 'escrita') return 'Aguest trimèstre s’avalore damb rubrica.';
   if (tri.cerrado) return 'Eth trimèstre ei barrat.';
-  if (!puedeEvaluar(yo, p)) return 'Sonque es responsables d’aguest scenari pòden escríuer en sòn torn.';
+  if (!puedeEvaluar(s, yo, p)) return 'Sonque es responsables d’aguest scenari pòden escríuer en sòn torn.';
   if (p.estado === 'Acabada') return 'Eth tòn torn ei barrat. Torna-lo a dubrir entà editar.';
   if (p.estado === 'ABSENT') return 'Aguest torn ei mercat coma absència.';
   if (documentoDe(s, p.alumnoId, p.trimestreId).estado === 'Validat') return 'Er informe ja ei validat.';
@@ -137,7 +137,7 @@ export function guardarTexto(s: EstadoEscenaris, yo: Docente, partId: string, te
   const revision = doc.revision + 1;
   const version: VersionTexto = {
     id: `v-${p.alumnoId}-${p.trimestreId}-${revision}`, alumnoId: p.alumnoId, trimestreId: p.trimestreId, turno: p.turno,
-    autorId: yo.id, texto, revision, at: instante,
+    autorId: yo.id, texto, revision, at: instante, sustituyeA: firma(s, yo, p.responsables).sustituyeA,
   };
   const estado = ponerDocumento({
     ...s,
@@ -166,7 +166,7 @@ export function barrarTorn(s: EstadoEscenaris, yo: Docente, partId: string, inst
   const estado = recalcularInforme({
     ...s, participaciones: s.participaciones.map(x => (x.id === p.id ? { ...x, estado: 'Acabada' as const } : x)),
   }, p.alumnoId, p.trimestreId);
-  return { ok: true, estado: anotar(estado, yo.nombre, 'Torn barrat', `${nombreAlumno(s, p.alumnoId)} · ${trimestre(s, p.trimestreId)?.nombre} · Torn ${p.turno}`, instante) };
+  return { ok: true, estado: anotar(estado, firma(s, yo, p.responsables).nombre, 'Torn barrat', `${nombreAlumno(s, p.alumnoId)} · ${trimestre(s, p.trimestreId)?.nombre} · Torn ${p.turno}`, instante) };
 }
 
 /** Un turno cerrado se reabre (responsable o dirección) mientras el informe no esté validado. */
@@ -175,12 +175,12 @@ export function reabrirTorn(s: EstadoEscenaris, yo: Docente, partId: string, ins
   if (!p || p.estado !== 'Acabada') return fallo('Aguest torn non ei barrat.');
   if (trimestre(s, p.trimestreId)?.modo !== 'escrita') return fallo('Aguesta avaloracion ei de rubrica: sonque era direccion la torne a dubrir.');
   if (trimestre(s, p.trimestreId)?.cerrado) return fallo('Eth trimèstre ei barrat.');
-  if (!puedeEvaluar(yo, p)) return fallo('Sonque es responsables o era direccion pòden tornar a dubrir eth torn.');
+  if (!puedeEvaluar(s, yo, p)) return fallo('Sonque es responsables o era direccion pòden tornar a dubrir eth torn.');
   if (documentoDe(s, p.alumnoId, p.trimestreId).estado === 'Validat') return fallo('Er informe ja ei validat: sonque era direccion lo pòt tornar a dubrir.');
   const estado = recalcularInforme({
     ...s, participaciones: s.participaciones.map(x => (x.id === p.id ? { ...x, estado: 'En cors' as const } : x)),
   }, p.alumnoId, p.trimestreId);
-  return { ok: true, estado: anotar(estado, yo.nombre, 'Torn tornat a dubrir', `${nombreAlumno(s, p.alumnoId)} · Torn ${p.turno}`, instante) };
+  return { ok: true, estado: anotar(estado, firma(s, yo, p.responsables).nombre, 'Torn tornat a dubrir', `${nombreAlumno(s, p.alumnoId)} · Torn ${p.turno}`, instante) };
 }
 
 /**
@@ -201,10 +201,10 @@ export function revisarInforme(s: EstadoEscenaris, yo: Docente, alumnoId: string
   }
   const nuevo: DocumentoTexto = {
     ...doc, textoFamilias: tri.modo === 'escrita' ? textoFamilias : doc.textoFamilias,
-    ...(validar ? { estado: 'Validat' as const, validadoPor: yo.nombre } : {}),
+    ...(validar ? { estado: 'Validat' as const, validadoPor: firma(s, yo, [cl.tutorId]).nombre } : {}),
   };
   const estado = ponerDocumento(s, nuevo);
-  return { ok: true, estado: validar ? anotar(estado, yo.nombre, 'Informe validat', `${nombreAlumno(s, alumnoId)} · ${tri.nombre}`, instante) : estado };
+  return { ok: true, estado: validar ? anotar(estado, firma(s, yo, [cl.tutorId]).nombre, 'Informe validat', `${nombreAlumno(s, alumnoId)} · ${tri.nombre}`, instante) : estado };
 }
 
 /** Solo la dirección: un informe validado vuelve a su estado según las evaluaciones. */

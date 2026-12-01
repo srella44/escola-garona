@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Award, Blocks, BookOpen, ChevronDown, ChevronRight, Lightbulb, Puzzle, Rocket, Shapes, Sparkles, Star } from 'lucide-react';
 import {
-  abierta, agrupar, alumno, claseDe, contarEstados, escenario, indicadoresDe, nombresDocentes, ordenTrabajo, puedeEvaluar, siguienteIndicadorGrupo, trimestre,
+  clasesTutor,
+  abierta, agrupar, alumno, claseDe, contarEstados, escenario, indicadoresDe, nombresHoy, ordenTrabajo, puedeEvaluar, siguienteIndicadorGrupo, trimestre,
   type Alumno, type Clase, type Docente, type EstadoEscenaris, type Grupo, type Nivel, type Participacion, type Trimestre,
 } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
@@ -17,7 +18,7 @@ export const trimestreDe = (s: EstadoEscenaris, id: string): Trimestre => trimes
 export const clasesConAlumnos = (s: EstadoEscenaris) => s.clases.filter(c => s.alumnos.some(a => a.claseId === c.id));
 
 /** «Mèstra Aura e Mèstre Dàrius» */
-export const nombresResponsables = (s: EstadoEscenaris, ids: readonly string[]) => nombresDocentes(s, ids);
+export const nombresResponsables = (s: EstadoEscenaris, ids: readonly string[]) => nombresHoy(s, ids);
 
 export const turnosDe = (s: EstadoEscenaris, trimestreId: string) =>
   s.turnos.filter(t => t.trimestreId === trimestreId).sort((a, b) => a.numero - b.numero);
@@ -80,7 +81,7 @@ export function BuscadorAlumnos() {
 /** Texto corto de un trimestre: «1èr trim.» */
 export const trimCorto = (s: EstadoEscenaris, id: string) => { const t = trimestre(s, id); return t ? `${t.numero}${t.numero === 1 ? 'èr' : 'au'} trim.` : ''; };
 
-export const claseTutor = (s: EstadoEscenaris, docenteId: string) => s.clases.find(c => c.tutorId === docenteId);
+export const claseTutor = (s: EstadoEscenaris, docenteId: string) => clasesTutor(s, { id: docenteId })[0];
 
 /* ---------- Grupos de evaluación (escenario · trimestre · turno) ---------- */
 
@@ -109,7 +110,7 @@ export function grupoDe(s: EstadoEscenaris, clave: string): Grupo | undefined {
  */
 export function rutaGrupo(s: EstadoEscenaris, yo: Docente, g: Grupo, modo: ModoAvaluar): Ruta {
   const pendientes = g.parts.filter(abierta).sort(ordenTrabajo(s));
-  const siguiente = pendientes.find(p => puedeEvaluar(yo, p)) ?? pendientes[0] ?? g.parts[0];
+  const siguiente = pendientes.find(p => puedeEvaluar(s, yo, p)) ?? pendientes[0] ?? g.parts[0];
   const lista = g.parts.map(p => p.alumnoId);
   if (modo === 'indicador' && trimestre(s, g.trimestreId)?.modo === 'rubrica' && siguiente.rubricaId) {
     const parts = g.parts.filter(p => p.rubricaId === siguiente.rubricaId);
@@ -137,7 +138,7 @@ export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false,
   const e = escenario(estado, g.escenarioId) ?? { emoji: '·', nombre: '—', color: '#8a90a6', icono: 'estela' as const };
   const lista = g.parts.map(p => p.alumnoId);
   const pendientes = g.parts.filter(abierta);
-  const siguiente = [...pendientes].sort(ordenTrabajo(estado)).find(p => puedeEvaluar(yo, p));
+  const siguiente = [...pendientes].sort(ordenTrabajo(estado)).find(p => puedeEvaluar(estado, yo, p));
   const clases = [...new Set(g.parts.map(p => claseDeAlumno(estado, p.alumnoId).nombre))].join(', ');
   return (
     <li className="bg-superficie">

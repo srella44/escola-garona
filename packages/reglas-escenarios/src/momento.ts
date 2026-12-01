@@ -1,4 +1,5 @@
 import { alumnosDeClase, clasesTutor, esDireccion, trimestre } from './base';
+import { esResponsable } from './efectivo';
 import { eleccionDe } from './elecciones';
 import { abierta, agrupar, ordenTrabajo, type Grupo } from './evaluacion';
 import type { Docente, EstadoEscenaris, Participacion, TurnoEleccion } from './tipos';
@@ -43,7 +44,7 @@ export function momentoDocente(s: EstadoEscenaris, yo: Docente): Momento {
   const abiertoAlumnado = turnoConHuecos(s, yo, vivos.filter(t => t.abierto));
   if (abiertoAlumnado) return abiertoAlumnado;
 
-  const mias = s.participaciones.filter(p => p.responsables.includes(yo.id));
+  const mias = s.participaciones.filter(p => esResponsable(s, yo.id, p));
   const siguiente = mias.filter(abierta).sort(ordenTrabajo(s))[0];
   if (siguiente) {
     if (trimestre(s, siguiente.trimestreId)?.modo === 'escrita') {

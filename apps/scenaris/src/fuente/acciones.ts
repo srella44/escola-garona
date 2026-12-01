@@ -1,7 +1,7 @@
 import {
   ajustar, alternarAbsencia, alternarTurnoAlumnado, barrarTorn, cerrarParticipacion, cerrarTrimestre, crearTurno, fijarEnlace, fijarModoMedia,
   guardarTexto, marcarNoRealizado, ponerNotas, reabrirInforme, reabrirParticipacion, reabrirTorn, registrarEleccion, revisarInforme, suprimirEleccion,
-  alternarBajaAlumno, asignarResponsables, asignarTutor, fijarFormaCaratula, guardarAlumno, guardarEscenario,
+  acabarSustitucion, crearSustitucion, alternarBajaAlumno, asignarResponsables, asignarTutor, fijarFormaCaratula, guardarAlumno, guardarEscenario,
   type Docente, type EstadoEscenaris,
 } from '@garona/reglas-escenarios';
 import type { Accion, ResultadoAccion } from './tipos';
@@ -58,5 +58,7 @@ export function aplicar(s: EstadoEscenaris, a: Accion, yo: Docente, instante: st
       return r.ok ? { ok: true, estado: r.estado, extra: { id: r.escenario.id, actualizades: r.actualizadas } } : r;
     }
     case 'formaCaratula': return fijarFormaCaratula(s, yo, a.forma, instante);
+    case 'baja': return crearSustitucion(s, yo, { titularId: a.titularId, sustitutoId: a.sustitutoId, inicio: a.inicio, finPrevista: a.finPrevista }, idNuevo(), instante);
+    case 'finBaja': return acabarSustitucion(s, yo, a.id, instante);
   }
 }

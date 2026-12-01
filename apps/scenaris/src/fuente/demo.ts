@@ -1,6 +1,6 @@
 import { normalizarUsuarioEscolar } from '@garona/acceso';
 import {
-  cambiarCaratula, enlazarPendientes, escenario, importarAlumnos, limpiarDocente, motivoNoBaja, motivoNoCambioRol, nombreAlumno, previaImportacion,
+  cambiarCaratula, crearSustitucion, enlazarPendientes, fechaLocal, escenario, importarAlumnos, limpiarDocente, motivoNoBaja, motivoNoCambioRol, nombreAlumno, previaImportacion,
   registrarEleccion, trimestre, turnosAbiertosAlumno, vistaAlumno,
   type Docente, type EstadoEscenaris, type RolDocente,
 } from '@garona/reglas-escenarios';
@@ -27,10 +27,12 @@ export function crearFuenteDemo(): Fuente {
   const intentos = { fallos: 0, hasta: 0 };
   let n = 0;
   const instante = () => new Date().toISOString();
+  /** El estado con el día de hoy (decide qué bajas temporales están vigentes). */
+  const hoy = () => { estado = { ...estado, hoy: fechaLocal(new Date()) }; return estado; };
   const yo = (): Docente => estado.docentes.find(d => d.id === persona)!;
   const perfil = (d: Docente): Perfil => ({ id: d.id, nombre: d.nombre, usuario: USUARIOS_DOCENTES[d.id] ?? d.id, rol: d.rol });
   const demo: ControlDemo = {
-    personas: estado.docentes,
+    get personas() { return estado.docentes; },
     persona: () => persona,
     setPersona: id => { persona = id; },
     reiniciar: () => { estado = inicial(); inactivos = []; alumnoId = null; },
@@ -57,9 +59,9 @@ export function crearFuenteDemo(): Fuente {
     activar: async () => perfil(yo()),
     salir: async () => undefined,
     cambiarPin: async () => undefined,
-    estado: async () => ({ estado, yo: yo() }),
+    estado: async () => ({ estado: hoy(), yo: yo() }),
     accion: async a => {
-      const r = aplicar(estado, a, yo(), instante(), () => `r-demo-${++n}`);
+      const r = aplicar(hoy(), a, yo(), instante(), () => `r-demo-${++n}`);
       if (r.ok) estado = r.estado;
       return r;
     },
@@ -120,6 +122,19 @@ export function crearFuenteDemo(): Fuente {
       estado = r.estado;
     },
     urlCaratula: (_id, version) => caratulas.get(version) ?? '',
+    bajaConSustitutoNuevo: async d => {
+      if (yo().rol !== 'admin') throw new ErrorFuente(403, 'Sonque era administracion crea compdes naus: tria un docent qu’existisque.', 'prohibit');
+      const l = limpiarDocente({ nombre: d.nom, usuario: d.usuari, rol: 'mestre' });
+      if (!l.ok) throw new ErrorFuente(422, l.mensaje, 'regla');
+      if (Object.values(USUARIOS_DOCENTES).includes(l.datos.usuario)) throw new ErrorFuente(409, 'Aguest usatgèr ja existís.', 'conflicte');
+      const id = `d-nou-${++n}`;
+      const con: EstadoEscenaris = { ...hoy(), docentes: [...estado.docentes, { id, nombre: l.datos.nombre, rol: 'mestre' }] };
+      const r = crearSustitucion(con, yo(), { titularId: d.titularId, sustitutoId: id, inicio: d.inicio, finPrevista: d.finPrevista }, `b-demo-${++n}`, instante());
+      if (!r.ok) throw new ErrorFuente(422, r.mensaje, 'regla');
+      USUARIOS_DOCENTES[id] = l.datos.usuario;
+      estado = r.estado;
+      return { codi: '246810', caduca: new Date(Date.now() + 72 * 3600_000).toISOString() };
+    },
     codigo: async () => ({ codi: '246810', caduca: new Date(Date.now() + 72 * 3600_000).toISOString() }),
     desbloquear: async () => undefined,
     enlacePendientes: async () => ({

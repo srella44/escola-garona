@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alternarBajaAlumno, anyoNacimiento, asignarResponsables, asignarTutor, candidatosUsuario, cambiarCaratula, claseDeTexto, entradasConMapeo,
   fijarFormaCaratula, guardarAlumno, guardarEscenario, importarAlumnos, limpiarDocente, motivoNoBaja, motivoNoCambioRol, nombreCorto,
-  pareceCabecera, parsearCsv, previaImportacion, resumenPrevia, sugerirMapeo, sugerirUsuario, tipoImagen, validarCaratula, vistaAlumno,
+  pareceCabecera, parsearCsv, previaImportacion, resumenPrevia, resumenUsuarios, sugerirMapeo, sugerirUsuario, tipoImagen, validarCaratula, vistaAlumno,
   type DatosEscenario, type EstadoEscenaris, type Resultado,
 } from '../src';
 import { INSTANTE_DEMO, estadoInicial } from '../src/semilla';
@@ -104,6 +104,40 @@ describe('importación', () => {
     expect(s.registro[0]).toMatchObject({ accion: 'Alumnat importat', detalle: '1 alumnes naui · 6 files sautades' });
     expect(msg(importarAlumnos(s0, mestre, p, () => 'x', T))).toMatch(/direccion/);
     expect(msg(importarAlumnos(s0, admin, p.filter(f => f.estado === 'error'), () => 'x', T))).toMatch(/cap de fila/);
+  });
+  it('cabeceras habituales: nombre de usuario, dos apellidos, nivel y grupo aparte, correo', () => {
+    expect(sugerirMapeo(['Nom de l’alumne', 'Primer cognom', 'Segon cognom', 'Grup classe', 'Nom d’usuari'])).toEqual({ nombre: 0, apellidos: 1, apellidos2: 2, clase: 3, usuario: 4 });
+    expect(sugerirMapeo(['Nombre', 'Apellido 1', 'Apellido 2', 'Curso', 'Grupo', 'Nombre de usuario'])).toEqual({ nombre: 0, apellidos: 1, apellidos2: 2, clase: 3, grupo: 4, usuario: 5 });
+    expect(sugerirMapeo(['First name', 'Last name', 'Class', 'Username'])).toEqual({ nombre: 0, apellidos: 1, clase: 2, usuario: 3 });
+    expect(sugerirMapeo(['user_name', 'Nòm', 'Cognòms', 'Classa'])).toEqual({ usuario: 0, nombre: 1, apellidos: 2, clase: 3 });
+    expect(sugerirMapeo(['Alumne', 'Grup', 'Correu electrònic'])).toEqual({ nombre: 0, clase: 1, usuario: 2 });
+    // Con usuario y correo, manda el usuario.
+    expect(sugerirMapeo(['Nom', 'Classe', 'Correu', 'Usuari']).usuario).toBe(3);
+    expect(pareceCabecera(['Nora', 'Pradèr', '4au A'])).toBe(false);
+    const e = entradasConMapeo([['Nora', 'Pradèr', 'Lana', '4t', 'A', 'N.Prader2017@escola.exemple']], { nombre: 0, apellidos: 1, apellidos2: 2, clase: 3, grupo: 4, usuario: 5 });
+    expect(e).toEqual([{ nombre: 'Nora', apellidos: 'Pradèr Lana', clase: '4t A', usuario: 'N.Prader2017@escola.exemple' }]);
+    expect(entradasConMapeo([['Nil', '4au A', 'A']], { nombre: 0, clase: 1, grupo: 2 })[0].clase).toBe('4au A');
+    const p = previaImportacion(s0, e);
+    expect(p[0]).toMatchObject({ estado: 'crear', usuario: 'n.prader2017', usuarioSugerido: false, claseId: 'c-4a', apellidos: 'Pradèr Lana' });
+  });
+  it('usuario del fichero: se usa tal cual (validado); repetido en el fichero o en la base → error; vacío → propuesto', () => {
+    const ya = s0.alumnos[3].usuario!;
+    const p = previaImportacion(s0, entradasConMapeo([
+      ['Nil', 'Sola', '4au A', ''], // la propuesta sería «n.sola2017», pero la fila 4 la trae escrita
+      ['Pau', 'Tuca', '4au A', 'P.Tuca2017'],
+      ['Pol', 'Tuca', '4au B', 'p.tuca2017'],
+      ['Nadia', 'Sola', '4au B', 'n.sola2017'],
+      ['Ona', 'Sèrra', '4au B', ya],
+      ['Iu', 'Vidal', '4au B', 'i vidal'],
+    ], { nombre: 0, apellidos: 1, clase: 2, usuario: 3 }));
+    expect(p.map(f => f.estado)).toEqual(['crear', 'crear', 'error', 'crear', 'error', 'error']);
+    expect(p[0]).toMatchObject({ usuario: 'ni.sola2017', usuarioSugerido: true });
+    expect(p[1]).toMatchObject({ usuario: 'p.tuca2017', usuarioSugerido: false, mensaje: '' });
+    expect(p[2].mensaje).toBe('Er usatgèr «p.tuca2017» ja ei ena fila 2.');
+    expect(p[3]).toMatchObject({ usuario: 'n.sola2017', usuarioSugerido: false });
+    expect(p[4].mensaje).toMatch(/ja l’a un aute alumne/);
+    expect(p[5].mensaje).toMatch(/Usatgèr non valid/);
+    expect(resumenUsuarios(p)).toEqual({ fichero: 2, sugeridos: 1 });
   });
   it('dos filas nuevas sin usuario no reciben el mismo', () => {
     const p = previaImportacion(s0, entradasConMapeo([['Nil', 'Sola', '4au A'], ['Nina', 'Sola', '4au B']], { nombre: 0, apellidos: 1, clase: 2 }));

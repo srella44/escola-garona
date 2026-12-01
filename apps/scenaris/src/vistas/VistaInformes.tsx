@@ -3,7 +3,7 @@ import { ChartColumn, ChevronRight, FileText } from 'lucide-react';
 import { useSesion } from '../sesion';
 import { alumnosDeClase, claseDeAlumno, clasesConAlumnos } from '../componentes/comun';
 import { Cabecera, Etiqueta, Segmentado, Vacio, type Tono } from '../ui';
-import { documentoDe, esDireccion, esTutorDe, type EstadoInforme } from '@garona/reglas-escenarios';
+import { esResponsable, documentoDe, esDireccion, esTutorDe, type EstadoInforme } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 
 const TONO: Record<EstadoInforme, Tono> = { Pendent: 'neutro', 'En cors': 'info', 'Entà revisar': 'avis', Validat: 'ok', Barrat: 'neutro' };
@@ -20,7 +20,7 @@ export function VistaInformes() {
   const [tri, setTri] = useState(() => estado.trimestres.find(t => estado.documentos.some(d => d.trimestreId === t.id && d.estado === 'Entà revisar'))?.id
     ?? estado.trimestres.find(t => !t.cerrado)?.id ?? estado.trimestres[0]?.id ?? '');
   const misClases = clasesConAlumnos(estado).filter(c => clasesTut.includes(c)
-    || estado.participaciones.some(p => p.responsables.includes(yo.id) && claseDeAlumno(estado, p.alumnoId).id === c.id));
+    || estado.participaciones.some(p => esResponsable(estado, yo.id, p) && claseDeAlumno(estado, p.alumnoId).id === c.id));
   const orden: Record<EstadoInforme, number> = { 'Entà revisar': 0, 'En cors': 1, Pendent: 2, Validat: 3, Barrat: 4 };
   const filas = alumnosDeClase(estado, claseId).map(a => ({ a, doc: documentoDe(estado, a.id, tri) }))
     .sort((x, y) => orden[x.doc.estado] - orden[y.doc.estado]);

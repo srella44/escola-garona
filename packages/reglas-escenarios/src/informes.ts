@@ -1,4 +1,5 @@
-import { anotar, claseDe, esDireccion, escenario, esTutorDe, fallo, indicadoresDe, media, nombreAlumno, r2, trimestre } from './base';
+import { anotar, claseDe, esDireccion, escenario, esTutorDe, fallo, firma, indicadoresDe, media, nombreAlumno, r2, trimestre } from './base';
+import { esResponsable } from './efectivo';
 import { abierta } from './evaluacion';
 import { documentoDe, recalcularInforme } from './textos';
 import type { Ajuste, Docente, EstadoEscenaris, Indicador, ModoMedia, Nota, Participacion, Resultado } from './tipos';
@@ -92,14 +93,14 @@ export function ajustar(s: EstadoEscenaris, yo: Docente, alumnoId: string, trime
   if (calculada === undefined) return fallo('Objectiu non valid.');
   const doc = documentoDe(s, alumnoId, trimestreId);
   if (doc.estado === 'Validat' && !esDireccion(yo)) return fallo('Er informe ja ei validat: sonque era direccion lo pòt cambiar.');
-  const nuevo: Ajuste = { alumnoId, trimestreId, objetivo, valor: r2(valor), motivo: motivo.trim(), autor: yo.nombre, calculada };
+  const nuevo: Ajuste = { alumnoId, trimestreId, objetivo, valor: r2(valor), motivo: motivo.trim(), autor: firma(s, yo, [cl.tutorId]).nombre, calculada };
   let estado: EstadoEscenaris = { ...s, ajustes: [...s.ajustes.filter(a => !(a.alumnoId === alumnoId && a.trimestreId === trimestreId && a.objetivo === objetivo)), nuevo] };
   if (doc.estado === 'Validat') {
     estado = { ...estado, documentos: estado.documentos.map(d => (d.alumnoId === alumnoId && d.trimestreId === trimestreId ? { ...d, estado: 'En cors' as const, validadoPor: undefined } : d)) };
     estado = recalcularInforme(estado, alumnoId, trimestreId);
   }
   const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(2).replace('.', ','));
-  return { ok: true, estado: anotar(estado, yo.nombre, 'Ajustament finau', `${nombreAlumno(s, alumnoId)} · ${objetivo}: ${fmt(calculada)} → ${fmt(nuevo.valor)} · ${nuevo.motivo}`, instante) };
+  return { ok: true, estado: anotar(estado, nuevo.autor, 'Ajustament finau', `${nombreAlumno(s, alumnoId)} · ${objetivo}: ${fmt(calculada)} → ${fmt(nuevo.valor)} · ${nuevo.motivo}`, instante) };
 }
 
 /** La dirección cambia la regla de la media de bloque y área (queda en el registro). */
@@ -132,7 +133,7 @@ export function avisosDe(s: EstadoEscenaris, yo: Docente): Aviso[] {
   const out: Aviso[] = [];
   const tri = (id: string) => trimestre(s, id)?.nombre ?? '';
   if (!esDireccion(yo)) {
-    for (const p of s.participaciones.filter(p => p.estado === 'Pendent' && p.responsables.includes(yo.id))) {
+    for (const p of s.participaciones.filter(p => p.estado === 'Pendent' && esResponsable(s, yo.id, p))) {
       out.push({ id: `p-${p.id}`, tipo: 'evaluacion', titulo: `Avaloracion pendenta · ${nombreAlumno(s, p.alumnoId)}`,
         detalle: `${escenario(s, p.escenarioId)?.nombre} · ${tri(p.trimestreId)} · Torn ${p.turno}`, alumnoId: p.alumnoId, trimestreId: p.trimestreId, partId: p.id });
     }

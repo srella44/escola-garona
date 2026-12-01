@@ -1,6 +1,6 @@
 import {
-  ETAPAS, FORMAS_CARATULA, ICONOS_ESCENARIO, MODO_MEDIA_POR_DEFECTO, NIVELES, type Alumno, type Ajuste, type Clase, type Docente, type DocumentoTexto, type Eleccion, type Escenario,
-  type EstadoEscenaris, type Etapa, type FormaCaratula, type IconoEscenario, type Indicador, type Nivel, type Nota, type Participacion, type Rubrica, type RolDocente, type Trimestre,
+  ETAPAS, fechaLocal, FORMAS_CARATULA, ICONOS_ESCENARIO, MODO_MEDIA_POR_DEFECTO, NIVELES, type Alumno, type Ajuste, type Clase, type Docente, type DocumentoTexto, type Eleccion, type Escenario,
+  type EstadoEscenaris, type Etapa, type FormaCaratula, type IconoEscenario, type Indicador, type Nivel, type Nota, type Participacion, type Rubrica, type RolDocente, type Sustitucion, type Trimestre,
   type TurnoEleccion, type VersionTexto,
 } from '@garona/reglas-escenarios';
 import { filas, filasEn, str, type R } from './db';
@@ -48,11 +48,13 @@ const aEleccion = (r: R): Eleccion => ({
   id: String(r.id), alumnoId: String(r.alumne_id), claseId: String(r.classe_id), trimestreId: String(r.trimestre_id), turno: Number(r.torn),
   escenarioId: str(r.escenari_id), origen: r.origen === 'Alumne' ? 'Alumne' : 'Mèstre', estado: String(r.estat) as Eleccion['estado'],
   plaza: PLAZA[String(r.placa)] ?? 'normal', ...(r.motiu ? { motivo: String(r.motiu) } : {}), autorId: str(r.autor_id), at: String(r.creat),
+  ...(r.substitucio_de ? { sustituyeA: String(r.substitucio_de) } : {}),
 });
 const aParticipacion = (r: R): Participacion => ({
   id: String(r.id), eleccionId: String(r.eleccio_id), alumnoId: String(r.alumne_id), trimestreId: String(r.trimestre_id), turno: Number(r.torn),
   escenarioId: String(r.escenari_id), rubricaId: str(r.rubrica_id), responsables: lista(r.responsables),
   estado: String(r.estat) as Participacion['estado'], ...(r.estat_anterior ? { estadoAnterior: String(r.estat_anterior) as Participacion['estado'] } : {}), notas: {},
+  ...(r.avaluat_per ? { autorId: String(r.avaluat_per), sustituyeA: str(r.substitucio_de) } : {}),
 });
 const aDocumento = (r: R): DocumentoTexto => ({
   alumnoId: String(r.alumne_id), trimestreId: String(r.trimestre_id), texto: String(r.texte), revision: Number(r.revisio),
@@ -60,7 +62,10 @@ const aDocumento = (r: R): DocumentoTexto => ({
 });
 const aVersion = (r: R): VersionTexto => ({
   id: String(r.id), alumnoId: String(r.alumne_id), trimestreId: String(r.trimestre_id), turno: Number(r.torn), autorId: String(r.autor_id),
-  texto: String(r.texte), revision: Number(r.revisio), at: String(r.at),
+  texto: String(r.texte), revision: Number(r.revisio), at: String(r.at), ...(r.substitucio_de ? { sustituyeA: String(r.substitucio_de) } : {}),
+});
+const aSustitucion = (r: R): Sustitucion => ({
+  id: String(r.id), titularId: String(r.titular_id), sustitutoId: String(r.substitut_id), inicio: String(r.inici), finPrevista: str(r.fi_prevista), fin: str(r.fi),
 });
 const aAjuste = (r: R): Ajuste => ({
   alumnoId: String(r.alumne_id), trimestreId: String(r.trimestre_id), objetivo: String(r.objectiu), valor: Number(r.valor), motivo: String(r.motiu),
@@ -84,7 +89,7 @@ export class Carga {
     const curso = await db.prepare(`SELECT id, nom FROM cursos WHERE estat = 'Actiu'`).first<R>();
     if (!curso) throw new ErrorApi(409, 'sense_curs', 'Non i a cap cors actiu.');
     const c = String(curso.id);
-    const [tri, cla, alu, doc, esc, eta, rub, ind, tor, cfg] = await db.batch([
+    const [tri, cla, alu, doc, esc, eta, rub, ind, tor, cfg, sub] = await db.batch([
       db.prepare(`SELECT * FROM trimestres WHERE curs_id = ? ORDER BY numero`).bind(c),
       db.prepare(`SELECT * FROM classes WHERE curs_id = ?`).bind(c),
       db.prepare(`SELECT a.id, a.nom, a.cognoms, a.usuari, a.actiu, m.classe_id FROM alumnes a JOIN matricules m ON m.alumne_id = a.id
@@ -98,6 +103,8 @@ export class Carga {
         ORDER BY i.rubrica_id, i.ordre`).bind(c),
       db.prepare(`SELECT t.* FROM torns t JOIN trimestres tr ON tr.id = t.trimestre_id WHERE tr.curs_id = ? ORDER BY tr.numero, t.numero`).bind(c),
       db.prepare(`SELECT clau, valor FROM configuracio`),
+      // Bajas temporales del curso (pocas filas; con su historial): deciden quién es tutor o responsable hoy.
+      db.prepare(`SELECT * FROM substitucions WHERE curs_id = ? ORDER BY inici`).bind(c),
     ]);
     const res = (x: D1Result) => x.results as R[];
     const trimestres: Trimestre[] = res(tri).map(r => ({
@@ -136,7 +143,7 @@ export class Carga {
     }));
     const conf = Object.fromEntries(res(cfg).map(r => [String(r.clau), String(r.valor)]));
     return new Carga(ctx, {
-      curso: { id: c, nombre: String(curso.nom) }, trimestres, clases, alumnos, ...(op.bajas ? { bajas: todos.filter(x => !x.activo).map(x => x.a) } : {}),
+      curso: { id: c, nombre: String(curso.nom) }, hoy: fechaLocal(ctx.instante), sustituciones: res(sub).map(aSustitucion), trimestres, clases, alumnos, ...(op.bajas ? { bajas: todos.filter(x => !x.activo).map(x => x.a) } : {}),
       docentes, escenarios, rubricas, turnos,
       elecciones: [], historico: [], participaciones: [], versiones: [], documentos: [], ajustes: [],
       config: {

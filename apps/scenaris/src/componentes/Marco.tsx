@@ -6,7 +6,7 @@ import {
 import { useSesion, type Ruta } from '../sesion';
 import { Perfil } from './Perfil';
 import { Modal } from '../ui';
-import { esDireccion, puedeAsignar, avisosDe, type Docente, type RolDocente } from '@garona/reglas-escenarios';
+import { esTutorDe, esDireccion, puedeAsignar, avisosDe, type Docente, type RolDocente } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 import { clasesConAlumnos } from './comun';
 import { SECCIONES } from '../vistas/consola/Consola';
@@ -184,7 +184,7 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
   const { estado, yo } = useDatos();
   const { ruta, raiz } = useSesion();
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({ classes: true, seguiment: true, admin: true });
-  const esTutor = clasesConAlumnos(estado).some(c => c.tutorId === yo.id);
+  const esTutor = clasesConAlumnos(estado).some(c => esTutorDe(estado, yo, c.id));
   const go = (r: Ruta) => { raiz(r); alNavegar?.(); };
 
   const Item = ({ e, sub = false }: { e: Entrada; sub?: boolean }) => {

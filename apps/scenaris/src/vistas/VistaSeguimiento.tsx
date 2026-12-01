@@ -4,7 +4,7 @@ import {
   ListaGrupos, agrupar, claseDeAlumno, clasesConAlumnos,
 } from '../componentes/comun';
 import { BarraApilada, COLOR_ESTADO, Cabecera, Chips, LeyendaPuntos, Segmentado, Selector, Vacio } from '../ui';
-import { esDireccion, contarEstados, type Participacion } from '@garona/reglas-escenarios';
+import { esResponsable, esDireccion, contarEstados, type Participacion } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 
 type FiltroEstado = 'toti' | 'abiertas' | 'Acabada';
@@ -21,9 +21,9 @@ export function VistaSeguimiento({ general }: { general: boolean }) {
   const [resp, setResp] = useState('');
   const [filtro, setFiltro] = useState<FiltroEstado>('abiertas');
 
-  const base = general ? estado.participaciones : estado.participaciones.filter(p => p.responsables.includes(yo.id));
+  const base = general ? estado.participaciones : estado.participaciones.filter(p => esResponsable(estado, yo.id, p));
   const filtradas = base.filter(p => (tri === 'toti' || p.trimestreId === tri) && (!clase || claseDeAlumno(estado, p.alumnoId).id === clase)
-    && (!resp || p.responsables.includes(resp)));
+    && (!resp || esResponsable(estado, resp, p)));
   const c = contarEstados(filtradas);
   const pasa = (p: Participacion) => filtro === 'toti' || (filtro === 'Acabada' ? p.estado === 'Acabada' || p.estado === 'ABSENT' : p.estado === 'Pendent' || p.estado === 'En cors');
   const grupos = agrupar(estado, filtradas).filter(g => g.parts.some(pasa));

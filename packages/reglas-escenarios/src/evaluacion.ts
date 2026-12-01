@@ -1,6 +1,7 @@
 import {
-  alumno, anotar, claseDe, esDireccion, escenario, esTutorDe, fallo, indicadoresDe, media, nombreAlumno, puedeEvaluar, trimestre,
+  alumno, anotar, claseDe, esDireccion, escenario, esTutorDe, fallo, firma, indicadoresDe, media, nombreAlumno, puedeEvaluar, trimestre,
 } from './base';
+import { esResponsable } from './efectivo';
 import { recalcularInforme, documentoDe } from './textos';
 import type { Docente, EstadoEscenaris, Indicador, Nota, Participacion, Resultado } from './tipos';
 
@@ -17,7 +18,7 @@ function comprobarEditable(s: EstadoEscenaris, yo: Docente, p: Participacion | u
   if (!tri) return 'Trimèstre non trobat.';
   if (tri.cerrado) return 'Eth trimèstre ei barrat.';
   if (tri.modo !== 'rubrica') return 'En aguest trimèstre era avaloracion ei escrita.';
-  if (!puedeEvaluar(yo, p)) return 'Sonque es responsables d’aguest scenari pòden avalorar.';
+  if (!puedeEvaluar(s, yo, p)) return 'Sonque es responsables d’aguest scenari pòden avalorar.';
   if (p.estado === 'Acabada') return 'Avaloracion acabada: sonque era direccion la pòt tornar a dubrir.';
   if (p.estado === 'ABSENT') return 'Absència mercada: aguesta avaloracion non s’edite.';
   if (documentoDe(s, p.alumnoId, p.trimestreId).estado === 'Validat' && !esDireccion(yo)) return 'Er informe ja ei validat.';
@@ -40,7 +41,7 @@ export function ponerNotas(s: EstadoEscenaris, yo: Docente, partId: string, camb
     else if (!esNotaValida(v)) return fallo('Nòta non valida (1–4 o «Non avalorat»).');
     else notas[id] = v;
   }
-  const nueva: Participacion = { ...p, notas, estado: 'En cors' };
+  const nueva: Participacion = { ...p, notas, estado: 'En cors', ...autoria(s, yo, p) };
   return { ok: true, estado: recalcularInforme({ ...s, participaciones: s.participaciones.map(x => (x.id === p.id ? nueva : x)) }, p.alumnoId, p.trimestreId) };
 }
 
@@ -72,9 +73,12 @@ export function cerrarParticipacion(s: EstadoEscenaris, yo: Docente, partId: str
   if (!inds.some(i => typeof p.notas[i.id] === 'number')) return fallo('Cau avalorar aumens un indicador.');
   const notas = { ...p.notas };
   for (const i of inds) if (notas[i.id] === undefined) notas[i.id] = 'NO';
-  const estado = recalcularInforme({ ...s, participaciones: s.participaciones.map(x => (x.id === partId ? { ...x, notas, estado: 'Acabada' as const } : x)) }, p.alumnoId, p.trimestreId);
-  return { ok: true, estado: anotar(estado, yo.nombre, 'Avaloracion barrada', detalleParticipacion(s, p), instante) };
+  const estado = recalcularInforme({ ...s, participaciones: s.participaciones.map(x => (x.id === partId ? { ...x, notas, estado: 'Acabada' as const, ...autoria(s, yo, p) } : x)) }, p.alumnoId, p.trimestreId);
+  return { ok: true, estado: anotar(estado, firma(s, yo, p.responsables).nombre, 'Avaloracion barrada', detalleParticipacion(s, p), instante) };
 }
+
+/** Autoría de un cambio de notas: quién y, si sustituye a un responsable de baja, a quién (ADR 0013). */
+const autoria = (s: EstadoEscenaris, yo: Docente, p: Participacion) => ({ autorId: yo.id, sustituyeA: firma(s, yo, p.responsables).sustituyeA });
 
 /** Reabrir una evaluación acabada: solo la dirección, con registro. Un informe validado vuelve a «Entà revisar». */
 export function reabrirParticipacion(s: EstadoEscenaris, yo: Docente, partId: string, instante: string): Resultado {
@@ -97,7 +101,7 @@ export function alternarAbsencia(s: EstadoEscenaris, yo: Docente, partId: string
   const p = s.participaciones.find(x => x.id === partId);
   if (!p) return fallo('Avaloracion non trobada.');
   const cl = claseDe(s, p.alumnoId);
-  if (!puedeEvaluar(yo, p) && !(cl && esTutorDe(s, yo, cl.id))) return fallo('Sonque es responsables, eth tutor o era direccion pòden mercar absència.');
+  if (!puedeEvaluar(s, yo, p) && !(cl && esTutorDe(s, yo, cl.id))) return fallo('Sonque es responsables, eth tutor o era direccion pòden mercar absència.');
   if (trimestre(s, p.trimestreId)?.cerrado) return fallo('Eth trimèstre ei barrat.');
   if (documentoDe(s, p.alumnoId, p.trimestreId).estado === 'Validat' && !esDireccion(yo)) return fallo('Er informe ja ei validat: sonque era direccion pòt cambiar-lo.');
   const marcar = p.estado !== 'ABSENT';
@@ -105,7 +109,7 @@ export function alternarAbsencia(s: EstadoEscenaris, yo: Docente, partId: string
     ? { ...p, estado: 'ABSENT', estadoAnterior: p.estado }
     : { ...p, estado: p.estadoAnterior ?? 'Pendent', estadoAnterior: undefined };
   const estado = recalcularInforme({ ...s, participaciones: s.participaciones.map(x => (x.id === partId ? nueva : x)) }, p.alumnoId, p.trimestreId);
-  return { ok: true, marcada: marcar, estado: anotar(estado, yo.nombre, marcar ? 'Absència mercada' : 'Absència desmercada', detalleParticipacion(s, p), instante) };
+  return { ok: true, marcada: marcar, estado: anotar(estado, firma(s, yo, [...p.responsables, cl?.tutorId]).nombre, marcar ? 'Absència mercada' : 'Absència desmercada', detalleParticipacion(s, p), instante) };
 }
 
 /* ---------- Rúbrica rápida ---------- */
@@ -185,7 +189,7 @@ export function siguientePendiente(s: EstadoEscenaris, yo: Docente, actual: Part
   const orden = (p: Participacion) => s.alumnos.findIndex(a => a.id === p.alumnoId);
   const candidatas = s.participaciones.filter(p => p.id !== actual.id && p.trimestreId === actual.trimestreId
     && (p.estado === 'Pendent' || p.estado === 'En cors')
-    && (p.responsables.includes(yo.id) || (esDireccion(yo) && mismoGrupo(p))));
+    && (esResponsable(s, yo.id, p) || (esDireccion(yo) && mismoGrupo(p))));
   candidatas.sort((a, b) => Number(mismoGrupo(b)) - Number(mismoGrupo(a)) || a.turno - b.turno
     || a.escenarioId.localeCompare(b.escenarioId) || orden(a) - orden(b));
   return candidatas[0] ?? null;
@@ -223,7 +227,7 @@ export function ordenTrabajo(s: EstadoEscenaris) {
 /** Trimestre que abre la ficha si no se indica: el que tiene trabajo mío pendiente, si no el último con evaluaciones. */
 export function trimestrePorDefecto(s: EstadoEscenaris, alumnoId: string, yo: Docente) {
   const parts = s.participaciones.filter(p => p.alumnoId === alumnoId);
-  return s.trimestres.find(t => parts.some(p => p.trimestreId === t.id && abierta(p) && puedeEvaluar(yo, p)))?.id
+  return s.trimestres.find(t => parts.some(p => p.trimestreId === t.id && abierta(p) && puedeEvaluar(s, yo, p)))?.id
     ?? [...s.trimestres].reverse().find(t => parts.some(p => p.trimestreId === t.id))?.id
     ?? s.trimestres[0]?.id ?? '';
 }

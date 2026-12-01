@@ -45,7 +45,7 @@ export function sentenciasCambios(ctx: Ctx, antes: EstadoEscenaris, despues: Est
     out.push(db.prepare(`INSERT INTO configuracio (clau, valor) VALUES ('enlac', ?), ('mode_mitjana', ?), ('forma_caratula', ?) ON CONFLICT (clau) DO UPDATE SET valor = excluded.valor`)
       .bind(despues.config.enlace ? '1' : '0', despues.config.modoMedia, despues.config.formaCaratula ?? 'adhesiu'));
   }
-  out.push(...sentenciasCentro(ctx, antes, despues));
+  out.push(...sentenciasCentro(ctx, antes, despues, actor));
   const turnos = diff(antes, despues, s => s.turnos, x => x.id);
   for (const x of turnos.nuevos) {
     out.push(db.prepare(`INSERT INTO torns (id, trimestre_id, numero, nom, obert_alumnat, nivells, escenaris) VALUES (?, ?, ?, ?, ?, ?, ?)`)
@@ -61,19 +61,20 @@ export function sentenciasCambios(ctx: Ctx, antes: EstadoEscenaris, despues: Est
   const elecs = diff(antes, despues, s => s.elecciones, x => x.id);
   for (const p of parts.borrados) out.push(db.prepare(`DELETE FROM participacions WHERE id = ?`).bind(p.id));
   for (const e of elecs.borrados) out.push(db.prepare(`DELETE FROM eleccions WHERE id = ?`).bind(e.id));
-  const filaEleccion = (e: Eleccion) => [e.alumnoId, e.claseId, e.trimestreId, e.turno, e.escenarioId, e.origen, e.estado, PLAZA_BD[e.plaza], e.motivo ?? null, e.autorId ?? null] as const;
+  const filaEleccion = (e: Eleccion) => [e.alumnoId, e.claseId, e.trimestreId, e.turno, e.escenarioId, e.origen, e.estado, PLAZA_BD[e.plaza], e.motivo ?? null, e.autorId ?? null, e.sustituyeA ?? null] as const;
   for (const e of elecs.nuevos) {
-    out.push(db.prepare(`INSERT INTO eleccions (id, alumne_id, classe_id, trimestre_id, torn, escenari_id, origen, estat, placa, motiu, autor_id, creat, modificat)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(e.id, ...filaEleccion(e), e.at ?? t, t));
+    out.push(db.prepare(`INSERT INTO eleccions (id, alumne_id, classe_id, trimestre_id, torn, escenari_id, origen, estat, placa, motiu, autor_id, substitucio_de, creat, modificat)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(e.id, ...filaEleccion(e), e.at ?? t, t));
   }
   for (const [, e] of elecs.cambiados) {
     out.push(db.prepare(`UPDATE eleccions SET alumne_id = ?, classe_id = ?, trimestre_id = ?, torn = ?, escenari_id = ?, origen = ?, estat = ?, placa = ?, motiu = ?, autor_id = ?,
-      creat = ?, modificat = ? WHERE id = ?`).bind(...filaEleccion(e), e.at ?? t, t, e.id));
+      substitucio_de = ?, creat = ?, modificat = ? WHERE id = ?`).bind(...filaEleccion(e), e.at ?? t, t, e.id));
   }
-  const filaPart = (p: Participacion) => [p.eleccionId, p.alumnoId, p.trimestreId, p.turno, p.escenarioId, p.rubricaId, JSON.stringify(p.responsables), p.estado, p.estadoAnterior ?? null] as const;
+  const filaPart = (p: Participacion) => [p.eleccionId, p.alumnoId, p.trimestreId, p.turno, p.escenarioId, p.rubricaId, JSON.stringify(p.responsables), p.estado, p.estadoAnterior ?? null,
+    p.autorId ?? null, p.sustituyeA ?? null] as const;
   for (const p of parts.nuevos) {
-    out.push(db.prepare(`INSERT INTO participacions (id, eleccio_id, alumne_id, trimestre_id, torn, escenari_id, rubrica_id, responsables, estat, estat_anterior, modificat)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pendent', ?, ?)`).bind(p.id, ...filaPart(p).slice(0, 7), p.estadoAnterior ?? null, t));
+    out.push(db.prepare(`INSERT INTO participacions (id, eleccio_id, alumne_id, trimestre_id, torn, escenari_id, rubrica_id, responsables, estat, estat_anterior, avaluat_per,
+      substitucio_de, modificat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pendent', ?, ?, ?, ?)`).bind(p.id, ...filaPart(p).slice(0, 7), p.estadoAnterior ?? null, p.autorId ?? null, p.sustituyeA ?? null, t));
   }
   // Notas antes de cambiar el estado (cerrar = rellenar con «Non avalorat» y después «Acabada»).
   const notas = (p: Participacion, prev: Participacion | undefined) => {
@@ -96,14 +97,14 @@ export function sentenciasCambios(ctx: Ctx, antes: EstadoEscenaris, despues: Est
     const { notas: _np, ...restoP } = p;
     if (igual(restoA, restoP)) continue;
     out.push(db.prepare(`UPDATE participacions SET eleccio_id = ?, alumne_id = ?, trimestre_id = ?, torn = ?, escenari_id = ?, rubrica_id = ?, responsables = ?, estat = ?,
-      estat_anterior = ?, modificat = ? WHERE id = ?`).bind(...filaPart(p), t, p.id));
+      estat_anterior = ?, avaluat_per = ?, substitucio_de = ?, modificat = ? WHERE id = ?`).bind(...filaPart(p), t, p.id));
   }
 
   const docs = diff(antes, despues, s => s.documentos, x => k2(x));
   // Versiones antes que el informe: la revisión única por alumno y trimestre hace de guarda (dos guardados a la vez → 409).
   for (const v of diff(antes, despues, s => s.versiones, x => x.id).nuevos) {
-    out.push(db.prepare(`INSERT INTO versions_text (id, alumne_id, trimestre_id, torn, autor_id, texte, revisio, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(v.id, v.alumnoId, v.trimestreId, v.turno, v.autorId, v.texto, v.revision, v.at));
+    out.push(db.prepare(`INSERT INTO versions_text (id, alumne_id, trimestre_id, torn, autor_id, texte, revisio, at, substitucio_de) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(v.id, v.alumnoId, v.trimestreId, v.turno, v.autorId, v.texto, v.revision, v.at, v.sustituyeA ?? null));
   }
   for (const d of [...docs.nuevos, ...docs.cambiados.map(([, x]) => x)]) {
     out.push(db.prepare(`INSERT INTO informes (alumne_id, trimestre_id, texte, revisio, estat, texte_families, validat_per, modificat) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -133,7 +134,7 @@ const filaAlumno = (a: Alumno) => ({ nom: a.nombrePila ?? a.nombre, cognoms: a.a
  * disponibilidad + responsables por etapa. El alumnado se compara junto con las bajas (pasar de una lista a
  * la otra es cambiar `actiu`); el usuario escolar solo se escribe si cambia (fuera de la dirección no se carga).
  */
-function sentenciasCentro(ctx: Ctx, antes: EstadoEscenaris, despues: EstadoEscenaris): D1PreparedStatement[] {
+function sentenciasCentro(ctx: Ctx, antes: EstadoEscenaris, despues: EstadoEscenaris, actor: { id: string | null; nombre: string }): D1PreparedStatement[] {
   const db = ctx.db;
   const out: D1PreparedStatement[] = [];
   const conActivo = (s: EstadoEscenaris) => [...s.alumnos.map(a => ({ ...a, activo: true })), ...(s.bajas ?? []).map(a => ({ ...a, activo: false }))];
@@ -188,6 +189,18 @@ function sentenciasCentro(ctx: Ctx, antes: EstadoEscenaris, despues: EstadoEscen
           ON CONFLICT (escenari_id, etapa) DO UPDATE SET responsables = excluded.responsables`).bind(d.id, et, JSON.stringify(b)));
       }
     }
+  }
+  // Bajas temporales: alta (con el curso y quién la crea) y fin (una sola vez; la base no deja más).
+  const sub = diff(antes, despues, s => s.sustituciones ?? [], x => x.id);
+  if (sub.borrados.length) throw regla('Es baixes non s’esborren.');
+  for (const x of sub.nuevos) {
+    out.push(db.prepare(`INSERT INTO substitucions (id, curs_id, titular_id, substitut_id, inici, fi_prevista, fi, creat_per) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(x.id, despues.curso.id, x.titularId, x.sustitutoId, x.inicio, x.finPrevista, x.fin, actor.id));
+  }
+  for (const [a, x] of sub.cambiados) {
+    if (a.fin === null && x.fin !== null) {
+      out.push(db.prepare(`UPDATE substitucions SET fi = ?, acabat_per = ?, acabat_at = ? WHERE id = ? AND fi IS NULL`).bind(x.fin, actor.id, ctx.instante, x.id));
+    } else throw regla('Sonque se pòt acabar ua baixa dubèrta.');
   }
   return out;
 }

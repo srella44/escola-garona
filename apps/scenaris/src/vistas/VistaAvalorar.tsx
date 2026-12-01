@@ -4,7 +4,7 @@ import { useSesion } from '../sesion';
 import { abierta, agrupar, claseDeAlumno, guardarModo, leerModo, rutaGrupo, trimCorto, trimestreDe, type ModoAvaluar } from '../componentes/comun';
 import { PastillaEsc, varEsc } from '../componentes/Escenario';
 import { Cabecera, Chips, Puntos, Segmentado, Vacio } from '../ui';
-import { escenario } from '@garona/reglas-escenarios';
+import { esResponsable, escenario } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 
 /*
@@ -17,7 +17,7 @@ export function VistaAvalorar() {
   const { ir } = useSesion();
   const [modo, setModo] = useState<ModoAvaluar>(leerModo);
   const [filtro, setFiltro] = useState<'pend' | 'toti'>('pend');
-  const mias = estado.participaciones.filter(p => p.responsables.includes(yo.id));
+  const mias = estado.participaciones.filter(p => esResponsable(estado, yo.id, p));
   const grupos = agrupar(estado, mias);
   const abiertos = grupos.filter(g => g.parts.some(abierta));
   const lista = (filtro === 'pend' ? abiertos : grupos).sort((a, b) => Number(b.parts.some(abierta)) - Number(a.parts.some(abierta)));

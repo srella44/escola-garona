@@ -1,4 +1,5 @@
 import { anotar, clase, docente, esDireccion, escenario, fallo, nombresDocentes } from './base';
+import { motivoNoBajaCuenta } from './sustituciones';
 import { ETAPAS, etapaDe, NIVELES, type Etapa, type Nivel } from './etapas';
 import {
   FORMAS_CARATULA, ICONOS_ESCENARIO, type Alumno, type Docente, type Escenario, type EstadoEscenaris, type FormaCaratula, type IconoEscenario,
@@ -331,7 +332,7 @@ export function motivoNoBaja(s: EstadoEscenaris, yo: Pick<Docente, 'id'>, id: st
   if (tutorias.length) return `Ei tutor de ${tutorias.join(', ')}: prumèr cambia era tutoria.`;
   const esc = s.escenarios.filter(e => Object.values(e.responsables).some(l => l?.includes(id))).map(e => e.nombre);
   if (esc.length) return `Ei responsable de ${esc.join(', ')}: prumèr cambia es responsables.`;
-  return null;
+  return motivoNoBajaCuenta(s, id);
 }
 /** ¿Se puede cambiar el rol? Nadie se quita su propia administración y siempre queda alguna. */
 export function motivoNoCambioRol(yo: Pick<Docente, 'id'>, id: string, rolAntes: RolDocente, rolNuevo: RolDocente, admins: number): string | null {

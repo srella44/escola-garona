@@ -3,7 +3,7 @@ import { useSinSauvar } from '@garona/actualizacion/react';
 import { actualizador } from '../version';
 import { AlertTriangle, Lock, NotebookPen, RotateCcw, Save } from 'lucide-react';
 import { Boton, Segmentado, Tarjeta } from '../ui';
-import { escenario, docente, puedeEvaluar, participacionDe, documentoDe, versionesDe, atribuirAutoria, puedeBarrarTorn, type Participacion, type Docente, type EstadoEscenaris } from '@garona/reglas-escenarios';
+import { escenario, nombreAutor, puedeEvaluar, participacionDe, documentoDe, versionesDe, atribuirAutoria, puedeBarrarTorn, type Participacion, type Docente, type EstadoEscenaris } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { useDatos } from '../datos';
 
@@ -67,7 +67,7 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
   const [conflicto, setConflicto] = useState<{ texto: string; revision: number } | null>(null);
   const [pestana, setPestana] = useState<'editar' | 'autoria'>('editar');
   const esc = escenario(estado, p.escenarioId)!;
-  const puede = puedeEvaluar(yo, p);
+  const puede = puedeEvaluar(estado, yo, p);
   const validado = doc.estado === 'Validat';
   const editable = puede && (p.estado === 'Pendent' || p.estado === 'En cors') && !validado;
   const sucio = borrador !== versionBase(estado, p, base);
@@ -186,7 +186,7 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
         <ul className="space-y-1.5 pb-3">
           {[...versiones].reverse().map(v => (
             <li key={v.id} className="flex flex-wrap gap-x-2 border-l-4 pl-2 text-xs" style={{ borderColor: colorTurno(v.turno).borde }}>
-              <b>Version {v.revision}</b><span>Torn {v.turno}</span><span className="text-suau">{docente(estado, v.autorId)?.nombre} · {fechaCorta(v.at)}</span>
+              <b>Version {v.revision}</b><span>Torn {v.turno}</span><span className="text-suau">{nombreAutor(estado, v.autorId, v.sustituyeA)} · {fechaCorta(v.at)}</span>
             </li>
           ))}
         </ul>

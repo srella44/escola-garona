@@ -308,6 +308,7 @@ export function estadoInicial(): EstadoEscenaris {
     versiones: textos.versiones,
     documentos: [...informesT1(textos.participaciones), ...textos.documentos],
     ajustes: [],
+    sustituciones: [],
     config: { enlace: false, modoMedia: MODO_MEDIA_POR_DEFECTO },
     registro: [{ at: '2026-11-20T09:12:00.000Z', quien: 'Mèstre Bòrt', accion: '4a plaça (tutor)', detalle: '4au B · Ràdio · Torn 3' }],
   };

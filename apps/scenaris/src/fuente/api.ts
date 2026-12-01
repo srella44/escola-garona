@@ -74,6 +74,8 @@ function peticion(a: Accion): [string, Datos] {
       responsables: a.datos.responsables, obertes: a.abiertas,
     }];
     case 'formaCaratula': return ['/api/direccio/caratules/forma', { forma: a.forma }];
+    case 'baja': return ['/api/direccio/baixes', { titularId: a.titularId, substitutId: a.sustitutoId, inici: a.inicio, fiPrevista: a.finPrevista }];
+    case 'finBaja': return [`/api/direccio/baixes/${enc(a.id)}/fi`, {}];
   }
 }
 
@@ -115,6 +117,9 @@ export function crearFuenteApi(): Fuente {
     })).versio,
     quitarCaratula: async id => { await pedir('POST', `/api/direccio/escenaris/${enc(id)}/caratula/treir`); },
     urlCaratula: (id, version) => `/api/caratules/${enc(id)}?v=${enc(version)}`,
+    bajaConSustitutoNuevo: async d => pedir<{ codi: string; caduca: string }>('POST', '/api/direccio/baixes', {
+      titularId: d.titularId, nouSubstitut: { nom: d.nom, usuari: d.usuari }, inici: d.inicio, fiPrevista: d.finPrevista,
+    }),
     enlacePendientes: async () => pedir<{ actiu: boolean; pendents: PendienteEnlace[] }>('GET', '/api/direccio/enlac'),
     webAlumnat: async () => pedir<{ obert: boolean; sessio: boolean }>('GET', '/api/alumnat/web'),
     entrarAlumno: async usuari => { await pedir('POST', '/api/alumnat/entrar', { usuari }); },

@@ -6,6 +6,7 @@ import {
 } from '../componentes/comun';
 import { PastillaEsc, varEsc } from '../componentes/Escenario';
 import {
+  bajaVigente, docente, esResponsable, fechaCorta,
   clasesDeEleccion, escenario, esDireccion, esTutorDe, indicadoresDe, momentoDocente, sinEscenario, trimestre, type Escenario,
 } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
@@ -23,11 +24,12 @@ export function VistaInici() {
   const { ir } = useSesion();
   const [totes, setTotes] = useState(false);
   const m = momentoDocente(estado, yo);
+  const baja = bajaVigente(estado, yo.id);
   const triActual = estado.trimestres.find(t => !t.cerrado) ?? estado.trimestres.at(-1);
 
   // ---- Per hèr
   const tareas: Tarea[] = [];
-  const mias = estado.participaciones.filter(p => p.responsables.includes(yo.id));
+  const mias = estado.participaciones.filter(p => esResponsable(estado, yo.id, p));
   const clasesTut = esDireccion(yo) ? clasesConAlumnos(estado) : clasesConAlumnos(estado).filter(c => esTutorDe(estado, yo, c.id));
   const informes = estado.documentos.filter(d => d.estado === 'Entà revisar' && clasesTut.some(c => c.id === claseDeAlumno(estado, d.alumnoId).id));
   if (informes.length) {
@@ -75,6 +77,12 @@ export function VistaInici() {
         </p>
       </div>
 
+      {baja && (
+        <p className="rounded-3xl border-2 border-avis/30 bg-avis-suau p-3 text-sm font-semibold text-tinta" role="note" data-testid="avis-baixa">
+          <b>Ès de baixa temporau</b>{baja.finPrevista ? ` enquia eth ${fechaCorta(baja.finPrevista)}` : ''}. Es tues tasques les hè {docente(estado, baja.sustitutoId)?.nombre ?? '—'}:
+          tu pòs consultar-les, mès non cambiar-les.
+        </p>
+      )}
       <Ara m={m} />
 
       <section>
@@ -133,7 +141,7 @@ function Ara({ m }: { m: ReturnType<typeof momentoDocente> }) {
     titulo = `Era tua part deth tèxte de ${m.pendientes} ${m.pendientes === 1 ? 'alumne' : 'alumnes'}`;
     meta = `${trimestreDe(estado, m.trimestreId).nombre} · comentari compartit · prumèr: ${alumnoDe(estado, m.siguiente.alumnoId).nombre}`;
     barra = { hechos: m.total - m.pendientes, total: m.total, texto: <><b className="font-black">{m.pendientes} de {m.total}</b> pendents</>, derecha: `${m.total - m.pendientes} hèts` };
-    const g = agrupar(estado, estado.participaciones.filter(p => p.responsables.includes(yo.id) && p.trimestreId === m.trimestreId)).find(x => x.parts.includes(m.siguiente));
+    const g = agrupar(estado, estado.participaciones.filter(p => esResponsable(estado, yo.id, p) && p.trimestreId === m.trimestreId)).find(x => x.parts.includes(m.siguiente));
     accion = { t: 'Contunhar', r: rutaEvaluar(estado, m.siguiente, g?.parts.filter(abierta).sort(ordenTrabajo(estado)).map(p => p.alumnoId)) };
   } else if (m.tipo === 'eleccions') {
     const clase = estado.clases.find(c => c.id === m.claseId);
