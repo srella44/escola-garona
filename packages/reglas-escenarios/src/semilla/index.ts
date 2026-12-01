@@ -66,7 +66,8 @@ export const ALUMNOS: Alumno[] = CON_ALUMNOS.flatMap((c, ci) =>
       id: `a-${c.id}-${i + 1}`,
       nombre: `${NOMBRES[n]} ${INICIALES[(n * 7) % INICIALES.length]}.`,
       claseId: c.id,
-      usuario: `${NOMBRES[n][0].toLowerCase()}.${APELLIDOS[n]}${ANO[c.nivel] ?? 2016}`,
+      // Como los correos escolares: sin acentos.
+      usuario: `${NOMBRES[n][0].toLowerCase()}.${APELLIDOS[n]}${ANO[c.nivel] ?? 2016}`.normalize('NFD').replace(/\p{Diacritic}/gu, ''),
     };
   }));
 

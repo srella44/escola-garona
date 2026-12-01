@@ -1,0 +1,132 @@
+// Esquema D1 «escola» (migrations/escola): se aplica a un SQLite en memoria (node:sqlite) con las claves
+// foráneas activas, como en D1, y se comprueba que la base rechaza lo que las reglas prohíben aunque un
+// endpoint se equivoque: una elección por turno, nadie repite, cupos 3/4.ª/dirección, trimestre barrado,
+// evaluación acabada, versiones y registro de solo añadir. En JS para no depender de los tipos de Node.
+import { readdirSync, readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, expect, it } from 'vitest';
+
+const DIR = new URL('../../../migrations/escola/', import.meta.url);
+
+function base() {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON;');
+  for (const f of readdirSync(DIR).filter(x => x.endsWith('.sql')).sort()) db.exec(readFileSync(new URL(f, DIR), 'utf8'));
+  const run = (sql, ...p) => db.prepare(sql).run(...p);
+  const falla = (re, sql, ...p) => expect(() => run(sql, ...p)).toThrow(re);
+  run(`INSERT INTO cursos (id, nom, estat) VALUES ('c26', '2026–2027', 'Actiu')`);
+  run(`INSERT INTO trimestres (id, curs_id, numero, nom, mode) VALUES ('t1', 'c26', 1, '1èr trimèstre', 'rubrica'), ('t2', 'c26', 2, '2au trimèstre', 'escrita')`);
+  run(`INSERT INTO docents (id, nom, usuari, rol) VALUES ('d1', 'Mèstra demo', 'mestra.demo', 'mestre'), ('d2', 'Direccion demo', 'direccio.demo', 'admin')`);
+  for (const [id, nivell, grup] of [['4a', '4au', 'A'], ['4b', '4au', 'B'], ['5a', '5au', 'A']]) {
+    run(`INSERT INTO classes (id, curs_id, nivell, grup, nom, tutor_id) VALUES (?, 'c26', ?, ?, ?, 'd1')`, id, nivell, grup, `${nivell} ${grup}`);
+  }
+  for (let i = 1; i <= 8; i++) {
+    for (const c of ['4a', '4b', '5a']) {
+      run(`INSERT INTO alumnes (id, nom, usuari) VALUES (?, ?, ?)`, `${c}-${i}`, `Alumne ficticí ${c}-${i}`, `x.demo${c}${i}`);
+      run(`INSERT INTO matricules (alumne_id, curs_id, classe_id) VALUES (?, 'c26', ?)`, `${c}-${i}`, c);
+    }
+  }
+  run(`INSERT INTO escenaris (id, nom, color) VALUES ('e1', 'Laboratòri', '#2779AE'), ('e2', 'Òrt', '#527B2A')`);
+  run(`INSERT INTO rubriques (id, etapa, versio, nom) VALUES ('r1', 'Cicle superior', 1, 'Rubrica demo')`);
+  run(`INSERT INTO indicadors (id, rubrica_id, ordre, codi, texte, bloc, bloc_titol, area, area_titol) VALUES ('i1', 'r1', 1, '1', 'Indicador demo', 'A1', 'Blòc', 'AA', 'Area')`);
+  /** Elección de `alumne` en el turno 1 del 1.er trimestre. */
+  const elegir = (alumne, escenari = 'e1', placa = 'normal', motiu = null, torn = 1, trimestre = 't1') => run(
+    `INSERT INTO eleccions (id, alumne_id, classe_id, trimestre_id, torn, escenari_id, origen, estat, placa, motiu) VALUES (?, ?, ?, ?, ?, ?, 'Mèstre', 'Enregistrada', ?, ?)`,
+    `el-${alumne}-${trimestre}-${torn}`, alumne, alumne.split('-')[0], trimestre, torn, escenari, placa, motiu);
+  return { db, run, falla, elegir };
+}
+
+describe('esquema D1 «escola»', () => {
+  it('crea las tablas', () => {
+    const { db } = base();
+    const tablas = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all().map(r => r.name);
+    expect(tablas).toEqual([
+      'ajustos', 'alumnes', 'classes', 'configuracio', 'credencials', 'cursos', 'docents', 'eleccions', 'escenaris', 'escenaris_etapa', 'indicadors',
+      'informes', 'intents_ip', 'intents_usuari', 'matricules', 'notes', 'participacions', 'peticions_ip', 'registre', 'rubriques', 'sessions_alumne',
+      'sessions_auth', 'torns', 'trimestres', 'versions_text',
+    ]);
+  });
+
+  it('una elección por alumno y turno; nadie repite escenario (tampoco en otro trimestre)', () => {
+    const { elegir } = base();
+    elegir('4a-1');
+    expect(() => elegir('4a-1', 'e2')).toThrow(/UNIQUE/);
+    expect(() => elegir('4a-1', 'e1', 'normal', null, 2)).toThrow(/UNIQUE/);
+    elegir('4a-1', 'e2', 'normal', null, 2);
+  });
+
+  it('cupo: 3 por clase; 4.ª del tutor solo con 3; una clase por nivel; dirección con motivo', () => {
+    const { elegir, run } = base();
+    for (const a of ['4a-1', '4a-2', '4a-3']) elegir(a);
+    expect(() => elegir('4a-4')).toThrow(/cupo: COMPLET/);
+    // Otra clase: su propio cupo.
+    elegir('4b-1');
+    // 4.ª sin la clase llena: no.
+    expect(() => elegir('4b-2', 'e1', 'quarta')).toThrow(/cupo: QUARTA/);
+    elegir('4a-4', 'e1', 'quarta');
+    expect(() => elegir('4a-5', 'e1', 'quarta')).toThrow(/cupo: QUARTA/);
+    // 4.ª en 4au B cuando 4au A ya la usa: no; 5au es otro nivel: sí.
+    for (const a of ['4b-2', '4b-3']) elegir(a);
+    expect(() => elegir('4b-4', 'e1', 'quarta')).toThrow(/cupo: QUARTA/);
+    for (const a of ['5a-1', '5a-2', '5a-3']) elegir(a);
+    elegir('5a-4', 'e1', 'quarta');
+    // Dirección: sin motivo no; con motivo, las que hagan falta.
+    expect(() => elegir('4a-5', 'e1', 'direccio')).toThrow(/CHECK/);
+    elegir('4a-5', 'e1', 'direccio', 'Excepcion ficticia');
+    elegir('4b-4', 'e1', 'direccio', 'Excepcion ficticia');
+    // Cambiar de escenario una elección cuenta como entrar en el nuevo.
+    for (const a of ['4a-6', '4a-7', '4a-8']) elegir(a, 'e2');
+    expect(() => run(`UPDATE eleccions SET escenari_id = 'e2' WHERE id = 'el-4a-1-t1-1'`)).toThrow(/cupo: COMPLET/);
+    // Actualizar otra columna de una fila ya dentro no vuelve a contar.
+    run(`UPDATE eleccions SET estat = 'Enlaçada' WHERE id = 'el-4a-1-t1-1'`);
+  });
+
+  it('ABSENT sin escenario y nunca del alumno; el alumno no usa plazas excepcionales', () => {
+    const { run } = base();
+    const ins = (estat, escenari, origen, placa = 'normal') => run(
+      `INSERT INTO eleccions (id, alumne_id, classe_id, trimestre_id, torn, escenari_id, origen, estat, placa) VALUES ('x', '4a-1', '4a', 't1', 1, ?, ?, ?, ?)`,
+      escenari, origen, estat, placa);
+    expect(() => ins('ABSENT', 'e1', 'Mèstre')).toThrow(/CHECK/);
+    expect(() => ins('ABSENT', null, 'Alumne')).toThrow(/CHECK/);
+    expect(() => ins('Enregistrada', 'e1', 'Alumne', 'quarta')).toThrow(/CHECK|cupo/);
+    ins('ABSENT', null, 'Mèstre');
+  });
+
+  it('notas: evaluación acabada o trimestre barrado no cambian; una evaluación con notas no se borra', () => {
+    const { run, elegir, falla } = base();
+    elegir('4a-1');
+    run(`INSERT INTO participacions (id, eleccio_id, alumne_id, trimestre_id, torn, escenari_id, rubrica_id, responsables) VALUES ('p1', 'el-4a-1-t1-1', '4a-1', 't1', 1, 'e1', 'r1', '["d1"]')`);
+    run(`INSERT INTO notes (participacio_id, indicador_id, valor) VALUES ('p1', 'i1', 3)`);
+    falla(/CHECK/, `UPDATE notes SET valor = 5 WHERE participacio_id = 'p1'`);
+    falla(/avaloracio damb donades/, `DELETE FROM participacions WHERE id = 'p1'`);
+    run(`UPDATE participacions SET estat = 'Acabada' WHERE id = 'p1'`);
+    falla(/avaloracio barrada/, `UPDATE notes SET valor = 2 WHERE participacio_id = 'p1'`);
+    falla(/avaloracio barrada/, `DELETE FROM notes WHERE participacio_id = 'p1'`);
+    run(`UPDATE participacions SET estat = 'En cors' WHERE id = 'p1'`);
+    run(`UPDATE notes SET valor = 2 WHERE participacio_id = 'p1'`);
+    run(`UPDATE trimestres SET estat = 'Barrat' WHERE id = 't1'`);
+    falla(/trimestre barrat/, `UPDATE participacions SET estat = 'Acabada' WHERE id = 'p1'`);
+    falla(/trimestre barrat/, `INSERT INTO eleccions (id, alumne_id, classe_id, trimestre_id, torn, escenari_id, origen, estat) VALUES ('y', '4a-2', '4a', 't1', 1, 'e2', 'Mèstre', 'Enregistrada')`);
+    falla(/trimestre barrat/, `DELETE FROM eleccions WHERE id = 'el-4a-1-t1-1'`);
+  });
+
+  it('versiones del texto: revisión única por alumno y trimestre y solo añadir', () => {
+    const { run, falla } = base();
+    const v = (id, rev) => run(`INSERT INTO versions_text (id, alumne_id, trimestre_id, torn, autor_id, texte, revisio, at) VALUES (?, '4a-1', 't2', 1, 'd1', 'Tèxte ficticí', ?, '2027-02-01T09:00:00Z')`, id, rev);
+    v('v1', 1);
+    expect(() => v('v1b', 1)).toThrow(/UNIQUE/);
+    falla(/sonque se pòt apondre/, `UPDATE versions_text SET texte = 'x'`);
+    falla(/sonque se pòt apondre/, `DELETE FROM versions_text`);
+  });
+
+  it('ajustes con motivo y entre 1 y 4; registro de solo añadir; un solo curso activo', () => {
+    const { run, falla } = base();
+    falla(/CHECK/, `INSERT INTO ajustos (alumne_id, trimestre_id, objectiu, valor, motiu, autor) VALUES ('4a-1', 't1', 'block:A1', 3, ' ', 'x')`);
+    falla(/CHECK/, `INSERT INTO ajustos (alumne_id, trimestre_id, objectiu, valor, motiu, autor) VALUES ('4a-1', 't1', 'block:A1', 4.5, 'm', 'x')`);
+    run(`INSERT INTO ajustos (alumne_id, trimestre_id, objectiu, valor, motiu, autor) VALUES ('4a-1', 't1', 'block:A1', 3.5, 'Motiu ficticí', 'x')`);
+    run(`INSERT INTO registre (actor_nom, accio) VALUES ('x', 'Prova')`);
+    falla(/sonque se pòt apondre/, `UPDATE registre SET accio = 'y'`);
+    falla(/sonque se pòt apondre/, `DELETE FROM registre`);
+    falla(/UNIQUE/, `INSERT INTO cursos (id, nom, estat) VALUES ('c27', '2027–2028', 'Actiu')`);
+  });
+});
