@@ -43,7 +43,10 @@ marcador y ningún secreto.
    Después, el resto de cuentas desde «Consòla › Centre › Professorat e accèssi» (alta, «Còdi d’accès», «Desblocar»).
 6. Comprobar: `curl -sI https://scenaris-escolagarona.pages.dev/ | grep -i -E 'content-security|referrer|strict-transport'`,
    entrar con una cuenta, abrir `/alumnat` (debe decir «Era web ei barrada»).
-7. Opcional (recomendado): regla de *Rate Limiting* de Cloudflare sobre `/api/acceso/*` y `/api/alumnat/entrar`.
+7. **Versión (ADR 0011):** cada build registra su service worker (`/sw.js?v=<id>`) y escribe `dist/version.json`; la API
+   rechaza (409 VERSION) las apps de otra versión y quien tenga la app abierta ve «Ia ua version naua». Comprobar
+   `curl -sI https://scenaris-escolagarona.pages.dev/version.json | grep -i cache-control` (`no-cache`).
+8. Opcional (recomendado): regla de *Rate Limiting* de Cloudflare sobre `/api/acceso/*` y `/api/alumnat/entrar`.
 
 ## Uso de la web del alumnado
 Cerrada por defecto. La dirección la abre turno a turno en «Consòla › Scenaris» (interruptor de cada turno) y la

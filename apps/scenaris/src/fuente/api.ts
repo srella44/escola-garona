@@ -1,9 +1,13 @@
 import type { Docente, EstadoEscenaris, FilaPrevista, RolDocente } from '@garona/reglas-escenarios';
+import { CODIGO_VERSION } from '@garona/actualizacion';
+import { actualizador } from '../version';
 import { ErrorFuente, type Accion, type CuentaDocente, type DatosAlumno, type Fuente, type PendienteEnlace, type Perfil, type ResultadoAccion } from './tipos';
 
 /*
  * Fuente «api»: Pages Functions + D1. Cookies de sesión HttpOnly (`credentials: 'same-origin'`);
  * todo POST lleva `X-Scenaris: 1` y JSON (protección CSRF del servidor). Errores con {error, missatge}.
+ * Toda llamada lleva `X-Version` (ADR 0011): si la app es de otra versión, la API responde 409 VERSION
+ * sin hacer nada y se enseña la pantalla «Ia ua version naua».
  */
 
 const enc = encodeURIComponent;
@@ -14,7 +18,7 @@ async function pedir<T = Datos>(metodo: 'GET' | 'POST', ruta: string, cuerpo?: u
   try {
     r = await fetch(ruta, {
       method: metodo, credentials: 'same-origin', cache: 'no-store',
-      headers: metodo === 'POST' ? { 'Content-Type': 'application/json', 'X-Scenaris': '1' } : { Accept: 'application/json' },
+      headers: { ...actualizador.cabeceras(), ...(metodo === 'POST' ? { 'Content-Type': 'application/json', 'X-Scenaris': '1' } : { Accept: 'application/json' }) },
       body: metodo === 'POST' ? JSON.stringify(cuerpo ?? {}) : undefined,
     });
   } catch {
@@ -23,7 +27,8 @@ async function pedir<T = Datos>(metodo: 'GET' | 'POST', ruta: string, cuerpo?: u
   const tipo = r.headers.get('Content-Type') ?? '';
   const datos = tipo.includes('json') ? await r.json().catch(() => ({})) : await r.text();
   if (!r.ok) {
-    const d = (typeof datos === 'object' && datos ? datos : {}) as Datos & { missatge?: string; error?: string };
+    const d = (typeof datos === 'object' && datos ? datos : {}) as Datos & { missatge?: string; error?: string; versio?: string };
+    if (r.status === 409 && d.error === CODIGO_VERSION) actualizador.avisarServidor(d.versio);
     throw new ErrorFuente(r.status, d.missatge ?? `Error ${r.status}.`, d.error ?? '', d);
   }
   return datos as T;

@@ -30,6 +30,9 @@ import { VistaConsolaTutories } from './vistas/consola/Tutories';
 import { VistaConsolaEscenari, VistaConsolaScenaris } from './vistas/consola/Scenaris';
 import { esDireccion } from '@garona/reglas-escenarios';
 import { trimestreDe } from './componentes/comun';
+import { PantallaActualizacion } from '@garona/actualizacion/react';
+import { actualizador } from './version';
+import { Logo } from './componentes/Marco';
 import { Boton, Cargando } from './ui';
 
 /*
@@ -44,8 +47,26 @@ export default function App() {
     <FranjaDemo persona={persona} personas={demo.personas} alumnat={alumnat} alAlumnat={() => setAlumnat(!alumnat)}
       alPersona={id => { demo.setPersona(id); setPersona(id); }} />
   );
-  if (alumnat) return <>{franja}<WebAlumnat tornar={demo ? () => setAlumnat(false) : undefined} /></>;
+  if (alumnat) return <>{franja}<WebAlumnat tornar={demo ? () => setAlumnat(false) : undefined} /><Actualizacion /></>;
   return <>{franja}<Profesorado key={persona} verAlumnat={() => (demo ? setAlumnat(true) : location.assign('/alumnat'))} /></>;
+}
+
+/** Colores de Scenaris («Pati de colors», ADR 0010) para la pantalla «Ia ua version naua». */
+const COLORES_ACTUALIZACION = {
+  fondo: 'var(--color-fons)', superficie: 'var(--color-superficie)', tinta: 'var(--color-tinta)', suau: 'var(--color-suau)',
+  accion: 'var(--color-irange)', textoAccion: 'var(--color-irange-tinta)', aviso: 'var(--color-avis)', avisoFondo: 'var(--color-avis-suau)',
+};
+
+/**
+ * Hay otra versión desplegada (ADR 0011): pantalla completa que obliga a actualizar. Con `ocupado` (algo se
+ * está guardando) el botón espera a que acabe.
+ */
+function Actualizacion({ ocupado = false }: { ocupado?: boolean }) {
+  return <PantallaActualizacion actualizador={actualizador} ocupado={ocupado} marca={<Logo />} colores={COLORES_ACTUALIZACION} />;
+}
+function ActualizacionDatos() {
+  const { pendientes } = useDatos();
+  return <Actualizacion ocupado={pendientes > 0} />;
 }
 
 type Carga = { f: 'cargando' } | { f: 'acceso' } | { f: 'error'; mensaje: string } | { f: 'lista'; estado: EstadoEscenaris; yo: Docente };
@@ -66,18 +87,20 @@ function Profesorado({ verAlumnat }: { verAlumnat: () => void }) {
   const caducar = useCallback(() => setCarga({ f: 'acceso' }), []);
   const salir = useCallback(() => { void fuente.salir().finally(() => setCarga({ f: 'acceso' })); }, []);
 
-  if (carga.f === 'cargando') return <Cargando />;
-  if (carga.f === 'acceso') return <Acceso entrar={(_p: Perfil) => { setCarga({ f: 'cargando' }); void cargar(); }} />;
+  if (carga.f === 'cargando') return <><Cargando /><Actualizacion /></>;
+  if (carga.f === 'acceso') return <><Acceso entrar={(_p: Perfil) => { setCarga({ f: 'cargando' }); void cargar(); }} /><Actualizacion /></>;
   if (carga.f === 'error') {
     return (
       <div className="grid min-h-dvh place-items-center p-6 text-center">
         <div><p role="alert" className="font-bold text-error">{carga.mensaje}</p><Boton className="mt-3" onClick={() => void cargar()}>Tornar a ensajar</Boton></div>
+        <Actualizacion />
       </div>
     );
   }
   return (
     <DatosProvider inicial={carga.estado} yo={carga.yo} alCaducar={caducar}>
       <SesionProvider salir={salir} verAlumnat={verAlumnat}><Marco /></SesionProvider>
+      <ActualizacionDatos />
     </DatosProvider>
   );
 }

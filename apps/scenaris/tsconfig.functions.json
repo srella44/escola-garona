@@ -5,5 +5,5 @@
     "types": ["@cloudflare/workers-types"]
   },
   "include": ["functions", "test/api", "scripts"],
-  "references": [{ "path": "../../packages/reglas-escenarios" }, { "path": "../../packages/acceso" }]
+  "references": [{ "path": "../../packages/reglas-escenarios" }, { "path": "../../packages/acceso" }, { "path": "../../packages/actualizacion" }]
 }

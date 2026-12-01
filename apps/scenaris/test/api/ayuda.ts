@@ -28,7 +28,7 @@ export async function montar(op: { sembrar?: boolean } = {}) {
     db.db.exec(semilla.join('\n'));
   }
 
-  async function pedir(metodo: 'GET' | 'POST', ruta: string, cuerpo?: unknown, o: { cookie?: string | null; alumne?: string | null; csrf?: boolean; origen?: string | null; ip?: string } = {}): Promise<Respuesta> {
+  async function pedir(metodo: 'GET' | 'POST', ruta: string, cuerpo?: unknown, o: { cookie?: string | null; alumne?: string | null; csrf?: boolean; origen?: string | null; ip?: string; cabeceras?: Record<string, string> } = {}): Promise<Respuesta> {
     const h = new Headers();
     if (metodo === 'POST' && o.csrf !== false) {
       h.set('X-Scenaris', '1');
@@ -38,6 +38,7 @@ export async function montar(op: { sembrar?: boolean } = {}) {
     const cookies = [o.cookie ? `__Host-scenaris=${o.cookie}` : '', o.alumne ? `__Host-scenaris-alumne=${o.alumne}` : ''].filter(Boolean);
     if (cookies.length) h.set('Cookie', cookies.join('; '));
     h.set('CF-Connecting-IP', o.ip ?? '203.0.113.7');
+    for (const [k, v] of Object.entries(o.cabeceras ?? {})) h.set(k, v);
     const res = await manejar(new Request(ORIGEN + ruta, { method: metodo, headers: h, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) }), env,
       { reloj: () => new Date(reloj.instante), uuid, azar: () => azar.valor });
     const tipo = res.headers.get('Content-Type') ?? '';

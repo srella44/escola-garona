@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource/nunito": "^5.3.0",
     "@garona/acceso": "*",
+    "@garona/actualizacion": "*",
     "@garona/reglas-escenarios": "*",
     "lucide-react": "^1.80.0",
     "react": "^19.3.1",

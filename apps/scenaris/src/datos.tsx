@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Docente, EstadoEscenaris } from '@garona/reglas-escenarios';
+import { CODIGO_VERSION } from '@garona/actualizacion';
 import { fuente } from './fuente';
+import { actualizador } from './version';
 import { aplicar } from './fuente/acciones';
 import { ErrorFuente, mensajeError, type Accion, type ResultadoAccion } from './fuente/tipos';
 
@@ -9,7 +11,10 @@ import { ErrorFuente, mensajeError, type Accion, type ResultadoAccion } from './
  * primero en local con las reglas del paquete (respuesta inmediata; el mismo mensaje sin ir al
  * servidor) y después se envía; las acciones van en cola, en orden. Si el servidor rechaza, se avisa y
  * se recarga el estado. Las notas de la rúbrica no recargan (cada toque es pequeño); el resto, sí.
+ * 409 VERSION (app de otra versión, ADR 0011): ni aviso ni recarga; lo aplicado en local no se ha guardado,
+ * así que la pantalla «Ia ua version naua» avisa de que se perderá.
  */
+const esVersion = (e: unknown) => e instanceof ErrorFuente && e.codigo === CODIGO_VERSION;
 
 interface Datos {
   estado: EstadoEscenaris;
@@ -46,6 +51,7 @@ export function DatosProvider({ inicial, yo, alCaducar, children }: {
       ref.current = r.estado;
       setEstado(r.estado);
     } catch (e) {
+      if (esVersion(e)) return;
       if (e instanceof ErrorFuente && e.estado === 401) alCaducar();
       else avisar('error', mensajeError(e));
     }
@@ -82,6 +88,7 @@ export function DatosProvider({ inicial, yo, alCaducar, children }: {
         if (a.t !== 'notas') await recargar();
         return r;
       } catch (e) {
+        if (esVersion(e)) { actualizador.sinSauvar('accions', true); return { ok: false, mensaje: mensajeError(e) }; }
         if (e instanceof ErrorFuente && e.estado === 401) { alCaducar(); return { ok: false, mensaje: e.message }; }
         avisar('error', mensajeError(e));
         await recargar();

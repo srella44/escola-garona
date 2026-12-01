@@ -9,6 +9,8 @@ export interface Env {
   IP_CLAU: string;
   /** Secreto de un solo uso para `POST /api/acceso/arrencada` (primeras cuentas de administración). Sin él, la ruta no existe. */
   ARRENCADA_CLAU?: string;
+  /** Estáticos del despliegue (Pages): de aquí se lee /version.json, la versión desplegada (ADR 0011). */
+  ASSETS?: Fetcher;
   /** Orígenes permitidos además del de la propia petición (separados por comas), p. ej. el de `wrangler pages dev`. */
   ORIGENS?: string;
 }

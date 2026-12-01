@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSinSauvar } from '@garona/actualizacion/react';
+import { actualizador } from '../version';
 import { AlertTriangle, Lock, NotebookPen, RotateCcw, Save } from 'lucide-react';
 import { Boton, Segmentado, Tarjeta } from '../ui';
 import { escenario, docente, puedeEvaluar, participacionDe, documentoDe, versionesDe, atribuirAutoria, puedeBarrarTorn, type Participacion, type Docente, type EstadoEscenaris } from '@garona/reglas-escenarios';
@@ -70,6 +72,8 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
   const editable = puede && (p.estado === 'Pendent' || p.estado === 'En cors') && !validado;
   const sucio = borrador !== versionBase(estado, p, base);
   const cambiadoFuera = doc.revision !== base;
+  // Texto escrito y aún sin sauvar: si llega una versión nueva, la pantalla de actualizar avisa de que se perderá.
+  useSinSauvar(actualizador, `texte-${p.id}`, sucio);
   const cierre = puedeBarrarTorn(estado, p);
   const versiones = versionesDe(estado, p.alumnoId, p.trimestreId);
 

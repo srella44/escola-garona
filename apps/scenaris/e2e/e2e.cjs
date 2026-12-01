@@ -13,7 +13,9 @@
  * alumno elige → el tutor lo ve y lo revisa; rúbrica del 1.er trimestre; texto compartido del 2.º con
  * conflicto (409) y cierre del turno; validación del informe; consola de la dirección (docente nuevo y su
  * activación, alumno nuevo, importación con una fila errónea, tutor, responsable de escenario y carátula
- * generada al vuelo que se ve en la tarjeta del alumno); pestaña «Classes» con «Agrupar» recordado; bloqueo por intentos. En cada pantalla:
+ * generada al vuelo que se ve en la tarjeta del alumno); pestaña «Classes» con «Agrupar» recordado; actualización obligatoria (app vieja → 409 VERSION y
+ * pantalla «Ia ua version naua» con aviso de rúbrica o texto sin sauvar; despliegue nuevo → «Actualizant…»);
+ * bloqueo por intentos. En cada pantalla:
  * sin errores en la consola ni de la página (salvo los 4xx provocados a propósito) y sin desbordamiento.
  */
 const { spawn, execSync } = require('node:child_process');
@@ -592,6 +594,88 @@ async function main() {
       sinErrores(a, 'alumne-nau');
       await d.getByRole('switch', { name: '3au trimèstre · Torn 1: web der alumnat' }).click();
       await aviso(d, /Web der alumnat barrada/);
+    });
+
+    // ---------------------------------------------------------------- Actualización obligatoria (ADR 0011)
+    // Despliegue nuevo simulado sin reconstruir: la «app vieja» es esta misma con su X-Version cambiada
+    // (page.route) y el «despliegue nuevo», un version.json distinto servido por page.route.
+    const act = await abrir(browser, 'actualizacion', { permitidos: [/status of 409/] });
+    ctxs.push(act);
+    const u = act.page;
+    const VELLA = '2000.01.01-000000';
+    const pantallaAct = () => u.getByTestId('actualizacion');
+    const alDia = async () => {
+      for (let i = 0; i < 80; i++) {
+        try {
+          const ok = await u.evaluate(() => sessionStorage.getItem('scenaris-actualizacion') === null && !document.querySelector('[data-testid=actualizacion]') && !!document.querySelector('main h1, main h2'));
+          if (ok) { await u.waitForTimeout(600); if (!await pantallaAct().count()) return; }
+        } catch { /* recargando */ }
+        await u.waitForTimeout(250);
+      }
+      throw new Error('la app no llega a la versión desplegada');
+    };
+    let versioActual = '';
+    await paso('actualizacion · version.json sin caché y 409 VERSION para una app vieja (también al entrar)', async () => {
+      const v = await fetch(`${BASE}/version.json`);
+      if (!/no-cache/.test(v.headers.get('cache-control') || '')) throw new Error(`version.json: Cache-Control ${v.headers.get('cache-control')}`);
+      versioActual = (await v.json()).versio;
+      const r = await fetch(`${BASE}/api/acceso/entrar`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Scenaris': '1', Origin: BASE, 'X-Version': VELLA },
+        body: JSON.stringify({ usuari: 'elna.demo', pin: PIN }),
+      });
+      const d = await r.json();
+      if (r.status !== 409 || d.error !== 'VERSION' || d.versio !== versioActual || r.headers.get('set-cookie')) throw new Error(`entrar con versión vieja: ${r.status} ${JSON.stringify(d)}`);
+    });
+    await paso('actualizacion · rúbrica en una app vieja: la nota → 409 VERSION, pantalla con aviso de cambios perdidos', async () => {
+      const primera = u.waitForRequest(r => r.url().includes('/api/'));
+      await entrar(u, 'elna.demo');
+      if ((await primera).headers()['x-version'] !== versioActual) throw new Error('X-Version de la app');
+      await inici(u);
+      await u.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Avalorar' }).click();
+      await u.getByRole('group', { name: 'Mòde d’avalorar' }).getByRole('button', { name: /Per alumne/ }).click();
+      await u.getByRole('main').locator('li', { hasText: '1èr trim.' }).getByRole('button', { name: /^Avalorar / }).first().click();
+      await u.getByTestId('barra-rubrica').waitFor();
+      await u.route('**/api/**', r => r.continue({ headers: { ...r.request().headers(), 'x-version': VELLA } }));
+      const resp = u.waitForResponse(r => /\/notes$/.test(r.url()) && r.request().method() === 'POST');
+      const grupo = u.getByRole('group', { name: /^Indicador / }).first();
+      const libre = grupo.locator('button[aria-pressed="false"]', { hasText: /^[1-4]$/ }).first();
+      await libre.click();
+      const r = await resp;
+      if (r.status() !== 409 || (await r.json()).error !== 'VERSION') throw new Error(`nota con versión vieja: ${r.status()}`);
+      await u.getByRole('alertdialog', { name: 'Ia ua version naua' }).waitFor();
+      await pantallaAct().getByTestId('actualizacion-sin-sauvar').waitFor();
+      if (await u.locator('[role=status]').filter({ hasText: /cambiat|Error/ }).count()) throw new Error('aviso de error con la pantalla');
+      await act.captura('rubrica-app-vielha');
+      await u.unroute('**/api/**');
+      await pantallaAct().getByRole('button', { name: 'Actualizar ara' }).click();
+      await alDia();
+    });
+    await paso('actualizacion · texto del 2.º trimestre sin sauvar + despliegue nuevo: aviso, «Actualizant…» y al día', async () => {
+      const s = await estado(u);
+      const p = s.participaciones.find(x => x.trimestreId === 't2' && x.responsables.includes('d-m2') && x.estado !== 'Acabada' && x.estado !== 'ABSENT'
+        && s.documentos.find(dd => dd.alumnoId === x.alumnoId && dd.trimestreId === 't2')?.estado !== 'Validat');
+      if (!p) throw new Error('sin texto del 2.º trimestre abierto');
+      const nom = s.alumnos.find(a => a.id === p.alumnoId).nombre;
+      await u.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Classes' }).click();
+      await u.getByRole('main').getByLabel('Cercar un alumne…').fill(nom.split(' ')[0]);
+      await u.getByRole('main').locator('ul li button', { hasText: nom }).first().click();
+      await u.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^2au/ }).click();
+      await u.getByRole('list', { name: 'Scenaris deth trimèstre' }).getByRole('button', { name: new RegExp(`Torn ${p.turno}`) }).click();
+      const area = u.getByLabel('Tèxte compartit', { exact: true });
+      await area.waitFor();
+      await area.fill(`${await area.inputValue()} Tèxte sense sauvar (prova).`);
+      await u.route('**/version.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ versio: '2099.01.01-000000' }) }));
+      await u.waitForTimeout(5200);
+      await u.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await u.getByRole('alertdialog', { name: 'Ia ua version naua' }).waitFor();
+      await pantallaAct().getByTestId('actualizacion-sin-sauvar').waitFor();
+      await act.captura('text-version-naua');
+      await pantallaAct().getByRole('button', { name: 'Actualizar ara' }).click();
+      await u.getByRole('alertdialog', { name: 'Actualizant…' }).waitFor({ timeout: 15000 });
+      await act.captura('actualizant');
+      await u.unroute('**/version.json*');
+      await alDia();
+      sinErrores(act, 'actualizacion');
     });
 
     // ---------------------------------------------------------------- Bloqueos

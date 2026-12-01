@@ -17,3 +17,6 @@
 /manifest.webmanifest
   Content-Type: application/manifest+json
   Cache-Control: no-cache
+# Versión desplegada (ADR 0011): la app la mira para saber si hay otra; nunca de una caché.
+/version.json
+  Cache-Control: no-cache
