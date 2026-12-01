@@ -19,7 +19,7 @@ export interface Plaza {
   origen: 'eleccion' | 'evaluacion';
 }
 
-export interface Clase {
+export interface ClaseNivel {
   id: string;
   nivel: Nivel;
 }
@@ -60,8 +60,8 @@ export function yaRealizado(
  * Solo una clase por nivel puede usar la 4.ª plaza que concede un tutor.
  */
 export function claseConCuartaPlaza(
-  plazas: readonly Plaza[], clases: readonly Clase[], hueco: Hueco, nivel: Nivel,
-): Clase | undefined {
+  plazas: readonly Plaza[], clases: readonly ClaseNivel[], hueco: Hueco, nivel: Nivel,
+): ClaseNivel | undefined {
   return clases.find(c => c.id !== hueco.claseId && c.nivel === nivel &&
     ocupacion(plazas, { ...hueco, claseId: c.id }) > CUPO);
 }

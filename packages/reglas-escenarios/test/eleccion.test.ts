@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   validarEleccion, ocupacion, turnoAbiertoParaAlumnado, etapaDe, textoOcupacion, estadoOcupacion,
-  type Plaza, type Clase, type PeticionEleccion, type ContextoEleccion,
+  type Plaza, type ClaseNivel, type PeticionEleccion, type ContextoEleccion,
 } from '../src';
 
 // Datos ficticios.
-const clases: Clase[] = [
+const clases: ClaseNivel[] = [
   { id: '4A', nivel: '4au' }, { id: '4B', nivel: '4au' }, { id: '5A', nivel: '5au' },
 ];
 const plaza = (alumnoId: string, claseId: string, escenarioId = 'taller', turno = 1, trimestreId = 'T1', origen: Plaza['origen'] = 'eleccion'): Plaza =>

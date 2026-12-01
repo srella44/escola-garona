@@ -1,0 +1,71 @@
+import { etapaDe, type Etapa } from './etapas';
+import type {
+  Alumno, Clase, Docente, Escenario, EstadoEscenaris, Indicador, Participacion, Registro, Rubrica, Trimestre,
+} from './tipos';
+
+/* Búsquedas y permisos comunes. Todas reciben el estado: nada global. */
+
+export const alumno = (s: EstadoEscenaris, id: string): Alumno | undefined => s.alumnos.find(a => a.id === id);
+export const clase = (s: EstadoEscenaris, id: string | null | undefined): Clase | undefined => s.clases.find(c => c.id === id);
+export const claseDe = (s: EstadoEscenaris, alumnoId: string): Clase | undefined => clase(s, alumno(s, alumnoId)?.claseId);
+export const escenario = (s: EstadoEscenaris, id: string | null | undefined): Escenario | undefined => s.escenarios.find(e => e.id === id);
+export const trimestre = (s: EstadoEscenaris, id: string): Trimestre | undefined => s.trimestres.find(t => t.id === id);
+export const docente = (s: EstadoEscenaris, id: string | null | undefined): Docente | undefined => s.docentes.find(d => d.id === id);
+export const nombreAlumno = (s: EstadoEscenaris, id: string) => alumno(s, id)?.nombre ?? '—';
+export const alumnosDeClase = (s: EstadoEscenaris, claseId: string) => s.alumnos.filter(a => a.claseId === claseId);
+export const etapaDeAlumno = (s: EstadoEscenaris, alumnoId: string): Etapa | undefined => {
+  const c = claseDe(s, alumnoId);
+  return c ? etapaDe(c.nivel) : undefined;
+};
+
+/** Dirección y administración deciden lo mismo en las reglas; la administración además gestiona cuentas. */
+export const esDireccion = (d: Pick<Docente, 'rol'>) => d.rol === 'direccio' || d.rol === 'admin';
+export const esTutorDe = (s: EstadoEscenaris, d: Pick<Docente, 'id'>, claseId: string) => clase(s, claseId)?.tutorId === d.id;
+export const clasesTutor = (s: EstadoEscenaris, d: Pick<Docente, 'id'>) => s.clases.filter(c => c.tutorId === d.id);
+/** Puede registrar elecciones de esa clase: su tutor o la dirección. */
+export const puedeAsignar = (s: EstadoEscenaris, d: Docente, claseId?: string) =>
+  esDireccion(d) || (claseId ? esTutorDe(s, d, claseId) : clasesTutor(s, d).length > 0);
+/** Solo los responsables de la participación (o la dirección) evalúan. */
+export const puedeEvaluar = (d: Docente, p: Pick<Participacion, 'responsables'>) => esDireccion(d) || p.responsables.includes(d.id);
+
+/** Responsables de un escenario en una etapa (lista vacía = sin configurar). */
+export const responsablesDe = (e: Escenario | undefined, etapa: Etapa | undefined) => (e && etapa ? e.responsables[etapa] ?? [] : []);
+/** El escenario existe en esa etapa (tiene entrada de responsables). */
+export const disponibleEnEtapa = (e: Escenario, etapa: Etapa) => e.activo && e.responsables[etapa] !== undefined;
+
+export const rubrica = (s: EstadoEscenaris, id: string | null | undefined): Rubrica | undefined => s.rubricas.find(r => r.id === id);
+/** Indicadores de la versión de rúbrica de la participación (vacío si no tiene). */
+export const indicadoresDe = (s: EstadoEscenaris, p: Pick<Participacion, 'rubricaId'>): Indicador[] => rubrica(s, p.rubricaId)?.indicadores ?? [];
+
+/**
+ * Rúbrica activa para una etapa y trimestre: la de la etapa; en el 1.er trimestre, si Cicle superior
+ * no tiene, la de Cicle iniciau (compatibilidad); en el 3.º, no. Infantil puede no tener.
+ */
+export function rubricaPara(s: EstadoEscenaris, etapa: Etapa, numeroTrimestre: number): Rubrica | undefined {
+  const activa = (e: Etapa) => s.rubricas.filter(r => r.etapa === e && r.activa && r.indicadores.length).sort((a, b) => b.version - a.version)[0];
+  return activa(etapa) ?? (etapa === 'Cicle superior' && numeroTrimestre === 1 ? activa('Cicle iniciau') : undefined);
+}
+
+export function anotar(s: EstadoEscenaris, quien: string, accion: string, detalle: string, at = ''): EstadoEscenaris {
+  const r: Registro = { at, quien, accion, detalle };
+  return { ...s, registro: [r, ...s.registro] };
+}
+
+export const r2 = (n: number) => Math.round(n * 100) / 100;
+export const media = (v: readonly number[]) => (v.length ? r2(v.reduce((a, b) => a + b, 0) / v.length) : null);
+export const fallo = (mensaje: string) => ({ ok: false as const, mensaje });
+
+export function contarEstados(parts: readonly Pick<Participacion, 'estado'>[]) {
+  const c: Record<Participacion['estado'], number> = { Pendent: 0, 'En cors': 0, Acabada: 0, ABSENT: 0 };
+  for (const p of parts) c[p.estado]++;
+  return c;
+}
+
+/** Texto corto de un trimestre: «1èr trim.» */
+export const trimCorto = (t: Pick<Trimestre, 'numero'> | undefined) => (t ? `${t.numero}${t.numero === 1 ? 'èr' : 'au'} trim.` : '');
+
+/** «Mèstra Aura e Mèstre Dàrius» */
+export function nombresDocentes(s: EstadoEscenaris, ids: readonly string[]) {
+  const n = ids.map(id => docente(s, id)?.nombre ?? '—');
+  return n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '';
+}

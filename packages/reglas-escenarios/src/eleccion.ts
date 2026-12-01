@@ -1,5 +1,5 @@
 import type { Nivel } from './etapas';
-import { CUPO, claseConCuartaPlaza, ocupacion, yaRealizado, type Clase, type Plaza } from './plazas';
+import { CUPO, claseConCuartaPlaza, ocupacion, yaRealizado, type ClaseNivel, type Plaza } from './plazas';
 
 export type Rol = 'alumno' | 'tutor' | 'admin';
 
@@ -23,7 +23,7 @@ export interface ContextoEleccion {
   /** Todas las plazas del alumno, de todos los cursos. Puede ser el mismo array que plazasCurso más cursos anteriores. */
   historial: readonly Plaza[];
   /** Clases del curso actual. */
-  clases: readonly Clase[];
+  clases: readonly ClaseNivel[];
   /** El alumno ya tiene una elección en este turno (se está corrigiendo). */
   corrigiendo: boolean;
 }

@@ -1,0 +1,136 @@
+import type { Etapa, Nivel } from './etapas';
+
+/*
+ * Modelo de datos de Scenaris (apps de evaluación y de elección). Las reglas trabajan sobre
+ * `EstadoEscenaris`: la demo lo tiene entero en memoria; el servidor carga en él SOLO las filas
+ * que necesita cada operación (consultas filtradas) y escribe lo que la regla cambia.
+ * Las reglas son puras: sin reloj (el instante lo pasa quien llama), sin red y sin navegador.
+ */
+
+/** Rol de una cuenta del profesorado. «Tutor» no es un rol: sale de la clase (`Clase.tutorId`). */
+export type RolDocente = 'mestre' | 'direccio' | 'admin';
+
+export interface Docente { id: string; nombre: string; rol: RolDocente }
+
+export interface Clase { id: string; nombre: string; nivel: Nivel; grupo: string; tutorId: string | null }
+
+export interface Alumno {
+  id: string; nombre: string; claseId: string;
+  /** Usuario del correo escolar (la parte antes de @). Solo lo ve la dirección (y el servidor). */
+  usuario?: string;
+}
+
+export interface Escenario {
+  id: string; nombre: string; color: string; emoji: string;
+  descripcion: string; espacio: string; activo: boolean;
+  /** Responsables (1 o 2 docentes) por etapa. Etapa sin entrada = no disponible en esa etapa. */
+  responsables: Partial<Record<Etapa, string[]>>;
+}
+
+/** 1.º y 3.º: rúbrica; 2.º: texto cualitativo compartido. */
+export type ModoTrimestre = 'rubrica' | 'escrita';
+export interface Trimestre { id: string; nombre: string; numero: 1 | 2 | 3; cerrado: boolean; modo: ModoTrimestre }
+
+export interface TurnoEleccion {
+  id: string; trimestreId: string; numero: number; nombre: string;
+  /** Web del alumnado abierta para este turno (solo la dirección la abre). */
+  abierto: boolean;
+  /** Vacío = todos los niveles. */
+  niveles: Nivel[];
+  /** Vacío = todo el catálogo activo de la etapa. */
+  escenarios: string[];
+}
+
+export type TipoPlazaEleccion = 'normal' | 'cuarta' | 'administracion';
+export interface Eleccion {
+  id: string; alumnoId: string;
+  /** Clase del alumno cuando eligió: el cupo se cuenta por esta clase. */
+  claseId: string;
+  trimestreId: string; turno: number;
+  escenarioId: string | null;
+  origen: 'Alumne' | 'Mèstre';
+  estado: 'Enregistrada' | 'Enlaçada' | 'ABSENT';
+  plaza: TipoPlazaEleccion;
+  motivo?: string;
+  autorId?: string | null;
+  /** Instante de la elección (trazabilidad: «trigat peth alumne a les 10:42»). */
+  at?: string;
+}
+
+/** Escenario hecho en un curso anterior (para «JA REALIZAT»). */
+export interface Historico { alumnoId: string; escenarioId: string; curso: string }
+
+export interface Indicador { id: string; codigo: string; texto: string; bloque: string; bloqueTitulo: string; area: string; areaTitulo: string }
+export interface Rubrica { id: string; etapa: Etapa; version: number; nombre: string; activa: boolean; indicadores: Indicador[] }
+
+export type EstadoParticipacion = 'Pendent' | 'En cors' | 'Acabada' | 'ABSENT';
+/** 1..4 o 'NO' («Non avalorat»). */
+export type Nota = number | 'NO';
+export interface Participacion {
+  id: string; eleccionId: string; alumnoId: string; trimestreId: string; turno: number; escenarioId: string;
+  /** Versión de rúbrica (trimestres 1 y 3); null en el 2.º o si la etapa aún no tiene. */
+  rubricaId: string | null;
+  responsables: string[]; estado: EstadoParticipacion;
+  /** Estado antes de marcar «ABSENT» (abséncia), para poder deshacer. */
+  estadoAnterior?: EstadoParticipacion;
+  /** indicadorId → nota */
+  notas: Record<string, Nota>;
+}
+
+/** Ajuste final de una media (indicador `item:`, bloque `block:` o área `area:`). */
+export interface Ajuste {
+  alumnoId: string; trimestreId: string; objetivo: string; valor: number; motivo: string;
+  autor: string; calculada: number | null;
+}
+
+export interface Registro { at: string; quien: string; accion: string; detalle: string }
+
+/** 2.º trimestre: una versión guardada del documento compartido. */
+export interface VersionTexto {
+  id: string; alumnoId: string; trimestreId: string; turno: number;
+  autorId: string; texto: string; at: string;
+  /** Revisión del documento que crea este guardado (1, 2, 3…). Única por alumno y trimestre. */
+  revision: number;
+}
+
+export type EstadoInforme = 'Pendent' | 'En cors' | 'Entà revisar' | 'Validat' | 'Barrat';
+/** El informe de un alumno en un trimestre (en el 2.º, con el documento compartido). */
+export interface DocumentoTexto {
+  alumnoId: string; trimestreId: string;
+  texto: string; revision: number; estado: EstadoInforme;
+  /** Versión unificada para las familias (la edita el tutor antes de validar). */
+  textoFamilias: string | null;
+  validadoPor?: string;
+}
+
+/** Media de bloque y área (decisión de la dirección; por defecto «medias»). */
+export type ModoMedia = 'celdas' | 'medias';
+
+export interface Configuracion {
+  /** Enlace elección → evaluación (desactivado por defecto). */
+  enlace: boolean;
+  modoMedia: ModoMedia;
+}
+
+export interface EstadoEscenaris {
+  curso: { id: string; nombre: string };
+  trimestres: Trimestre[];
+  clases: Clase[];
+  alumnos: Alumno[];
+  docentes: Docente[];
+  escenarios: Escenario[];
+  rubricas: Rubrica[];
+  turnos: TurnoEleccion[];
+  elecciones: Eleccion[];
+  historico: Historico[];
+  participaciones: Participacion[];
+  versiones: VersionTexto[];
+  documentos: DocumentoTexto[];
+  ajustes: Ajuste[];
+  config: Configuracion;
+  /** Entradas nuevas primero. En el servidor llega vacío: lo nuevo se inserta en `registre`. */
+  registro: Registro[];
+}
+
+/** Resultado de una regla que cambia el estado. */
+export type Resultado<X = object> = ({ ok: true; estado: EstadoEscenaris } & X) | { ok: false; mensaje: string };
