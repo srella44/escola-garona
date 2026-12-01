@@ -92,3 +92,26 @@ body:has(.doc-impresion) #root { display: none; }
   body { background: #fff; }
   .doc-impresion { background: #fff !important; min-height: 0 !important; }
 }
+
+/* Pie con los créditos (Creditos.tsx), como en Mister y TUTOR-ia. */
+/* «Desvolopat per» grabado por el láser. */
+.grabat { clip-path: inset(0 100% 0 0); }
+.grabat.grabant { animation: grabat 2.4s steps(24) forwards; }
+.grabat.grabant::after { content: ''; position: absolute; inset: 15% auto 15% 0; width: 2px; background: var(--color-bosc-clar); box-shadow: 0 0 6px var(--color-bosc-clar); animation: lase 2.4s steps(24) forwards; }
+@keyframes grabat { to { clip-path: inset(0 0 0 0); } }
+@keyframes lase { from { left: 0; opacity: 1 } 99% { left: 100%; opacity: 1 } to { left: 100%; opacity: 0 } }
+/* El logo tiene trazo oscuro: sobre el verde oscuro se invierte manteniendo el azul. Aparece al acabar el grabado. */
+.logo-fosc { filter: invert(1) hue-rotate(180deg); }
+.firma { opacity: 0; transform: translateX(-6px); }
+.firma.firmant { animation: firma .6s 2.3s ease-out forwards; }
+@keyframes firma { to { opacity: 1; transform: none; } }
+/* «Pendent» → «✓ Present», como al pasar lista. */
+.passa-lista { transition: background-color .25s, color .25s; }
+.passa-lista.present { animation: present .35s ease-out; }
+@keyframes present { 0% { transform: scale(.9); } 60% { transform: scale(1.06); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .grabat, .grabat.grabant { animation: none; clip-path: none; }
+  .grabat.grabant::after { display: none; }
+  .firma, .firma.firmant { opacity: 1; transform: none; animation: none; }
+  .passa-lista, .passa-lista.present { transition: none; animation: none; }
+}

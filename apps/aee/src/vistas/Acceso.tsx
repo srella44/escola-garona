@@ -5,6 +5,7 @@ import { fuente } from '../fuente';
 import logoAee from '../../public/logo-aee.png?inline';
 import { ErrorFuente, type Perfil } from '../fuente/tipos';
 import { Boton, BotonGrande, Campo } from '../ui';
+import { Creditos } from '../Creditos';
 
 /*
  * Usuarios recordados SOLO en este dispositivo (nunca una lista pública de usuarios). Es lo único
@@ -85,7 +86,8 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
   const tecla = 'h-14 rounded-xl bg-fons text-xl font-semibold text-tinta ring-1 ring-linha transition hover:bg-linha/60 active:scale-95 active:bg-bosc active:text-white motion-reduce:active:scale-100';
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-bosc px-4 py-8">
+    <div className="flex min-h-dvh flex-col bg-bosc">
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-8">
       <div className="w-full max-w-sm space-y-5 rounded-3xl bg-superficie p-6 text-tinta shadow-2xl">
         <div className="flex flex-col items-center gap-2.5 text-center">
           <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-suau">Activitats extraescolares · Val d’Aran</p>
@@ -174,8 +176,8 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
           </p>
         )}
       </div>
-      <p className="mt-6 text-xs text-white/70">Desvolopat per Prètzhèt Digitau</p>
-      <p className="mt-1 text-[11px] text-white/45">AEE Escòla Garona · Val d’Aran</p>
+      </div>
+      <Creditos />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { ConPantalla, DatosProvider, hoyInicial, useApp } from './datos';
 import { fuente } from './fuente';
 import { clavePantalla } from './fuente/tipos';
 import { Guardando, Toast, iniciales } from './ui';
+import { Creditos } from './Creditos';
 import { Acceso, BannerDemo, Marca } from './vistas/Acceso';
 import { HojaPerfil } from './vistas/Perfil';
 import { Ara } from './vistas/Ara';
@@ -206,8 +207,8 @@ function Marco() {
           </div>
         </header>
 
-        <div className="min-w-0 flex-1">
-          <main key={visita} className="mx-auto min-w-0 max-w-5xl px-4 pb-8 pt-5 lg:px-8 lg:pb-10 lg:pt-8">
+        <div className="min-w-0 flex-1 lg:flex lg:min-h-dvh lg:flex-col">
+          <main key={visita} className="mx-auto w-full min-w-0 max-w-5xl lg:flex-1 px-4 pb-10 pt-5 lg:px-8 lg:pb-12 lg:pt-8">
             {actual === 'ara' && <Ara />}
             {actual === 'mes' && <MonMes key={yo.id} />}
             {actual === 'inici' && <InicioAdmin />}
@@ -224,7 +225,7 @@ function Marco() {
             {actual === 'calendari' && <VistaCalendario />}
             {actual === 'nauCors' && <VistaNuevoCurso />}
           </main>
-          <p className="pb-28 text-center text-xs text-suau lg:pb-8">AEE Escòla Garona · Desvolopat per Prètzhèt Digitau</p>
+          <Creditos relleno />
         </div>
         </div>
 
