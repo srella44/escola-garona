@@ -14,6 +14,9 @@ Segunda app (orden: AEE → Scenaris → Bibliotèques). Mismo camino que la AEE
 3. **API** (Pages Functions) — *hecho.* Mismas bases de seguridad que la AEE; alumnado solo con la web abierta.
 4. **App conectada** (demo + API) — *hecho.* Falta: pantalla de cambio de curso, alta de alumnado/importación, versiones nuevas de rúbrica, PDF propio.
 5. **Pruebas de extremo a extremo** — *hecho* (`apps/scenaris/e2e/e2e.cjs`, 15 pasos).
-6. **Migración desde Zite** (solo con autorización) — pendiente.
-7. **Despliegue** — pendiente (`docs/despliegue-scenaris.md`).
+6. **Migración desde Zite** (solo con autorización) — *estructura hecha* (2026-12-01: curso, trimestres, turnos, clases,
+   escenarios y rúbricas, directamente en producción). Alumnado y profesorado no se migran: la administración los
+   importa y da de alta desde la consola.
+7. **Despliegue** — *hecho* (2026-12-01): D1 `escola`, proyecto `scenaris-escolagarona`, secretos y cuentas de
+   administración con código de activación (`docs/despliegue-scenaris.md` › Estado de producción). Falta el CNAME.
 8. **Uso en paralelo y puesta en marcha** — pendiente.

@@ -2,8 +2,38 @@
 
 Scenaris (evaluación del profesorado y web de elección del alumnado en `/alumnat`) se publica en **Cloudflare
 Pages** (interfaz `apps/scenaris/dist` + API `apps/scenaris/functions/api/`) con la base **D1 `escola`** (ADR 0009).
-Mismo camino que la AEE (`docs/despliegue-aee.md`). **Nada de esto está hecho aún**: el repositorio lleva un id de D1
-marcador y ningún secreto.
+Mismo camino que la AEE (`docs/despliegue-aee.md`). **Publicado el 2026-12-01** (ver «Estado de producción»); el
+repositorio lleva el id de la D1 de producción (no es secreto) y ningún secreto.
+
+## Estado de producción (2026-12-01)
+- **D1 `escola`** creada en Europa occidental (id `ac4f4be0-b3b2-4afb-a3c5-ded622925af9`, en `apps/scenaris/wrangler.toml`,
+  solo en la sección de producción; `[env.preview]` sigue con el marcador). Migraciones `0001`–`0004` aplicadas en remoto.
+- **Proyecto de Pages `scenaris-escolagarona`** conectado a GitHub (como la AEE): cada `push` a la rama de producción
+  publica. Raíz `apps/scenaris`, build `cd ../.. && npm ci && npm run build -w @garona/scenaris`, salida `dist`,
+  `NODE_VERSION=22` (el build usa Node 22), enlace D1 `ESCOLA`. Rama de producción provisional:
+  `claude/escola-garona-workspace-wzcvfw` (pasar a `main` cuando exista). **Previsualizaciones desactivadas**
+  (`preview_deployment_setting: none`).
+- **Secretos** `PIN_PEBRE` e `IP_CLAU` generados al azar (32 bytes, base64) en un script y guardados solo en Cloudflare
+  (nadie los ha visto; no están en ningún fichero). Sin `ARRENCADA_CLAU`: la ruta de arranque no existe (404).
+- **Publicado** (despliegue de producción correcto, comprobado por la API de Cloudflare: build, Functions y estáticos)
+  en `https://scenaris-escolagarona.pages.dev`. `/version.json` lo sirve Pages y la API lo lee con `env.ASSETS` (ADR 0011).
+- **Estructura base cargada** (directamente en producción, nunca en el repositorio; fuente: el espacio de Zite de
+  Scenaris, solo tablas de estructura, sin alumnado, elecciones, evaluaciones ni profesorado): curso **2026-2027**
+  activo con sus 3 trimestres (`rubrica`/`escrita`/`rubrica`); **4 turnos** como en Zite (1.º: torn 1; 2.º: torns 1 y 2;
+  3.º: torn 1), todos los niveles y todo el catálogo, **cerrados al alumnado**; **22 clases** (I3–I5 A/B, 1èr–2au A/B/C,
+  3au–4au A/B, 5au–6au A/B/C) sin tutor; **10 escenarios** con su color (icono propuesto, cambiable en la consola),
+  disponibles en las 3 etapas y **sin responsables** (30 filas `escenaris_etapa`, como «no configurado» de Zite);
+  **2 rúbricas** (Cicle iniciau y Cicle superior, versión 1, 26 indicadores cada una en 8 bloques y 2 áreas). Sin
+  rúbrica de Infantil (tampoco la hay en Zite). Forma de las carátulas: «adhesiu». Una entrada «Estructura iniciau»
+  en el registro.
+- **Cuentas de administración**: las dos personas que administran la AEE, con el mismo usuario y rol `admin`. Cada una
+  tiene un **código de activación** de un solo uso (72 h, hasta el 2026-12-04) calculado en el mismo proceso que generó
+  `PIN_PEBRE` con la función del servidor (`derivar`, PBKDF2 + sal + pebre); en el registro, «Arrencada: còdi d’accès».
+  Entran con «Prumèr accès» (usuario + código + PIN nuevo). Si caduca: hace falta la ruta de arranque (ver abajo).
+- **Pendiente:** CNAME en GoDaddy `scenaris` → `scenaris-escolagarona.pages.dev` (el dominio `scenaris.escolagarona.com`
+  ya está añadido en Pages, esperando el CNAME). El alumnado (fichero con usuarios escolares), el profesorado, tutorías,
+  responsables y carátulas los pone la administración desde la consola. Borrar el proyecto `scenaris-demo` cuando ya no
+  haga falta.
 
 ## Piezas
 - **Proyecto de Pages `scenaris-escolagarona`** conectado a GitHub (como la AEE; `wrangler pages deploy` no funciona
