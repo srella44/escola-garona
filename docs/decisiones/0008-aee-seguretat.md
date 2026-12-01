@@ -36,3 +36,7 @@ Triggers (migración 0006): un cargo con pagos vivos no se anula, ni se exime, n
 - Migración `0006_seguretat.sql` antes de publicar este código (ver `docs/despliegue-aee.md`).
 - El script `scripts/cargar-iban.js` manda el PIN (`AEE_PIN`) en cada IBAN; tras cargarlos, cada monitor verá el aviso una vez.
 - Textos aranesos nuevos pendientes de revisar (`docs/pendientes.md`).
+
+## Decisiones del usuario (2026-12-01)
+- El PIN de la administración se queda en **4 cifras** (no se sube a 6).
+- Tope de bloqueo de **24 horas**: aceptado.
