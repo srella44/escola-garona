@@ -1,9 +1,13 @@
 import { MAX_DOCUMENTO, type EstadoAee, type FilaImportacion, type FilaPrevista } from '@garona/reglas-aee';
+import { CODIGO_VERSION } from '@garona/actualizacion';
+import { actualizador } from '../version';
 import { ErrorFuente, type Accion, type EfecteNoLectius, type Fuente, type Instantanea, type MetaDocumento, type Pantalla, type Perfil, type ResultadoAccion } from './tipos';
 
 /*
  * Fuente «api»: Pages Functions + D1. Cookie de sesión HttpOnly (`credentials: 'same-origin'`);
  * todo POST lleva `X-AEE: 1` y JSON (protección CSRF del servidor). Errores con {error, missatge}.
+ * Toda llamada lleva `X-Version` (ADR 0011): si la app es de otra versión, la API responde 409 VERSION
+ * sin hacer nada y se enseña la pantalla «Ia ua version naua».
  */
 
 const enc = encodeURIComponent;
@@ -14,7 +18,7 @@ async function pedir<T = Datos>(metodo: 'GET' | 'POST', ruta: string, cuerpo?: u
   try {
     r = await fetch(ruta, {
       method: metodo, credentials: 'same-origin', cache: 'no-store',
-      headers: metodo === 'POST' ? { 'Content-Type': 'application/json', 'X-AEE': '1' } : { Accept: 'application/json' },
+      headers: { ...actualizador.cabeceras(), ...(metodo === 'POST' ? { 'Content-Type': 'application/json', 'X-AEE': '1' } : { Accept: 'application/json' }) },
       body: metodo === 'POST' ? JSON.stringify(cuerpo ?? {}) : undefined,
     });
   } catch {
@@ -23,7 +27,8 @@ async function pedir<T = Datos>(metodo: 'GET' | 'POST', ruta: string, cuerpo?: u
   const tipo = r.headers.get('Content-Type') ?? '';
   const datos = tipo.includes('json') ? await r.json().catch(() => ({})) : await r.text();
   if (!r.ok) {
-    const d = (typeof datos === 'object' && datos ? datos : {}) as { missatge?: string; error?: string };
+    const d = (typeof datos === 'object' && datos ? datos : {}) as { missatge?: string; error?: string; versio?: string };
+    if (r.status === 409 && d.error === CODIGO_VERSION) actualizador.avisarServidor(d.versio);
     throw new ErrorFuente(r.status, d.missatge ?? `Error ${r.status}.`, d.error ?? '');
   }
   return datos as T;
@@ -211,8 +216,12 @@ export function crearFuenteApi(): Fuente {
     urlDocumento: id => `/api/admin/documents/${enc(id)}`,
     async bytesDocumento(id) {
       let r: Response;
-      try { r = await fetch(`/api/admin/documents/${enc(id)}`, { credentials: 'same-origin', cache: 'no-store' }); } catch { throw new ErrorFuente(0, 'Sense connexion damb eth servidor.', 'xarxa'); }
-      if (!r.ok) throw new ErrorFuente(r.status, `Error ${r.status}.`);
+      try { r = await fetch(`/api/admin/documents/${enc(id)}`, { credentials: 'same-origin', cache: 'no-store', headers: actualizador.cabeceras() }); } catch { throw new ErrorFuente(0, 'Sense connexion damb eth servidor.', 'xarxa'); }
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({})) as { error?: string; versio?: string };
+        if (r.status === 409 && d.error === CODIGO_VERSION) actualizador.avisarServidor(d.versio);
+        throw new ErrorFuente(r.status, `Error ${r.status}.`, d.error ?? '');
+      }
       return r.arrayBuffer();
     },
     async preverNoLectivos(cambios) {

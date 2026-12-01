@@ -19,6 +19,10 @@
  *    (`e2e/pdf-calendari-ficticiu.cjs`), días no lectivos marcados solos al interpretarlo, dudosos a
  *    mano, correcciones (intervalo, día, arrastre), previsión («N sessions s’anullaràn»), guardar,
  *    quitar un día y usar las fechas de la AEE como inicio y fin de la temporada;
+ *  - actualización obligatoria (ADR 0011): una app vieja (X-Version de otro build) recibe 409 VERSION al
+ *    entrar y al sauvar, ve la pantalla «Ia ua version naua» y «Actualizar ara» la recarga a la desplegada;
+ *    un despliegue nuevo (version.json distinto) la enseña al volver a la app y, mientras no llega,
+ *    «Actualizant…» reintenta solo;
  *  - dos navegadores con la misma lista: el segundo recibe el aviso de conflicto (409) y nada se pisa;
  *  - funciones nuevas: editar ficha e inscripción (previsión), documentos de pago (resumen, con IBAN,
  *    hoja; PDF), «Copiar IBAN», importar un .xlsx FICTICIO, informe y CSV de asistencia y «Nau cors»;
@@ -72,7 +76,7 @@ function pararServidor(s) {
 
 /** Contexto con vigilancia: errores de consola/página y desbordamiento horizontal. */
 async function abrir(browser, ancho, nombre, op = {}) {
-  const ctx = await browser.newContext({ viewport: { width: ancho, height: ancho < 600 ? 844 : 900 }, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport: { width: ancho, height: ancho < 600 ? 844 : 900 }, acceptDownloads: true, deviceScaleFactor: op.escala || 1 });
   const page = await ctx.newPage();
   const errores = [];
   page.on('console', m => {
@@ -83,10 +87,10 @@ async function abrir(browser, ancho, nombre, op = {}) {
   });
   page.on('pageerror', e => errores.push(`página: ${e.message}`));
   let n = 0;
-  const captura = async etiqueta => {
+  const captura = async (etiqueta, o = {}) => {
     const f = path.join(CAPTURAS, `${ancho}-${nombre}-${String(++n).padStart(2, '0')}-${etiqueta}.png`);
     await page.waitForTimeout(250);
-    await page.screenshot({ path: f, fullPage: true });
+    await page.screenshot({ path: f, fullPage: !o.soloPantalla });
     const ancho2 = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
     if (ancho2[0] > ancho2[1]) errores.push(`desbordamiento horizontal en «${etiqueta}»: ${ancho2[0]} > ${ancho2[1]}`);
   };
@@ -536,6 +540,92 @@ async function adminMonitor(browser, ancho) {
   await w.ctx.close();
 }
 
+/*
+ * Actualización obligatoria (ADR 0011). Simula un despliegue nuevo sin reconstruir: la «app vieja» es la
+ * misma app con su cabecera X-Version cambiada (page.route) y el «despliegue nuevo» es un version.json
+ * distinto servido por page.route. Nada se guarda con la versión vieja.
+ */
+async function actualizacion(browser, ancho) {
+  const w = await abrir(browser, ancho, 'actualizacion', { permitidos: [/status of 409/], escala: ancho < 600 ? 2 : 1 });
+  const { page, captura } = w;
+  const VELLA = '2000.01.01-000000';
+  const pantalla = () => page.getByTestId('actualizacion');
+  /** Espera (a través de recargas) a que la app esté al día: sin pantalla y sin actualización a medias. */
+  const alDia = async () => {
+    for (let i = 0; i < 80; i++) {
+      try {
+        const ok = await page.evaluate(() => sessionStorage.getItem('aee-actualizacion') === null && !document.querySelector('[data-testid=actualizacion]') && !!document.querySelector('main h1, main h2'));
+        if (ok) { await page.waitForTimeout(600); if (!await pantalla().count()) return; }
+      } catch { /* recargando */ }
+      await page.waitForTimeout(250);
+    }
+    throw new Error('la app no llega a la versión desplegada');
+  };
+  let actual = '';
+  await paso(`${ancho} actualizacion · version.json sense caché e 409 VERSION entà ua app vielha (tanben en entrar)`, async () => {
+    const v = await fetch(`${BASE}/version.json`);
+    if (!/no-cache/.test(v.headers.get('cache-control') || '')) throw new Error(`version.json: Cache-Control ${v.headers.get('cache-control')}`);
+    actual = (await v.json()).versio;
+    if (!/^\d{4}\.\d{2}\.\d{2}-\d{6}/.test(actual)) throw new Error(`versio: ${actual}`);
+    const r = await fetch(`${BASE}/api/acceso/entrar`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AEE': '1', Origin: BASE, 'X-Version': VELLA },
+      body: JSON.stringify({ usuari: 'aina.portet', pin: PIN }),
+    });
+    const d = await r.json();
+    if (r.status !== 409 || d.error !== 'VERSION' || d.versio !== actual || r.headers.get('set-cookie')) throw new Error(`entrar damb version vielha: ${r.status} ${JSON.stringify(d)}`);
+    const ok = await fetch(`${BASE}/api/acceso/sessio`, { headers: { 'X-Version': actual } });
+    if (ok.status !== 200) throw new Error(`version actuau: ${ok.status}`);
+  });
+  await paso(`${ancho} actualizacion · app vielha: en sauvar ua lista, 409 VERSION e pantalla «Ia ua version naua» (non s’apunte arren)`, async () => {
+    const primera = page.waitForRequest(r => r.url().includes('/api/'));
+    await entrar(page, 'aina.portet', PIN);
+    const cab = (await primera).headers()['x-version'];
+    if (cab !== actual) throw new Error(`X-Version dera app: ${cab} (desplegada ${actual})`);
+    await page.getByRole('heading', { name: /Bon dia, Aina/ }).waitFor();
+    await page.getByRole('main').getByRole('button', { name: /Passar/ }).first().click();
+    await page.getByTestId('lista').waitFor();
+    await marcarPrimero(page, 'ABSENT');
+    // Desde aquí la app es «vieja»: su X-Version ya no es la desplegada.
+    await page.route('**/api/**', r => r.continue({ headers: { ...r.request().headers(), 'x-version': VELLA } }));
+    const resp = page.waitForResponse(r => /\/api\/lista\//.test(r.url()) && r.request().method() === 'POST');
+    await page.getByRole('button', { name: /^Sauvar lista \(\d+\)$/ }).click();
+    const r = await resp;
+    const d = await r.json();
+    if (r.status() !== 409 || d.error !== 'VERSION') throw new Error(`sauvar damb version vielha: ${r.status()} ${JSON.stringify(d)}`);
+    await page.getByRole('alertdialog', { name: 'Ia ua version naua' }).waitFor();
+    await pantalla().getByTestId('actualizacion-sin-sauvar').waitFor();
+    // Ni el aviso genérico de conflicto ni otro error: solo la pantalla.
+    if (await page.locator('[role=status]').filter({ hasText: /cambiat|Error/ }).count()) throw new Error('avís d’error damb era pantalla');
+    await captura('app-vielha', { soloPantalla: true });
+  });
+  await paso(`${ancho} actualizacion · «Actualizar ara» recarga ena version desplegada`, async () => {
+    await page.unroute('**/api/**');
+    await pantalla().getByRole('button', { name: 'Actualizar ara' }).click();
+    await alDia();
+    await page.getByRole('heading', { name: /Bon dia, Aina/ }).waitFor();
+    // La lista no se guardó con la versión vieja: sigue pendiente.
+    await page.getByText('Listes pendentes').waitFor();
+  });
+  await paso(`${ancho} actualizacion · desplegament nau: pantalla en tornar ara app; «Actualizant…» mentre non arribe; après, era naua`, async () => {
+    await page.route('**/version.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ versio: '2099.01.01-000000' }) }));
+    // Al volver a la app (focus / visibilitychange) se mira version.json (como mucho una vez cada 5 s).
+    await page.waitForTimeout(5200);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.getByRole('alertdialog', { name: 'Ia ua version naua' }).waitFor();
+    await pantalla().getByText('Es cambis son sauvadi.').waitFor();
+    await captura('version-naua', { soloPantalla: true });
+    await pantalla().getByRole('button', { name: 'Actualizar ara' }).click();
+    // Tras recargar sigue llegando la «vieja» (propagación): «Actualizant…» y reintento solo, sin bucle.
+    await page.getByRole('alertdialog', { name: 'Actualizant…' }).waitFor({ timeout: 15000 });
+    await pantalla().getByText(/encara s’està publicant/).waitFor();
+    await captura('actualizant', { soloPantalla: true });
+    await page.unroute('**/version.json*');
+    await alDia();
+  });
+  await paso(`${ancho} actualizacion · sin errores ni desbordamiento`, async () => comprobarErrores(w, 'actualizacion'));
+  await w.ctx.close();
+}
+
 async function conflicto(browser, ancho) {
   const permitidos = [/status of 409/];
   const a = await abrir(browser, ancho, 'conflicte-a', { permitidos });
@@ -975,6 +1065,7 @@ async function funcions(browser, ancho) {
           for (const d of ["default-src 'self'", "script-src 'self'", "frame-ancestors 'none'"]) if (!csp.includes(d)) throw new Error(`CSP sense «${d}»: ${csp}`);
           if (r.headers.get('x-content-type-options') !== 'nosniff' || r.headers.get('referrer-policy') !== 'no-referrer') throw new Error('cabeceras');
         });
+        await actualizacion(browser, ancho);
         await monitor(browser, ancho);
         await administracion(browser, ancho);
         await conflicto(browser, ancho);

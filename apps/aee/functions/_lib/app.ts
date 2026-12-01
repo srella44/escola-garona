@@ -1,6 +1,7 @@
 import { comprobarCsrf, limitarPeticionesAcceso, secretosListos, usuarioDeSesion } from './acceso';
 import type { Acceso, Ruta } from './comun';
-import { ErrorApi, errorDeBase, invalid, leerCuerpo, MSG, noAutenticat, prohibit, respuestaError } from './http';
+import { rechazoPorVersion, versionDesplegada } from '@garona/actualizacion/servidor';
+import { ErrorApi, errorDeBase, invalid, json, leerCuerpo, MSG, noAutenticat, prohibit, respuestaError } from './http';
 import { ahoraMadrid } from './tiempo';
 import type { Ctx, Env, Opciones } from './tipos';
 import { RUTAS_ACCESO } from './rutas/acceso';
@@ -53,6 +54,10 @@ export async function manejar(req: Request, env: Env, op: Opciones = {}): Promis
     return respuestaError(new ErrorApi(500, 'intern', MSG.intern));
   }
   try {
+    // ADR 0011: una app de otra versión (cabecera X-Version distinta de la desplegada) no lee ni escribe
+    // nada, tampoco entra: 409 VERSION y la app enseña «Ia ua version naua».
+    const version = rechazoPorVersion(req, await versionDesplegada(env.ASSETS, req.url));
+    if (version) return json(version, 409);
     // M6: límite global de peticiones de acceso por IP (o prefijo /64) y minuto, antes de nada más.
     if (url.pathname.startsWith('/api/acceso/')) await limitarPeticionesAcceso(ctx);
     const metodo = req.method === 'HEAD' ? 'GET' : req.method;

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Ahora, EstadoAee } from '@garona/reglas-aee';
+import { CODIGO_VERSION } from '@garona/actualizacion';
 import { fuente } from './fuente';
 import { clavePantalla, ErrorFuente, type Accion, type Instantanea, type Pantalla, type Perfil, type ResultadoAccion } from './fuente/tipos';
 
@@ -9,7 +10,8 @@ import { clavePantalla, ErrorFuente, type Accion, type Instantanea, type Pantall
  * - caché en memoria por pantalla durante la sesión (nada personal en localStorage): se pinta
  *   lo último al instante y se refresca detrás, sin esqueletos grises;
  * - acciones con aviso, «Desfèr» cuando se puede deshacer, indicador «Sauvant…»,
- *   409 → mensaje y recarga (nunca se pisa en silencio), 422/400 → el `missatge` del servidor.
+ *   409 → mensaje y recarga (nunca se pisa en silencio), 422/400 → el `missatge` del servidor;
+ *   409 VERSION (app de otra versión, ADR 0011) → nada aquí: tapa todo la pantalla «Ia ua version naua».
  */
 
 export interface Aviso { id: number; tipo: 'ok' | 'error'; texto: string; deshacer?: () => void }
@@ -74,6 +76,7 @@ export function DatosProvider({ children }: { children: ReactNode }) {
 
   const fallo = useCallback((e: unknown) => {
     if (e instanceof ErrorFuente) {
+      if (e.codigo === CODIGO_VERSION) return;
       if (e.estado === 401 && fuente.modo === 'api') {
         cache.clear();
         setPerfil(null);

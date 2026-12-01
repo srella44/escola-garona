@@ -5,5 +5,5 @@
     "types": ["@cloudflare/workers-types"]
   },
   "include": ["functions", "test/api", "scripts"],
-  "references": [{ "path": "../../packages/reglas-aee" }]
+  "references": [{ "path": "../../packages/reglas-aee" }, { "path": "../../packages/actualizacion" }]
 }

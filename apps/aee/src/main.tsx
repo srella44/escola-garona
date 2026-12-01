@@ -7,6 +7,9 @@ import '@fontsource/lato/900.css';
 import './index.css';
 import App from './App';
 import { iniciarPwa } from './pwa';
+import { actualizador } from './version';
 
 iniciarPwa();
+// Versión nueva publicada → pantalla «Ia ua version naua» (ADR 0011). Inactivo en la demo.
+actualizador.iniciar();
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

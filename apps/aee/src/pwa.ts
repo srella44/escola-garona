@@ -1,8 +1,11 @@
 /*
  * PWA: registro del service worker (solo la app conectada en producción; la demo de un solo HTML no)
+ * con el id del build en la dirección (`/sw.js?v=<id>`: cada build es un service worker nuevo con su caché, ADR 0011)
  * y el aviso de instalación de Android/Chrome (`beforeinstallprompt`), guardado para el botón
  * «Installar» del perfil. En iPhone no hay aviso: el perfil explica «Compartir → Afegir a la pantalla d'inici».
  */
+import { actualizador } from './version';
+
 interface AvisoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 
 let aviso: AvisoInstalar | null = null;
@@ -17,7 +20,7 @@ export function iniciarPwa() {
   });
   window.addEventListener('appinstalled', () => { aviso = null; oyentes.forEach(f => f()); });
   if (import.meta.env.PROD && import.meta.env.MODE !== 'demo' && 'serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* sin SW, la app funciona igual */ }); });
+    window.addEventListener('load', () => { navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(actualizador.version)}`).catch(() => { /* sin SW, la app funciona igual */ }); });
   }
 }
 

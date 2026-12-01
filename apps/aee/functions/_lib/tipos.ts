@@ -14,6 +14,8 @@ export interface Env {
    * Sin él (o con menos de 32 caracteres) la ruta no existe (404). Se borra justo después de usarla.
    */
   ARRENCADA_CLAU?: string;
+  /** Estáticos del despliegue (Pages): de aquí se lee /version.json, la versión desplegada (ADR 0011). */
+  ASSETS?: Fetcher;
   /** Orígenes permitidos además del de la propia petición (separados por comas), p. ej. el de `wrangler pages dev`. */
   ORIGENS?: string;
 }

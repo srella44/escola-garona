@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSinSauvar } from '@garona/actualizacion/react';
+import { actualizador } from '../version';
 import { ArrowLeft, Check, CheckCheck, Circle, Clock, Trash2, Undo2, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import { BUSQUEDA_PRUEBA, fechaTxt, nombreActividad, nombreMonitor, plantilla, puedePasarLista, type EstadoAsistencia, type Actor } from '@garona/reglas-aee';
 import { useDatos, useRetardado } from '../datos';
@@ -44,6 +46,8 @@ export function PasarLista({ sesionId, actor, volver }: { sesionId: string; acto
   // se ve lo guardado y se vuelve a marcar, en lugar de reenviar a ciegas encima del cambio del otro.
   const versio = String(extra.versio ?? '');
   useEffect(() => { setBorrador({}); setHistoria([]); }, [versio]);
+  // Marcas sin sauvar: si llega una versión nueva, la pantalla de actualizar avisa de que se perderán.
+  useSinSauvar(actualizador, 'lista', Object.keys(borrador).length > 0);
   if (!ses) {
     return (
       <div className="mx-auto max-w-xl p-4">

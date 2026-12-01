@@ -24,6 +24,8 @@ import { VistaAsistencia } from './vistas/VistaAsistencia';
 import { VistaRegistro } from './vistas/VistaRegistro';
 import { VistaCalendario } from './vistas/VistaCalendario';
 import { VistaNuevoCurso } from './vistas/VistaNuevoCurso';
+import { PantallaActualizacion } from '@garona/actualizacion/react';
+import { actualizador } from './version';
 
 export type Vista = 'ara' | 'mes' | 'inici' | 'familhes' | 'sessions' | 'pagaments' | 'mas'
   | 'monitors' | 'activitats' | 'substitucions' | 'informes' | 'assistencia' | 'registre' | 'calendari' | 'nauCors';
@@ -49,7 +51,22 @@ export function useNav() {
 }
 
 export default function App() {
-  return <DatosProvider><Marco /></DatosProvider>;
+  return <DatosProvider><Marco /><Actualizacion /></DatosProvider>;
+}
+
+/** Colores de la AEE para la pantalla «Ia ua version naua» (variables del tema de index.css). */
+const COLORES_ACTUALIZACION = {
+  fondo: 'var(--color-fons)', superficie: 'var(--color-superficie)', tinta: 'var(--color-tinta)', suau: 'var(--color-suau)',
+  accion: 'var(--color-marca)', textoAccion: '#ffffff', aviso: 'var(--color-avis)', avisoFondo: 'var(--color-avis-suau)',
+};
+
+/**
+ * Hay otra versión desplegada (ADR 0011): pantalla completa que obliga a actualizar. Si se está
+ * guardando algo, el botón espera a que acabe.
+ */
+function Actualizacion() {
+  const { guardando } = useApp();
+  return <PantallaActualizacion actualizador={actualizador} ocupado={guardando > 0} marca={<Marca alto={48} />} colores={COLORES_ACTUALIZACION} />;
 }
 
 const ITEMS: Record<'monitor' | 'admin', { v: Vista; t: string; icono: LucideIcon }[]> = {
