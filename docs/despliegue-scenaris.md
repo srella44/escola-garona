@@ -83,3 +83,7 @@ la dirección abra un turno).
 - Alumnado: cookie `__Host-scenaris-alumne` (`SameSite=Strict`, 30 min), solo con un turno abierto, 5 fallos → pausa.
 - `public/_headers`: CSP sin orígenes externos (Lato en `/assets`), sin marcos, sin referer, HSTS. La API pone sus cabeceras.
 - Service worker: solo la carcasa; nunca `/api/`.
+
+## Demo pública (2026-12-01)
+- Proyecto de Pages **`scenaris-demo`** conectado a GitHub (misma rama de producción): raíz del repositorio, build `npm ci && npm run build:demo -w @garona/scenaris`, salida `apps/scenaris/dist-demo`, `NODE_VERSION=22`, previsualizaciones desactivadas. Sin Functions ni D1: solo la demo de un HTML con datos ficticios en memoria. Se actualiza sola con cada `push`.
+- Dirección: `https://scenaris-demo.pages.dev` (para enseñarla a la dirección). Borrar el proyecto cuando esté la app real.
