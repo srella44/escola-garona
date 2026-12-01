@@ -8,12 +8,12 @@ Segunda app (orden: AEE → Scenaris → Bibliotèques). Mismo camino que la AEE
 - **Media de bloque y área:** configurable; por defecto «media de las medias de cada indicador» hasta que decida la dirección.
 - **Migración desde Zite:** no se leen datos reales (son de menores) hasta que el usuario lo autorice expresamente. Las fases 1–5 se hacen con datos ficticios.
 
-## Fases
-1. **Paquetes:** `packages/reglas-escenarios` ya tiene las reglas de elección; añadir evaluación (rúbrica, cierre, medias, ajustes), texto compartido del 2.º trimestre (versiones, autoría, conflictos), informes y cambio de curso, moviendo la lógica pura de la demo. Paquete compartido `packages/acceso` con las reglas de PIN de la AEE.
-2. **Base de datos D1 `escola`:** cursos, trimestres, clases, alumnado, matrículas, profesorado, escenarios y disponibilidad por etapa, turnos, elecciones (UNIQUE alumno+trimestre+turno), participaciones, rúbricas versionadas, puntuaciones, textos y versiones, informes, ajustes, registro de solo añadir. Textos y notas de menores cifrados en reposo donde tenga sentido.
-3. **API** (Pages Functions): mismas bases que la AEE.
-4. **App conectada** (demo + API).
-5. **Pruebas de extremo a extremo.**
-6. **Migración desde Zite** (solo con autorización).
-7. **Despliegue.**
-8. **Uso en paralelo y puesta en marcha.**
+## Fases (estado a 2026-12-01)
+1. **Paquetes** — *hecho.* `packages/reglas-escenarios`: modelo `EstadoEscenaris`, elecciones (cupo, 4.ª, 5.ª, alumnado, enlace), rúbrica (notas, cierre, reapertura, abséncia, ayudas de la pantalla rápida), texto compartido del 2.º trimestre (versiones, autoría, conflictos), informes (medias configurables, ajustes, validación), avisos y cambio de curso; semilla ficticia aparte. `packages/acceso` con las reglas de PIN de la AEE.
+2. **Base de datos D1 `escola`** — *hecho.* `migrations/escola/0001_inicial.sql` con las reglas duras en la base (ADR 0009). Textos y notas sin cifrar en la aplicación (pendiente de decidir).
+3. **API** (Pages Functions) — *hecho.* Mismas bases de seguridad que la AEE; alumnado solo con la web abierta.
+4. **App conectada** (demo + API) — *hecho.* Falta: pantalla de cambio de curso, alta de alumnado/importación, versiones nuevas de rúbrica, PDF propio.
+5. **Pruebas de extremo a extremo** — *hecho* (`apps/scenaris/e2e/e2e.cjs`, 15 pasos).
+6. **Migración desde Zite** (solo con autorización) — pendiente.
+7. **Despliegue** — pendiente (`docs/despliegue-scenaris.md`).
+8. **Uso en paralelo y puesta en marcha** — pendiente.
