@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { ClipboardCheck, ListChecks } from 'lucide-react';
-import { CLASES, DOCENTES, TRIMESTRES, type Participacion } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import { claseDe, contarEstados } from '../demo/logica';
-import { useSesion } from '../sesion';
-import { ListaGrupos, agrupar } from '../componentes/comun';
+import {
+  ListaGrupos, agrupar, claseDeAlumno, clasesConAlumnos,
+} from '../componentes/comun';
 import { BarraApilada, COLOR_ESTADO, Cabecera, Chips, LeyendaPuntos, Segmentado, Selector, Vacio } from '../ui';
+import { esDireccion, contarEstados, type Participacion } from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
 
 type FiltroEstado = 'toti' | 'abiertas' | 'Acabada';
 
@@ -15,34 +15,33 @@ type FiltroEstado = 'toti' | 'abiertas' | 'Acabada';
  * dos filtros (clase y responsable, solo en el general) y la lista agrupada por escenario y turno.
  */
 export function VistaSeguimiento({ general }: { general: boolean }) {
-  const { estado } = useDemo();
-  const { yo } = useSesion();
+  const { estado, yo } = useDatos();
   const [tri, setTri] = useState<string>('toti');
   const [clase, setClase] = useState('');
   const [resp, setResp] = useState('');
   const [filtro, setFiltro] = useState<FiltroEstado>('abiertas');
 
   const base = general ? estado.participaciones : estado.participaciones.filter(p => p.responsables.includes(yo.id));
-  const filtradas = base.filter(p => (tri === 'toti' || p.trimestreId === tri) && (!clase || claseDe(p.alumnoId).id === clase)
+  const filtradas = base.filter(p => (tri === 'toti' || p.trimestreId === tri) && (!clase || claseDeAlumno(estado, p.alumnoId).id === clase)
     && (!resp || p.responsables.includes(resp)));
   const c = contarEstados(filtradas);
   const pasa = (p: Participacion) => filtro === 'toti' || (filtro === 'Acabada' ? p.estado === 'Acabada' || p.estado === 'ABSENT' : p.estado === 'Pendent' || p.estado === 'En cors');
-  const grupos = agrupar(filtradas).filter(g => g.parts.some(pasa));
+  const grupos = agrupar(estado, filtradas).filter(g => g.parts.some(pasa));
 
   return (
     <div className="space-y-3">
       <Cabecera titulo={general ? 'Seguiment generau' : 'Eth mèn seguiment'} icono={general ? <ListChecks /> : <ClipboardCheck />}
         subtitulo={general ? 'Toti es docents. Consulta e avaloracions.' : 'Es avaloracions que t’an assignat, per grop.'} />
       {!general && !base.length ? (
-        <Vacio>{yo.rol === 'admin' ? 'Era direccion non a avaloracions assignades: consulta eth seguiment generau.' : 'Encara non t’an assignat cap d’avaloracion.'}</Vacio>
+        <Vacio>{esDireccion(yo) ? 'Era direccion non a avaloracions assignades: consulta eth seguiment generau.' : 'Encara non t’an assignat cap d’avaloracion.'}</Vacio>
       ) : (
         <>
           <Segmentado etiqueta="Trimèstre" valor={tri} onCambio={setTri}
-            opciones={[{ v: 'toti', t: 'Toti' }, ...TRIMESTRES.map(t => ({ v: t.id, t: `T${t.numero}`, aria: t.nombre }))]} />
+            opciones={[{ v: 'toti', t: 'Toti' }, ...estado.trimestres.map(t => ({ v: t.id, t: `T${t.numero}`, aria: t.nombre }))]} />
           {general && (
             <div className="grid grid-cols-2 gap-2">
-              <Selector etiqueta="Classa" valor={clase} onCambio={setClase} opciones={[{ v: '', t: 'Totes' }, ...CLASES.map(x => ({ v: x.id, t: x.nombre }))]} />
-              <Selector etiqueta="Responsable" valor={resp} onCambio={setResp} opciones={[{ v: '', t: 'Toti' }, ...DOCENTES.filter(d => d.rol !== 'admin').map(d => ({ v: d.id, t: d.nombre }))]} />
+              <Selector etiqueta="Classa" valor={clase} onCambio={setClase} opciones={[{ v: '', t: 'Totes' }, ...clasesConAlumnos(estado).map(x => ({ v: x.id, t: x.nombre }))]} />
+              <Selector etiqueta="Responsable" valor={resp} onCambio={setResp} opciones={[{ v: '', t: 'Toti' }, ...estado.docentes.filter(d => !esDireccion(d)).map(d => ({ v: d.id, t: d.nombre }))]} />
             </div>
           )}
           <div className="rounded-2xl bg-superficie p-3 shadow-sm ring-1 ring-linha">

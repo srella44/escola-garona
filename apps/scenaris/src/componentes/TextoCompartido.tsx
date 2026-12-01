@@ -1,12 +1,9 @@
 import { useState } from 'react';
 import { AlertTriangle, Lock, NotebookPen, RotateCcw, Save } from 'lucide-react';
-import { docente, type Docente, type EstadoDemo, type Participacion } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import {
-  atribuirAutoria, barrarTorn, documentoDe, edicionSimulada, escenario, guardarTexto, participacionDe,
-  puedeBarrarTorn, puedeEvaluar, reabrirTorn, versionesDe,
-} from '../demo/logica';
 import { Boton, Segmentado, Tarjeta } from '../ui';
+import { escenario, docente, puedeEvaluar, participacionDe, documentoDe, versionesDe, atribuirAutoria, puedeBarrarTorn, type Participacion, type Docente, type EstadoEscenaris } from '@garona/reglas-escenarios';
+import { fuente } from '../fuente';
+import { useDatos } from '../datos';
 
 /** Color de cada turno en el documento compartido. */
 export const COLOR_TURNO = [
@@ -25,7 +22,7 @@ export const fechaCorta = (iso: string) => {
 };
 
 /** El documento con cada parte coloreada según el turno que la escribió (diff por palabras). */
-export function DocumentoColoreado({ s, alumnoId, trimestreId }: { s: EstadoDemo; alumnoId: string; trimestreId: string }) {
+export function DocumentoColoreado({ s, alumnoId, trimestreId }: { s: EstadoEscenaris; alumnoId: string; trimestreId: string }) {
   const versiones = versionesDe(s, alumnoId, trimestreId);
   if (!versiones.length) return <p className="text-sm text-suau italic">Eth document encara ei vuet.</p>;
   const tramos = atribuirAutoria(versiones);
@@ -44,7 +41,7 @@ export function DocumentoColoreado({ s, alumnoId, trimestreId }: { s: EstadoDemo
           const c = colorTurno(turno);
           return (
             <span key={turno} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: c.fondo, color: c.texto }}>
-              <span className="size-2 rounded-full" style={{ background: c.borde }} />Torn {turno}{p ? ` · ${escenario(p.escenarioId)?.nombre}` : ''}
+              <span className="size-2 rounded-full" style={{ background: c.borde }} />Torn {turno}{p ? ` · ${escenario(s, p.escenarioId)?.nombre}` : ''}
             </span>
           );
         })}
@@ -61,13 +58,13 @@ export function DocumentoColoreado({ s, alumnoId, trimestreId }: { s: EstadoDemo
  * y barrar sin confirmación porque se deshace con «Tornar a dubrir».
  */
 export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
-  const { estado, set, avisar } = useDemo();
+  const { estado, ejecutar, avisar, recargar } = useDatos();
   const doc = documentoDe(estado, p.alumnoId, p.trimestreId);
   const [borrador, setBorrador] = useState(doc.texto);
   const [base, setBase] = useState(doc.revision);
   const [conflicto, setConflicto] = useState<{ texto: string; revision: number } | null>(null);
   const [pestana, setPestana] = useState<'editar' | 'autoria'>('editar');
-  const esc = escenario(p.escenarioId)!;
+  const esc = escenario(estado, p.escenarioId)!;
   const puede = puedeEvaluar(yo, p);
   const validado = doc.estado === 'Validat';
   const editable = puede && (p.estado === 'Pendent' || p.estado === 'En cors') && !validado;
@@ -76,37 +73,32 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
   const cierre = puedeBarrarTorn(estado, p);
   const versiones = versionesDe(estado, p.alumnoId, p.trimestreId);
 
-  const sauvar = (yBarrar = false) => {
-    const r = guardarTexto(estado, yo, p.id, borrador, base);
+  const sauvar = async (yBarrar = false) => {
+    const r = await ejecutar({ t: 'texto', partId: p.id, texto: borrador, revision: base, barrar: yBarrar });
     if (!r.ok) {
-      if (r.conflicto) setConflicto(r.conflicto);
-      return avisar('error', r.mensaje);
+      if (r.conflicto) { setConflicto(r.conflicto); avisar('error', r.mensaje); }
+      return;
     }
-    setBase(r.revision);
+    const rev = Number(r.extra?.revision ?? r.extra?.revisio ?? base + 1);
+    setBase(rev);
     setConflicto(null);
-    if (!yBarrar) { set(r.estado); return avisar('ok', `Tèxte sauvat · version ${r.revision}.`); }
-    const b = barrarTorn(r.estado, yo, p.id);
-    if (!b.ok) { set(r.estado); return avisar('error', b.mensaje); }
-    set(b.estado);
-    avisar('ok', 'Tèxte sauvat e torn barrat. Gràcies!');
+    avisar('ok', yBarrar ? 'Tèxte sauvat e torn barrat. Gràcies!' : `Tèxte sauvat · version ${rev}.`);
   };
   const cargarActual = () => {
     setBorrador(doc.texto);
     setBase(doc.revision);
     setConflicto(null);
   };
-  const barrar = () => {
-    const r = barrarTorn(estado, yo, p.id);
-    if (!r.ok) return avisar('error', r.mensaje);
-    set(r.estado);
-    avisar('ok', 'Torn barrat. Gràcies!');
+  const barrar = async () => {
+    const r = await ejecutar({ t: 'barrarTorn', partId: p.id });
+    if (r.ok) avisar('ok', 'Torn barrat. Gràcies!');
   };
-  const reabrir = () => {
-    const r = reabrirTorn(estado, yo, p.id);
-    if (!r.ok) return avisar('error', r.mensaje);
-    set(r.estado);
-    setBorrador(documentoDe(r.estado, p.alumnoId, p.trimestreId).texto);
-    setBase(documentoDe(r.estado, p.alumnoId, p.trimestreId).revision);
+  const reabrir = async () => {
+    const r = await ejecutar({ t: 'reabrirTorn', partId: p.id });
+    if (!r.ok) return;
+    const d = documentoDe(r.estado, p.alumnoId, p.trimestreId);
+    setBorrador(d.texto);
+    setBase(d.revision);
   };
   const palabras = borrador.trim() ? borrador.trim().split(/\s+/).length : 0;
 
@@ -190,13 +182,13 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
         <ul className="space-y-1.5 pb-3">
           {[...versiones].reverse().map(v => (
             <li key={v.id} className="flex flex-wrap gap-x-2 border-l-4 pl-2 text-xs" style={{ borderColor: colorTurno(v.turno).borde }}>
-              <b>Version {v.revision}</b><span>Torn {v.turno}</span><span className="text-suau">{docente(v.autorId)?.nombre} · {fechaCorta(v.at)}</span>
+              <b>Version {v.revision}</b><span>Torn {v.turno}</span><span className="text-suau">{docente(estado, v.autorId)?.nombre} · {fechaCorta(v.at)}</span>
             </li>
           ))}
         </ul>
       </details>
-      {editable && (
-        <button type="button" onClick={() => { set(edicionSimulada(estado, p.id)); avisar('ok', 'Demo: un aute mèstre a sauvat eth document.'); }}
+      {editable && fuente.demo && (
+        <button type="button" onClick={() => { fuente.demo?.simularEdicion(p.id); void recargar(); avisar('ok', 'Demo: un aute mèstre a sauvat eth document.'); }}
           className="min-h-11 px-1 text-xs font-semibold text-suau underline underline-offset-2">
           Demo · simular qu’un aute mèstre sauve ara
         </button>
@@ -206,6 +198,6 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
 }
 
 /** Texto de la revisión sobre la que trabaja el editor (para saber si hay cambios sin guardar). */
-function versionBase(s: EstadoDemo, p: Participacion, revision: number) {
+function versionBase(s: EstadoEscenaris, p: Participacion, revision: number) {
   return versionesDe(s, p.alumnoId, p.trimestreId).find(v => v.revision === revision)?.texto ?? '';
 }

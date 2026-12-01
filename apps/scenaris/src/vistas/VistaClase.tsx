@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ChartColumn, FileText, GraduationCap } from 'lucide-react';
-import { CLASES, TRIMESTRES } from '../demo/datos';
-import { useDemo } from '../demo/store';
 import { useSesion } from '../sesion';
-import { alumnosDeClase, claseTutor, ordenEstado, pasaFiltro, resumenAlumno, trimestrePorDefecto, type FiltroAlumnos } from '../componentes/comun';
+import {
+  alumnosDeClase, claseTutor, ordenEstado, pasaFiltro, resumenAlumno, trimestrePorDefecto, type FiltroAlumnos, clasesConAlumnos,
+} from '../componentes/comun';
 import { Avatar, Buscador, Chips, LeyendaPuntos, Puntos, Vacio, Volver } from '../ui';
+import { useDatos } from '../datos';
 
 /*
  * Lista de una clase (o la tutoría): una fila densa por alumno con un grupo de
@@ -13,11 +14,11 @@ import { Avatar, Buscador, Chips, LeyendaPuntos, Puntos, Vacio, Volver } from '.
  * después otra pantalla para elegir el trimestre.
  */
 export function VistaClase({ claseId, tutoria = false }: { claseId?: string; tutoria?: boolean }) {
-  const { estado, avisar } = useDemo();
-  const { yo, ir, tornar } = useSesion();
+  const { estado, avisar, yo } = useDatos();
+  const { ir, tornar } = useSesion();
   const [q, setQ] = useState('');
   const [filtro, setFiltro] = useState<FiltroAlumnos>('toti');
-  const clase = tutoria ? claseTutor(yo.id) : CLASES.find(c => c.id === claseId);
+  const clase = tutoria ? claseTutor(estado, yo.id) : clasesConAlumnos(estado).find(c => c.id === claseId);
 
   if (!clase) {
     return (
@@ -27,7 +28,7 @@ export function VistaClase({ claseId, tutoria = false }: { claseId?: string; tut
       </div>
     );
   }
-  const alumnos = alumnosDeClase(clase.id).map(a => ({ a, c: resumenAlumno(estado, a.id) }));
+  const alumnos = alumnosDeClase(estado, clase.id).map(a => ({ a, c: resumenAlumno(estado, a.id) }));
   const norm = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const visibles = alumnos.filter(x => pasaFiltro(x.c, filtro) && norm(x.a.nombre).includes(norm(q.trim())));
   const n = (f: FiltroAlumnos) => alumnos.filter(x => pasaFiltro(x.c, f)).length;
@@ -60,7 +61,7 @@ export function VistaClase({ claseId, tutoria = false }: { claseId?: string; tut
         <ul className="divide-y divide-linha overflow-hidden rounded-2xl bg-superficie shadow-sm ring-1 ring-linha">
           <li className="hidden items-center gap-2 bg-fons/60 px-3 py-1.5 text-[11px] font-bold tracking-wider text-suau uppercase sm:flex" aria-hidden>
             <span className="flex-1">Alumne</span>
-            {TRIMESTRES.map(t => <span key={t.id} className="w-20 text-center">{t.nombre.replace(' trimèstre', ' trim.')}</span>)}
+            {estado.trimestres.map(t => <span key={t.id} className="w-20 text-center">{t.nombre.replace(' trimèstre', ' trim.')}</span>)}
           </li>
           {visibles.map(({ a }) => {
             const parts = estado.participaciones.filter(p => p.alumnoId === a.id);
@@ -71,7 +72,7 @@ export function VistaClase({ claseId, tutoria = false }: { claseId?: string; tut
                   <Avatar nombre={a.nombre} className="size-9 text-xs" />
                   <span className="truncate font-semibold">{a.nombre}</span>
                 </button>
-                {TRIMESTRES.map(t => {
+                {estado.trimestres.map(t => {
                   const pt = parts.filter(p => p.trimestreId === t.id).sort((x, y) => x.turno - y.turno);
                   const pend = pt.filter(p => ordenEstado[p.estado] <= 1).length;
                   return (

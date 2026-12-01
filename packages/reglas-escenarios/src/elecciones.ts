@@ -1,5 +1,5 @@
 import {
-  alumno, anotar, claseDe, disponibleEnEtapa, esDireccion, escenario, esTutorDe, fallo, nombreAlumno, puedeAsignar, responsablesDe, rubricaPara, trimestre,
+  alumno, anotar, claseDe, disponibleEnEtapa, esDireccion, escenario, esTutorDe, fallo, nombreAlumno, puedeAsignar, responsablesDe, rubricaPara, trimCorto, trimestre,
 } from './base';
 import { CUPO, ocupacion, yaRealizado, type Plaza } from './plazas';
 import { eligeElAlumno, etapaDe } from './etapas';
@@ -317,4 +317,49 @@ export function opcionesTurno(s: EstadoEscenaris, alumnoId: string, t: TurnoElec
 export function puedeVerAlumno(s: EstadoEscenaris, d: Docente, alumnoId: string) {
   const cl = claseDe(s, alumnoId);
   return esDireccion(d) || (!!cl && esTutorDe(s, d, cl.id)) || s.participaciones.some(p => p.alumnoId === alumnoId && p.responsables.includes(d.id));
+}
+
+/* ---------- Vista del alumno (datos mínimos, ADR 0004) ---------- */
+
+export interface EscenarioPublico { escenarioId: string; nombre: string; color: string; emoji: string; descripcion: string; espacio: string }
+export interface VistaAlumno {
+  obert: true;
+  alumne: { nom: string; classe: string };
+  torns: { id: string; nom: string; trimestre: string; eleccio: { escenariId: string | null } | null; opcions: (OpcionAlumno & EscenarioPublico)[] }[];
+  escenaris: EscenarioPublico[];
+  recorregut: { escenariId: string | null; quan: string }[];
+}
+
+export function escenarioPublico(s: EstadoEscenaris, id: string): EscenarioPublico {
+  const e = escenario(s, id)!;
+  return { escenarioId: e.id, nombre: e.nombre, color: e.color, emoji: e.emoji, descripcion: e.descripcion, espacio: e.espacio };
+}
+
+/**
+ * Lo único que ve el alumno en su web: nombre de pila e inicial, clase, los turnos abiertos para su
+ * nivel con los escenarios (plazas de su clase, «JA REALIZAT», «COMPLÈT») y su propio recorrido.
+ * Nada de notas, textos, responsables ni otros alumnos.
+ */
+export function vistaAlumno(s: EstadoEscenaris, alumnoId: string): VistaAlumno | null {
+  const a = alumno(s, alumnoId);
+  const cl = claseDe(s, alumnoId);
+  if (!a || !cl) return null;
+  const tri = (id: string) => trimestre(s, id);
+  return {
+    obert: true,
+    alumne: { nom: a.nombre, classe: cl.nombre },
+    torns: turnosAbiertosAlumno(s, a.id).map(t => {
+      const el = eleccionDe(s, a.id, t.trimestreId, t.numero);
+      return {
+        id: t.id, nom: t.nombre, trimestre: tri(t.trimestreId)?.nombre ?? '', eleccio: el ? { escenariId: el.escenarioId } : null,
+        opcions: opcionesTurno(s, a.id, t).map(o => ({ ...o, ...escenarioPublico(s, o.escenarioId) })),
+      };
+    }),
+    escenaris: s.escenarios.filter(e => e.activo).map(e => escenarioPublico(s, e.id)),
+    recorregut: [
+      ...s.historico.filter(h => h.alumnoId === a.id).map(h => ({ escenariId: h.escenarioId, quan: h.curso })),
+      ...s.elecciones.filter(e => e.alumnoId === a.id).sort((x, y) => x.trimestreId.localeCompare(y.trimestreId) || x.turno - y.turno)
+        .map(e => ({ escenariId: e.escenarioId, quan: `${trimCorto(tri(e.trimestreId))} · Torn ${e.turno}` })),
+    ],
+  };
 }

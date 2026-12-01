@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, Check, CheckCircle2, ChevronDown, ChevronRight, Lock } from 'lucide-react';
-import { INDICADORES, type Docente, type Participacion } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import {
-  alumno, cerrarParticipacion, escenario, puedeEvaluar, rellenarBloque, resumenBloque, siguienteIndicadorVacio, siguientePendiente,
-} from '../demo/logica';
 import { useSesion } from '../sesion';
 import { Boton, Confirmar, Progreso, Tarjeta } from '../ui';
+import {
+  escenario, indicadoresDe, puedeEvaluar, siguientePendiente, rellenarBloque, siguienteIndicadorVacio, resumenBloque, type Docente, type Nota, type Participacion,
+} from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
+import { alumnoDe } from './comun';
 
 const VALORES = [1, 2, 3, 4] as const;
-const CLAVE_AVANZAR = 'scenaris-demo-avancar-sol';
-const BLOQUES = [...new Set(INDICADORES.map(i => i.bloque))];
-const bloqueDe = (indId: string) => INDICADORES.find(i => i.id === indId)!.bloque;
+const CLAVE_AVANZAR = 'scenaris-avancar-sol';
 
 /** «Avançar sol» se recuerda en este dispositivo (comodidad; si no hay almacenamiento, activado). */
 function leerAvanzar() {
@@ -30,7 +28,10 @@ const coma = (n: number) => n.toFixed(1).replace('.', ',');
  * Cada toque se guarda.
  */
 export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente; foco?: boolean }) {
-  const { estado, set, avisar } = useDemo();
+  const { estado, ejecutar, pendientes } = useDatos();
+  const INDICADORES = indicadoresDe(estado, p);
+  const BLOQUES = [...new Set(INDICADORES.map(i => i.bloque))];
+  const bloqueDe = (indId: string) => INDICADORES.find(i => i.id === indId)?.bloque ?? null;
   const { ruta, reemplazar } = useSesion();
   const [confirmar, setConfirmar] = useState(false);
   /** Recién cerrada aquí: el salto al siguiente alumno queda fijo abajo, donde estaba «Barrar». */
@@ -63,8 +64,9 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
     document.getElementById(`ind-${p.id}-${salto.id}`)?.scrollIntoView({ block: 'center', behavior: movimientoSuave() ? 'smooth' : 'auto' });
   }, [salto, p.id]);
 
-  const guardar = (notas: Participacion['notas']) =>
-    set({ ...estado, participaciones: estado.participaciones.map(x => x.id === p.id ? { ...x, notas, estado: 'En cors' } : x) });
+  const guardar = (cambios: Record<string, Nota | null>) => {
+    if (Object.keys(cambios).length) void ejecutar({ t: 'notas', partId: p.id, cambios });
+  };
   const saltarA = (indId: string | null) => {
     setBloqueFoco(indId ? bloqueDe(indId) : null);
     if (indId) setSalto({ id: indId, n: Date.now() });
@@ -74,14 +76,14 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
     const nuevo = p.notas[indId] === undefined;
     const notas = { ...p.notas };
     if (notas[indId] === v) delete notas[indId]; else notas[indId] = v;
-    guardar(notas);
+    guardar({ [indId]: notas[indId] ?? null });
     ultimo.current = indId;
     // Solo avanza al responder un indicador vacío; corregir uno ya valorado no mueve la pantalla.
-    if (nuevo && avanzar) saltarA(siguienteIndicadorVacio(notas, indId));
+    if (nuevo && avanzar) saltarA(siguienteIndicadorVacio(INDICADORES, notas, indId));
     else setBloqueFoco(bloqueDe(indId));
   };
   const rellenar = (bloque: string, v: number) => {
-    guardar(rellenarBloque(p.notas, bloque, v));
+    guardar(rellenarBloque(INDICADORES, p.notas, bloque, v));
     ultimo.current = INDICADORES.filter(i => i.bloque === bloque).at(-1)!.id;
     setBloqueFoco(bloque);
   };
@@ -94,11 +96,8 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
     });
   };
   const cerrar = () => {
-    const r = cerrarParticipacion(estado, p.id);
     setConfirmar(false);
-    if (!r.ok) return avisar('error', r.mensaje);
-    set(r.estado);
-    setRecienCerrada(true);
+    void ejecutar({ t: 'barrar', partId: p.id }).then(r => { if (r.ok) setRecienCerrada(true); });
     setBloqueFoco(null);
     // Sin aviso flotante: la tarjeta verde fija lo confirma y no tapa «Següent alumne pendent».
   };
@@ -122,7 +121,7 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
             <Progreso valor={valorados} max={INDICADORES.length} />
           </div>
           {!bloqueada && sinValor > 0 && (
-            <Boton className="shrink-0 px-3" aria-label="Pròxim indicador pendent" onClick={() => saltarA(siguienteIndicadorVacio(p.notas, ultimo.current))}>
+            <Boton className="shrink-0 px-3" aria-label="Pròxim indicador pendent" onClick={() => saltarA(siguienteIndicadorVacio(INDICADORES, p.notas, ultimo.current))}>
               <ArrowDown size={16} /> <span className="hidden sm:inline">Pròxim pendent</span><span className="sm:hidden">Pròxim</span>
             </Boton>
           )}
@@ -130,7 +129,7 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
       </div>
       {!bloqueada && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 px-1 text-xs text-suau">
-          <span>Un toc avalore, un aute desmèrque. Se sauve sol.</span>
+          <span>Un toc avalore, un aute desmèrque. <span aria-live="polite">{pendientes ? <b>Sauvant…</b> : 'Se sauve sol.'}</span></span>
           <button type="button" role="switch" aria-checked={avanzar}
             onClick={() => { setAvanzar(!avanzar); guardarAvanzar(!avanzar); }}
             className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1 font-semibold text-tinta">
@@ -149,7 +148,7 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
 
       {BLOQUES.map(bloque => {
         const inds = INDICADORES.filter(i => i.bloque === bloque);
-        const r = resumenBloque(p.notas, bloque);
+        const r = resumenBloque(INDICADORES, p.notas, bloque);
         const completo = r.hechos === r.total;
         const abierto = !completo || bloque === bloqueFoco || abiertos.has(bloque);
         const resumen = `${r.hechos}/${r.total}${r.media !== null ? ` · mèdia ${coma(r.media)}` : ''}`;
@@ -222,7 +221,7 @@ export function Rubrica({ p, yo, foco = false }: { p: Participacion; yo: Docente
           <p><b>Avaloracion acabada.</b> Sonque era direccion la pòt tornar a dubrir.</p>
           {puede && (siguiente ? (
             <Boton className="w-full" onClick={() => irSiguiente(siguiente)}>
-              Següent alumne pendent · {alumno(siguiente.alumnoId).nombre} · {escenario(siguiente.escenarioId)?.nombre} <ChevronRight size={16} />
+              Següent alumne pendent · {alumnoDe(estado, siguiente.alumnoId).nombre} · {escenario(estado, siguiente.escenarioId)?.nombre} <ChevronRight size={16} />
             </Boton>
           ) : <p className="font-semibold">Non te demore cap alumne pendent en aguest trimèstre.</p>)}
         </div>

@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { DOCENTES, type Docente } from './demo/datos';
 
-/** Pantallas del profesorado. Navegación en memoria (sin router) para la demo de un solo fichero. */
+/** Pantallas del profesorado. Navegación en memoria (sin router): también sirve en la demo de un solo fichero. */
 export type Ruta =
   | { v: 'inici' }
   | { v: 'clase'; claseId: string }
@@ -18,11 +17,6 @@ export type Ruta =
   | { v: 'resum' } | { v: 'centre' } | { v: 'adminScenaris' } | { v: 'adminAvaloracions' } | { v: 'config' };
 
 interface Sesion {
-  /** Demo: vista del profesorado o web del alumnado. */
-  modo: 'professorat' | 'alumnat';
-  setModo: (m: 'professorat' | 'alumnat') => void;
-  yo: Docente;
-  setYo: (id: string) => void;
   ruta: Ruta;
   /** Abre una pantalla y recuerda la anterior para «Tornar». */
   ir: (r: Ruta) => void;
@@ -31,13 +25,15 @@ interface Sesion {
   /** Pantalla de primer nivel (menú): vacía la pila. */
   raiz: (r: Ruta) => void;
   tornar: () => void;
+  /** Cerrar sesión (la API; en la demo, nada). */
+  salir: () => void;
+  /** Solo demo: ver la web del alumnado. */
+  verAlumnat: () => void;
 }
 
 const Ctx = createContext<Sesion | null>(null);
 
-export function SesionProvider({ children }: { children: ReactNode }) {
-  const [yoId, setYoId] = useState('d-t4b');
-  const [modo, setModo] = useState<'professorat' | 'alumnat'>('professorat');
+export function SesionProvider({ salir, verAlumnat, children }: { salir: () => void; verAlumnat: () => void; children: ReactNode }) {
   const [pila, setPila] = useState<Ruta[]>([{ v: 'inici' }]);
   const ruta = pila[pila.length - 1];
   const ir = useCallback((r: Ruta) => setPila(p => [...p, r]), []);
@@ -47,9 +43,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   // Cada pantalla nueva empieza arriba (la pila cambia de longitud o de vista).
   const clave = `${pila.length}:${ruta.v}`;
   useEffect(() => { window.scrollTo(0, 0); }, [clave]);
-  const yo = DOCENTES.find(d => d.id === yoId)!;
-  const setYo = (id: string) => { setYoId(id); setPila([{ v: 'inici' }]); };
-  return <Ctx.Provider value={{ modo, setModo, yo, setYo, ruta, ir, reemplazar, raiz, tornar }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ ruta, ir, reemplazar, raiz, tornar, salir, verAlumnat }}>{children}</Ctx.Provider>;
 }
 
 export function useSesion() {

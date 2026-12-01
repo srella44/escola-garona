@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 
-/* Escòla Garona · petròli e corau (identitat de les apps de Zite) */
+/*
+ * Escòla Garona · petròli e corau (identitat de Scenaris, docs/diseno.md) con el lenguaje de la AEE:
+ * letra Lato servida desde el propio sitio, fondo claro, tarjetas blancas, barra inferior en el móvil.
+ */
 @theme {
   --color-petroli: #174f5a;
   --color-petroli-fosc: #123f48;
@@ -17,7 +20,9 @@
   --color-avis-suau: #f8efdd;
   --color-error: #bb2f28;
   --color-error-suau: #f9e4e3;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --color-info: #1f5a96;
+  --color-info-suau: #e4eefa;
+  --font-sans: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 :root { color-scheme: light; }
@@ -31,3 +36,12 @@ body {
 }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-petroli); outline-offset: 2px; }
+li > button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--color-petroli), inset 0 0 0 4px #fff; }
+
+/* Al imprimir un informe: sin barras ni menús. */
+@media print {
+  header, nav, aside, [role="status"] { display: none !important; }
+  body { background: #fff; }
+  main { padding: 0 !important; }
+}

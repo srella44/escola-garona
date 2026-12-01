@@ -1,6 +1,4 @@
-import {
-  claseDe, eleccionDe, escenario, opcionesTurno, registrarEleccion, trimestre, trimCorto, turnosAbiertosAlumno,
-} from '@garona/reglas-escenarios';
+import { registrarEleccion, turnosAbiertosAlumno, vistaAlumno } from '@garona/reglas-escenarios';
 import { entrarAlumno, MENSAJE_WEB_BARRADA, salirAlumno, webAlumnatOberta } from '../acceso';
 import { Carga } from '../carga';
 import type { Ruta } from '../comun';
@@ -29,32 +27,9 @@ async function cargar(ctx: Ctx) {
 /** GET /api/alumnat/jo */
 async function jo(ctx: Ctx) {
   if (!await webAlumnatOberta(ctx)) return json({ obert: false });
-  const { c, a, turnos } = await cargar(ctx);
-  const s = c.s;
-  return json({
-    obert: true,
-    alumne: { nom: a.nombre, classe: claseDe(s, a.id)?.nombre ?? '' },
-    torns: turnos.map(t => {
-      const el = eleccionDe(s, a.id, t.trimestreId, t.numero);
-      return {
-        id: t.id, nom: t.nombre, trimestre: trimestre(s, t.trimestreId)?.nombre ?? '',
-        eleccio: el ? { escenariId: el.escenarioId } : null,
-        opcions: opcionesTurno(s, a.id, t).map(o => ({ ...o, ...escenarioPublico(s, o.escenarioId) })),
-      };
-    }),
-    escenaris: s.escenarios.filter(e => e.activo).map(e => escenarioPublico(s, e.id)),
-    recorregut: [
-      ...s.historico.filter(h => h.alumnoId === a.id).map(h => ({ escenariId: h.escenarioId, quan: h.curso })),
-      ...s.elecciones.filter(e => e.alumnoId === a.id).sort((x, y) => x.trimestreId.localeCompare(y.trimestreId) || x.turno - y.turno)
-        .map(e => ({ escenariId: e.escenarioId, quan: `${trimCorto(trimestre(s, e.trimestreId))} · Torn ${e.turno}` })),
-    ],
-  });
+  const { c, a } = await cargar(ctx);
+  return json(vistaAlumno(c.s, a.id));
 }
-
-const escenarioPublico = (s: Carga['s'], id: string) => {
-  const e = escenario(s, id)!;
-  return { escenarioId: e.id, nombre: e.nombre, color: e.color, emoji: e.emoji, descripcion: e.descripcion, espacio: e.espacio };
-};
 
 /** POST /api/alumnat/trigar {tornId, escenariId}: el alumno elige (sin plazas excepcionales ni correcciones). */
 async function trigar(ctx: Ctx, b: Cuerpo) {

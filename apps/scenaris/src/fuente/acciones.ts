@@ -1,0 +1,46 @@
+import {
+  ajustar, alternarAbsencia, alternarTurnoAlumnado, barrarTorn, cerrarParticipacion, cerrarTrimestre, crearTurno, fijarEnlace, fijarModoMedia,
+  guardarTexto, marcarNoRealizado, ponerNotas, reabrirInforme, reabrirParticipacion, reabrirTorn, registrarEleccion, revisarInforme, suprimirEleccion,
+  type Docente, type EstadoEscenaris,
+} from '@garona/reglas-escenarios';
+import type { Accion, ResultadoAccion } from './tipos';
+
+/**
+ * Una acción con las reglas del paquete. La demo la usa como resultado; con la API, la interfaz la
+ * aplica primero en local (respuesta inmediata y el mismo mensaje de error sin ir al servidor) y el
+ * servidor, que vuelve a decidir con sus datos, tiene la última palabra.
+ */
+export function aplicar(s: EstadoEscenaris, a: Accion, yo: Docente, instante: string, idNuevo = () => `nou-${Date.now()}`): ResultadoAccion {
+  switch (a.t) {
+    case 'elegir': return registrarEleccion(s, { alumnoId: a.alumnoId, escenarioId: a.escenarioId, trimestreId: a.trimestreId, turno: a.turno, plazaExcepcional: a.excepcional, motivo: a.motivo }, yo, instante);
+    case 'absent': return marcarNoRealizado(s, yo, a.alumnoId, a.trimestreId, a.turno, instante);
+    case 'suprimir': return suprimirEleccion(s, yo, a.alumnoId, a.trimestreId, a.turno, instante);
+    case 'notas': return ponerNotas(s, yo, a.partId, a.cambios);
+    case 'barrar': return cerrarParticipacion(s, yo, a.partId, instante);
+    case 'absencia': {
+      const r = alternarAbsencia(s, yo, a.partId, instante);
+      return r.ok ? { ok: true, estado: r.estado, extra: { marcada: r.marcada } } : r;
+    }
+    case 'reabrir': return reabrirParticipacion(s, yo, a.partId, instante);
+    case 'texto': {
+      const r = guardarTexto(s, yo, a.partId, a.texto, a.revision, instante);
+      if (!r.ok) return r;
+      if (!a.barrar) return { ok: true, estado: r.estado, extra: { revision: r.revision } };
+      const b = barrarTorn(r.estado, yo, a.partId, instante);
+      return b.ok ? { ok: true, estado: b.estado, extra: { revision: r.revision } } : b;
+    }
+    case 'barrarTorn': return barrarTorn(s, yo, a.partId, instante);
+    case 'reabrirTorn': return reabrirTorn(s, yo, a.partId, instante);
+    case 'revisar': return revisarInforme(s, yo, a.alumnoId, a.trimestreId, a.textoFamilias, a.validar, instante);
+    case 'reabrirInforme': return reabrirInforme(s, yo, a.alumnoId, a.trimestreId, instante);
+    case 'ajuste': return ajustar(s, yo, a.alumnoId, a.trimestreId, a.objetivo, a.valor, a.motivo, instante);
+    case 'webTurno': return alternarTurnoAlumnado(s, yo, a.turnoId, a.abierto, instante);
+    case 'nuevoTurno': return crearTurno(s, yo, a.trimestreId, idNuevo(), instante);
+    case 'enlace': {
+      const r = fijarEnlace(s, yo, a.activo, instante);
+      return r.ok ? { ok: true, estado: r.estado, extra: { pendents: r.pendientes } } : r;
+    }
+    case 'modoMedia': return fijarModoMedia(s, yo, a.modo, instante);
+    case 'trimestre': return cerrarTrimestre(s, yo, a.trimestreId, a.cerrado, instante);
+  }
+}

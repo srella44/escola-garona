@@ -1,24 +1,29 @@
 import { useState } from 'react';
-import { FileText, Info, PencilLine } from 'lucide-react';
-import { ALUMNOS, trimestre } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import { anotar, claseDe, escenario, esTutorDe, informe, type ModoMedia } from '../demo/logica';
+import { CheckCircle2, FileText, Info, PencilLine } from 'lucide-react';
 import { useSesion } from '../sesion';
 import { Boton, EstadoChip, Etiqueta, Modal, Selector, Tarjeta, Volver } from '../ui';
+import { ajustePendiente, documentoDe, escenario, esTutorDe, esDireccion, EXPLICACION_MEDIA, informe, type ModoMedia } from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
+import { claseDeAlumno, trimestreDe } from '../componentes/comun';
 
 const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(2).replace('.', ','));
 
 /** Informe trimestral con rúbrica: medias y ajustes finales (tutor o dirección). */
 export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trimestreId: string }) {
-  const { estado, set, avisar } = useDemo();
-  const { yo, tornar } = useSesion();
-  const puedeAjustar = yo.rol === 'admin' || esTutorDe(yo, claseDe(alumnoId).id);
-  const [modo, setModo] = useState<ModoMedia>('celdas');
+  const { estado, ejecutar, avisar, yo } = useDatos();
+  const { tornar } = useSesion();
+  const puedeAjustar = esDireccion(yo) || esTutorDe(estado, yo, claseDeAlumno(estado, alumnoId).id);
+  const modo = estado.config.modoMedia;
   const [ajustando, setAjustando] = useState<{ objetivo: string; titulo: string; calculada: number | null } | null>(null);
   const [valor, setValor] = useState('');
   const [motivo, setMotivo] = useState('');
-  const tri = trimestre(trimestreId);
+  const tri = trimestreDe(estado, trimestreId);
   const inf = informe(estado, alumnoId, trimestreId, modo);
+  const doc = documentoDe(estado, alumnoId, trimestreId);
+  const validar = async () => {
+    const r = await ejecutar({ t: 'revisar', alumnoId, trimestreId, textoFamilias: null, validar: true });
+    if (r.ok) avisar('ok', 'Informe validat.');
+  };
   const ajuste = (objetivo: string) => estado.ajustes.find(a => a.alumnoId === alumnoId && a.trimestreId === trimestreId && a.objetivo === objetivo);
 
   const guardarAjuste = () => {
@@ -26,18 +31,19 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
     const v = Number(valor.replace(',', '.'));
     if (!Number.isFinite(v) || v < 1 || v > 4) return avisar('error', 'Era nòta finau a d’èster entre 1 e 4.');
     if (!motivo.trim()) return avisar('error', 'Cau indicar eth motiu pedagogic.');
-    const nuevo = { alumnoId, trimestreId, objetivo: ajustando.objetivo, valor: Math.round(v * 100) / 100, motivo, autor: yo.nombre, calculada: ajustando.calculada };
-    set(anotar({ ...estado, ajustes: [...estado.ajustes.filter(a => !(a.alumnoId === alumnoId && a.trimestreId === trimestreId && a.objetivo === ajustando.objetivo)), nuevo] },
-      yo.nombre, 'Ajustament finau', `${ALUMNOS.find(a => a.id === alumnoId)?.nombre} · ${ajustando.titulo}: ${fmt(ajustando.calculada)} → ${fmt(nuevo.valor)} · ${motivo}`));
-    setAjustando(null);
-    avisar('ok', 'Ajustament enregistrat.');
+    void ejecutar({ t: 'ajuste', alumnoId, trimestreId, objetivo: ajustando.objetivo, valor: v, motivo }).then(r => {
+      if (!r.ok) return;
+      setAjustando(null);
+      avisar('ok', 'Ajustament enregistrat.');
+    });
   };
 
   const CeldaMedia = ({ objetivo, titulo, m }: { objetivo: string; titulo: string; m: number | null }) => {
     const a = ajuste(objetivo);
     return (
       <div className="flex items-center justify-end gap-2">
-        {a ? <span title={`${a.motivo} · ${a.autor}`}><s className="text-suau">{fmt(m)}</s> <b className="text-avis">{fmt(a.valor)}</b></span> : <b>{fmt(m)}</b>}
+        {a ? <span title={`${a.motivo} · ${a.autor}`}><s className="text-suau">{fmt(m)}</s> <b className="text-avis">{fmt(a.valor)}</b>
+          {ajustePendiente(estado, a) && <span className="ml-1 rounded bg-avis-suau px-1 text-[10px] font-bold text-avis" title="Era mèdia a cambiat dempús der ajustament">revisar</span>}</span> : <b>{fmt(m)}</b>}
         {puedeAjustar && <button aria-label={`Ajustar ${titulo}`} className="grid size-11 place-items-center rounded-lg text-suau hover:bg-fons"
           onClick={() => { setAjustando({ objetivo, titulo, calculada: m }); setValor(a ? String(a.valor) : m ? String(m) : ''); setMotivo(a?.motivo ?? ''); }}>
           <PencilLine size={15} />
@@ -55,18 +61,31 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
         <Volver onClick={tornar}>Tornar ara ficha</Volver>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold">{ALUMNOS.find(a => a.id === alumnoId)?.nombre}</h1>
-            <p className="text-sm text-suau">{claseDe(alumnoId).nombre} · {tri.nombre} · Informe de rubrica</p>
+            <h1 className="text-2xl font-extrabold">{estado.alumnos.find(a => a.id === alumnoId)?.nombre}</h1>
+            <p className="text-sm text-suau">{claseDeAlumno(estado, alumnoId).nombre} · {tri.nombre} · Informe de rubrica</p>
           </div>
-          <Boton variante="secundario" onClick={() => avisar('ok', 'Demo: eth PDF der informe se genère en servidor ena version reau.')}><FileText size={16} /> PDF</Boton>
+          <div className="flex items-center gap-2">
+            <Etiqueta tono={doc.estado === 'Validat' ? 'ok' : doc.estado === 'Entà revisar' ? 'avis' : 'neutro'}>{doc.estado}</Etiqueta>
+            <Boton variante="secundario" onClick={() => window.print()}><FileText size={16} /> Imprimir</Boton>
+          </div>
         </div>
         <ul className="mt-3 flex flex-wrap gap-2 text-xs">
           {inf.partes.map(p => {
-            const e = escenario(p.escenarioId)!;
+            const e = escenario(estado, p.escenarioId)!;
             return <li key={p.id} className="flex items-center gap-1.5 rounded-full bg-superficie px-2.5 py-1 ring-1 ring-linha"><span aria-hidden>{e.emoji}</span><b>{e.nombre}</b><EstadoChip estado={p.estado} /></li>;
           })}
         </ul>
       </div>
+
+      {puedeAjustar && doc.estado === 'Entà revisar' && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-avis-suau p-3 text-sm">
+          <span className="flex-1">Toti es scenaris son barradi. Revisa es mèdies (e ajusta-les se cau) e valida er informe.</span>
+          <Boton onClick={validar}><CheckCircle2 size={16} /> Validar er informe</Boton>
+        </div>
+      )}
+      {esDireccion(yo) && doc.estado === 'Validat' && (
+        <Boton variante="secundario" onClick={() => void ejecutar({ t: 'reabrirInforme', alumnoId, trimestreId })}>Tornar a dubrir er informe (direccion)</Boton>
+      )}
 
       {/* Primero el resumen (áreas y bloques), que es lo que se mira y se ajusta. */}
       <Tarjeta className="p-0">
@@ -94,11 +113,11 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
       <details className="rounded-2xl bg-superficie px-4 text-sm ring-1 ring-linha">
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold"><Info size={16} className="text-avis" /> Com se calcula era mèdia de blòc e area</summary>
         <div className="space-y-2 pb-3">
-          <Selector etiqueta="Decision de direccion" valor={modo} onCambio={setModo}
-            opciones={[{ v: 'celdas', t: 'Totes es cèlules (coma ara en Zite)' }, { v: 'medias', t: 'Mèdia des mèdies de cada indicador' }]} />
-          <p className="text-suau">{modo === 'celdas'
-            ? 'Cada nòta compte parièr: un indicador observat en mès scenaris pese mès ena mèdia deth blòc.'
-            : 'Prumèr se hè era mèdia de cada indicador; dempús, era mèdia d’aguestes mèdies. Toti es indicadors pesen parièr.'}</p>
+          {esDireccion(yo) ? (
+            <Selector etiqueta="Règla deth centre (decision de direccion)" valor={modo} onCambio={m => void ejecutar({ t: 'modoMedia', modo: m as ModoMedia })}
+              opciones={[{ v: 'medias', t: 'Mèdia des mèdies de cada indicador' }, { v: 'celdas', t: 'Totes es cèlules (coma en Zite)' }]} />
+          ) : <p className="font-semibold">{modo === 'medias' ? 'Mèdia des mèdies de cada indicador' : 'Totes es cèlules'}</p>}
+          <p className="text-suau">{EXPLICACION_MEDIA[modo]}</p>
           <p className="text-suau">Sonque compten es avaloracions acabades; «Non avalorat» e absències non compten coma zèro.</p>
         </div>
       </details>
@@ -110,7 +129,7 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
             <tr className="border-b border-linha text-left text-xs text-suau">
               <th className="p-3">Indicador</th>
               {inf.partes.map(p => {
-                const e = escenario(p.escenarioId)!;
+                const e = escenario(estado, p.escenarioId)!;
                 return <th key={p.id} className="p-3 text-center" style={{ borderBottom: `3px solid ${e.color}` }}>{e.emoji} {e.nombre}</th>;
               })}
               <th className="p-3 text-right">Mèdia</th>
@@ -139,7 +158,7 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
                 <span className="flex flex-wrap gap-1">
                   {f.celdas.map((c, i) => (
                     <span key={i} className={`rounded-md bg-fons px-1.5 py-0.5 text-xs font-bold ${c.estado !== 'Acabada' ? 'opacity-50' : ''}`}>
-                      <span aria-hidden>{escenario(inf.partes[i].escenarioId)?.emoji}</span> {valorCelda(c.v)}
+                      <span aria-hidden>{escenario(estado, inf.partes[i].escenarioId)?.emoji}</span> {valorCelda(c.v)}
                     </span>
                   ))}
                 </span>

@@ -1,67 +1,59 @@
 import { useState, type ReactNode } from 'react';
 import {
   Bell, BookOpen, Building2, ChevronDown, ClipboardCheck, ClipboardList, GraduationCap, House, LayoutGrid,
-  ListChecks, Menu, MountainSnow, Plus, Settings2, Shield, SlidersHorizontal, UserRound, Users, X,
+  ListChecks, Menu, Plus, Settings2, Shield, SlidersHorizontal, UserRound, Users, X,
 } from 'lucide-react';
-import { CLASES, DOCENTES } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import { avisosDe } from '../demo/logica';
 import { useSesion, type Ruta } from '../sesion';
+import { Logo } from '../vistas/Acceso';
+import { Perfil } from './Perfil';
 import { Modal } from '../ui';
+import { esDireccion, puedeAsignar, avisosDe, type Docente, type RolDocente } from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
+import { clasesConAlumnos } from './comun';
 
-const ROL = { admin: 'Administrador', tutor: 'Tutor', mestre: 'Mèstre' } as const;
+export const ROL: Record<RolDocente, string> = { admin: 'Administracion', direccio: 'Direccion', mestre: 'Mèstre' };
 
 /** Franja de la demo: persona y web del alumnado. No existe en la app real. */
-export function FranjaDemo() {
-  const { yo, setYo, modo, setModo } = useSesion();
+export function FranjaDemo({ persona, personas, alPersona, alumnat, alAlumnat }: {
+  persona: string; personas: Docente[]; alPersona: (id: string) => void; alumnat: boolean; alAlumnat: () => void;
+}) {
   return (
     <div className="bg-corau/90 text-petroli-fosc">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-1.5">
         <p className="mr-auto text-xs font-bold">DEMO · donades ficticies en memòria</p>
-        {modo === 'professorat' && (
+        {!alumnat && (
           <label className="flex items-center gap-1.5 text-xs font-semibold">
             <span className="sr-only sm:not-sr-only">Entrar coma</span>
-            <select value={yo.id} onChange={e => setYo(e.target.value)} aria-label="Demo · entrar coma"
+            <select value={persona} onChange={e => alPersona(e.target.value)} aria-label="Demo · entrar coma"
               className="min-h-11 max-w-44 rounded-xl bg-white/85 px-2 text-sm font-semibold text-tinta">
-              {DOCENTES.map(d => <option key={d.id} value={d.id}>{d.nombre} · {ROL[d.rol]}</option>)}
+              {personas.map(d => <option key={d.id} value={d.id}>{d.nombre} · {ROL[d.rol]}</option>)}
             </select>
           </label>
         )}
-        <button type="button" onClick={() => setModo(modo === 'alumnat' ? 'professorat' : 'alumnat')}
-          className="min-h-11 rounded-xl bg-petroli-fosc px-3 text-sm font-semibold text-white">
-          {modo === 'alumnat' ? 'Tornar ath professorat' : 'Web der alumnat'}
+        <button type="button" onClick={alAlumnat} className="min-h-11 rounded-xl bg-petroli-fosc px-3 text-sm font-semibold text-white">
+          {alumnat ? 'Tornar ath professorat' : 'Web der alumnat'}
         </button>
       </div>
     </div>
   );
 }
 
-function Logo() {
-  return (
-    <span className="flex items-center gap-2">
-      <span className="grid size-9 place-items-center rounded-xl bg-white text-petroli"><MountainSnow size={20} /></span>
-      <span className="leading-tight">
-        <span className="block text-sm font-extrabold">Scenaris</span>
-        <span className="block text-xs text-white/75">Escòla Garona</span>
-      </span>
-    </span>
-  );
-}
-
-export function BarraSuperior({ alumnat = false }: { alumnat?: boolean }) {
-  const { yo, ir, ruta } = useSesion();
-  const { estado } = useDemo();
+export function BarraSuperior() {
+  const { estado, yo, pendientes } = useDatos();
+  const { ir, ruta, salir } = useSesion();
   const [verAvisos, setVerAvisos] = useState(false);
   const avisos = avisosDe(estado, yo);
-  const puedeAsignar = yo.rol !== 'mestre';
+  const asignar = puedeAsignar(estado, yo);
+  const [perfil, setPerfil] = useState(false);
   return (
     <>
       <header className="sticky top-0 z-40 bg-petroli text-white shadow">
         <div className="flex h-16 items-center gap-1 px-2 sm:px-4">
           <span className="pl-2 lg:pl-0"><Logo /></span>
-          {!alumnat && (
+          {(
             <div className="ml-auto flex items-center gap-1">
-              {puedeAsignar && (
+              {pendientes > 0 && <span className="px-1 text-xs text-white/80" role="status">Sauvant…</span>}
+              {asignar && (
                 <button type="button" aria-label="Assignar scenaris" title="Assignar scenaris"
                   onClick={() => ruta.v !== 'eleccions' && ir({ v: 'eleccions' })}
                   className="grid size-11 place-items-center rounded-xl hover:bg-white/10"><Plus size={22} /></button>
@@ -73,10 +65,15 @@ export function BarraSuperior({ alumnat = false }: { alumnat?: boolean }) {
                   <span className="absolute top-1.5 right-1.5 grid min-w-5 place-items-center rounded-full bg-corau px-1 text-[11px] font-bold text-petroli-fosc">{avisos.length}</span>
                 )}
               </button>
+              <button type="button" aria-label={`Eth mèn perfil · ${yo.nombre}`} onClick={() => setPerfil(true)}
+                className="ml-1 grid size-10 place-items-center rounded-full bg-white/15 text-sm font-bold hover:bg-white/25">
+                {yo.nombre.replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase()}
+              </button>
             </div>
           )}
         </div>
       </header>
+      {perfil && <Perfil onCerrar={() => setPerfil(false)} salir={salir} />}
       {verAvisos && (
         <Modal titulo="Avisos" onCerrar={() => setVerAvisos(false)}>
           {!avisos.length && <p className="text-sm text-suau">Non i a avisos naui.</p>}
@@ -85,7 +82,7 @@ export function BarraSuperior({ alumnat = false }: { alumnat?: boolean }) {
               <li key={a.id}>
                 <button type="button" onClick={() => {
                   setVerAvisos(false);
-                  ir(a.titulo.startsWith('Informe')
+                  ir(a.tipo === 'informe'
                     ? { v: 'informe', alumnoId: a.alumnoId, trimestreId: a.trimestreId }
                     : { v: 'ficha', alumnoId: a.alumnoId, lista: [a.alumnoId], trimestreId: a.trimestreId, partId: a.partId });
                 }} className="w-full rounded-xl bg-fons px-3 py-2.5 text-left hover:bg-petroli/5">
@@ -108,17 +105,18 @@ type Entrada = { t: string; icono: typeof House; ruta: Ruta; activa: (r: Ruta) =
  * (en Zite todo pasaba por el menú lateral: dos toques y un cajón).
  */
 export function NavInferior() {
-  const { yo, ruta, raiz } = useSesion();
+  const { estado, yo } = useDatos();
+  const { ruta, raiz } = useSesion();
   const [menu, setMenu] = useState(false);
-  const esTutor = CLASES.some(c => c.tutorId === yo.id);
+  const esTutor = clasesConAlumnos(estado).some(c => c.tutorId === yo.id);
   const items: { t: string; icono: typeof House; r: Ruta; activa: (x: Ruta) => boolean }[] = [
     { t: 'Auei', icono: House, r: { v: 'inici' }, activa: x => x.v === 'inici' || x.v === 'clase' || x.v === 'estadisticas' },
-    yo.rol === 'admin'
+    esDireccion(yo)
       ? { t: 'Consòla', icono: Shield, r: { v: 'resum' }, activa: x => ['resum', 'centre', 'adminScenaris', 'adminAvaloracions', 'config'].includes(x.v) }
       : esTutor
         ? { t: 'Tutoria', icono: GraduationCap, r: { v: 'tutoria' }, activa: x => x.v === 'tutoria' }
         : { t: 'Scenaris', icono: BookOpen, r: { v: 'mesScenaris' }, activa: x => x.v === 'mesScenaris' || x.v === 'scenaris' },
-    ...(yo.rol !== 'mestre' ? [{ t: 'Eleccions', icono: ListChecks, r: { v: 'eleccions' } as Ruta, activa: (x: Ruta) => x.v === 'eleccions' }] : []),
+    ...(puedeAsignar(estado, yo) ? [{ t: 'Eleccions', icono: ListChecks, r: { v: 'eleccions' } as Ruta, activa: (x: Ruta) => x.v === 'eleccions' }] : []),
     { t: 'Seguiment', icono: ClipboardCheck, r: { v: 'seguiment', general: false }, activa: x => x.v === 'seguiment' },
   ];
   return (
@@ -157,9 +155,10 @@ export function NavInferior() {
 
 /** Menú del profesorado: cajón en móvil, barra lateral fija en escritorio. */
 export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
-  const { yo, ruta, raiz } = useSesion();
+  const { estado, yo } = useDatos();
+  const { ruta, raiz } = useSesion();
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({ classes: true, seguiment: true, admin: true });
-  const esTutor = CLASES.some(c => c.tutorId === yo.id);
+  const esTutor = clasesConAlumnos(estado).some(c => c.tutorId === yo.id);
   const go = (r: Ruta) => { raiz(r); alNavegar?.(); };
 
   const Item = ({ e, sub = false }: { e: Entrada; sub?: boolean }) => {
@@ -192,7 +191,7 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
         <Grupo id="classes" t="Es mies classes" icono={Users}>
           <Item sub e={e('Es mèns scenaris', BookOpen, { v: 'mesScenaris' })} />
           {esTutor && <Item sub e={e('Tutoria', GraduationCap, { v: 'tutoria' })} />}
-          {yo.rol !== 'mestre' && <Item sub e={e('Assignar scenaris', ListChecks, { v: 'eleccions' })} />}
+          {puedeAsignar(estado, yo) && <Item sub e={e('Assignar scenaris', ListChecks, { v: 'eleccions' })} />}
         </Grupo>
         <Item e={e('Scenari', LayoutGrid, { v: 'scenaris' })} />
         <Grupo id="seguiment" t="Seguiment" icono={ClipboardList}>
@@ -200,7 +199,7 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
           <Item sub e={e('Seguiment generau', ListChecks, { v: 'seguiment', general: true }, x => x.v === 'seguiment' && x.general)} />
         </Grupo>
       </div>
-      {yo.rol === 'admin' && (
+      {esDireccion(yo) && (
         <div className="mt-4 border-t border-white/10 pt-3">
           <Grupo id="admin" t="ADMINISTRACION" icono={Shield}>
             <Item sub e={e('Resum deth centre', LayoutGrid, { v: 'resum' })} />
@@ -212,7 +211,7 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
         </div>
       )}
       <p className="mt-auto flex items-center gap-2 px-3 pt-6 text-xs text-white/60">
-        {yo.rol === 'admin' ? <Settings2 size={14} /> : <UserRound size={14} />} Avaloracion Scenaris · {yo.nombre} · {ROL[yo.rol]}
+        {esDireccion(yo) ? <Settings2 size={14} /> : <UserRound size={14} />} Avaloracion Scenaris · {yo.nombre} · {ROL[yo.rol]}
       </p>
     </nav>
   );

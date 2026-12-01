@@ -1,10 +1,12 @@
 import { ChevronRight } from 'lucide-react';
 import { ETAPAS, NIVELES, etapaDe, type Nivel } from '@garona/reglas-escenarios';
-import { CLASES_CENTRE, type Clase } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import { alumno } from '../demo/logica';
 import { useSesion } from '../sesion';
-import { ESTILO_NIVEL, alumnosDeClase } from './comun';
+import {
+  ESTILO_NIVEL, alumnosDeClase, alumnoDe,
+} from './comun';
+import { esDireccion, type Clase } from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
+import { fuente } from '../fuente';
 
 /*
  * Sustituye la cuadrícula de 9 tarjetas por nivel de la app de Zite, que ocupaba
@@ -17,12 +19,12 @@ import { ESTILO_NIVEL, alumnosDeClase } from './comun';
 type Progreso = { alumnos: number; total: number; acabadas: number; pendientes: number };
 
 function useProgreso() {
-  const { estado } = useDemo();
+  const { estado } = useDatos();
   return (claseId: string, soloDe?: string): Progreso => {
-    const parts = estado.participaciones.filter(p => alumno(p.alumnoId).claseId === claseId && p.estado !== 'ABSENT'
+    const parts = estado.participaciones.filter(p => alumnoDe(estado, p.alumnoId).claseId === claseId && p.estado !== 'ABSENT'
       && (!soloDe || p.responsables.includes(soloDe)));
     return {
-      alumnos: alumnosDeClase(claseId).length,
+      alumnos: alumnosDeClase(estado, claseId).length,
       total: parts.length,
       acabadas: parts.filter(p => p.estado === 'Acabada').length,
       pendientes: parts.filter(p => p.estado === 'Pendent' || p.estado === 'En cors').length,
@@ -40,13 +42,13 @@ function Barra({ p, color }: { p: Progreso; color: string }) {
 }
 
 export function ClasesCentro() {
-  const { estado } = useDemo();
-  const { yo, ir } = useSesion();
+  const { estado, yo } = useDatos();
+  const { ir } = useSesion();
   const progreso = useProgreso();
 
   // Mis clases: tutoría + clases donde soy responsable de alguna evaluación (la dirección: todas con alumnado).
-  const mias = CLASES_CENTRE.filter(c => alumnosDeClase(c.id).length && (yo.rol === 'admin' || c.tutorId === yo.id
-    || estado.participaciones.some(p => p.responsables.includes(yo.id) && alumno(p.alumnoId).claseId === c.id)))
+  const mias = estado.clases.filter(c => alumnosDeClase(estado, c.id).length && (esDireccion(yo) || c.tutorId === yo.id
+    || estado.participaciones.some(p => p.responsables.includes(yo.id) && alumnoDe(estado, p.alumnoId).claseId === c.id)))
     .sort((a, b) => Number(b.tutorId === yo.id) - Number(a.tutorId === yo.id));
 
   const abrir = (c: Clase) => ir({ v: 'clase', claseId: c.id });
@@ -58,7 +60,7 @@ export function ClasesCentro() {
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {mias.map(c => {
             const est = ESTILO_NIVEL[c.nivel];
-            const propio = yo.rol !== 'admin' && c.tutorId !== yo.id;
+            const propio = !esDireccion(yo) && c.tutorId !== yo.id;
             const p = progreso(c.id, propio ? yo.id : undefined);
             return (
               <button key={c.id} type="button" onClick={() => abrir(c)}
@@ -99,7 +101,7 @@ export function ClasesCentro() {
                       <span className="size-2 rounded-full" style={{ background: est.color }} aria-hidden />{nivel}
                     </span>
                     <div className="flex flex-1 gap-1.5">
-                      {CLASES_CENTRE.filter(c => c.nivel === nivel).map(c => {
+                      {estado.clases.filter(c => c.nivel === nivel).map(c => {
                         const p = progreso(c.id);
                         const vacia = !p.alumnos;
                         return (
@@ -122,7 +124,7 @@ export function ClasesCentro() {
             </div>
           ))}
         </div>
-        <p className="mt-2 text-xs text-suau">Cada grop: alumnes, avaloracions pendentes e barra de progrès. Demo: sonque 4au A, 4au B e 5au A an alumnat.</p>
+        <p className="mt-2 text-xs text-suau">Cada grop: alumnes, avaloracions pendentes e barra de progrès.{fuente.demo ? ' Demo: sonque 4au A, 4au B e 5au A an alumnat.' : ''}</p>
       </div>
     </section>
   );

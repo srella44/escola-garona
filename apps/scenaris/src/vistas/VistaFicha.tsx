@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, FileText, UserX } from 'lucide-react';
-import { TRIMESTRES, trimestre, type Participacion } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import { alternarAbsencia, alumno, claseDe, documentoDe, eleccionDe, escenario, esTutorDe, puedeEvaluar } from '../demo/logica';
 import { useSesion, type Ruta } from '../sesion';
-import { abierta, nombresResponsables, trimestrePorDefecto, turnosDe } from '../componentes/comun';
+import {
+  abierta, nombresResponsables, trimestrePorDefecto, turnosDe, alumnoDe, claseDeAlumno, trimestreDe,
+} from '../componentes/comun';
 import { Rubrica } from '../componentes/Rubrica';
 import { TextoCompartido } from '../componentes/TextoCompartido';
 import { COLOR_ESTADO, EstadoChip, Puntos, Segmentado, Vacio } from '../ui';
+import { escenario, esTutorDe, esDireccion, puedeAsignar, puedeEvaluar, eleccionDe, documentoDe, type Participacion } from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
 
 type RutaFicha = Extract<Ruta, { v: 'ficha' }>;
 
@@ -19,16 +20,16 @@ type RutaFicha = Extract<Ruta, { v: 'ficha' }>;
  * - los turnos son una fila compacta cada uno; la rúbrica o el texto empiezan en la primera pantalla.
  */
 export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
-  const { estado, set, avisar } = useDemo();
-  const { yo, tornar, reemplazar, ir } = useSesion();
+  const { estado, ejecutar, avisar, yo } = useDatos();
+  const { tornar, reemplazar, ir } = useSesion();
   const { alumnoId, lista } = ruta;
   const trimestreId = ruta.trimestreId ?? trimestrePorDefecto(estado, alumnoId, yo);
-  const a = alumno(alumnoId);
-  const clase = claseDe(alumnoId);
+  const a = alumnoDe(estado, alumnoId);
+  const clase = claseDeAlumno(estado, alumnoId);
   const pos = Math.max(0, lista.indexOf(alumnoId));
-  const esTutor = esTutorDe(yo, clase.id) || yo.rol === 'admin';
+  const esTutor = esTutorDe(estado, yo, clase.id) || esDireccion(yo);
 
-  const tri = trimestre(trimestreId);
+  const tri = trimestreDe(estado, trimestreId);
   const filas = turnosDe(estado, trimestreId).map(t => ({
     turno: t.numero,
     eleccion: eleccionDe(estado, alumnoId, trimestreId, t.numero),
@@ -51,11 +52,10 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
   }, [foco]);
 
   const mover = (d: number) => reemplazar({ ...ruta, alumnoId: lista[pos + d], trimestreId, partId: undefined, turno: elegida?.turno, foco: false });
-  const absencia = (p: Participacion) => {
-    const r = alternarAbsencia(estado, yo, p.id);
-    if (!r.ok) return avisar('error', r.mensaje);
-    set(r.estado);
-    avisar('ok', r.marcada ? 'Absència mercada: non compde ena mèdia.' : 'Absència desmercada.');
+  const absencia = async (p: Participacion) => {
+    const marcar = p.estado !== 'ABSENT';
+    const r = await ejecutar({ t: 'absencia', partId: p.id });
+    if (r.ok) avisar('ok', marcar ? 'Absència mercada: non compde ena mèdia.' : 'Absència desmercada.');
   };
   const estadoTrim = (id: string) => {
     const pt = estado.participaciones.filter(p => p.alumnoId === alumnoId && p.trimestreId === id).sort((x, y) => x.turno - y.turno);
@@ -84,7 +84,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
       <div className="flex items-center gap-2">
         <Segmentado etiqueta="Trimèstre" className="flex-1" valor={trimestreId}
           onCambio={id => reemplazar({ ...ruta, trimestreId: id, partId: undefined, turno: undefined })}
-          opciones={TRIMESTRES.map(t => {
+          opciones={estado.trimestres.map(t => {
             const es = estadoTrim(t.id);
             return {
               v: t.id, aria: `${t.nombre}${es.length ? '' : ', sense scenaris'}`,
@@ -106,7 +106,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
       {filas.length > 0 && (
         <ul className="grid gap-2 sm:grid-cols-3" aria-label="Scenaris deth trimèstre">
           {filas.map(f => {
-            const esc = escenario(f.p?.escenarioId ?? f.eleccion?.escenarioId ?? null);
+            const esc = escenario(estado, f.p?.escenarioId ?? f.eleccion?.escenarioId ?? null);
             const sel = !!f.p && f.p.id === elegida?.id;
             if (!f.p) {
               return (
@@ -115,7 +115,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
                   <span className="min-w-0 flex-1 truncate">
                     {f.eleccion?.estado === 'ABSENT' ? 'ABSENT · torn non realizat' : esc ? `${esc.emoji} ${esc.nombre} · enlaç pendent` : 'Sense scenari'}
                   </span>
-                  {esTutor && yo.rol !== 'mestre' && f.eleccion?.estado !== 'ABSENT' && (
+                  {esTutor && puedeAsignar(estado, yo) && f.eleccion?.estado !== 'ABSENT' && (
                     <button type="button" onClick={() => ir({ v: 'eleccions', claseId: clase.id })} className="min-h-11 px-1 font-semibold text-petroli">Assignar</button>
                   )}
                 </li>
@@ -129,7 +129,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl text-xl" style={{ background: esc!.color + '22' }} aria-hidden>{esc!.emoji}</span>
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate text-sm font-bold">{esc!.nombre}</span>
-                    <span className="block truncate text-xs text-suau">Torn {p.turno} · {puedeEvaluar(yo, p) ? nombresResponsables(p.responsables) : 'consulta'}</span>
+                    <span className="block truncate text-xs text-suau">Torn {p.turno} · {puedeEvaluar(yo, p) ? nombresResponsables(estado, p.responsables) : 'consulta'}</span>
                   </span>
                   <span className="size-3 shrink-0 rounded-full" style={{ background: COLOR_ESTADO[p.estado] }} aria-hidden />
                   <span className="sr-only">{p.estado}</span>
@@ -143,9 +143,9 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
       {elegida && (
         <div ref={zona} className="scroll-mt-[7.75rem] space-y-3">
           <div className="flex items-center gap-2 px-1 text-sm">
-            <span className="min-w-0 truncate font-bold">{escenario(elegida.escenarioId)?.nombre} · Torn {elegida.turno}</span>
+            <span className="min-w-0 truncate font-bold">{escenario(estado, elegida.escenarioId)?.nombre} · Torn {elegida.turno}</span>
             <EstadoChip estado={elegida.estado} />
-            {(puedeEvaluar(yo, elegida) || esTutorDe(yo, clase.id)) && doc?.estado !== 'Validat' && (
+            {(puedeEvaluar(yo, elegida) || esTutorDe(estado, yo, clase.id)) && doc?.estado !== 'Validat' && (
               <button type="button" onClick={() => absencia(elegida)}
                 className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-suau hover:bg-fons">
                 <UserX size={15} /> {elegida.estado === 'ABSENT' ? 'Desmercar absència' : 'Absència'}

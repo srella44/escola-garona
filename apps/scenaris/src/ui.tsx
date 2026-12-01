@@ -1,7 +1,7 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ArrowLeft, Search, X } from 'lucide-react';
 import { CUPO, estadoOcupacion } from '@garona/reglas-escenarios';
-import type { EstadoParticipacion } from './demo/datos';
+import type { EstadoParticipacion } from '@garona/reglas-escenarios';
 
 export function Boton({ variante = 'primario', className = '', ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variante?: 'primario' | 'secundario' | 'peligro' | 'suave' }) {
@@ -243,4 +243,18 @@ export function Interruptor({ activo, onCambio, etiqueta, disabled }: { activo: 
       </span>
     </button>
   );
+}
+
+export function Campo({ etiqueta, className = '', ...p }: InputHTMLAttributes<HTMLInputElement> & { etiqueta: string }) {
+  return (
+    <label className={`flex min-w-0 flex-col gap-1 text-xs font-semibold text-suau ${className}`}>
+      {etiqueta}
+      <input {...p} className="min-h-12 min-w-0 rounded-xl bg-superficie px-3 text-base font-medium text-tinta ring-1 ring-linha outline-none focus:ring-2 focus:ring-petroli/60" />
+    </label>
+  );
+}
+
+/** Pantalla de carga discreta (primera lectura del estado). */
+export function Cargando({ texto = 'Cargant…' }: { texto?: string }) {
+  return <div className="grid min-h-dvh place-items-center bg-fons text-sm font-semibold text-suau" role="status">{texto}</div>;
 }

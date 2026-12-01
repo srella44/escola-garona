@@ -1,0 +1,95 @@
+import type { Docente, EstadoEscenaris, ModoMedia, Nota, RolDocente, VistaAlumno } from '@garona/reglas-escenarios';
+
+/*
+ * Fuente de datos de la interfaz. Las mismas pantallas funcionan sobre:
+ * - `demo`: el estado ficticio en memoria (build `vite build --mode demo`, un solo HTML);
+ * - `api`: la API de Pages Functions + D1 (build normal).
+ * Las pantallas leen el estado (filtrado por rol en la API) con la forma de las reglas y piden cambios
+ * como acciones; la demo las resuelve con las reglas del paquete y la API, en el servidor con esas
+ * mismas reglas (y la base de datos repite las duras).
+ */
+
+export interface Perfil { id: string; nombre: string; usuario: string; rol: RolDocente }
+
+export type Accion =
+  | { t: 'elegir'; alumnoId: string; trimestreId: string; turno: number; escenarioId: string; excepcional?: boolean; motivo?: string }
+  | { t: 'absent'; alumnoId: string; trimestreId: string; turno: number }
+  | { t: 'suprimir'; alumnoId: string; trimestreId: string; turno: number }
+  | { t: 'notas'; partId: string; cambios: Record<string, Nota | null> }
+  | { t: 'barrar'; partId: string }
+  | { t: 'absencia'; partId: string }
+  | { t: 'reabrir'; partId: string }
+  | { t: 'texto'; partId: string; texto: string; revision: number; barrar?: boolean }
+  | { t: 'barrarTorn'; partId: string }
+  | { t: 'reabrirTorn'; partId: string }
+  | { t: 'revisar'; alumnoId: string; trimestreId: string; textoFamilias: string | null; validar: boolean }
+  | { t: 'reabrirInforme'; alumnoId: string; trimestreId: string }
+  | { t: 'ajuste'; alumnoId: string; trimestreId: string; objetivo: string; valor: number; motivo: string }
+  | { t: 'webTurno'; turnoId: string; abierto: boolean }
+  | { t: 'nuevoTurno'; trimestreId: string }
+  | { t: 'enlace'; activo: boolean }
+  | { t: 'modoMedia'; modo: ModoMedia }
+  | { t: 'trimestre'; trimestreId: string; cerrado: boolean };
+
+export type ResultadoAccion =
+  | { ok: true; estado: EstadoEscenaris; extra?: Record<string, unknown> }
+  | { ok: false; mensaje: string; conflicto?: { texto: string; revision: number } };
+
+export interface CuentaDocente {
+  id: string; nom: string; usuari: string; rol: RolDocente; actiu: boolean;
+  acces: 'actiu' | 'codi' | 'sense'; intents: number; blocatFins: string | null;
+}
+export interface PendienteEnlace { alumne: string; escenari: string; trimestre: string; torn: number; motiu: string }
+
+export type DatosAlumno = VistaAlumno | { obert: false };
+
+export interface ControlDemo {
+  personas: Docente[];
+  persona(): string;
+  setPersona(id: string): void;
+  reiniciar(): void;
+  /** Otro docente guarda el texto compartido mientras lo editas (para ver el conflicto). */
+  simularEdicion(partId: string): void;
+  usuariosAlumnos: string[];
+}
+
+export interface Fuente {
+  modo: 'demo' | 'api';
+  /** Solo en la demo: persona, reinicio y simulaciones. */
+  demo?: ControlDemo;
+  /* Profesorado */
+  sesion(): Promise<Perfil | null>;
+  entrar(usuari: string, pin: string): Promise<Perfil>;
+  activar(usuari: string, codi: string, pin: string, pin2: string): Promise<Perfil>;
+  salir(): Promise<void>;
+  cambiarPin(actual: string, pin: string, pin2: string): Promise<void>;
+  estado(): Promise<{ estado: EstadoEscenaris; yo: Docente }>;
+  /** Aplica la acción en el servidor (la demo, en memoria). `local` = el estado ya calculado aquí con la misma regla. */
+  accion(a: Accion, local: EstadoEscenaris): Promise<ResultadoAccion>;
+  /* Administración */
+  docentes(): Promise<CuentaDocente[]>;
+  altaDocente(nom: string, usuari: string, rol: RolDocente): Promise<void>;
+  codigo(docenteId: string): Promise<{ codi: string; caduca: string }>;
+  desbloquear(docenteId: string): Promise<void>;
+  enlacePendientes(): Promise<{ actiu: boolean; pendents: PendienteEnlace[] }>;
+  /* Alumnado */
+  webAlumnat(): Promise<{ obert: boolean; sessio: boolean }>;
+  entrarAlumno(usuari: string): Promise<void>;
+  salirAlumno(): Promise<void>;
+  vistaAlumno(): Promise<DatosAlumno>;
+  trigar(turnoId: string, escenarioId: string): Promise<void>;
+}
+
+export class ErrorFuente extends Error {
+  readonly estado: number;
+  readonly codigo: string;
+  readonly datos: Record<string, unknown>;
+  constructor(estado: number, missatge: string, codigo = '', datos: Record<string, unknown> = {}) {
+    super(missatge);
+    this.estado = estado;
+    this.codigo = codigo;
+    this.datos = datos;
+  }
+}
+
+export const mensajeError = (e: unknown) => (e instanceof ErrorFuente ? e.message : 'Error inesperat. Torna-i a ensajar.');

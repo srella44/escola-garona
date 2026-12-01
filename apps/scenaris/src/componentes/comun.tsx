@@ -1,24 +1,30 @@
 import { useState } from 'react';
 import { Award, Blocks, BookOpen, ChevronDown, ChevronRight, Lightbulb, Puzzle, Rocket, Shapes, Sparkles, Star } from 'lucide-react';
-import type { Nivel } from '@garona/reglas-escenarios';
-import { ALUMNOS, CLASES, docente, type Docente, type EstadoDemo, type Participacion } from '../demo/datos';
-import { alumno, claseDe, contarEstados, escenario, puedeEvaluar } from '../demo/logica';
+import {
+  abierta, alumno, claseDe, contarEstados, escenario, nombresDocentes, ordenTrabajo, puedeEvaluar, trimestre,
+  type Alumno, type Clase, type Docente, type EstadoEscenaris, type Grupo, type Nivel, type Participacion, type Trimestre,
+} from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
 import { useSesion, type Ruta } from '../sesion';
 import { Buscador, EstadoChip, Puntos } from '../ui';
 
-/** «Mèstra Aura e Mèstre Dàrius» */
-export function nombresResponsables(ids: readonly string[]) {
-  const n = ids.map(id => docente(id)?.nombre ?? '—');
-  return n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '';
-}
+/* Consultas de pantalla sobre el estado (nunca `undefined`: con datos filtrados por rol puede faltar algo). */
+export const alumnoDe = (s: EstadoEscenaris, id: string): Alumno => alumno(s, id) ?? { id, nombre: '—', claseId: '' };
+export const claseDeAlumno = (s: EstadoEscenaris, id: string): Clase => claseDe(s, id) ?? { id: '', nombre: '—', nivel: '4au', grupo: '', tutorId: null };
+export const trimestreDe = (s: EstadoEscenaris, id: string): Trimestre => trimestre(s, id) ?? { id, nombre: '—', numero: 1, cerrado: false, modo: 'rubrica' };
+/** Clases con alumnado (las demás no tienen nada que mostrar). */
+export const clasesConAlumnos = (s: EstadoEscenaris) => s.clases.filter(c => s.alumnos.some(a => a.claseId === c.id));
 
-export const turnosDe = (s: EstadoDemo, trimestreId: string) =>
+/** «Mèstra Aura e Mèstre Dàrius» */
+export const nombresResponsables = (s: EstadoEscenaris, ids: readonly string[]) => nombresDocentes(s, ids);
+
+export const turnosDe = (s: EstadoEscenaris, trimestreId: string) =>
   s.turnos.filter(t => t.trimestreId === trimestreId).sort((a, b) => a.numero - b.numero);
 
-export const alumnosDeClase = (claseId: string) => ALUMNOS.filter(a => a.claseId === claseId);
+export const alumnosDeClase = (s: EstadoEscenaris, claseId: string) => s.alumnos.filter(a => a.claseId === claseId);
 
 /** Resumen de las evaluaciones de un alumno (todos los trimestres). */
-export function resumenAlumno(s: EstadoDemo, alumnoId: string) {
+export function resumenAlumno(s: EstadoEscenaris, alumnoId: string) {
   return contarEstados(s.participaciones.filter(p => p.alumnoId === alumnoId));
 }
 
@@ -45,10 +51,11 @@ export const ESTILO_NIVEL: Record<Nivel, { color: string; fondo: string; icono: 
 
 /** Buscador de alumnos con resultados en lista (abre la ficha). */
 export function BuscadorAlumnos() {
+  const { estado } = useDatos();
   const { ir } = useSesion();
   const [q, setQ] = useState('');
   const norm = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-  const res = q.trim() ? ALUMNOS.filter(a => norm(`${a.nombre} ${claseDe(a.id).nombre}`).includes(norm(q.trim()))).slice(0, 8) : [];
+  const res = q.trim() ? estado.alumnos.filter(a => norm(`${a.nombre} ${claseDeAlumno(estado, a.id).nombre}`).includes(norm(q.trim()))).slice(0, 8) : [];
   return (
     <div className="relative">
       <Buscador valor={q} onCambio={setQ} />
@@ -57,9 +64,9 @@ export function BuscadorAlumnos() {
           {!res.length && <li className="px-4 py-3 text-sm text-suau">Cap d’alumne trobat.</li>}
           {res.map(a => (
             <li key={a.id}>
-              <button type="button" onClick={() => ir({ v: 'ficha', alumnoId: a.id, lista: alumnosDeClase(a.claseId).map(x => x.id) })}
+              <button type="button" onClick={() => ir({ v: 'ficha', alumnoId: a.id, lista: alumnosDeClase(estado, a.claseId).map(x => x.id) })}
                 className="flex min-h-12 w-full items-center justify-between gap-2 px-4 text-left hover:bg-fons">
-                <span className="font-semibold">{a.nombre}</span><span className="text-xs text-suau">{claseDe(a.id).nombre}</span>
+                <span className="font-semibold">{a.nombre}</span><span className="text-xs text-suau">{claseDeAlumno(estado, a.id).nombre}</span>
               </button>
             </li>
           ))}
@@ -69,20 +76,18 @@ export function BuscadorAlumnos() {
   );
 }
 
-/** Texto corto de una participación: «1èr trim. · Torn 2 · Laboratòri». */
-export const trimCorto = (id: string) => ({ t1: '1èr trim.', t2: '2au trim.', t3: '3au trim.' } as Record<string, string>)[id] ?? id;
+/** Texto corto de un trimestre: «1èr trim.» */
+export const trimCorto = (s: EstadoEscenaris, id: string) => { const t = trimestre(s, id); return t ? `${t.numero}${t.numero === 1 ? 'èr' : 'au'} trim.` : ''; };
 
-export const nombreAlumno = (id: string) => alumno(id).nombre;
-export const claseTutor = (docenteId: string) => CLASES.find(c => c.tutorId === docenteId);
+export const claseTutor = (s: EstadoEscenaris, docenteId: string) => s.clases.find(c => c.tutorId === docenteId);
 
 /* ---------- Grupos de evaluación (escenario · trimestre · turno) ---------- */
 
-export { abierta, agrupar, ordenAlumno, ordenEstado, ordenTrabajo, trimestrePorDefecto, type Grupo } from '../demo/grupos';
-import { abierta, ordenTrabajo, type Grupo } from '../demo/grupos';
+export { abierta, agrupar, ordenEstado, ordenTrabajo, trimestrePorDefecto, type Grupo } from '@garona/reglas-escenarios';
 
 /** Ruta a la ficha de una evaluación, bajando directo a la rúbrica o al texto. */
-export function rutaEvaluar(p: Participacion, lista?: string[]): Ruta {
-  return { v: 'ficha', alumnoId: p.alumnoId, lista: lista ?? alumnosDeClase(claseDe(p.alumnoId).id).map(a => a.id),
+export function rutaEvaluar(s: EstadoEscenaris, p: Participacion, lista?: string[]): Ruta {
+  return { v: 'ficha', alumnoId: p.alumnoId, lista: lista ?? alumnosDeClase(s, claseDeAlumno(s, p.alumnoId).id).map(a => a.id),
     trimestreId: p.trimestreId, partId: p.id, turno: p.turno, foco: true };
 }
 
@@ -92,13 +97,14 @@ export function rutaEvaluar(p: Participacion, lista?: string[]): Ruta {
  */
 export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false, abiertoInicial = false }:
   { g: Grupo; yo: Docente; conTrimestre?: boolean; conResponsables?: boolean; abiertoInicial?: boolean }) {
+  const { estado } = useDatos();
   const { ir } = useSesion();
   const [abiertoG, setAbierto] = useState(abiertoInicial);
-  const e = escenario(g.escenarioId)!;
+  const e = escenario(estado, g.escenarioId) ?? { emoji: '·', nombre: '—', color: '#888888' };
   const lista = g.parts.map(p => p.alumnoId);
   const pendientes = g.parts.filter(abierta);
-  const siguiente = [...pendientes].sort(ordenTrabajo).find(p => puedeEvaluar(yo, p));
-  const clases = [...new Set(g.parts.map(p => claseDe(p.alumnoId).nombre))].join(', ');
+  const siguiente = [...pendientes].sort(ordenTrabajo(estado)).find(p => puedeEvaluar(yo, p));
+  const clases = [...new Set(g.parts.map(p => claseDeAlumno(estado, p.alumnoId).nombre))].join(', ');
   return (
     <li className="bg-superficie">
       <div className="flex items-center gap-2 pr-2">
@@ -108,14 +114,14 @@ export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false,
           <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold">{e.nombre} <span className="font-normal text-suau">· Torn {g.turno}</span></span>
             <span className="block truncate text-xs text-suau">
-              {conTrimestre ? `${trimCorto(g.trimestreId)} · ` : ''}{clases}{conResponsables ? ` · ${nombresResponsables(g.parts[0].responsables)}` : ''}
+              {conTrimestre ? `${trimCorto(estado, g.trimestreId)} · ` : ''}{clases}{conResponsables ? ` · ${nombresResponsables(estado, g.parts[0].responsables)}` : ''}
             </span>
             <Puntos className="mt-1" estados={g.parts.map(p => p.estado)} />
           </span>
           <ChevronDown size={16} className={`shrink-0 text-suau transition ${abiertoG ? 'rotate-180' : ''}`} />
         </button>
         {siguiente ? (
-          <button type="button" onClick={() => ir(rutaEvaluar(siguiente, lista))}
+          <button type="button" onClick={() => ir(rutaEvaluar(estado, siguiente, lista))}
             className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-petroli px-3 text-sm font-semibold text-white hover:bg-petroli-fosc"
             aria-label={`Avalorar ${e.nombre}, torn ${g.turno}: ${pendientes.length} pendents`}>
             {pendientes.length} <ChevronRight size={16} />
@@ -130,9 +136,9 @@ export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false,
         <ul className="grid gap-1 border-t border-linha bg-fons/50 p-2 sm:grid-cols-2">
           {g.parts.map(p => (
             <li key={p.id}>
-              <button type="button" onClick={() => ir(rutaEvaluar(p, lista))}
+              <button type="button" onClick={() => ir(rutaEvaluar(estado, p, lista))}
                 className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-superficie px-3 text-left text-sm ring-1 ring-linha hover:ring-petroli/40">
-                <span className="min-w-0 flex-1 truncate font-semibold">{alumno(p.alumnoId).nombre} <span className="font-normal text-suau">· {claseDe(p.alumnoId).nombre}</span></span>
+                <span className="min-w-0 flex-1 truncate font-semibold">{alumnoDe(estado, p.alumnoId).nombre} <span className="font-normal text-suau">· {claseDeAlumno(estado, p.alumnoId).nombre}</span></span>
                 <EstadoChip estado={p.estado} />
               </button>
             </li>

@@ -1,25 +1,24 @@
 import { useState } from 'react';
 import { CheckCircle2, Copy, FileText, Lock, RotateCcw } from 'lucide-react';
-import { docente, trimestre } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import {
-  alumno, claseDe, documentoDe, escenario, esTutorDe, guardarTextoFamilias, reabrirInforme, versionesDe,
-} from '../demo/logica';
 import { useSesion } from '../sesion';
-import { turnosDe } from '../componentes/comun';
+import {
+  turnosDe, alumnoDe, claseDeAlumno, trimestreDe,
+} from '../componentes/comun';
 import { DocumentoColoreado, colorTurno, fechaCorta } from '../componentes/TextoCompartido';
 import { Boton, Confirmar, EstadoChip, Etiqueta, Tarjeta, Volver, type Tono } from '../ui';
+import { escenario, docente, esTutorDe, esDireccion, documentoDe, versionesDe } from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
 
 const TONO_INFORME: Record<string, Tono> = { Pendent: 'neutro', 'En cors': 'info', 'Entà revisar': 'avis', Validat: 'ok' };
 
 /** Informe del 2.º trimestre para el tutor: turnos, documento coloreado, versiones internas y texto para las familias. */
 export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: string; trimestreId: string }) {
-  const { estado, set, avisar } = useDemo();
-  const { yo, tornar } = useSesion();
+  const { estado, ejecutar, avisar, yo } = useDatos();
+  const { tornar } = useSesion();
   const doc = documentoDe(estado, alumnoId, trimestreId);
   const [familias, setFamilias] = useState(doc.textoFamilias ?? doc.texto);
   const [validar, setValidar] = useState(false);
-  const puedeRevisar = yo.rol === 'admin' || esTutorDe(yo, claseDe(alumnoId).id);
+  const puedeRevisar = esDireccion(yo) || esTutorDe(estado, yo, claseDeAlumno(estado, alumnoId).id);
   const versiones = versionesDe(estado, alumnoId, trimestreId);
   const turnos = turnosDe(estado, trimestreId).map(t => ({
     turno: t.numero,
@@ -30,10 +29,8 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
 
   const guardar = (validarlo: boolean) => {
     setValidar(false);
-    const r = guardarTextoFamilias(estado, yo, alumnoId, trimestreId, familias, validarlo);
-    if (!r.ok) return avisar('error', r.mensaje);
-    set(r.estado);
-    avisar('ok', validarlo ? 'Informe validat.' : 'Borrador sauvat.');
+    void ejecutar({ t: 'revisar', alumnoId, trimestreId, textoFamilias: familias, validar: validarlo })
+      .then(r => { if (r.ok) avisar('ok', validarlo ? 'Informe validat.' : 'Borrador sauvat.'); });
   };
   const copiar = async () => {
     try { await navigator.clipboard.writeText(doc.textoFamilias ?? doc.texto); avisar('ok', 'Comentari copiat.'); }
@@ -47,12 +44,9 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
         <>
           <p className="rounded-xl bg-ok-suau p-3 text-[15px] leading-7 whitespace-pre-wrap">{doc.textoFamilias}</p>
           <p className="mt-2 flex items-center gap-1.5 text-sm text-ok"><CheckCircle2 size={16} /> Validat per {doc.validadoPor}</p>
-          {yo.rol === 'admin' && (
+          {esDireccion(yo) && (
             <Boton variante="secundario" className="mt-3" onClick={() => {
-              const r = reabrirInforme(estado, yo, alumnoId, trimestreId);
-              if (!r.ok) return avisar('error', r.mensaje);
-              set(r.estado);
-              avisar('ok', 'Informe tornat a dubrir.');
+              void ejecutar({ t: 'reabrirInforme', alumnoId, trimestreId }).then(r => { if (r.ok) avisar('ok', 'Informe tornat a dubrir.'); });
             }}><RotateCcw size={15} /> Tornar a dubrir (direccion)</Boton>
           )}
         </>
@@ -83,8 +77,8 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
         <Volver onClick={tornar}>Tornar</Volver>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h1 className="text-2xl font-extrabold">{alumno(alumnoId).nombre}</h1>
-            <p className="text-sm text-suau">{claseDe(alumnoId).nombre} · {trimestre(trimestreId).nombre} · avaloracion qualitativa</p>
+            <h1 className="text-2xl font-extrabold">{alumnoDe(estado, alumnoId).nombre}</h1>
+            <p className="text-sm text-suau">{claseDeAlumno(estado, alumnoId).nombre} · {trimestreDe(estado, trimestreId).nombre} · avaloracion qualitativa</p>
           </div>
           <Etiqueta tono={TONO_INFORME[doc.estado]}>{doc.estado}</Etiqueta>
         </div>
@@ -92,14 +86,14 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
           {turnos.map(({ turno, p }) => (
             <li key={turno} className="flex items-center gap-2 rounded-full py-1 pr-1 pl-3 text-sm" style={{ background: colorTurno(turno).fondo }}>
               <b style={{ color: colorTurno(turno).texto }}>T{turno}</b>
-              <span>{p ? escenario(p.escenarioId)?.nombre : 'sense scenari'}</span>
+              <span>{p ? escenario(estado, p.escenarioId)?.nombre : 'sense scenari'}</span>
               {p && <EstadoChip estado={p.estado} />}
             </li>
           ))}
         </ul>
         <div className="mt-3 flex flex-wrap gap-2">
           <Boton variante="secundario" onClick={copiar}><Copy size={16} /> Copiar</Boton>
-          <Boton variante="secundario" onClick={() => avisar('ok', 'Demo: eth PDF qualitatiu se genère en servidor ena version reau.')}><FileText size={16} /> PDF</Boton>
+          <Boton variante="secundario" onClick={() => window.print()}><FileText size={16} /> Imprimir</Boton>
         </div>
       </div>
 
@@ -118,11 +112,11 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
         <div className="space-y-3 pb-3">
           {turnos.filter(t => versiones.some(v => v.turno === t.turno)).map(({ turno, p }) => (
             <div key={turno} className="border-l-4 pl-3" style={{ borderColor: colorTurno(turno).borde }}>
-              <p className="font-bold">Torn {turno} · {p ? escenario(p.escenarioId)?.nombre : ''}</p>
+              <p className="font-bold">Torn {turno} · {p ? escenario(estado, p.escenarioId)?.nombre : ''}</p>
               <ul className="mt-1 space-y-2">
                 {versiones.filter(v => v.turno === turno).reverse().map(v => (
                   <li key={v.id} className="rounded-xl bg-fons p-2.5">
-                    <p className="mb-1 text-xs text-suau">Version {v.revision} · {docente(v.autorId)?.nombre} · {fechaCorta(v.at)}</p>
+                    <p className="mb-1 text-xs text-suau">Version {v.revision} · {docente(estado, v.autorId)?.nombre} · {fechaCorta(v.at)}</p>
                     <p className="whitespace-pre-wrap">{v.texto}</p>
                   </li>
                 ))}

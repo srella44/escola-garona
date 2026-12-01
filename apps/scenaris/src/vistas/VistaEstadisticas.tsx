@@ -1,10 +1,11 @@
 import { etapaDe } from '@garona/reglas-escenarios';
-import { CLASES, DOCENTES, ESCENARIOS, TRIMESTRES } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import { claseDe, contarEstados, eleccionDe } from '../demo/logica';
 import { useSesion } from '../sesion';
-import { abierta, alumnosDeClase } from '../componentes/comun';
+import {
+  abierta, alumnosDeClase, claseDeAlumno, clasesConAlumnos,
+} from '../componentes/comun';
 import { BarraApilada, COLOR_ESTADO, Progreso, Tarjeta, Volver } from '../ui';
+import { contarEstados, eleccionDe } from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
 
 /*
  * Estadísticas de una clase. En Zite: cabecera decorativa, 8 cifras sueltas (alumnos, elecciones…)
@@ -12,24 +13,24 @@ import { BarraApilada, COLOR_ESTADO, Progreso, Tarjeta, Volver } from '../ui';
  * después el progreso por trimestre y los escenarios elegidos.
  */
 export function VistaEstadisticas({ claseId }: { claseId: string }) {
-  const { estado } = useDemo();
+  const { estado } = useDatos();
   const { tornar, ir } = useSesion();
-  const clase = CLASES.find(c => c.id === claseId)!;
+  const clase = clasesConAlumnos(estado).find(c => c.id === claseId)!;
   const etapa = etapaDe(clase.nivel);
-  const alumnos = alumnosDeClase(claseId);
-  const deClase = <T extends { alumnoId: string }>(xs: T[], id = claseId) => xs.filter(x => claseDe(x.alumnoId).id === id);
+  const alumnos = alumnosDeClase(estado, claseId);
+  const deClase = <T extends { alumnoId: string }>(xs: T[], id = claseId) => xs.filter(x => claseDeAlumno(estado, x.alumnoId).id === id);
   const parts = deClase(estado.participaciones);
   const c = contarEstados(parts);
   const validas = parts.length - c.ABSENT;
   const pct = validas ? Math.round((c.Acabada / validas) * 100) : 0;
-  const porDocente = DOCENTES.map(d => ({ d, n: parts.filter(p => abierta(p) && p.responsables.includes(d.id)).length }))
+  const porDocente = estado.docentes.map(d => ({ d, n: parts.filter(p => abierta(p) && p.responsables.includes(d.id)).length }))
     .filter(x => x.n > 0).sort((a, b) => b.n - a.n);
   const sinEleccion = estado.turnos.map(t => ({ t, n: alumnos.filter(a => !eleccionDe(estado, a.id, t.trimestreId, t.numero)).length })).filter(x => x.n);
   const elecciones = deClase(estado.elecciones).filter(e => e.escenarioId);
-  const porEscenario = ESCENARIOS.map(e => ({ e, n: elecciones.filter(x => x.escenarioId === e.id).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
+  const porEscenario = estado.escenarios.map(e => ({ e, n: elecciones.filter(x => x.escenarioId === e.id).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
   const max = Math.max(1, ...porEscenario.map(x => x.n));
   const informes = deClase(estado.documentos);
-  const delCiclo = CLASES.filter(x => etapaDe(x.nivel) === etapa);
+  const delCiclo = clasesConAlumnos(estado).filter(x => etapaDe(x.nivel) === etapa);
 
   return (
     <div className="space-y-4">
@@ -42,7 +43,7 @@ export function VistaEstadisticas({ claseId }: { claseId: string }) {
       <Tarjeta>
         <p className="text-sm"><b className="text-3xl font-extrabold text-ok">{pct}%</b> des avaloracions acabades <span className="text-suau">({c.Acabada} de {validas})</span></p>
         <ul className="mt-3 space-y-2.5">
-          {TRIMESTRES.map(t => {
+          {estado.trimestres.map(t => {
             const pt = parts.filter(p => p.trimestreId === t.id);
             const ct = contarEstados(pt);
             return (
@@ -82,7 +83,7 @@ export function VistaEstadisticas({ claseId }: { claseId: string }) {
               {sinEleccion.map(({ t, n }) => (
                 <li key={t.id}>
                   <button type="button" onClick={() => ir({ v: 'eleccions', claseId, turnoId: t.id })} className="flex min-h-11 w-full items-center justify-between text-left">
-                    <span className="font-semibold">T{TRIMESTRES.find(x => x.id === t.trimestreId)?.numero} · {t.nombre}</span>
+                    <span className="font-semibold">T{estado.trimestres.find(x => x.id === t.trimestreId)?.numero} · {t.nombre}</span>
                     <span className="rounded-full bg-avis-suau px-2 font-bold text-avis">{n} alumnes</span>
                   </button>
                 </li>

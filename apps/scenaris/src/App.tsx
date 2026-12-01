@@ -1,7 +1,12 @@
-import { DemoProvider, useDemo } from './demo/store';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Docente, EstadoEscenaris } from '@garona/reglas-escenarios';
+import { DatosProvider, useDatos } from './datos';
+import { fuente } from './fuente';
+import { mensajeError, type Perfil } from './fuente/tipos';
 import { SesionProvider, useSesion } from './sesion';
 import { BarraSuperior, FranjaDemo, MenuLateral, NavInferior } from './componentes/Marco';
-import { VistaAlumno } from './vistas/VistaAlumno';
+import { Acceso } from './vistas/Acceso';
+import { WebAlumnat } from './vistas/VistaAlumno';
 import { VistaInici } from './vistas/VistaInici';
 import { VistaClase } from './vistas/VistaClase';
 import { VistaEstadisticas } from './vistas/VistaEstadisticas';
@@ -13,32 +18,73 @@ import { VistaScenaris } from './vistas/VistaScenaris';
 import { VistaElecciones } from './vistas/VistaElecciones';
 import { VistaDireccion } from './vistas/VistaDireccion';
 import { VistaAvaloracionsAdmin, VistaCentre, VistaConfig, VistaResum } from './vistas/VistaAdmin';
-import { trimestre } from './demo/datos';
+import { trimestreDe } from './componentes/comun';
+import { Boton, Cargando } from './ui';
 
+/*
+ * Dos webs en la misma app: el profesorado (raíz) y el alumnado (`/alumnat`, cerrada por defecto).
+ * En la demo de un solo fichero se pasa de una a otra con la franja de arriba.
+ */
 export default function App() {
-  return <DemoProvider><SesionProvider><Marco /></SesionProvider></DemoProvider>;
+  const [alumnat, setAlumnat] = useState(() => typeof location !== 'undefined' && location.pathname.startsWith('/alumnat'));
+  const [persona, setPersona] = useState(() => fuente.demo?.persona() ?? '');
+  const demo = fuente.demo;
+  const franja = demo && (
+    <FranjaDemo persona={persona} personas={demo.personas} alumnat={alumnat} alAlumnat={() => setAlumnat(!alumnat)}
+      alPersona={id => { demo.setPersona(id); setPersona(id); }} />
+  );
+  if (alumnat) return <>{franja}<WebAlumnat tornar={demo ? () => setAlumnat(false) : undefined} /></>;
+  return <>{franja}<Profesorado key={persona} verAlumnat={() => (demo ? setAlumnat(true) : location.assign('/alumnat'))} /></>;
+}
+
+type Carga = { f: 'cargando' } | { f: 'acceso' } | { f: 'error'; mensaje: string } | { f: 'lista'; estado: EstadoEscenaris; yo: Docente };
+
+function Profesorado({ verAlumnat }: { verAlumnat: () => void }) {
+  const [carga, setCarga] = useState<Carga>({ f: 'cargando' });
+  const cargar = useCallback(async () => {
+    try {
+      const p = await fuente.sesion();
+      if (!p) return setCarga({ f: 'acceso' });
+      const r = await fuente.estado();
+      setCarga({ f: 'lista', ...r });
+    } catch (e) {
+      setCarga({ f: 'error', mensaje: mensajeError(e) });
+    }
+  }, []);
+  useEffect(() => { void cargar(); }, [cargar]);
+  const caducar = useCallback(() => setCarga({ f: 'acceso' }), []);
+  const salir = useCallback(() => { void fuente.salir().finally(() => setCarga({ f: 'acceso' })); }, []);
+
+  if (carga.f === 'cargando') return <Cargando />;
+  if (carga.f === 'acceso') return <Acceso entrar={(_p: Perfil) => { setCarga({ f: 'cargando' }); void cargar(); }} />;
+  if (carga.f === 'error') {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-fons p-6 text-center">
+        <div><p role="alert" className="font-semibold text-error">{carga.mensaje}</p><Boton className="mt-3" onClick={() => void cargar()}>Tornar a ensajar</Boton></div>
+      </div>
+    );
+  }
+  return (
+    <DatosProvider inicial={carga.estado} yo={carga.yo} alCaducar={caducar}>
+      <SesionProvider salir={salir} verAlumnat={verAlumnat}><Marco /></SesionProvider>
+    </DatosProvider>
+  );
 }
 
 function Marco() {
-  const { aviso } = useDemo();
-  const { modo } = useSesion();
+  const { aviso } = useDatos();
   return (
     <div className="min-h-dvh">
-      <FranjaDemo />
-      <BarraSuperior alumnat={modo === 'alumnat'} />
-      {modo === 'alumnat' ? (
-        <main className="mx-auto max-w-6xl px-4 py-5"><VistaAlumno /></main>
-      ) : (
-        <div className="lg:flex">
-          <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-72 shrink-0 flex-col bg-petroli-fosc pt-3 text-white lg:flex">
-            <MenuLateral />
-          </aside>
-          <main className="mx-auto w-full max-w-5xl min-w-0 px-4 pt-4 pb-28 lg:px-8 lg:pt-6 lg:pb-16"><Pantalla /></main>
-          <NavInferior />
-        </div>
-      )}
+      <BarraSuperior />
+      <div className="lg:flex">
+        <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-72 shrink-0 flex-col bg-petroli-fosc pt-3 text-white lg:flex">
+          <MenuLateral />
+        </aside>
+        <main className="mx-auto w-full max-w-5xl min-w-0 px-4 pt-4 pb-28 lg:px-8 lg:pt-6 lg:pb-16"><Pantalla /></main>
+        <NavInferior />
+      </div>
       {aviso && (
-        <div role="status" className={`fixed inset-x-4 z-[70] lg:bottom-4 ${modo === 'alumnat' ? 'top-24' : 'bottom-[5.5rem]'} mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg ${aviso.tipo === 'ok' ? 'bg-petroli text-white' : 'bg-error text-white'}`}>
+        <div role="status" className={`pointer-events-none fixed inset-x-4 top-[4.5rem] z-[70] mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg lg:top-auto lg:bottom-4 ${aviso.tipo === 'ok' ? 'bg-petroli text-white' : 'bg-error text-white'}`}>
           {aviso.texto}
         </div>
       )}
@@ -46,8 +92,26 @@ function Marco() {
   );
 }
 
+/** Pantallas de primer nivel: al entrar en una, se vuelve a leer el estado (lo que han hecho los demás). */
+const PRIMER_NIVEL = new Set(['inici', 'tutoria', 'eleccions', 'seguiment', 'mesScenaris', 'scenaris', 'resum', 'centre', 'adminScenaris', 'adminAvaloracions', 'config']);
+
 function Pantalla() {
-  const { ruta, yo } = useSesion();
+  const { ruta } = useSesion();
+  const { estado, yo, recargar } = useDatos();
+  const nivel = PRIMER_NIVEL.has(ruta.v) ? ruta.v : null;
+  const primera = useRef(true);
+  useEffect(() => {
+    if (primera.current) { primera.current = false; return; }
+    if (nivel && fuente.modo === 'api') void recargar();
+  }, [nivel, recargar]);
+  // Al volver a la pestaña (y cada 2 minutos con ella visible), datos frescos.
+  useEffect(() => {
+    if (fuente.modo !== 'api') return;
+    const alVolver = () => { if (document.visibilityState === 'visible') void recargar(); };
+    document.addEventListener('visibilitychange', alVolver);
+    const t = window.setInterval(alVolver, 120_000);
+    return () => { document.removeEventListener('visibilitychange', alVolver); window.clearInterval(t); };
+  }, [recargar]);
   // `key` por persona y pantalla: el estado local (filtros, borradores) no se arrastra.
   const k = `${yo.id}-${ruta.v}`;
   switch (ruta.v) {
@@ -56,7 +120,7 @@ function Pantalla() {
     case 'tutoria': return <VistaClase key={k} tutoria />;
     case 'estadisticas': return <VistaEstadisticas key={k} claseId={ruta.claseId} />;
     case 'ficha': return <VistaFicha key={k + ruta.alumnoId} ruta={ruta} />;
-    case 'informe': return trimestre(ruta.trimestreId).modo === 'escrita'
+    case 'informe': return trimestreDe(estado, ruta.trimestreId).modo === 'escrita'
       ? <VistaInformeEscrito key={k + ruta.alumnoId} alumnoId={ruta.alumnoId} trimestreId={ruta.trimestreId} />
       : <VistaInforme key={k + ruta.alumnoId} alumnoId={ruta.alumnoId} trimestreId={ruta.trimestreId} />;
     case 'mesScenaris': return <VistaScenaris key={k} mios />;

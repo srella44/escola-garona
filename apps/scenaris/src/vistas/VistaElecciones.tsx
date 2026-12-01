@@ -1,14 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, Lock, Plus, ShieldAlert, Trash2, UserX, Zap } from 'lucide-react';
 import { CUPO } from '@garona/reglas-escenarios';
-import { CLASES, ESCENARIOS, TRIMESTRES, trimestre, type Eleccion, type TurnoDemo } from '../demo/datos';
-import { useDemo } from '../demo/store';
-import {
-  anotar, eleccionDe, escenario, marcarNoRealizado, ocupadas, participacionDe, realizado, registrarEleccion, suprimirEleccion, tieneDatos,
-} from '../demo/logica';
 import { useSesion } from '../sesion';
-import { alumnosDeClase, nombresResponsables } from '../componentes/comun';
+import {
+  alumnosDeClase, nombresResponsables, trimestreDe, clasesConAlumnos,
+} from '../componentes/comun';
 import { Boton, Chips, Etiqueta, Interruptor, Modal, Ocupacion, Progreso, Segmentado, Vacio } from '../ui';
+import { escenario, esDireccion, eleccionDe, participacionDe, ocupadas, realizado, tieneDatos, type Eleccion, type TurnoEleccion } from '@garona/reglas-escenarios';
+import { useDatos } from '../datos';
 
 /*
  * Registro de elecciones (tutor o dirección). Respecto a Zite:
@@ -24,18 +23,21 @@ type Paso = { tipo: 'elegir' } | { tipo: 'excepcion'; escenarioId: string } | { 
 type Filtro = 'toti' | 'sense' | 'enlacos';
 
 export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?: string; turnoInicial?: string }) {
-  const { estado, set, enlace, avisar } = useDemo();
-  const { yo, setModo } = useSesion();
-  const esAdmin = yo.rol === 'admin';
-  const misClases = esAdmin ? CLASES : CLASES.filter(c => c.tutorId === yo.id);
+  const { estado, ejecutar, avisar, yo } = useDatos();
+  const { verAlumnat } = useSesion();
+  const esAdmin = esDireccion(yo);
+  const misClases = esAdmin ? clasesConAlumnos(estado) : clasesConAlumnos(estado).filter(c => c.tutorId === yo.id);
   const [claseId, setClaseId] = useState(misClases.find(c => c.id === claseInicial)?.id ?? misClases[0]?.id ?? '');
   // Turno por defecto: el indicado, o el primero en el que a algún alumno de la clase le falta la elección.
   const [turnoId, setTurnoId] = useState(() => {
     if (turnoInicial && estado.turnos.some(t => t.id === turnoInicial)) return turnoInicial;
-    const deClase = alumnosDeClase(misClases.find(c => c.id === claseInicial)?.id ?? misClases[0]?.id ?? '');
+    const deClase = alumnosDeClase(estado, misClases.find(c => c.id === claseInicial)?.id ?? misClases[0]?.id ?? '');
     return (estado.turnos.find(t => deClase.some(a => !eleccionDe(estado, a.id, t.trimestreId, t.numero))) ?? estado.turnos.at(-1))?.id ?? '';
   });
-  const [hoja, setHoja] = useState<Hoja | null>(null);
+  const [hoja, setHojaEstado] = useState<Hoja | null>(null);
+  // La hoja abierta ahora (si se cierra mientras se guarda, no se vuelve a abrir sola).
+  const hojaRef = useRef<Hoja | null>(null);
+  const setHoja = (h: Hoja | null) => { hojaRef.current = h; setHojaEstado(h); };
   const [paso, setPaso] = useState<Paso>({ tipo: 'elegir' });
   const [motivo, setMotivo] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('toti');
@@ -49,64 +51,62 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
     );
   }
 
-  const clase = CLASES.find(c => c.id === claseId)!;
-  const alumnos = alumnosDeClase(claseId);
+  const clase = clasesConAlumnos(estado).find(c => c.id === claseId)!;
+  const alumnos = alumnosDeClase(estado, claseId);
   const turno = estado.turnos.find(t => t.id === turnoId) ?? estado.turnos[0];
-  const tri = trimestre(turno.trimestreId);
+  const tri = trimestreDe(estado, turno.trimestreId);
   const turnosTri = estado.turnos.filter(t => t.trimestreId === turno.trimestreId).sort((a, b) => a.numero - b.numero);
-  const trimestresConTurnos = TRIMESTRES.filter(t => estado.turnos.some(x => x.trimestreId === t.id));
+  const trimestresConTurnos = estado.trimestres.filter(t => estado.turnos.some(x => x.trimestreId === t.id));
 
-  const celda = (alumnoId: string, t: TurnoDemo) => {
+  const celda = (alumnoId: string, t: TurnoEleccion) => {
     const el = eleccionDe(estado, alumnoId, t.trimestreId, t.numero);
     const part = participacionDe(estado, alumnoId, t.trimestreId, t.numero);
     return { el, part, protegida: !!part && tieneDatos(estado, part) };
   };
-  const sinEleccion = (t: TurnoDemo) => alumnos.filter(a => !eleccionDe(estado, a.id, t.trimestreId, t.numero));
+  const sinEleccion = (t: TurnoEleccion) => alumnos.filter(a => !eleccionDe(estado, a.id, t.trimestreId, t.numero));
   const pendientesTurno = sinEleccion(turno);
-  const ocup = (escId: string, t: TurnoDemo = turno) => ocupadas(estado, claseId, escId, t.trimestreId, t.numero);
+  const ocup = (escId: string, t: TurnoEleccion = turno) => ocupadas(estado, claseId, escId, t.trimestreId, t.numero);
 
-  const abrir = (alumnoId: string, t: TurnoDemo) => { setTurnoId(t.id); setHoja({ alumnoId, turnoId: t.id }); setPaso({ tipo: 'elegir' }); setMotivo(''); };
+  const abrir = (alumnoId: string, t: TurnoEleccion) => { setTurnoId(t.id); setHoja({ alumnoId, turnoId: t.id }); setPaso({ tipo: 'elegir' }); setMotivo(''); };
   const cerrar = () => { setHoja(null); setPaso({ tipo: 'elegir' }); };
   /** Tras guardar: siguiente alumno sin elección en ese turno (después del actual, dando la vuelta) o cerrar. */
-  const avanzar = (s: typeof estado, alumnoId: string, t: TurnoDemo) => {
+  const avanzar = (s: typeof estado, alumnoId: string, t: TurnoEleccion) => {
     const i = alumnos.findIndex(a => a.id === alumnoId);
     const orden = [...alumnos.slice(i + 1), ...alumnos.slice(0, i)];
     const sig = orden.find(a => !eleccionDe(s, a.id, t.trimestreId, t.numero));
     if (sig) { setHoja({ alumnoId: sig.id, turnoId: t.id }); setPaso({ tipo: 'elegir' }); setMotivo(''); } else cerrar();
   };
 
-  const guardar = (alumnoId: string, t: TurnoDemo, escenarioId: string, plazaExcepcional = false, m?: string) => {
+  const guardar = async (alumnoId: string, t: TurnoEleccion, escenarioId: string, excepcional = false, m?: string) => {
     const corrigiendo = !!eleccionDe(estado, alumnoId, t.trimestreId, t.numero);
-    const r = registrarEleccion(estado, { rol: esAdmin ? 'admin' : 'tutor', actor: yo.nombre, alumnoId, escenarioId,
-      trimestreId: t.trimestreId, turno: t.numero, plazaExcepcional, motivo: m }, enlace);
+    const r = await ejecutar({ t: 'elegir', alumnoId, escenarioId, trimestreId: t.trimestreId, turno: t.numero, excepcional, motivo: m }, { silencio: true });
     if (!r.ok) {
       // Cupo lleno: se ofrece la excepción que corresponde al rol, en la misma hoja.
-      if (!plazaExcepcional && r.mensaje.startsWith('COMPLÈT')) { setMotivo(''); setPaso({ tipo: 'excepcion', escenarioId }); return; }
+      if (!excepcional && r.mensaje.startsWith('COMPLÈT')) { setMotivo(''); setPaso({ tipo: 'excepcion', escenarioId }); return; }
       return avisar('error', r.mensaje);
     }
-    set(r.estado);
-    avisar('ok', r.tipo === 'cuarta' ? '4a plaça autorizada.' : r.tipo === 'administracion' ? 'Plaça excepcionau enregistrada.'
-      : `${escenario(escenarioId)?.nombre} · enregistrat.`);
+    const tipo = eleccionDe(r.estado, alumnoId, t.trimestreId, t.numero)?.plaza;
+    avisar('ok', tipo === 'cuarta' ? '4a plaça autorizada.' : tipo === 'administracion' ? 'Plaça excepcionau enregistrada.'
+      : `${escenario(estado, escenarioId)?.nombre} · enregistrat.`);
+    if (hojaRef.current?.alumnoId !== alumnoId) return;
     if (corrigiendo) cerrar(); else avanzar(r.estado, alumnoId, t);
   };
-  const absent = (alumnoId: string, t: TurnoDemo) => {
-    const r = marcarNoRealizado(estado, yo.nombre, alumnoId, t.trimestreId, t.numero);
-    if (!r.ok) return avisar('error', r.mensaje);
-    set(r.estado);
+  const absent = async (alumnoId: string, t: TurnoEleccion) => {
+    const r = await ejecutar({ t: 'absent', alumnoId, trimestreId: t.trimestreId, turno: t.numero });
+    if (!r.ok) return;
     avisar('ok', 'Torn mercat coma non realizat (ABSENT).');
-    avanzar(r.estado, alumnoId, t);
+    if (hojaRef.current?.alumnoId === alumnoId) avanzar(r.estado, alumnoId, t);
   };
-  const suprimir = (alumnoId: string, t: TurnoDemo, desmarcar = false) => {
-    const r = suprimirEleccion(estado, yo.nombre, alumnoId, t.trimestreId, t.numero);
-    if (!r.ok) return avisar('error', r.mensaje);
-    set(r.estado);
+  const suprimir = async (alumnoId: string, t: TurnoEleccion, desmarcar = false) => {
+    const r = await ejecutar({ t: 'suprimir', alumnoId, trimestreId: t.trimestreId, turno: t.numero });
+    if (!r.ok) return;
     setPaso({ tipo: 'elegir' });
     avisar('ok', desmarcar ? 'ABSENT desmercat.' : 'Eleccion suprimida: plaça liurada.');
   };
-  const alternarTurno = () => {
-    set(anotar({ ...estado, turnos: estado.turnos.map(x => x.id === turno.id ? { ...x, abierto: !x.abierto } : x) },
-      yo.nombre, turno.abierto ? 'Torn barrat entar alumnat' : 'Torn dubèrt entar alumnat', `${tri.nombre} · ${turno.nombre}`));
-    avisar('ok', turno.abierto ? 'Torn barrat entar alumnat.' : 'Torn dubèrt entar alumnat: era web der alumnat ja lo mòstre.');
+  const alternarTurno = async () => {
+    const abrir = !turno.abierto;
+    const r = await ejecutar({ t: 'webTurno', turnoId: turno.id, abierto: abrir });
+    if (r.ok) avisar('ok', abrir ? 'Torn dubèrt entar alumnat: era web der alumnat ja lo mòstre.' : 'Torn barrat entar alumnat.');
   };
 
   const filas = alumnos.map(a => ({ a, ...celda(a.id, turno) }));
@@ -121,7 +121,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
           <p className="text-sm text-suau">Er alumnat ditz eth scenari e tu l’enregistres: un toc per alumne.</p>
         </div>
         {esAdmin && (
-          <Boton variante="secundario" onClick={() => setModo('alumnat')}>Web der alumnat <ExternalLink size={15} /></Boton>
+          <Boton variante="secundario" onClick={verAlumnat}>Web der alumnat <ExternalLink size={15} /></Boton>
         )}
       </div>
 
@@ -130,7 +130,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
       )}
       <Segmentado etiqueta="Trimèstre" valor={turno.trimestreId}
         onCambio={id => setTurnoId(estado.turnos.filter(t => t.trimestreId === id).sort((a, b) => a.numero - b.numero)[0].id)}
-        opciones={TRIMESTRES.map(t => ({ v: t.id, t: t.nombre.replace(' trimèstre', ' trim.'), disabled: !trimestresConTurnos.includes(t) }))} />
+        opciones={estado.trimestres.map(t => ({ v: t.id, t: t.nombre.replace(' trimèstre', ' trim.'), disabled: !trimestresConTurnos.includes(t) }))} />
 
       {/* Turnos del trimestre: pestañas con el recuento de la clase. */}
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Torn">
@@ -234,7 +234,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
               {turnosTri.map(t => <th key={t.id} className={`px-2 py-1.5 text-center ${t.id === turno.id ? 'text-petroli' : ''}`}>T{t.numero}</th>)}
             </tr></thead>
             <tbody>
-              {ESCENARIOS.map(e => (
+              {estado.escenarios.map(e => (
                 <tr key={e.id} className="border-t border-linha/60">
                   <td className="truncate px-3 py-1.5"><span aria-hidden>{e.emoji}</span> {e.nombre}</td>
                   {turnosTri.map(t => {
@@ -263,7 +263,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
         const nExc = paso.tipo === 'excepcion' ? ocup(paso.escenarioId, t) : 0;
         const quedan = sinEleccion(t).length;
         return (
-          <Modal titulo={`${t.nombre} · ${trimestre(t.trimestreId).nombre}`} onCerrar={cerrar}>
+          <Modal titulo={`${t.nombre} · ${trimestreDe(estado, t.trimestreId).nombre}`} onCerrar={cerrar}>
             <div className="mb-3 flex items-center gap-2">
               <button type="button" aria-label="Alumne anterior" disabled={i === 0} onClick={() => ir(-1)}
                 className="grid size-11 shrink-0 place-items-center rounded-xl ring-1 ring-linha disabled:opacity-30"><ChevronLeft size={20} /></button>
@@ -277,7 +277,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
 
             {paso.tipo === 'excepcion' ? (
               <div className="space-y-3 rounded-2xl bg-avis-suau/60 p-3 text-sm">
-                <p><b>{escenario(paso.escenarioId)?.nombre}</b> ja a {nExc}/{CUPO} alumnes de {clase.nombre} en aguest torn.</p>
+                <p><b>{escenario(estado, paso.escenarioId)?.nombre}</b> ja a {nExc}/{CUPO} alumnes de {clase.nombre} en aguest torn.</p>
                 {esAdmin ? (
                   <>
                     <p className="text-suau">Coma direccion pòs autorizar ua plaça excepcionau ({nExc + 1}/{CUPO}). Quedarà enregistrada damb eth motiu.</p>
@@ -300,7 +300,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
               </div>
             ) : paso.tipo === 'suprimir' ? (
               <div className="space-y-3 rounded-2xl bg-error-suau/60 p-3 text-sm">
-                <p><b>Suprimir {escenario(el?.escenarioId ?? null)?.nombre ?? 'era eleccion'}?</b> Se liure era plaça{part ? ' e s’elimine era avaloracion vueta' : ''}. Es auti torns e er informe non cambien.</p>
+                <p><b>Suprimir {escenario(estado, el?.escenarioId ?? null)?.nombre ?? 'era eleccion'}?</b> Se liure era plaça{part ? ' e s’elimine era avaloracion vueta' : ''}. Es auti torns e er informe non cambien.</p>
                 <div className="grid grid-cols-2 gap-2">
                   <Boton variante="secundario" onClick={() => setPaso({ tipo: 'elegir' })}>Anullar</Boton>
                   <Boton variante="peligro" onClick={() => suprimir(a.id, t)}><Trash2 size={16} /> Suprimir</Boton>
@@ -308,12 +308,12 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
               </div>
             ) : protegida ? (
               <p className="rounded-xl bg-fons p-3 text-sm text-suau">
-                <Lock size={14} className="inline" /> <b>{escenario(el?.escenarioId ?? null)?.nombre}</b>: era avaloracion ja a donades
-                ({nombresResponsables(part!.responsables)}). Non se pòt cambiar eth scenari.
+                <Lock size={14} className="inline" /> <b>{escenario(estado, el?.escenarioId ?? null)?.nombre}</b>: era avaloracion ja a donades
+                ({nombresResponsables(estado, part!.responsables)}). Non se pòt cambiar eth scenari.
               </p>
             ) : (
               <div className="grid grid-cols-2 gap-2">
-                {ESCENARIOS.map(e => {
+                {estado.escenarios.map(e => {
                   const mio = el?.escenarioId === e.id;
                   const hecho = !mio && realizado(estado, a.id, e.id, { trimestreId: t.trimestreId, turno: t.numero });
                   const n = ocup(e.id, t);
@@ -354,16 +354,18 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
 
 /** Contenido de una celda: escenario elegido, ABSENT o vacío, con marcas de excepción y protección. */
 function CeldaEleccion({ el, protegida, ancho = false }: { el: Eleccion | undefined; protegida: boolean; ancho?: boolean }) {
+  const { estado } = useDatos();
   if (!el) {
     return <span className={`inline-flex items-center gap-1 rounded-full bg-avis-suau px-2.5 py-1 text-xs font-bold text-avis ${ancho ? '' : 'shrink-0'}`}><Plus size={13} /> Sense scenari</span>;
   }
   if (el.estado === 'ABSENT') return <span className="shrink-0 rounded-full bg-fons px-2.5 py-1 text-xs font-bold text-suau">ABSENT</span>;
-  const e = escenario(el.escenarioId)!;
+  const e = escenario(estado, el.escenarioId)!;
   return (
     <span className={`inline-flex min-w-0 items-center gap-1.5 ${ancho ? 'w-full' : 'max-w-[60%] shrink-0'}`}>
       <span className="grid size-7 shrink-0 place-items-center rounded-lg text-base" style={{ background: e.color + '26' }} aria-hidden>{e.emoji}</span>
       <span className="min-w-0 truncate text-sm font-semibold">{e.nombre}</span>
-      {el.excepcion && <span className="shrink-0 rounded bg-avis-suau px-1 text-[10px] font-bold text-avis">{el.excepcion.tipo === 'cuarta' ? '4a' : 'exc.'}</span>}
+      {el.plaza !== 'normal' && <span className="shrink-0 rounded bg-avis-suau px-1 text-[10px] font-bold text-avis" title={el.motivo}>{el.plaza === 'cuarta' ? '4a' : 'exc.'}</span>}
+      {el.origen === 'Alumne' && <span className="shrink-0 rounded bg-info-suau px-1 text-[10px] font-bold text-info" title="Trigat peth alumne ena web">alumne</span>}
       {el.estado === 'Enregistrada' && <span className="size-2 shrink-0 rounded-full bg-[#3b7dc4]" title="Enlaç pendent" />}
       {protegida && <Lock size={12} className="shrink-0 text-suau" aria-label="avaloracion protegida" />}
     </span>
