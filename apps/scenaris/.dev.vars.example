@@ -1,0 +1,4 @@
+# Copiar a .dev.vars (ignorado por git) para `npm run dev:api`. Valores SOLO de desarrollo.
+PIN_PEBRE=pebre-de-desvolopament
+IP_CLAU=ip-de-desvolopament
+ORIGENS=http://localhost:8789,http://127.0.0.1:8789

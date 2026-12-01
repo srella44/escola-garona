@@ -1,0 +1,85 @@
+import { alumnoDeSesion, comprobarCsrf, limitarPeticionesAcceso, secretosListos, usuarioDeSesion } from './acceso';
+import type { Acceso, Ruta } from './comun';
+import { ErrorApi, errorDeBase, invalid, leerCuerpo, MSG, noAutenticat, prohibit, respuestaError } from './http';
+import type { Ctx, Env, Opciones } from './tipos';
+import { RUTAS_ACCESO } from './rutas/acceso';
+import { RUTAS_ESTAT } from './rutas/estat';
+import { RUTAS_ELECCIONS } from './rutas/eleccions';
+import { RUTAS_AVALORACIONS } from './rutas/avaloracions';
+import { RUTAS_INFORMES } from './rutas/informes';
+import { RUTAS_DIRECCIO } from './rutas/direccio';
+import { RUTAS_ADMIN } from './rutas/admin';
+import { RUTAS_ALUMNAT } from './rutas/alumnat';
+
+/*
+ * Enrutador de la API (una sola Pages Function: functions/api/[[ruta]].ts). Cada ruta declara quién la
+ * puede usar; el permiso se comprueba aquí, en el servidor, antes del manejador; las reglas finas
+ * (tutor de la clase, responsable de la evaluación…) las decide el paquete de reglas.
+ */
+
+export const RUTAS: Ruta[] = [
+  ...RUTAS_ACCESO, ...RUTAS_ESTAT, ...RUTAS_ELECCIONS, ...RUTAS_AVALORACIONS, ...RUTAS_INFORMES, ...RUTAS_DIRECCIO, ...RUTAS_ADMIN, ...RUTAS_ALUMNAT,
+];
+
+const COMPILADAS = RUTAS.map(r => {
+  const nombres: string[] = [];
+  const re = new RegExp(`^${r.p.replace(/:([a-zA-Z]+)/g, (_x, n: string) => { nombres.push(n); return '([^/]+)'; })}$`);
+  return { r, re, nombres };
+});
+
+function autorizar(a: Acceso, ctx: Ctx) {
+  if (a === 'publico') return;
+  if (a === 'alumne') {
+    if (!ctx.alumno) throw new ErrorApi(401, 'no_autenticat', 'Cau tornar a entrar damb er usatgèr.');
+    return;
+  }
+  const u = ctx.usuario;
+  if (!u) throw noAutenticat();
+  if (a === 'direccio' && u.rol !== 'direccio' && u.rol !== 'admin') throw prohibit('Sonque era direccion pòt hèr aquerò.');
+  if (a === 'admin' && u.rol !== 'admin') throw prohibit('Sonque era administracion pòt hèr aquerò.');
+}
+
+const esAcceso = (p: string) => p.startsWith('/api/acceso/') || p === '/api/alumnat/entrar';
+
+export async function manejar(req: Request, env: Env, op: Opciones = {}): Promise<Response> {
+  const url = new URL(req.url);
+  const momento = (op.reloj ?? (() => new Date()))();
+  const ctx: Ctx = {
+    req, env, db: env.ESCOLA, url, instante: momento.toISOString(),
+    uuid: op.uuid ?? (() => crypto.randomUUID()), azar: op.azar ?? Math.random, usuario: null, alumno: null, params: {},
+  };
+  // Sin los secretos (PIN_PEBRE, IP_CLAU) la API no hace nada: falla cerrada.
+  if (!secretosListos(env)) {
+    console.error('Scenaris API: manca un secret (PIN_PEBRE o IP_CLAU). Era API non arrenca.');
+    return respuestaError(new ErrorApi(500, 'intern', MSG.intern));
+  }
+  try {
+    // Límite global de peticiones de acceso (profesorado y alumnado) por IP (o prefijo /64) y minuto.
+    if (esAcceso(url.pathname)) await limitarPeticionesAcceso(ctx);
+    const metodo = req.method === 'HEAD' ? 'GET' : req.method;
+    const coinciden = COMPILADAS.filter(c => c.re.test(url.pathname) && (!c.r.activa || c.r.activa(env)));
+    if (!coinciden.length) throw new ErrorApi(404, 'no_trobat', 'Aguesta adreça dera API non existís.');
+    const c = coinciden.find(x => x.r.m === metodo);
+    if (!c) throw new ErrorApi(405, 'metode', 'Metòde non permetut.', { Allow: [...new Set(coinciden.map(x => x.r.m))].join(', ') });
+    const m = c.re.exec(url.pathname)!;
+    c.nombres.forEach((n, i) => {
+      try {
+        ctx.params[n] = decodeURIComponent(m[i + 1]);
+      } catch {
+        throw invalid('Adreça non valida.');
+      }
+    });
+    if (metodo !== 'GET') comprobarCsrf(ctx);
+    if (c.r.a === 'alumne' || url.pathname.startsWith('/api/alumnat/')) ctx.alumno = await alumnoDeSesion(ctx);
+    else ctx.usuario = await usuarioDeSesion(ctx);
+    autorizar(c.r.a, ctx);
+    const cuerpo = metodo === 'POST' ? await leerCuerpo(req, c.r.max) : {};
+    return await c.r.f(ctx, cuerpo);
+  } catch (e) {
+    if (e instanceof ErrorApi) return respuestaError(e);
+    const bd = errorDeBase(e);
+    if (bd) return respuestaError(bd);
+    console.error('Scenaris API', e);
+    return respuestaError(new ErrorApi(500, 'intern', MSG.intern));
+  }
+}

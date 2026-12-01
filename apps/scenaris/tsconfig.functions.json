@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../../node_modules/.tmp/scenaris-functions",
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["functions", "test/api", "scripts"],
+  "references": [{ "path": "../../packages/reglas-escenarios" }, { "path": "../../packages/acceso" }]
+}
