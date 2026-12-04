@@ -4,7 +4,7 @@ import {
   aCentimos, documentoAnualGeneral, documentoAnualMonitor, documentoLiquidacion, documentoResumenMes, ENTIDAD_AEE_DEFECTO, euros, fechaTxt, formatearIban, horasTxt, mesDe, mesTxt, mesesEntre, monitor,
   nombreActividad, nombreMonitor, pagoSesion, resumenesMes, type DocumentoPago, type EntidadAee, type EstadoLiq, type ResumenLiq,
 } from '@garona/reglas-aee';
-import { ConPantalla, hoyInicial, useApp, useDatos } from '../datos';
+import { ConPantalla, hoyInicial, useApp, useCerrarSiDesaparece, useDatos } from '../datos';
 import { fuente } from '../fuente';
 import { useNav } from '../App';
 import { Boton, Cabecera, Campo, MenuMas, PasosLiq, Seccion, SelectorMes, Vacio } from '../ui';
@@ -67,6 +67,7 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
   const [abierto, setAbierto] = useState<string | null>(null);
   const [fechaPago, setFechaPago] = useState(ahora.fecha);
   const rs = resumenesMes(estado, mes);
+  useCerrarSiDesaparece(!!abierto, rs.some(r => r.monitorId === abierto), () => setAbierto(null));
   const por = (e: EstadoLiq) => rs.filter(r => r.estado === e);
   const listas = por('Enviada').filter(r => !bloqueos(r).length);
   const total = rs.reduce((t, r) => t + r.total, 0);

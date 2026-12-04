@@ -26,9 +26,18 @@ export function VistaCalendario() {
   const [temporadaId, setTemporadaId] = useState<string | undefined>(params.temporadaId);
   return (
     <ConPantalla p={{ p: 'calendari', ...(temporadaId ? { temporadaId } : {}) }} mantener>
-      <VistaCalendarioIn key={temporadaId ?? ''} setTemporadaId={setTemporadaId} />
+      <PorTemporada setTemporadaId={setTemporadaId} />
     </ConPantalla>
   );
+}
+
+/**
+ * Lo marcado sin guardar es de UNA temporada: se empieza de cero cuando llegan los datos de otra (no al
+ * pedirla, mientras aún se ve la anterior atenuada). Refrescar la misma temporada no toca nada.
+ */
+function PorTemporada({ setTemporadaId }: { setTemporadaId: (id: string) => void }) {
+  const { extra } = useDatos();
+  return <VistaCalendarioIn key={(extra.temporadaSel as TemporadaResumen | undefined)?.id ?? ''} setTemporadaId={setTemporadaId} />;
 }
 
 type Pendientes = Map<string, string | null>;

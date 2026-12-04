@@ -148,6 +148,8 @@ interface Leida { d: Instantanea | null; error: ErrorFuente | null; cargando: bo
 /**
  * Lee una pantalla: lo último en caché al instante y la versión fresca detrás. Con `mantener`,
  * al cambiar de filtro o de mes se sigue viendo lo anterior (atenuado) hasta que llega lo nuevo.
+ * Refrescar (tras una escritura, `generacion`) NUNCA vacía `d`: los datos se sustituyen en su sitio y lo que
+ * hay dentro de la pantalla no se vuelve a montar (ADR 0018).
  */
 export function useLectura(p: Pantalla | null, mantener = false): Leida {
   const app = useApp();
@@ -212,8 +214,24 @@ export function ConPantalla({ p, children, compacto = false, mantener = false }:
     }
     return compacto ? null : <p className="py-10 text-center text-sm text-suau" aria-live="polite">Cargant…</p>;
   }
-  const v = <PantCtx.Provider value={{ ...d, cargando }}>{children}</PantCtx.Provider>;
-  return obsoleto ? <div className="opacity-60 transition-opacity" aria-busy="true">{v}</div> : v;
+  // Siempre el MISMO envoltorio (solo cambian la clase y `aria-busy`): si apareciera y desapareciera mientras
+  // llega lo nuevo, React volvería a montar todo lo de dentro y se perdería lo abierto, lo tecleado, los filtros
+  // y el desplazamiento. (Una caja normal, no `contents`: así recibe el `space-y-*` del padre como antes.)
+  return (
+    <div className={obsoleto ? 'opacity-60 transition-opacity' : undefined} aria-busy={obsoleto || undefined}>
+      <PantCtx.Provider value={{ ...d, cargando }}>{children}</PantCtx.Provider>
+    </div>
+  );
+}
+
+/**
+ * Lo abierto (una fila desplegada, una hoja) cuyo elemento ya no está en los datos frescos (lo han borrado,
+ * archivado o resuelto) se cierra solo, sin dejar el estado colgando para cuando vuelva a aparecer.
+ */
+export function useCerrarSiDesaparece(abierto: boolean, existe: boolean, cerrar: () => void) {
+  const c = useRef(cerrar);
+  c.current = cerrar;
+  useEffect(() => { if (abierto && !existe) c.current(); }, [abierto, existe]);
 }
 
 /** Estado de la pantalla en la que se está + acciones. */

@@ -26,12 +26,14 @@ type Filtro = { desde: string; fins: string; actividadId: string };
 
 function VistaAsistenciaIn({ f, setF }: { f: Filtro; setF: (f: Filtro) => void }) {
   const { estado, ahora } = useDatos();
-  const [alumnoId, setAlumnoId] = useState('');
+  const [alumnoElegido, setAlumnoId] = useState('');
   const meses = mesesEntre(estado.temporada.inicio, ahora.fecha < estado.temporada.fin ? ahora.fecha : estado.temporada.fin);
   const opcionesMes = meses.map(m => ({ v: m, t: mesTxt(m) }));
-  const inf = informeAsistencia(estado, { desde: f.desde, hasta: f.fins, actividadId: f.actividadId || null, alumnoId: alumnoId || null }, ahora);
   // Alumnado que aparece en las listas del filtro (para elegir uno).
   const todos = informeAsistencia(estado, { desde: f.desde, hasta: f.fins, actividadId: f.actividadId || null }, ahora).porAlumno;
+  // El alumno elegido se mantiene al cambiar de meses mientras siga en las listas del periodo; si no, «Toti».
+  const alumnoId = todos.some(a => a.alumnoId === alumnoElegido) ? alumnoElegido : '';
+  const inf = informeAsistencia(estado, { desde: f.desde, hasta: f.fins, actividadId: f.actividadId || null, alumnoId: alumnoId || null }, ahora);
   const nombre = (id: string) => alumno(estado, id)?.nombre ?? '—';
   const cambiar = (x: Partial<Filtro>) => {
     const n = { ...f, ...x };

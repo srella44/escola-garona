@@ -5,7 +5,7 @@ import {
   horarioVigente, horasTxt, minutosEntre, nombreCopia, nombreMonitor, type Actividad, type Franja,
   type TipoTarifa, type DatosActividad,
 } from '@garona/reglas-aee';
-import { ConPantalla, useDatos } from '../datos';
+import { ConPantalla, useCerrarSiDesaparece, useDatos } from '../datos';
 import { fuente } from '../fuente';
 import { Boton, Cabecera, Campo, Etiqueta, Fila, Lista, MenuMas, Modal, Segmentado, Selector } from '../ui';
 
@@ -26,6 +26,7 @@ function VistaActividadesIn() {
   const [asignar, setAsignar] = useState<Actividad | null>(null);
   const [duplicar, setDuplicar] = useState<Actividad | null>(null);
   const lista = estado.actividades.filter(a => filtro === 'toti' || a.estado === 'Activa');
+  useCerrarSiDesaparece(!!abierta, estado.actividades.some(a => a.id === abierta), () => setAbierta(null));
   const nActivas = estado.actividades.filter(a => a.estado === 'Activa').length;
   // Las actividades del pack (p. ex. «Pack complèt de psicomotricitat»), plegadas en una fila por defecto;
   // se abre sola si la actividad abierta es del pack.

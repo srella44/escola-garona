@@ -260,6 +260,40 @@ async function monitor(browser, ancho) {
     }
     if (!hecho) throw new Error('cap session editable');
   });
+  await paso(`${ancho} monitor · en tornar deth pas de lista, «Es mies classes» està coma se deishèc`, async () => {
+    // El pase de lista se abre encima de la pantalla (que sigue montada): al sauvar y volver, el mismo mes y el
+    // mismo desplazamiento, con los datos ya refrescados.
+    const anterior = page.getByRole('button', { name: 'Mes anterior' });
+    if (await anterior.isDisabled()) { console.log('    (sense mes anterior: non se comprova)'); return; }
+    await anterior.click();
+    await page.locator('main [aria-busy="true"]').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+    const textoMes = anterior.locator('xpath=following-sibling::span[1]');
+    const mes = await textoMes.innerText();
+    const filas = page.locator('section', { has: page.locator('h2', { hasText: /^Sessions/ }) }).locator('li > button');
+    await filas.first().waitFor({ timeout: 5000 });
+    let y = null;
+    for (let i = await filas.count() - 1; i >= 0 && y === null; i--) {
+      await filas.nth(i).click();
+      const lista = page.getByRole('dialog').getByRole('button', { name: /^(Passar|Revisar) lista$/ });
+      if (await lista.isVisible().catch(() => false)) {
+        y = await page.evaluate(() => window.scrollY);
+        await lista.click();
+      } else {
+        await page.getByRole('button', { name: 'Barrar', exact: true }).click();
+      }
+    }
+    if (y === null) throw new Error('cap session damb lista en mes anterior');
+    await page.getByTestId('lista').waitFor();
+    const primero = page.getByTestId('lista').locator('button[data-estado]').first();
+    await marcarPrimero(page, await primero.getAttribute('data-estado') === 'PRESENT' ? 'ABSENT' : 'PRESENT');
+    await page.getByRole('button', { name: /^Sauvar lista \(\d+\)$/ }).click();
+    await aviso(page, /Lista sauvada/);
+    await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
+    if (await textoMes.innerText() !== mes) throw new Error(`mes cambiat: ${mes} → ${await textoMes.innerText()}`);
+    const y2 = await page.evaluate(() => window.scrollY);
+    if (Math.abs(y2 - y) > 80) throw new Error(`desplaçament perdut: ${y} → ${y2}`);
+    await captura('mes-en-tornar-dera-lista');
+  });
   await paso(`${ancho} monitor · clase extra`, async () => {
     await page.getByRole('button', { name: 'Classa extra' }).click();
     const d = page.getByRole('dialog');
@@ -868,6 +902,9 @@ async function finals(browser, ancho) {
     await e.getByRole('button', { name: 'Sauvar' }).click();
     await aviso(page, /Activitat sauvada/);
     await main().getByText('Iniciacion as escacs (e2e, ficticia).').waitFor();
+    // Refrescar tras escribir no vuelve a montar la lista: la fila de «Escacs» sigue abierta.
+    await page.waitForTimeout(500);
+    if (!await main().getByRole('region', { name: 'Escacs', exact: true }).isVisible()) throw new Error('era fila de «Escacs» s’a barrat en refrescar');
     await main().getByRole('button', { name: /Duplicar/ }).click();
     const d = page.getByRole('dialog', { name: /^Duplicar · Escacs/ });
     await captura('activitat-duplicar');
@@ -1003,6 +1040,31 @@ async function funcions(browser, ancho) {
     await page.getByTestId('registre').getByText('Inscripcion modificada').first().waitFor();
     await captura('fiche-istoria');
   });
+  await paso(`${ancho} funcions · Familhes: en tornar dera ficha (après de sauvar), era cerca e era fila dubèrta se mantenen`, async () => {
+    await irA(page, ancho, 'Familhes');
+    const cerca = page.getByRole('main').getByLabel('Cercar familha');
+    await cerca.fill('Lluc');
+    const fila = page.getByTestId('lista-familhes').getByRole('button', { name: /^Lluc Provatèra/ });
+    await fila.click();
+    if (await fila.getAttribute('aria-expanded') !== 'true') throw new Error('fila non dubèrta');
+    await page.getByRole('main').getByRole('button', { name: /^Daurir ficha/ }).click();
+    await page.getByRole('heading', { name: 'Lluc Provatèra' }).waitFor();
+    // Dos escrituras (cada una relee la ficha y la lista de debajo) que dejan la ficha como estaba.
+    for (const grop of ['I3 C', 'I3 B']) {
+      await page.getByRole('main').getByRole('button', { name: 'Editar', exact: true }).click();
+      const d = page.getByRole('dialog', { name: 'Editar ficha' });
+      await d.getByLabel('Grop').fill(grop);
+      await d.getByRole('button', { name: 'Sauvar' }).click();
+      await aviso(page, /Ficha sauvada/);
+      await d.waitFor({ state: 'detached' });
+    }
+    await page.getByRole('main').getByRole('button', { name: 'Familhes', exact: true }).click();
+    await fila.waitFor();
+    if (await cerca.inputValue() !== 'Lluc') throw new Error(`cerca perduda: «${await cerca.inputValue()}»`);
+    if (await fila.getAttribute('aria-expanded') !== 'true') throw new Error('era fila de Lluc s’a barrat');
+    await page.getByRole('main').getByRole('button', { name: /^Daurir ficha/ }).waitFor();
+    await captura('familhes-en-tornar-dera-ficha');
+  });
   await paso(`${ancho} funcions · documents de pagament, IBAN e «Copiar IBAN»`, async () => {
     await irA(page, ancho, 'Consòla');
     await page.getByRole('main').getByRole('button', { name: /^Pagaments/ }).click();
@@ -1133,7 +1195,7 @@ async function funcions(browser, ancho) {
     await page.getByTestId('grop-familhes').first().locator('> button').click();
     await page.getByTestId('lista-familhes').locator('li > div > button').first().click();
     await page.getByRole('main').getByRole('button', { name: /^Daurir ficha/ }).click();
-    await page.getByTestId('sonque-lectura').waitFor();
+    await page.getByTestId('sonque-lectura').filter({ visible: true }).waitFor(); // la lista sigue debajo, oculta
     if (await page.getByRole('main').getByRole('button', { name: 'Editar', exact: true }).count()) throw new Error('«Editar» en sonque lectura');
     await captura('fiche-temporada-anteriora');
   });

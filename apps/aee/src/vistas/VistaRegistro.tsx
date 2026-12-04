@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp, useRetardado } from '../datos';
+import { fusionarRegistro } from '../util';
 import { fuente } from '../fuente';
 import type { EntradaRegistro } from '../fuente/tipos';
 import { fechaTxt, sumarDias } from '@garona/reglas-aee';
@@ -24,11 +25,14 @@ export function VistaRegistro() {
   const { params } = useNav();
   const [texto, setTexto] = useState(params.q ?? '');
   const q = useRetardado(texto.trim(), fuente.modo === 'demo' ? 0 : 300);
-  const [lista, setLista] = useState<EntradaRegistro[] | null>(null);
-  const [seguent, setSeguent] = useState<string | null>(null);
+  // Lo leído y de qué búsqueda es: un refresco (tras escribir) con la misma búsqueda no tira las páginas ya
+  // cargadas con «Mès entrades» (lo nuevo entra arriba); otra búsqueda empieza de cero.
+  const [leido, setLeido] = useState<{ q: string; lista: EntradaRegistro[]; seguent: string | null } | null>(null);
+  const lista = leido?.lista ?? null;
+  const seguent = leido?.seguent ?? null;
   useEffect(() => {
     let vivo = true;
-    fuente.registro({ q }).then(r => { if (vivo) { setLista(r.entradas); setSeguent(r.seguent); } }).catch(e => { if (vivo) fallo(e); });
+    fuente.registro({ q }).then(r => { if (vivo) setLeido(x => fusionarRegistro(x, q, r.entradas, r.seguent)); }).catch(e => { if (vivo) fallo(e); });
     return () => { vivo = false; };
   }, [q, generacion, fallo]);
   // Con el filtro de texto de la pantalla; la API lo apunta en el registro.
@@ -38,7 +42,7 @@ export function VistaRegistro() {
   };
   const mas = () => {
     if (!seguent) return;
-    fuente.registro({ q, abans: seguent }).then(r => { setLista(l => [...(l ?? []), ...r.entradas]); setSeguent(r.seguent); }).catch(fallo);
+    fuente.registro({ q, abans: seguent }).then(r => setLeido(x => (x && x.q === q ? { q, lista: [...x.lista, ...r.entradas], seguent: r.seguent } : x))).catch(fallo);
   };
   return (
     <div className="mx-auto max-w-3xl space-y-3">

@@ -5,7 +5,7 @@ import {
   mesesEntre, minutosEntre, nombreActividad, nombreMonitor, sesionEmpezada, sesionesDeMonitor, mesMonitor,
   type EstadoLiq, type Sesion, type Actor,
 } from '@garona/reglas-aee';
-import { ConPantalla, hoyInicial, useDatos } from '../datos';
+import { ConPantalla, hoyInicial, useCerrarSiDesaparece, useDatos } from '../datos';
 import { useNav } from '../App';
 import { Boton, Cabecera, Campo, Etiqueta, Modal, PasosLiq, Seccion, Segmentado, Selector, SelectorMes, Vacio } from '../ui';
 import { AvisoIban, ChipFecha } from './comun';
@@ -31,8 +31,13 @@ function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void })
   const { yo, abrirLista } = useNav();
   const { estado, ahora } = useDatos();
   const meses = mesesEntre(estado.temporada.inicio, ahora.fecha);
-  const [hoja, setHoja] = useState<Sesion | null>(null);
-  const [corregir, setCorregir] = useState<Sesion | null>(null);
+  // Por id (no una copia de la sesión): tras refrescar, la hoja enseña lo último; si la sesión ya no está, se cierra.
+  const [hojaId, setHoja] = useState<string | null>(null);
+  const [corregirId, setCorregir] = useState<string | null>(null);
+  const hoja = hojaId ? estado.sesiones.find(x => x.id === hojaId) : undefined;
+  const corregir = corregirId ? estado.sesiones.find(x => x.id === corregirId) : undefined;
+  useCerrarSiDesaparece(!!hojaId, !!hoja, () => setHoja(null));
+  useCerrarSiDesaparece(!!corregirId, !!corregir, () => setCorregir(null));
   const [extra, setExtra] = useState(false);
   const { r, enEspera, estimadoEspera } = mesMonitor(estado, yo.id, mes);
   const filas = sesionesDeMonitor(estado, yo.id, mes);
@@ -85,7 +90,7 @@ function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void })
         <ul className="divide-y divide-linha">
           {filas.map(({ ses, papel, pago }) => (
             <li key={ses.id}>
-              <button onClick={() => setHoja(ses)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
+              <button onClick={() => setHoja(ses.id)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fons">
                 <ChipFecha fecha={ses.fecha} hoy={ses.fecha === ahora.fecha} semana />
                 <span className="min-w-0 flex-1">
                   <span className={`block font-semibold leading-snug ${ses.tipo === 'Cancelada' ? 'text-suau line-through' : ''}`}>{nombreActividad(estado, ses.actividadId)}</span>
@@ -111,7 +116,7 @@ function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void })
         {!filas.length && <Vacio>Cap session aguest mes.</Vacio>}
       </Seccion>
 
-      {hoja && <HojaSesion ses={hoja} actor={yo} cerrar={() => setHoja(null)} lista={() => { setHoja(null); abrirLista(hoja.id); }} corregir={() => { setCorregir(hoja); setHoja(null); }} />}
+      {hoja && <HojaSesion ses={hoja} actor={yo} cerrar={() => setHoja(null)} lista={() => { setHoja(null); abrirLista(hoja.id); }} corregir={() => { setCorregir(hoja.id); setHoja(null); }} />}
       {corregir && <CorregirRegistre ses={corregir} cerrar={() => setCorregir(null)} />}
       {extra && <ClaseExtra fecha={ahora.fecha} actor={yo} cerrar={() => setExtra(false)} />}
     </div>

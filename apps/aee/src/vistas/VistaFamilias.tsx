@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, FileUp, Plus, SlidersHorizontal } from 'lucide-react';
 import {
   PACK_ID, agruparPorClase, alumno, compararClases, SIN_CLASE_TXT, euros, nombreActividad, normalizar, resumenCobros, conceptosPendientes, deudasVencidas, type Metodo,
 } from '@garona/reglas-aee';
-import { ConPantalla, hoyInicial, idPeticion, useDatos, useRetardado } from '../datos';
+import { ConPantalla, hoyInicial, idPeticion, useCerrarSiDesaparece, useDatos, useRetardado } from '../datos';
 import { fuente } from '../fuente';
 import { useNav } from '../App';
 import { Avatar, Boton, Buscador, Cabecera, Campo, Lista, MenuMas, Modal, Segmentado, Selector, Vacio } from '../ui';
@@ -27,16 +27,27 @@ export function VistaFamilias() {
   const [nuevo, setNuevo] = useState(false);
   const [nueva, setNueva] = useState(false);
   const [importar, setImportar] = useState(false);
-  const [plegado, setPlegado] = useState<Plegado>({ clave: '', m: {} });
   // Temporada anterior elegida (solo lectura); null = la activa.
   const [temporadaId, setTemporadaId] = useState<string | null>(null);
   const q = useRetardado(texto.trim());
-  if (ficha) {
-    return <ConPantalla p={{ p: 'familha', id: ficha, ...(temporadaId ? { temporadaId } : {}) }}><FichaAlumno alumnoId={ficha} volver={() => setFicha(null)} /></ConPantalla>;
-  }
+  // La ficha se abre ENCIMA de la lista, que sigue montada (oculta): al volver, la lista está como se dejó
+  // (búsqueda, filtros, grupos y fila abiertos, pestaña y desplazamiento), con los datos ya refrescados.
+  const scrollLista = useRef<number | null>(null);
+  const abrirFicha = (id: string) => {
+    if (!ficha) scrollLista.current = window.scrollY;
+    setFicha(id);
+    window.scrollTo({ top: 0 });
+  };
+  useLayoutEffect(() => {
+    if (ficha || scrollLista.current === null) return;
+    window.scrollTo({ top: scrollLista.current });
+    scrollLista.current = null;
+  }, [ficha]);
   const pasada = !!temporadaId;
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
+    <>
+    {ficha && <ConPantalla p={{ p: 'familha', id: ficha, ...(temporadaId ? { temporadaId } : {}) }}><FichaAlumno alumnoId={ficha} volver={() => setFicha(null)} /></ConPantalla>}
+    <div className="mx-auto max-w-3xl space-y-3" hidden={!!ficha}>
       {/* La acción principal cambia con la pestaña: alumno nuevo o inscripción nueva (nada en una temporada anterior). */}
       <Cabecera titulo="Familhes" accion={pasada ? undefined : <>
         {pestana === 'familhes'
@@ -46,18 +57,19 @@ export function VistaFamilias() {
       </>} />
       {!pasada && <Segmentado etiqueta="Veir" ocultarEtiqueta valor={pestana} onCambio={setPestana} opciones={[{ v: 'familhes', t: 'Alumnes' }, { v: 'inscripcions', t: 'Inscripcions' }]} />}
       {pestana === 'inscripcions' && !pasada
-        ? <ConPantalla p={{ p: 'inscripcions' }}><VistaInscripciones abrirFicha={setFicha} nueva={nueva} setNueva={setNueva} /></ConPantalla>
+        ? <ConPantalla p={{ p: 'inscripcions' }}><VistaInscripciones abrirFicha={abrirFicha} nueva={nueva} setNueva={setNueva} /></ConPantalla>
         : (
           // En la API la lista se filtra y pagina en el servidor (q, filtro, página); en la demo, aquí.
           <ConPantalla p={{ p: 'familhes', q: q || undefined, filtro: filtro === 'toti' ? undefined : filtro, pagina: pagina || undefined, ...(temporadaId ? { temporadaId } : {}) }} mantener>
             <ListaFamilias filtro={filtro} setFiltro={f => { setFiltro(f); setPagina(0); }} texto={texto} setTexto={t => { setTexto(t); setPagina(0); }}
-              pagina={pagina} setPagina={setPagina} abrir={setFicha} temporadaId={temporadaId} plegado={plegado} setPlegado={setPlegado}
+              pagina={pagina} setPagina={setPagina} abrir={abrirFicha} temporadaId={temporadaId}
               setTemporadaId={t => { setTemporadaId(t); setPagina(0); if (t && filtro === 'archivadi') setFiltro('toti'); }} />
           </ConPantalla>
         )}
-      {nuevo && <NuevoAlumno cerrar={() => setNuevo(false)} abrir={setFicha} />}
+      {nuevo && <NuevoAlumno cerrar={() => setNuevo(false)} abrir={abrirFicha} />}
       {importar && <HojaImportar primerDia={primerDiaMesSiguiente(hoyInicial())} cerrar={() => setImportar(false)} />}
     </div>
+    </>
   );
 }
 
@@ -69,11 +81,9 @@ const actCorta = (n: string) => n.split(' ·')[0].replace(/^Pack de /, 'Pack ').
 /** Grupos abiertos o cerrados a mano, con la búsqueda y los filtros a los que se refieren. */
 interface Plegado { clave: string; m: Record<string, boolean> }
 
-function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, abrir, temporadaId, setTemporadaId, plegado, setPlegado }: {
+function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, abrir, temporadaId, setTemporadaId }: {
   filtro: Filtro; setFiltro: (f: Filtro) => void; texto: string; setTexto: (t: string) => void; pagina: number; setPagina: (n: number) => void; abrir: (id: string) => void;
   temporadaId: string | null; setTemporadaId: (id: string | null) => void;
-  /** Vive fuera de la lista: mientras llega la respuesta del servidor, la lista se vuelve a montar. */
-  plegado: Plegado; setPlegado: (p: Plegado) => void;
 }) {
   const { estado, ahora, extra } = useDatos();
   const [mas, setMas] = useState(false);
@@ -83,6 +93,9 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
   const temporadas = (extra.temporades as { id: string; nombre: string }[] | undefined) ?? [];
   const [f, setF] = useState({ act: 'toti', grop: 'toti' });
   const [crubar, setCrubar] = useState<string | null>(null);
+  const [plegado, setPlegado] = useState<Plegado>({ clave: '', m: {} });
+  // Una familia abierta que ya no está (eliminada, o fuera de lo que manda el servidor): fila cerrada.
+  useCerrarSiDesaparece(!!abierta, estado.alumnos.some(a => a.id === abierta), () => setAbierta(null));
   // API: solo la página que ha mandado el servidor (con sus totales); demo: todo el estado.
   const ids = extra.ids as string[] | undefined;
   // ~460 familias: deudas, socios y actividades con índices por alumno (una pasada), no una búsqueda por fila.

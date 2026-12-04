@@ -1,3 +1,5 @@
+import type { EntradaRegistro } from './fuente/tipos';
+
 /** Copia un texto al portapapeles (con una alternativa para navegadores sin la API o sin permiso). */
 export async function copiarTexto(texto: string): Promise<boolean> {
   try {
@@ -28,3 +30,18 @@ export function colorActividad(id: string): string {
 }
 /** Variable CSS para `style` (la CSP permite estilos por CSSOM). */
 export const varCss = (nombre: string, valor: string) => ({ [nombre]: valor }) as Record<string, string>;
+
+/**
+ * Primera página recién leída sobre lo que ya se veía: con la misma búsqueda, más páginas cargadas y solape,
+ * se conservan las entradas más antiguas que esa página (y su «seguent»); si no, solo la página nueva.
+ */
+export function fusionarRegistro(
+  previo: { q: string; lista: EntradaRegistro[]; seguent: string | null } | null, q: string, pagina: EntradaRegistro[], seguent: string | null,
+): { q: string; lista: EntradaRegistro[]; seguent: string | null } {
+  if (!previo || previo.q !== q || previo.lista.length <= pagina.length || !pagina.length) return { q, lista: pagina, seguent };
+  const ids = new Set(pagina.map(x => x.id));
+  // Sin solape (han entrado más entradas de las que caben en una página): no se pueden empalmar sin huecos.
+  if (!previo.lista.some(x => ids.has(x.id))) return { q, lista: pagina, seguent };
+  const ultima = pagina[pagina.length - 1].at;
+  return { q, lista: [...pagina, ...previo.lista.filter(x => !ids.has(x.id) && x.at <= ultima)], seguent: previo.seguent };
+}

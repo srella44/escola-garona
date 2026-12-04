@@ -5,7 +5,7 @@ import {
   mesCerrado, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, pagoSesion,
   sesionEmpezada, sesionesPrevistas, sumarDias, type EstadoAee, type Sesion, type SesionPrevista,
 } from '@garona/reglas-aee';
-import { ConPantalla, hoyInicial, useDatos } from '../datos';
+import { ConPantalla, hoyInicial, useCerrarSiDesaparece, useDatos } from '../datos';
 import { useNav } from '../App';
 import { fuente } from '../fuente';
 import { Boton, Cabecera, ChipHora, Campo, Etiqueta, Fila, MenuMas, Modal, Segmentado, Selector, SelectorMes, Vacio, type Tono } from '../ui';
@@ -42,7 +42,8 @@ function VistaSesionesIn({ modo, setModo, semana, setSemana, mes, setMes }: {
   const meses = mesesEntre(estado.temporada.inicio, ahora.fecha);
   const [mon, setMon] = useState('toti');
   const [act, setAct] = useState('toti');
-  const [hoja, setHoja] = useState<Sesion | null>(null);
+  const [hoja, setHoja] = useState<string | null>(null);
+  useCerrarSiDesaparece(!!hoja, estado.sesiones.some(x => x.id === hoja), () => setHoja(null));
   const [extra, setExtra] = useState(false);
   const [noLectivo, setNoLectivo] = useState(false);
 
@@ -91,7 +92,7 @@ function VistaSesionesIn({ modo, setModo, semana, setSemana, mes, setMes }: {
             <ul className="divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-superficie">
               {nl && <li className="ratllat px-4 py-3 text-sm font-semibold text-suau">Non lectiu: {nl.motivo}</li>}
               {sesiones.filter(x => x.fecha === d).sort((a, b) => a.inicio.localeCompare(b.inicio)).map(x => (
-                <li key={x.id}><FilaSesionAdmin ses={x} onClick={() => setHoja(x)} /></li>
+                <li key={x.id}><FilaSesionAdmin ses={x} onClick={() => setHoja(x.id)} /></li>
               ))}
               {previstas.filter(p => p.fecha === d).map(p => <li key={p.clave}><FilaPrevista p={p} /></li>)}
             </ul>
@@ -106,7 +107,7 @@ function VistaSesionesIn({ modo, setModo, semana, setSemana, mes, setMes }: {
       ))}
       {!dias.length && !noLectivosSemana.length && <div className="rounded-2xl border border-linha bg-superficie"><Vacio>{modo === 'pendents' ? 'Non i a arren per resòlver.' : 'Cap session damb aguesti filtres.'}</Vacio></div>}
 
-      {hoja && <HojaSesionAdmin sesionId={hoja.id} cerrar={() => setHoja(null)} />}
+      {hoja && <HojaSesionAdmin sesionId={hoja} cerrar={() => setHoja(null)} />}
       {extra && <ExtraAdmin cerrar={() => setExtra(false)} />}
       {noLectivo && <NoLectivo cerrar={() => setNoLectivo(false)} />}
     </div>

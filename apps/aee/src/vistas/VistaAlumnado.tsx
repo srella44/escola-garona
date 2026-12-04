@@ -5,7 +5,7 @@ import {
   pruebasDeAlumno, resumenCobros, saldoConcepto, deudaVencida, tarifaDe,
   type Alumno, type CambioCargo, type Concepto, type Frecuencia, type Inscripcion, type Metodo, type EstadoCobro,
 } from '@garona/reglas-aee';
-import { idPeticion, useApp, useDatos } from '../datos';
+import { idPeticion, useApp, useCerrarSiDesaparece, useDatos } from '../datos';
 import { useNav } from '../App';
 import { Boton, Cabecera, Campo, Etiqueta, Fila, MenuMas, Modal, Seccion, Segmentado, Selector, Vacio } from '../ui';
 import { ChipFecha, fechaCorta } from './comun';
@@ -66,6 +66,8 @@ export function FichaAlumno({ alumnoId, volver }: { alumnoId: string; volver: ()
   const { ir } = useNav();
   const [abierto, setAbierto] = useState<string | null>(null);
   const alternar = (id: string) => setAbierto(x => (x === id ? null : id));
+  // Inscripción o cargo abierto que ya no está (eliminado tras refrescar): se cierra.
+  useCerrarSiDesaparece(!!abierto, !!abierto && (abierto.startsWith('as-') || estado.inscripciones.some(i => i.id === abierto) || estado.conceptos.some(c => c.id === abierto)), () => setAbierto(null));
   if (!a) return <div className="mx-auto max-w-3xl space-y-3"><Cabecera titulo="Alumne non trobat" volver={{ t: 'Familhes', onClick: volver }} /></div>;
   const r = resumenCobros(estado, a.id);
   // API: la historia se cuenta en toda la base (todas las temporadas); demo: en el estado.

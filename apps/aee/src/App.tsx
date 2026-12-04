@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { CalendarDays, ClipboardCheck, HandCoins, House, Menu, Shield, Users, X, type LucideIcon } from 'lucide-react';
 import { agendaMonitor, type Actor } from '@garona/reglas-aee';
 import { ConPantalla, DatosProvider, hoyInicial, useApp } from './datos';
@@ -106,6 +106,13 @@ function Marco() {
   const [menu, setMenu] = useState(false);
   // Cada navegación (también tocar la sección actual) vuelve a la raíz de la pantalla.
   const [visita, setVisita] = useState(0);
+  // Desplazamiento de la pantalla al abrir el pase de lista: al volver, se deja donde estaba.
+  const scrollLista = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (listaId || scrollLista.current === null) return;
+    window.scrollTo({ top: scrollLista.current });
+    scrollLista.current = null;
+  }, [listaId]);
   const toast = (conNav: boolean) => <Toast aviso={aviso} deshacer={() => aviso?.deshacer?.()} cerrar={cerrarAviso} conNav={conNav} />;
 
   if (!listo) return <div className="min-h-dvh bg-fons" aria-busy="true" />;
@@ -134,26 +141,25 @@ function Marco() {
   const actual: Vista = permitida(pedida) ? pedida : inicio;
   const nav: Nav = {
     vista: actual, params, yo: { id: yo.id, nombre: yo.nombre, admin: false }, imparte, abrirPerfil: () => setPerfil(true),
-    ir: (v, p = {}) => { setVista(v); setParams(p); setListaId(null); setMenu(false); setVisita(n => n + 1); window.scrollTo({ top: 0 }); },
-    abrirLista: id => { setListaId(id); setMenu(false); window.scrollTo({ top: 0 }); },
+    ir: (v, p = {}) => { scrollLista.current = null; setVista(v); setParams(p); setListaId(null); setMenu(false); setVisita(n => n + 1); window.scrollTo({ top: 0 }); },
+    abrirLista: id => { if (!listaId) scrollLista.current = window.scrollY; setListaId(id); setMenu(false); window.scrollTo({ top: 0 }); },
   };
   // Quien es administrador pasa lista con permisos de administración (puede abrir cualquier sesión).
   const actorLista: Actor = { id: yo.id, nombre: yo.nombre, admin };
 
-  if (listaId) {
-    return (
-      <NavCtx.Provider value={nav}>
-        <div className="min-h-dvh overflow-x-clip">
-          <BannerDemo />
-          <ConPantalla p={{ p: 'lista', id: listaId }}>
-            <PasarLista key={listaId} sesionId={listaId} actor={actorLista} volver={() => setListaId(null)} />
-          </ConPantalla>
-          <Guardando n={guardando} />
-          {toast(false)}
-        </div>
-      </NavCtx.Provider>
-    );
-  }
+  /*
+   * El pase de lista va a pantalla completa ENCIMA de la pantalla de la que se viene, que sigue montada (oculta):
+   * al volver está como se dejó (filas abiertas, filtros, semana o mes, hoja abierta y desplazamiento), con los
+   * datos ya refrescados tras sauvar la lista.
+   */
+  const pase = listaId && (
+    <div className="min-h-dvh overflow-x-clip">
+      <BannerDemo />
+      <ConPantalla p={{ p: 'lista', id: listaId }}>
+        <PasarLista key={listaId} sesionId={listaId} actor={actorLista} volver={() => setListaId(null)} />
+      </ConPantalla>
+    </div>
+  );
 
   const salir = () => { setListaId(null); setPerfil(false); void salirApp(); };
   const curso = cursoActual();
@@ -200,7 +206,8 @@ function Marco() {
 
   return (
     <NavCtx.Provider value={nav}>
-      <div className="min-h-dvh overflow-x-clip">
+      {pase}
+      <div className="min-h-dvh overflow-x-clip" hidden={!!listaId}>
         <BannerDemo />
         {/* Barra superior (todas las anchuras, como Scenaris): la marca, «Consòla» si se está en ella, el curso y el perfil. */}
         <header className="sticky top-0 z-40 border-b-2 border-linha/70 bg-fons/90 backdrop-blur">
@@ -283,10 +290,10 @@ function Marco() {
             </div>
           </div>
         )}
-        <Guardando n={guardando} />
-        {toast(true)}
         {perfil && <HojaPerfil perfil={yo} rol={ROL_TXT[yo.rol]} curso={curso} cerrar={() => setPerfil(false)} salir={salir} />}
       </div>
+      <Guardando n={guardando} />
+      {toast(!listaId)}
     </NavCtx.Provider>
   );
 }

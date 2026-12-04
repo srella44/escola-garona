@@ -4,7 +4,7 @@ import {
   aCentimos, accesoPendiente, centimosATexto, enmascararIban, euros, formatearIban, historiaMonitor, nombreActividad, normalizar, textoHistoriaMonitor,
   tieneHistoriaMonitor, type HistoriaMonitor, type Monitor, type Rol,
 } from '@garona/reglas-aee';
-import { ConPantalla, useDatos } from '../datos';
+import { ConPantalla, useCerrarSiDesaparece, useDatos } from '../datos';
 import { useNav } from '../App';
 import { fuente } from '../fuente';
 import { Avatar, Boton, Buscador, Cabecera, Campo, Etiqueta, Fila, Lista, MenuMas, Modal, Segmentado, Selector, Vacio } from '../ui';
@@ -32,6 +32,9 @@ function VistaMonitoresIn() {
     .filter(m => !texto || normalizar(`${m.nombre} ${m.usuario}`).includes(normalizar(texto)));
   const actsDe = (id: string) => [...new Set(estado.asignaciones.filter(a => a.monitorId === id && (a.hasta === null || a.hasta >= ahora.fecha)).map(a => a.actividadId))];
   const m = hoja ? estado.monitores.find(x => x.id === hoja) : undefined;
+  // Monitor eliminado (aquí o en otro aparato): su fila y su ficha se cierran.
+  useCerrarSiDesaparece(!!abierta, estado.monitores.some(x => x.id === abierta), () => setAbierta(null));
+  useCerrarSiDesaparece(!!hoja, !!m, () => setHoja(null));
   const cred = (id: string) => estado.credenciales.find(c => c.monitorId === id);
   const nAct = estado.monitores.filter(x => x.activo).length;
 

@@ -3,7 +3,7 @@ import {
   CalendarDays, CalendarRange, Check, ChevronDown, ChevronRight, CircleCheckBig, ClipboardList, HandCoins, PiggyBank, Settings2, Shield, UserPlus,
   UserRoundCog, Users, Wallet, X, CalendarPlus, type LucideIcon,
 } from 'lucide-react';
-import { ConPantalla, useDatos, useLectura } from '../datos';
+import { ConPantalla, useCerrarSiDesaparece, useDatos, useLectura } from '../datos';
 import {
   MESES, euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, resumenesMes, tareasAdmin,
 } from '@garona/reglas-aee';
@@ -292,6 +292,8 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
   const lista = tareas.filter((x): x is Tarea => !!x);
   // Las 4 más importantes (en este orden); el resto, tras «Veir totes (N)».
   const vistas = totes ? lista : lista.slice(0, VISIBLES);
+  // Tarea resuelta (su fila desaparece al refrescar): no se queda «abierta» para cuando vuelva a salir.
+  useCerrarSiDesaparece(!!abierta, lista.some(x => x.id === abierta), () => setAbierta(null));
   const sesiones = rs.reduce((n, r) => n + r.sesiones, 0);
 
   const crubado = estado.cobros.filter(c => !c.anulado && c.fecha.startsWith(mes)).reduce((n, c) => n + c.importe, 0);

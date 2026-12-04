@@ -403,7 +403,8 @@ function useSitioHoja(): HTMLElement | null {
   const [sitio, setSitio] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const mirar = () => {
-      const xs = document.querySelectorAll<HTMLElement>('[data-aviso-hoja]');
+      // Solo las hojas visibles: la pantalla que queda debajo del pase de lista sigue montada pero oculta.
+      const xs = [...document.querySelectorAll<HTMLElement>('[data-aviso-hoja]')].filter(x => !x.closest('[hidden]'));
       setSitio(xs.length ? xs[xs.length - 1] : null);
     };
     mirar();
