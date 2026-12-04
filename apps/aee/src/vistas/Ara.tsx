@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react';
-import { CalendarClock, CalendarDays, ChevronRight, Clock, House, Sun, Users, Wallet } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronRight, CircleCheckBig, Clock, Sun, UserRoundCog, Users, Wallet } from 'lucide-react';
 import {
   DIAS, MESES, diaSemana, euros, fechaTxt, horasTxt, mesDe, nombreActividad, nombreMonitor, plantilla, agendaMonitor, mesMonitor,
   type Sesion, type FaseClase,
@@ -31,19 +30,12 @@ export function SaludoInicio() {
   return <Saludo titulo={`Bon dia, ${nombreCorto(yo.nombre)}!`} sub={<><span className="text-bosc">AEE</span> · {fechaTxt(ahora.fecha)} · {ahora.hora}</>} />;
 }
 
-/** Rótulo de un bloque del inicio («Es mies classes», «Consòla»), con el color de su zona del menú. */
-export function RotuloBloque({ icono: Icono, color, children }: { icono: typeof House; color: string; children: ReactNode }) {
-  return (
-    <h2 className="tinta-g flex min-h-8 items-center gap-2 px-1 text-[13px] font-black uppercase tracking-wider" style={varCss('--g', color)}>
-      <Icono size={16} aria-hidden />{children}
-    </h2>
-  );
-}
-
 /**
- * Inicio del monitor (pantalla «ara»): responde a «¿qué tengo ahora?». En una columna (móvil) o dos (tableta
- * apaisada y escritorio): la clase de ahora en la tarjeta «Ara» del color de la actividad (o un vacío amable si
- * hoy no hay clase), lo que queda por pasar, y al lado el mes y las próximas clases. «Passar lista» es el botón
+ * «Inici» (pantalla «ara»): el inicio de monitor de TODO el que da clases, también de la administración que da
+ * clases (lo de la administración está en la Consòla, ADR 0020). Responde a «¿qué tengo ahora?». En una columna
+ * (móvil) o dos (tableta apaisada y escritorio): la clase de ahora en la tarjeta «Ara» del color de la actividad
+ * (o un vacío amable con la próxima si hoy no hay clase), el resto de hoy y «Per hèr» (solo tareas de monitor:
+ * listas por pasar y sus substituciones); al lado, el mes y las próximas clases. «Passar lista» es el botón
  * grande de la barra (no se repite aquí).
  */
 export function Ara() {
@@ -55,24 +47,20 @@ function AraIn() {
     <div className="space-y-5">
       <SaludoInicio />
       <AvisoIban />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <div className="space-y-4"><BloqueMonitor /></div>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div className="space-y-4"><BloqueMonitor /><PerHerMonitor /></div>
         <div className="space-y-4"><ResumenMes /><Proximas /></div>
       </div>
     </div>
   );
 }
 
-/**
- * Lo del día del monitor: tarjeta «Ara» (o «Aué non as classes»), el resto de hoy y las listas atrasadas.
- * También en el inicio de quien es administrador y monitor (con `compacto`, menos filas).
- */
-export function BloqueMonitor({ compacto = false }: { compacto?: boolean }) {
+/** Lo del día del monitor: tarjeta «Ara» (o «Aué non as classes») y el resto de hoy. */
+function BloqueMonitor() {
   const { yo, abrirLista } = useNav();
   const { estado, ahora } = useDatos();
   const a = agendaMonitor(estado, yo.id, ahora);
   const resto = a.hoy.filter(x => x.ses.id !== a.foco?.ses.id);
-  const max = compacto ? 3 : 6;
   return (
     <>
       {a.foco ? <TarjetaAra ses={a.foco.ses} fase={a.foco.fase} /> : <SinClase />}
@@ -88,23 +76,47 @@ export function BloqueMonitor({ compacto = false }: { compacto?: boolean }) {
           </ul>
         </Seccion>
       )}
-      {a.listasPendientes.length > 0 && (
-        <Seccion titulo="Listes pendentes" n={a.listasPendientes.length}>
-          <ul className="divide-y divide-linha">
-            {a.listasPendientes.slice(0, max).map(ses => (
-              <li key={ses.id}><FilaClase ses={ses} fecha detalle={`${DIAS[diaSemana(ses.fecha)]} · ${ses.inicio}–${ses.fin}`} accion="Passar" onClick={() => abrirLista(ses.id)} /></li>
-            ))}
-          </ul>
-          {a.listasPendientes.length > max && <p className="border-t border-linha px-4 py-2.5 text-xs text-suau">E {a.listasPendientes.length - max} mès en «Es mies classes».</p>}
-        </Seccion>
-      )}
     </>
   );
 }
 
-/** ¿Tiene hoy alguna clase? (para ordenar el inicio de quien es administrador y monitor). */
-export function tieneClaseHoy(estado: Parameters<typeof agendaMonitor>[0], monitorId: string, ahora: Parameters<typeof agendaMonitor>[2]) {
-  return !!agendaMonitor(estado, monitorId, ahora).foco;
+/**
+ * «Per hèr» del monitor: SOLO lo suyo (lo de la administración está en «Pendents dera consòla»). Las listas de
+ * días anteriores sin pasar (cada una con «Passar», a un toque) y las clases que sustituye estos días. Las de hoy
+ * ya están en la tarjeta «Ara» y en «Aué tanben», y no se repiten.
+ */
+function PerHerMonitor() {
+  const { yo, abrirLista } = useNav();
+  const { estado, ahora } = useDatos();
+  const a = agendaMonitor(estado, yo.id, ahora);
+  const subs = a.proximas.filter(p => p.substitucion);
+  const max = 6;
+  const n = a.listasPendientes.length + subs.length;
+  return (
+    <Seccion titulo="Per hèr" n={n || undefined} id="per-her-monitor">
+      <ul className="divide-y divide-linha" data-testid="per-her-monitor">
+        {a.listasPendientes.slice(0, max).map(ses => (
+          <li key={ses.id}><FilaClase ses={ses} fecha detalle={`Lista pendenta · ${DIAS[diaSemana(ses.fecha)]} · ${ses.inicio}–${ses.fin}`} accion="Passar" onClick={() => abrirLista(ses.id)} /></li>
+        ))}
+        {a.listasPendientes.length > max && <li className="px-4 py-2.5 text-xs text-suau">E {a.listasPendientes.length - max} listes mès en «Es mies classes».</li>}
+        {subs.map(p => (
+          <li key={p.clave} className="flex min-h-16 items-center gap-3 px-3 py-2.5">
+            <ChipFecha fecha={p.fecha} />
+            <span className="min-w-0 flex-1">
+              <b className="flex items-center gap-1.5 text-[15px]">
+                <span className="punt-act size-2 shrink-0 rounded-full" style={varCss('--act', colorActividad(p.actividadId))} aria-hidden />
+                <span className="truncate">{nombreActividad(estado, p.actividadId)}</span>
+              </b>
+              <span className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-suau"><UserRoundCog size={13} aria-hidden className="shrink-0" /><span className="min-w-0 truncate">Substituïsses a {nombreCorto(nombreMonitor(estado, p.titularId))} · {DIAS[diaSemana(p.fecha)]} · {p.inicio}–{p.fin}</span></span>
+            </span>
+          </li>
+        ))}
+        {!n && (
+          <li className="flex min-h-14 items-center gap-2 px-4 py-3 font-bold text-ok"><CircleCheckBig size={19} aria-hidden /> Tot en orde ✓</li>
+        )}
+      </ul>
+    </Seccion>
+  );
 }
 
 /**

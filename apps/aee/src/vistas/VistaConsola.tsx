@@ -6,13 +6,16 @@ import { useNav } from '../App';
 import { Boton, Cabecera, Campo, Modal } from '../ui';
 import { ENTIDAD_AEE_DEFECTO, validarEntidad, type EntidadAee } from '@garona/reglas-aee';
 import { ConfigTarifas } from './VistaInscripciones';
+import { ResumConsola } from './PendentsConsola';
 import { COLOR_CONSOLA, GRUPOS_CONSOLA, irEntrada } from '../menu';
 import { varCss } from '../util';
 
 /*
- * Consòla (solo administración; sustituye a «Mès»): la lista de secciones de gestión por grupos de color,
- * cada una con lo que hay dentro ahora, como la Consòla de Scenaris. Las hojas «Tarifes» e «Identitat»
- * se abren aquí mismo (también desde el menú, con `abrir`).
+ * Consòla (solo administración; sustituye a «Mès»), como la Consòla de Scenaris (ADR 0016, 0020): arriba, la
+ * carpeta «Pendents dera consòla» (las tareas de la administración, que ya no están en «Inici») y las cifras de
+ * la AEE; debajo, la lista de secciones de gestión por grupos de color, cada una con lo que hay dentro ahora.
+ * Es el inicio de quien administra sin dar clases. Las hojas «Tarifes» e «Identitat» se abren aquí mismo
+ * (también desde el menú, con `abrir`).
  */
 export function VistaConsola() {
   return <ConPantalla p={{ p: 'activitats' }}><VistaConsolaIn /></ConPantalla>;
@@ -32,7 +35,8 @@ function VistaConsolaIn() {
         <span className="fons-g inclinat-e grid size-12 shrink-0 place-items-center rounded-2xl" aria-hidden><Shield size={24} /></span>
         <Cabecera titulo="Consòla" sub={`${estado.temporada.nombre} · gestion dera AEE`} />
       </div>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <ResumConsola />
+      <div className="grid gap-5 lg:grid-cols-2" data-testid="seccions-consola">
         {GRUPOS_CONSOLA.map(g => (
           <section key={g.id} aria-labelledby={`grop-${g.id}`} style={varCss('--g', g.color)} className="space-y-2">
             <h2 id={`grop-${g.id}`} className="tinta-g flex items-center gap-2 px-1 text-[15px] font-black"><g.icono size={17} aria-hidden />{g.t}</h2>

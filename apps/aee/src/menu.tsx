@@ -5,14 +5,14 @@ import {
 } from 'lucide-react';
 import type { EstadoAee } from '@garona/reglas-aee';
 import { useNav, type Params, type Vista } from './App';
-import { iniciales } from './ui';
+import { entradasMonitor } from './navegacion';
 import { varCss } from './util';
 
 /*
- * Navegación de la AEE con la misma estructura que el menú del profesorado de Scenaris (ADR 0016):
- * arriba, lo de cada monitor (Inici y Es mies classes; «Passar lista» es el botón grande); una línea; y
- * abajo, solo para la administración, la «Consòla» (una entrada que abre la página de secciones) con sus
- * grupos de colores, cerrados por defecto. Quien no es de la administración no ve la Consòla.
+ * Navegación de la AEE con la misma estructura que el menú del profesorado de Scenaris (ADR 0016, 0020):
+ * arriba, lo de monitor (Inici y Es mies classes; «Passar lista» es el botón grande), solo para quien da clases;
+ * una línea; y abajo, solo para la administración, la «Consòla» (una entrada que abre la página de la Consòla,
+ * con sus pendientes y cifras) con sus grupos de colores, cerrados por defecto. Cada destino, una vez.
  */
 
 /** Color de la Consòla (lila: ni el verde de la AEE ni el naranja de la acción del día). */
@@ -70,17 +70,15 @@ function guardarMenu(m: Record<string, boolean>) {
   try { localStorage.setItem(CLAU_MENU, JSON.stringify(m)); } catch { /* sin almacenamiento: cerrados por defecto */ }
 }
 
-export interface DatosMenu {
-  admin: boolean; imparte: boolean; inicio: Vista; nombre: string; rol: string; curso: string;
-  abrirPerfil: () => void;
-}
+export interface DatosMenu { admin: boolean; imparte: boolean }
 
 /**
- * Menú completo: barra lateral fija en pantallas anchas y cajón «Mès» en el móvil. Arriba lo de cada monitor;
- * debajo de la línea, la Consòla (solo administración) con sus grupos de color, cerrados por defecto salvo el de
- * la pantalla actual. Abajo, quién ha entrado (abre «Eth mèn perfil»).
+ * Menú: barra lateral fija en pantallas anchas y, con `cajon`, el cajón «Mès» del móvil. En la barra lateral,
+ * arriba lo de monitor (si da clases) y, debajo de la línea, la Consòla (solo administración) con sus grupos de
+ * color, cerrados por defecto salvo el de la pantalla actual. En el cajón, SOLO los grupos de la Consòla: Inici,
+ * Es mies classes y la Consòla ya están en la barra inferior, y el perfil en el avatar de arriba.
  */
-export function MenuLateral({ m, alNavegar }: { m: DatosMenu; alNavegar?: () => void }) {
+export function MenuLateral({ m, cajon = false, alNavegar }: { m: DatosMenu; cajon?: boolean; alNavegar?: () => void }) {
   const { vista, params, ir } = useNav();
   const [guardados, setGuardados] = useState<Record<string, boolean>>(leerMenu);
   const [cerradoAqui, setCerradoAqui] = useState<{ v: Vista; id: string } | null>(null);
@@ -120,24 +118,23 @@ export function MenuLateral({ m, alNavegar }: { m: DatosMenu; alNavegar?: () => 
     );
   };
 
+  const deMonitor = cajon ? [] : entradasMonitor(m);
   return (
-    <nav aria-label="Seccions" className="flex flex-1 flex-col overflow-y-auto px-3 pb-3">
-      {m.imparte ? <p className="rotul-menu px-3 pb-1 pt-2">Es mies classes</p> : <div className="pt-2" />}
-      <div className="space-y-1">
-        <Item t="Inici" icono={House} activa={vista === m.inicio} onClick={() => go(m.inicio)} />
-        {m.imparte && <Item t="Es mies classes" icono={CalendarDays} activa={vista === 'mes'} onClick={() => go('mes')} />}
-      </div>
+    <nav aria-label={cajon ? 'Seccions dera Consòla' : 'Seccions'} className="flex flex-1 flex-col overflow-y-auto px-3 pb-3">
+      {deMonitor.length > 0 && (
+        <div className="space-y-1" data-testid="menu-monitor">
+          <p className="rotul-menu px-3 pb-1 pt-2">Es mies classes</p>
+          {deMonitor.map(e => <Item key={e.v} t={e.t} icono={e.v === 'ara' ? House : CalendarDays} activa={vista === e.v} onClick={() => go(e.v)} />)}
+        </div>
+      )}
       {m.admin && (
-        <div className="mt-4 space-y-1 border-t-2 border-linha pt-3" data-testid="menu-consola">
-          <Item t="Consòla" icono={Shield} color={COLOR_CONSOLA} activa={vista === 'consola' && !params.abrir} onClick={() => go('consola')} />
+        <div className={`space-y-1 ${deMonitor.length ? 'mt-4 border-t-2 border-linha pt-3' : 'pt-2'}`} data-testid="menu-consola">
+          {cajon
+            ? <p className="rotul-menu px-3 pb-1" style={varCss('--g', COLOR_CONSOLA)}>Seccions dera Consòla</p>
+            : <Item t="Consòla" icono={Shield} color={COLOR_CONSOLA} activa={vista === 'consola' && !params.abrir} onClick={() => go('consola')} />}
           {GRUPOS_CONSOLA.map(g => <Grupo key={g.id} g={g} />)}
         </div>
       )}
-      <button type="button" onClick={() => { alNavegar?.(); m.abrirPerfil(); }} aria-label={`Eth mèn perfil · ${m.nombre}`}
-        className="mt-auto flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-2xl px-2 pt-2 text-left hover:bg-fons">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-bosc text-xs font-bold text-white" aria-hidden>{iniciales(m.nombre)}</span>
-        <span className="min-w-0"><span className="block truncate text-sm font-bold">{m.nombre}</span><span className="block truncate text-xs text-suau">{m.rol} · {m.curso}</span></span>
-      </button>
     </nav>
   );
 }

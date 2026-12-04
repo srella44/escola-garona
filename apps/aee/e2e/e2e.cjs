@@ -131,41 +131,64 @@ async function irA(page, ancho, seccion) {
   if (DE_CONSOLA.includes(seccion)) {
     await nav.getByRole('button', { name: 'Consòla', exact: true }).click();
     await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
-    await page.getByRole('main').getByRole('button', { name: new RegExp(`^${seccion}`) }).first().click();
+    await page.getByTestId('seccions-consola').getByRole('button', { name: new RegExp(`^${seccion}`) }).first().click();
     return;
   }
   await nav.getByRole('button', { name: seccion, exact: true }).click();
 }
 
 /**
- * Menú (ADR 0016): lo de cada monitor arriba y la Consòla separada, solo para la administración; en el móvil,
- * «Consòla» en la barra y «Mès» abre el menú completo. Ninguna pantalla de gestión queda fuera de la Consòla.
+ * Menú (ADR 0016, 0020): lo de monitor arriba (solo quien da clases) y la Consòla separada (solo la
+ * administración). En el móvil, la barra inferior según el rol y «Mès» SOLO con las secciones de la Consòla.
+ * Cada destino, una vez por superficie (barra, cajón, barra lateral); el perfil, una vez (el avatar de arriba).
+ * Ninguna pantalla de gestión queda fuera de la Consòla.
  */
 async function comprobarMenu(page, ancho, { admin, imparte }) {
   const nav = page.getByRole('navigation', { name: 'Seccions' });
   const consola = await nav.getByRole('button', { name: 'Consòla', exact: true }).count();
   if (consola !== (admin ? 1 : 0)) throw new Error(`entrada «Consòla»: ${consola} (admin=${admin})`);
-  if (!admin && await page.getByText('Consòla').count()) throw new Error('un monitor ve la Consòla');
+  // Sin la cara de la Consòla, nada de ella (salvo el interruptor de quien es las dos cosas).
+  if (!admin && await page.getByText('Consòla').filter({ visible: true }).count() !== await page.getByTestId('interruptor-cara').getByText('Consòla').count()) throw new Error('un monitor ve la Consòla');
   if (await nav.getByRole('button', { name: 'Es mies classes', exact: true }).count() !== (imparte ? 1 : 0)) throw new Error('«Es mies classes» en el menú');
+  if (await nav.getByRole('button', { name: 'Inici', exact: true }).count() !== (imparte ? 1 : 0)) throw new Error('«Inici» en el menú');
+  // Sin repeticiones en la superficie visible (barra inferior o barra lateral) y el perfil una sola vez.
+  const textos = (await nav.getByRole('button').filter({ visible: true }).allInnerTexts()).map(t => t.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  if (new Set(textos).size !== textos.length) throw new Error(`entradas repetidas: ${textos.join(' | ')}`);
+  const perfiles = await page.getByRole('button', { name: /^Eth mèn perfil · / }).filter({ visible: true }).count();
+  if (perfiles !== 1) throw new Error(`«Eth mèn perfil»: ${perfiles}`);
+  if (ancho < 1024) {
+    const esperada = !admin ? ['Inici', 'Passar lista', 'Es mies classes']
+      : imparte ? ['Inici', 'Es mies classes', 'Passar lista', 'Consòla', 'Mès'] : ['Consòla', 'Crubar', 'Mès'];
+    if (textos.join(' | ') !== esperada.join(' | ')) throw new Error(`barra inferior: ${textos.join(' | ')}`);
+  }
   if (!admin) return;
   if (ancho < 1024) {
     await nav.getByRole('button', { name: 'Mès', exact: true }).click();
-    const menu = page.getByRole('dialog', { name: 'Menú' });
+    const menu = page.getByRole('dialog', { name: 'Mès' });
     await menu.getByTestId('menu-consola').waitFor();
+    // En «Mès», solo las secciones de la Consòla (lo de la barra y el perfil no se repiten).
+    for (const t of ['Inici', 'Es mies classes', 'Consòla', 'Passar lista', 'Crubar']) {
+      if (await menu.getByRole('button', { name: t, exact: true }).count()) throw new Error(`«${t}» repetido en «Mès»`);
+    }
+    if (await menu.getByRole('button', { name: /^Eth mèn perfil/ }).count()) throw new Error('perfil repetido en «Mès»');
+    if (await menu.locator('[data-grupo]').count() !== 4) throw new Error('«Mès» sin los 4 grupos de la Consòla');
     await menu.getByRole('button', { name: 'Barrar eth menú' }).click();
   } else {
     await page.getByTestId('menu-consola').waitFor();
+    if (await page.getByTestId('menu-monitor').count() !== (imparte ? 1 : 0)) throw new Error('bloque de monitor en la barra lateral');
   }
   await nav.getByRole('button', { name: 'Consòla', exact: true }).click();
   await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
-  const entradas = await page.getByRole('main').locator('li > button').count();
+  const entradas = await page.getByTestId('seccions-consola').locator('li > button').count();
   if (entradas !== 13) throw new Error(`Consòla: ${entradas} secciones`);
   // Una sección de la Consòla lleva la fila de accesos («‹ Consòla» y las demás).
-  await page.getByRole('main').getByRole('button', { name: /^Activitats/ }).click();
+  await page.getByTestId('seccions-consola').getByRole('button', { name: /^Activitats/ }).click();
   await page.getByRole('navigation', { name: 'Consòla' }).getByRole('button', { name: /Consòla/ }).click();
   await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
-  await nav.getByRole('button', { name: 'Inici', exact: true }).click();
-  await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
+  if (imparte) {
+    await nav.getByRole('button', { name: 'Inici', exact: true }).click();
+    await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
+  }
 }
 
 /** El naranja es SOLO para la acción del día (botón central / lateral, `data-accion-dia`): ningún otro botón visible. */
@@ -178,12 +201,18 @@ async function soloUnNaranja(page) {
   const dia = await page.locator('[data-accion-dia]').filter({ visible: true }).count();
   if (dia !== 1) throw new Error(`acción del día visible: ${dia}`);
 }
-/** Abre una fila de «Per hèr» (tras «Veir totes» si no está entre las 4 primeras) y devuelve su lista desplegada. */
+/** Carpeta «Pendents dera consòla» (en la página de la Consòla) abierta. */
+async function abrirPendents(page) {
+  const cap = page.getByTestId('pendents-consola').getByRole('button', { name: /^Pendents dera consòla/ });
+  if (await cap.getAttribute('aria-expanded') !== 'true') await cap.click();
+  await page.getByTestId('per-her').waitFor();
+}
+/** Abre una fila de «Pendents dera consòla» (abriendo la carpeta si está cerrada) y devuelve su lista desplegada. */
 async function tarea(page, fila, region) {
+  await abrirPendents(page);
   const boton = page.getByTestId('per-her').getByRole('button', { name: fila });
-  if (!await boton.count()) await page.getByTestId('per-her').getByRole('button', { name: /^Veir totes \(\d+\)/ }).click();
   await boton.click();
-  return page.getByRole('region', { name: region });
+  return page.getByTestId('per-her').getByRole('region', { name: region, exact: true });
 }
 
 async function paso(nombre, fn) {
@@ -209,7 +238,10 @@ async function monitor(browser, ancho) {
     await captura('acces');
     await entrar(page, 'aina.portet', PIN);
     await page.getByRole('heading', { name: /Bon dia, Aina/ }).waitFor();
-    await page.getByText('Listes pendentes').waitFor();
+    // «Per hèr» del monitor: solo lo suyo (listas por pasar, substituciones); nada de la administración.
+    await page.getByTestId('per-her-monitor').waitFor();
+    if (await page.getByTestId('pendents-consola').count() || await page.getByTestId('cifres').count()) throw new Error('cosas de la administración en «Inici»');
+    if (await page.getByTestId('interruptor-cara').count()) throw new Error('interruptor de cara para un monitor');
     await soloUnNaranja(page);
     // La tarjeta del mes solo informa: «Es mies classes» está una sola vez (en la navegación).
     if (await page.getByRole('main').getByRole('button', { name: /mies classes/ }).count()) throw new Error('«Es mies classes» repetido en el inicio');
@@ -341,25 +373,27 @@ async function monitor(browser, ancho) {
 async function administracion(browser, ancho) {
   const w = await abrir(browser, ancho, 'admin');
   const { page, captura } = w;
-  await paso(`${ancho} admin · entrar e «Inici»`, async () => {
+  await paso(`${ancho} admin · entrar ena Consòla (sense classes, era Consòla ei eth sòn inici)`, async () => {
     await entrar(page, 'admin.demo', PIN);
-    await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
-    // «Per hèr»: las 4 tareas más importantes y «Veir totes (N)» despliega el resto.
+    await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
+    // «Pendents dera consòla»: carpeta cerrada por defecto, con el total y una línea de resumen.
+    if (await page.getByTestId('interruptor-cara').count()) throw new Error('interruptor de cara sin clases');
+    const carpeta = page.getByTestId('pendents-consola');
+    const cap = carpeta.getByRole('button', { name: /^Pendents dera consòla/ });
+    if (await cap.getAttribute('aria-expanded') !== 'false') throw new Error('la carpeta no empieza cerrada');
+    if (await page.getByTestId('per-her').count()) throw new Error('tareas visibles con la carpeta cerrada');
+    const total = Number(await carpeta.getByTestId('pendents-consola-total').innerText());
+    const resum = await carpeta.getByTestId('pendents-consola-resum').innerText();
+    if (!total || !/per crubar/.test(resum)) throw new Error(`carpeta: ${total} · ${resum}`);
+    await captura('consola-pendents-barrat');
+    await cap.click();
     const perHer = page.getByTestId('per-her');
-    const tareas = perHer.locator(':scope > li > button:not([aria-expanded]), :scope > li > button[aria-controls]');
-    const veirTotes = perHer.getByRole('button', { name: /^Veir totes \((\d+)\)/ });
-    // La semilla tiene más de 4 tipos de tarea: «Veir totes» tiene que estar.
-    if (!await veirTotes.count()) throw new Error('sin «Veir totes (N)»');
-    {
-      const n = Number((await veirTotes.innerText()).match(/\((\d+)\)/)[1]);
-      if (await tareas.count() !== 4) throw new Error(`antes de «Veir totes»: ${await tareas.count()} filas`);
-      await veirTotes.click();
-      if (await tareas.count() !== n) throw new Error(`«Veir totes (${n})» muestra ${await tareas.count()}`);
-      await perHer.getByRole('button', { name: 'Veir mens' }).waitFor();
-    }
-    // Una fila por tipo de tarea, cada una una sola vez; segunda línea en UNA línea; las cifras del mes, en una línea.
+    const tareas = perHer.locator('ul > li > button');
+    if (await tareas.count() !== total) throw new Error(`carpeta: ${total} en el total y ${await tareas.count()} filas`);
+    // Agrupadas como la Consòla; una fila por tipo de tarea, cada una una sola vez; segunda línea en UNA línea.
+    if (!await perHer.getByRole('list', { name: 'Familhes e crubaments' }).count()) throw new Error('sin el grupo «Familhes e crubaments»');
     const filas = await tareas.allInnerTexts();
-    const altas = await perHer.locator(':scope > li > button span.truncate').evaluateAll(xs => xs.filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent));
+    const altas = await perHer.locator('ul > li > button span.truncate').evaluateAll(xs => xs.filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent));
     if (altas.length) throw new Error(`segunda línea cortada: ${altas.join(' | ')}`);
     const tipos = filas.map(f => f.split('\n')[0].replace(/\d+([,.]\d+)?/g, '#'));
     if (new Set(tipos).size !== tipos.length) throw new Error(`tareas repetidas: ${tipos.join(' | ')}`);
@@ -368,7 +402,11 @@ async function administracion(browser, ancho) {
     await page.getByTestId('cifres').getByRole('button', { name: /Alumnes inscrits/ }).waitFor();
     await page.getByTestId('cifres').getByRole('button', { name: /Classes de .*€ monitors · Informes/ }).waitFor();
     await soloUnNaranja(page);
-    await captura('inici');
+    await captura('consola-pendents-dubert');
+    // Abierta o cerrada se recuerda en el aparato.
+    await page.reload();
+    await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
+    if (await page.getByTestId('pendents-consola').getByRole('button', { name: /^Pendents dera consòla/ }).getAttribute('aria-expanded') !== 'true') throw new Error('la carpeta no se recuerda abierta');
     await comprobarMenu(page, ancho, { admin: true, imparte: false });
   });
   await paso(`${ancho} admin · validar sustituciones en bloque`, async () => {
@@ -414,9 +452,9 @@ async function administracion(browser, ancho) {
     console.log(`    (${respuestas.length} petición(es) desde la interfaz + 1 reenvío con la misma «peticio» → ${cuerpos[0].cobraments.length} cobro(s), sin duplicar)`);
   });
   await paso(`${ancho} admin · pasos de la liquidación del mes`, async () => {
-    // «Pagaments» va dentro de «Mès».
+    // «Pagaments» va dentro de la Consòla.
     await irA(page, ancho, 'Consòla');
-    await page.getByRole('main').getByRole('button', { name: /^Pagaments/ }).click();
+    await page.getByTestId('seccions-consola').getByRole('button', { name: /^Pagaments/ }).click();
     await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
     await captura('pagaments');
     const pasos = [/^Enviar \d+$/, /^Barrar \d+$/, /^Marcar \d+ coma pagades$/];
@@ -445,7 +483,7 @@ async function administracion(browser, ancho) {
   });
   await paso(`${ancho} admin · ver un IBAN y verlo en el registro`, async () => {
     await irA(page, ancho, 'Consòla');
-    await page.getByRole('button', { name: /Monitors/ }).first().click();
+    await page.getByTestId('seccions-consola').getByRole('button', { name: /^Monitors/ }).click();
     // Fila de una línea: se despliega y «Veir ficha» abre la hoja (IBAN, código, eliminar).
     await page.getByRole('button', { name: /Aina Portet/ }).click();
     await page.getByRole('main').getByRole('button', { name: 'Veir ficha' }).click();
@@ -509,7 +547,7 @@ async function administracion(browser, ancho) {
     await captura('sessions');
     for (const [t, re, titulo] of [['Activitats', /Activitats/, /^Activitats$/], ['Substitucions', /Substitucions temporaus/, /^Substitucions$/], ['Assistencia', /Assisténcia/, /^Assisténcia$/], ['Informes', /Informes/, /^Informes$/], ['Monitors', /^Monitors/, /^Monitors$/], ['Pagaments', /^Pagaments/, /^Pagaments$/]]) {
       await irA(page, ancho, 'Consòla');
-      await page.getByRole('main').getByRole('button', { name: re }).first().click();
+      await page.getByTestId('seccions-consola').getByRole('button', { name: re }).first().click();
       await page.getByRole('heading', { level: 1, name: titulo }).waitFor();
       await sinError(t);
       await soloUnNaranja(page);
@@ -522,7 +560,7 @@ async function administracion(browser, ancho) {
   });
   await paso(`${ancho} admin · calendari escolar: pujar, interpretacion automatica, correccions, previsio e sauvar`, async () => {
     await irA(page, ancho, 'Consòla');
-    await page.getByRole('main').getByRole('button', { name: /Calendari escolar/ }).click();
+    await page.getByTestId('seccions-consola').getByRole('button', { name: /Calendari escolar/ }).click();
     await page.getByRole('heading', { name: 'Calendari escolar' }).waitFor();
     await soloUnNaranja(page);
     await captura('calendari-vuet');
@@ -594,42 +632,52 @@ async function administracion(browser, ancho) {
   await w.ctx.close();
 }
 
-/** Administración que también da clases: «Passar lista» solo en el botón central/lateral; su clase de hoy antes de «Per hèr». */
+/**
+ * Administración que también da clases (ADR 0020): un interruptor «Monitor | Consòla» en la barra superior cambia
+ * la app entera de cara. Cara de monitor: «Inici» de monitor y los menús de monitor, nada de la administración.
+ * Cara de la Consòla: la Consòla (carpeta y cifras) y los menús de la administración, sin «Passar lista».
+ * La cara se recuerda en el aparato.
+ */
 async function adminMonitor(browser, ancho) {
   const w = await abrir(browser, ancho, 'admin-monitor');
   const { page, captura } = w;
-  await paso(`${ancho} admin + monitor · inicio sin duplicados`, async () => {
+  const interruptor = () => page.getByTestId('interruptor-cara');
+  const pulsado = async t => (await interruptor().getByRole('button', { name: t, exact: true }).getAttribute('aria-pressed')) === 'true';
+  await paso(`${ancho} admin + monitor · cara de monitor: «Inici» de monitor, sense arren dera administracion`, async () => {
     await entrar(page, 'pau.arjo', PIN);
     await page.getByRole('heading', { name: /Bon dia, Pau/ }).waitFor();
-    await captura('inici');
-    await comprobarMenu(page, ancho, { admin: true, imparte: true });
+    if (!await pulsado('Monitor') || await pulsado('Consòla')) throw new Error('no empieza en la cara de monitor');
     const main = page.getByRole('main');
+    await main.getByTestId('per-her-monitor').waitFor();
+    if (!await main.locator('[aria-label="Classa d’ara"], [data-testid="proxima-classa"]').count()) throw new Error('ni clase de hoy ni próxima clase');
+    for (const id of ['pendents-consola', 'cifres', 'per-her']) if (await main.getByTestId(id).count()) throw new Error(`«${id}» en «Inici»`);
+    if (await main.getByText(/^Crubar \d+ famil/).count()) throw new Error('cobros en «Inici»');
+    await captura('inici');
     // «Passar lista» grande: botón central de la barra (móvil) o de la lateral (escritorio), nunca dentro del inicio.
-    const central = ancho < 1024
-      ? page.getByRole('navigation', { name: 'Seccions' }).getByRole('button', { name: 'Passar lista', exact: true })
-      : page.getByRole('button', { name: 'Passar lista', exact: true });
+    const central = page.getByRole('button', { name: 'Passar lista', exact: true }).filter({ visible: true });
     if (await central.count() !== 1) throw new Error(`«Passar lista» central: ${await central.count()}`);
-    if (await main.getByRole('button', { name: 'Passar lista', exact: true }).count()) throw new Error('«Passar lista» duplicado en el inicio');
     if (await main.getByText('Passar lista', { exact: true }).count()) throw new Error('«Passar lista» duplicado en el inicio');
-    // Sin el botón grande de «Crubar»: se cobra desde su fila de «Per hèr» (o desde Familhes).
-    if (await main.getByRole('button', { name: 'Crubar a ua familha' }).count()) throw new Error('«Crubar a ua familha» sigue');
-    // La tarjeta de la clase es solo informativa: no abre la lista (eso es el botón central).
     if (await main.getByRole('button', { name: /^(Passar|Revisar) lista: / }).count()) throw new Error('La tarjeta de la clase duplica «Passar lista»');
     await soloUnNaranja(page);
-    // Orden: los días con clase, su clase va antes de «Per hèr»; los otros días, «Per hèr» y luego la próxima clase.
-    const orden = await page.evaluate(() => {
-      const per = document.getElementById('per-her');
-      const clase = document.querySelector('main [aria-label="Classa d’ara"]');
-      const prox = document.querySelector('main [data-testid="proxima-classa"]');
-      const antes = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      return { clase: clase ? antes(clase, per) : null, prox: prox ? antes(per, prox) : null };
-    });
-    if (orden.clase === null && orden.prox === null) throw new Error('ni clase de hoy ni próxima clase');
-    if (orden.clase === false) throw new Error('la clase de hoy no va antes de «Per hèr»');
-    if (orden.prox === false) throw new Error('la próxima clase va antes de «Per hèr»');
-    console.log(`    (${orden.clase ? 'día con clase: la clase primero' : 'día sin clase: «Per hèr» y la próxima clase'})`);
-    await central.click();
-    await page.getByRole('heading', { name: /Bon dia, Pau/ }).or(page.getByTestId('lista')).first().waitFor();
+    await comprobarMenu(page, ancho, { admin: false, imparte: true });
+  });
+  await paso(`${ancho} admin + monitor · interruptor: cara dera Consòla (menús dera administracion) e se brembe`, async () => {
+    await interruptor().getByRole('button', { name: 'Consòla', exact: true }).click();
+    await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
+    if (!await pulsado('Consòla')) throw new Error('interruptor sin marcar');
+    await page.getByTestId('pendents-consola').waitFor();
+    await page.getByTestId('cifres').waitFor();
+    if (await page.getByRole('button', { name: 'Passar lista', exact: true }).filter({ visible: true }).count()) throw new Error('«Passar lista» en la cara de la Consòla');
+    if (await page.getByTestId('per-her-monitor').count()) throw new Error('lo de monitor en la cara de la Consòla');
+    await soloUnNaranja(page);
+    await captura('consola');
+    await comprobarMenu(page, ancho, { admin: true, imparte: false });
+    await page.reload();
+    await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
+    if (!await pulsado('Consòla')) throw new Error('la cara no se recuerda');
+    await interruptor().getByRole('button', { name: 'Monitor', exact: true }).click();
+    await page.getByRole('heading', { name: /Bon dia, Pau/ }).waitFor();
+    if (await page.getByRole('navigation', { name: 'Seccions' }).getByRole('button', { name: 'Consòla', exact: true }).count()) throw new Error('la Consòla en el menú de la cara de monitor');
   });
   await paso(`${ancho} admin + monitor · sin errores ni desbordamiento`, async () => comprobarErrores(w, 'admin+monitor'));
   await w.ctx.close();
@@ -699,7 +747,7 @@ async function actualizacion(browser, ancho) {
     await alDia();
     await page.getByRole('heading', { name: /Bon dia, Aina/ }).waitFor();
     // La lista no se guardó con la versión vieja: sigue pendiente.
-    await page.getByText('Listes pendentes').waitFor();
+    await page.getByRole('main').getByRole('button', { name: /Passar/ }).first().waitFor();
   });
   await paso(`${ancho} actualizacion · desplegament nau: pantalla en tornar ara app; «Actualizant…» mentre non arribe; après, era naua`, async () => {
     await page.route('**/version.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ versio: '2099.01.01-000000' }) }));
@@ -767,7 +815,7 @@ async function finals(browser, ancho) {
   const w = await abrir(browser, ancho, 'finals');
   const { page, captura } = w;
   const main = () => page.getByRole('main');
-  const mas = async re => { await irA(page, ancho, 'Consòla'); await main().getByRole('button', { name: re }).first().click(); };
+  const mas = async re => { await irA(page, ancho, 'Consòla'); await page.getByTestId('seccions-consola').getByRole('button', { name: re }).first().click(); };
   await paso(`${ancho} finals · PWA: manifiesto e iconos`, async () => {
     const m = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
     if (m.short_name !== 'AEE' || m.name !== 'AEE Escòla Garona' || m.display !== 'standalone' || m.start_url !== '/' || m.theme_color !== '#18654c') throw new Error(`manifest: ${JSON.stringify(m)}`);
@@ -779,7 +827,7 @@ async function finals(browser, ancho) {
   });
   await paso(`${ancho} finals · «Revisat» en un alumne a pròva`, async () => {
     await entrar(page, 'admin.demo', PIN);
-    await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
     const sec = await tarea(page, /a pròva/, 'Alumnes a pròva');
     await sec.getByRole('button', { name: /^Marcar revisada/ }).first().click();
     await aviso(page, /Pròva revisada/);
@@ -1006,7 +1054,7 @@ async function funcions(browser, ancho) {
   };
   await paso(`${ancho} funcions · editar la ficha e veir era istòria`, async () => {
     await entrar(page, 'admin.demo', PIN);
-    await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
     await irA(page, ancho, 'Familhes');
     await page.getByRole('main').getByPlaceholder(/Cercar per nòm/).fill('Lluc');
     await page.getByRole('main').getByRole('button', { name: /Lluc Provatèra/ }).first().click();
@@ -1067,7 +1115,7 @@ async function funcions(browser, ancho) {
   });
   await paso(`${ancho} funcions · documents de pagament, IBAN e «Copiar IBAN»`, async () => {
     await irA(page, ancho, 'Consòla');
-    await page.getByRole('main').getByRole('button', { name: /^Pagaments/ }).click();
+    await page.getByTestId('seccions-consola').getByRole('button', { name: /^Pagaments/ }).click();
     await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
     await page.getByRole('button', { name: 'Mes anterior' }).click();
     await page.getByRole('main').getByRole('button', { name: /^Aina Portet/ }).waitFor();
@@ -1137,7 +1185,7 @@ async function funcions(browser, ancho) {
   });
   await paso(`${ancho} funcions · informe d’assisténcia e CSV`, async () => {
     await irA(page, ancho, 'Consòla');
-    await page.getByRole('main').getByRole('button', { name: /^Assisténcia/ }).click();
+    await page.getByTestId('seccions-consola').getByRole('button', { name: /^Assisténcia/ }).click();
     await page.getByRole('heading', { level: 1, name: 'Assisténcia' }).waitFor();
     await page.getByLabel('Des de').selectOption({ index: 0 });
     await page.getByRole('main').getByText(/Per mes/).first().waitFor();
@@ -1148,7 +1196,7 @@ async function funcions(browser, ancho) {
   });
   await paso(`${ancho} funcions · «Nau cors»: preparar, prètzi, activitats, calendari e activar`, async () => {
     await irA(page, ancho, 'Consòla');
-    await page.getByRole('main').getByRole('button', { name: /^Nau cors/ }).click();
+    await page.getByTestId('seccions-consola').getByRole('button', { name: /^Nau cors/ }).click();
     await page.getByRole('heading', { level: 1, name: 'Nau cors' }).waitFor();
     await soloUnNaranja(page);
     await captura('nau-cors');
@@ -1173,7 +1221,7 @@ async function funcions(browser, ancho) {
     await page.getByRole('dialog', { name: 'Sauvar dies non lectius' }).getByRole('button', { name: 'Confirmar' }).click();
     await aviso(page, /apondut|non lectiu/);
     await irA(page, ancho, 'Consòla');
-    await page.getByRole('main').getByRole('button', { name: /^Nau cors/ }).click();
+    await page.getByTestId('seccions-consola').getByRole('button', { name: /^Nau cors/ }).click();
     await page.getByText(/1 dia\(s\) non lectiu\(s\)/).waitFor();
     await page.getByText(/1 passaràn a inactives/).waitFor();
     await captura('nau-cors-passi');

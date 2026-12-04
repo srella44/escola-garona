@@ -1,62 +1,43 @@
 import { useState, type ReactNode } from 'react';
 import {
-  CalendarDays, CalendarRange, Check, ChevronDown, ChevronRight, CircleCheckBig, ClipboardList, HandCoins, PiggyBank, Settings2, Shield, UserPlus,
-  UserRoundCog, Users, Wallet, X, CalendarPlus, type LucideIcon,
+  CalendarDays, CalendarRange, Check, ChevronDown, ChevronRight, CircleCheckBig, ClipboardList, Folder, FolderOpen, HandCoins, PiggyBank, Settings2,
+  UserPlus, UserRoundCog, Users, Wallet, X, CalendarPlus, type LucideIcon,
 } from 'lucide-react';
-import { ConPantalla, useCerrarSiDesaparece, useDatos, useLectura } from '../datos';
+import { ConPantalla, useCerrarSiDesaparece, useDatos } from '../datos';
 import {
   MESES, euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, resumenesMes, tareasAdmin,
 } from '@garona/reglas-aee';
 import { useNav } from '../App';
 import { Avatar, Boton, Etiqueta, Tesela, TXT_LIQ } from '../ui';
-import { BloqueMonitor, RotuloBloque, SaludoInicio, tieneClaseHoy } from './Ara';
 import { ChipFecha } from './comun';
 import { HojaCrubar } from './VistaFamilias';
-import { COLOR_CONSOLA } from '../menu';
+import { COLOR_CONSOLA, GRUPOS_CONSOLA } from '../menu';
+import { varCss } from '../util';
 
 /**
- * Inicio de la administración, en dos columnas en la tableta apaisada y el escritorio (una en el móvil):
- * «Per hèr» (una fila por tipo de tarea, cada una UNA vez; tocarla abre su lista con las acciones rápidas o
- * lleva a su pantalla) y las cifras de la AEE en teselas (alumnado inscrito, por cobrar, cobrado y clases del
- * mes), bajo el rótulo «Consòla». Quien además da clases tiene el bloque «Es mies classes» (su tarjeta «Ara»):
- * primero los días con clase; los otros días, después de «Per hèr».
+ * Lo de la administración en la página de la Consòla (ADR 0020; antes, en el inicio): la carpeta plegable
+ * «Pendents dera consòla» con las tareas de la administración agrupadas como la Consòla (cada tipo UNA vez;
+ * tocar una abre su lista con las acciones rápidas o lleva a su pantalla) y las cifras de la AEE en teselas
+ * (alumnado inscrito, por cobrar, cobrado y clases del mes). «Inici» queda para lo de monitor.
  */
-export function InicioAdmin() {
-  const { imparte, yo } = useNav();
-  // Lo del monitor se lee aparte (pantalla «ara»); si no llega, el inicio sigue con lo de la administración.
-  const ara = useLectura(imparte ? { p: 'ara' } : null);
-  const conClase = !!ara.d && tieneClaseHoy(ara.d.estado, yo.id, ara.d.ahora);
-  const monitor = imparte && ara.d && (
-    <ConPantalla p={{ p: 'ara' }} compacto>
-      <div className="space-y-4">
-        <RotuloBloque icono={CalendarDays} color="#18654c">Es mies classes</RotuloBloque>
-        <BloqueMonitor compacto />
-      </div>
-    </ConPantalla>
-  );
-  return (
-    <ConPantalla p={{ p: 'inici' }}>
-      <div className="space-y-5">
-        <SaludoInicio />
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          {monitor && conClase && <div>{monitor}</div>}
-          <InicioAdminIn conMonitor={!!monitor} />
-          {monitor && !conClase && <div>{monitor}</div>}
-        </div>
-      </div>
-    </ConPantalla>
-  );
+export function ResumConsola() {
+  return <ConPantalla p={{ p: 'inici' }} compacto><ResumConsolaIn /></ConPantalla>;
 }
+
+/** Carpeta abierta o cerrada, recordada en este aparato (por defecto, cerrada). Nada personal. */
+const CLAU_PENDENTS = 'aee-consola-pendents';
+const pendentsGuardado = (): boolean => { try { return localStorage.getItem(CLAU_PENDENTS) === 'obert'; } catch { return false; } };
+const guardarPendents = (v: boolean) => { try { localStorage.setItem(CLAU_PENDENTS, v ? 'obert' : 'barrat'); } catch { /* sin almacenamiento: no se recuerda */ } };
 
 interface Tarea {
   id: string; icono: LucideIcon; titulo: string; detalle?: string;
+  /** Grupo de la Consòla en el que sale (`GRUPOS_CONSOLA`) y lo que dice en el resumen de la carpeta cerrada. */
+  grupo: 'familhes' | 'classes' | 'temporada'; resumen: string;
   /** Lista con acciones rápidas (se despliega bajo la fila) o, si no hay, a dónde lleva la fila. */
   panel?: ReactNode; etiqueta?: string; ir?: () => void;
 }
 
 const pl = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
-/** Filas de «Per hèr» visibles antes de «Veir totes». */
-const VISIBLES = 4;
 /** Nombre corto de una actividad («Psicomotricitat · dijaus» → «Psicomotricitat»). */
 const corto = (n: string) => n.split(' · ')[0];
 const nom = (n: string) => n.split(' ')[0];
@@ -86,25 +67,25 @@ function mesesEnLinea(ms: string[]): string {
   return `${nombres.slice(0, -1).join(', ')} e ${nombres.at(-1)} ${ms[0].slice(0, 4)}`;
 }
 
-function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
+function ResumConsolaIn() {
   const { estado, ahora, hacer, extra } = useDatos();
-  const { ir, imparte, abrirLista, yo } = useNav();
+  const { ir, abrirLista } = useNav();
   const t = tareasAdmin(estado, ahora);
   const [abierta, setAbierta] = useState<string | null>(null);
   const [crubar, setCrubar] = useState<string | null>(null);
-  const [totes, setTotes] = useState(false);
+  const [obert, setObert] = useState(pendentsGuardado);
   const mes = mesDe(ahora.fecha);
   const rs = resumenesMes(estado, mes);
   const deuda = t.familias.reduce((n, f) => n + f.pendiente, 0);
-  // Quien da clases ve su propia lista en su tarjeta: aquí, solo las de los demás.
-  const listasHoy = imparte ? t.listasHoy.filter(x => x.monitorId !== yo.id) : t.listasHoy;
+  // Todas las de hoy (también las propias de quien da clases: en la cara de la Consòla no se ve «Inici»).
+  const listasHoy = t.listasHoy;
   const liqPend = (l: (typeof t.liquidaciones)[number]) => l.porEstado.Enviada.length + l.porEstado.Revisada.length + (l.mes < mes ? l.porEstado.Borrador.length : 0);
   const nPagos = t.liquidaciones.reduce((n, l) => n + liqPend(l), 0);
   const alumno = (id: string) => estado.alumnos.find(a => a.id === id);
 
   const tareas: (Tarea | false)[] = [
     t.substituciones.length > 0 && {
-      id: 'subs', icono: UserRoundCog, etiqueta: 'Substitucions per validar',
+      id: 'subs', grupo: 'classes', resumen: `${pl(t.substituciones.length, 'substitucion', 'substitucions')} per validar`, icono: UserRoundCog, etiqueta: 'Substitucions per validar',
       titulo: `Validar ${pl(t.substituciones.length, 'substitucion', 'substitucions')}`,
       detalle: t.substituciones.length === 1
         ? `${nom(nombreMonitor(estado, t.substituciones[0].monitorId))} per ${nom(nombreMonitor(estado, t.substituciones[0].titularId))} · ${corto(nombreActividad(estado, t.substituciones[0].actividadId))}`
@@ -132,7 +113,7 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
       ),
     },
     (t.pruebas.length > 0 || t.pruebasRevisadas.length > 0) && {
-      id: 'proves', icono: UserPlus, etiqueta: 'Alumnes a pròva',
+      id: 'proves', grupo: 'familhes', resumen: t.pruebas.length ? `${pl(t.pruebas.length, 'alumne', 'alumnes')} a pròva` : pl(t.pruebasRevisadas.length, 'pròva revisada', 'pròves revisades'), icono: UserPlus, etiqueta: 'Alumnes a pròva',
       // Las pendientes son la tarea; las revisadas (ya vistas, esperan a la familia) van debajo, sin contar.
       titulo: t.pruebas.length
         ? `Respondre ${pl(t.pruebas.length, 'alumne', 'alumnes')} a pròva`
@@ -170,7 +151,7 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
       ),
     },
     t.extras.length > 0 && {
-      id: 'extres', icono: CalendarPlus, etiqueta: 'Classes extra per aprovar',
+      id: 'extres', grupo: 'classes', resumen: pl(t.extras.length, 'classa extra', 'classes extra'), icono: CalendarPlus, etiqueta: 'Classes extra per aprovar',
       titulo: `Aprovar ${pl(t.extras.length, 'classa extra', 'classes extra')}`,
       detalle: t.extras.length === 1
         ? `${nom(nombreMonitor(estado, t.extras[0].monitorId))} · ${corto(nombreActividad(estado, t.extras[0].actividadId))} · ${t.extras[0].tipo}`
@@ -194,7 +175,7 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
       ),
     },
     nPagos > 0 && {
-      id: 'pagaments', icono: Wallet, etiqueta: 'Pagaments des monitors',
+      id: 'pagaments', grupo: 'classes', resumen: pl(nPagos, 'pagament', 'pagaments'), icono: Wallet, etiqueta: 'Pagaments des monitors',
       titulo: `Revisar ${pl(nPagos, 'pagament', 'pagaments')}`,
       detalle: `Monitors · ${mesesEnLinea(t.liquidaciones.map(l => l.mes))}`,
       ...(t.liquidaciones.length === 1
@@ -222,7 +203,7 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
         }),
     },
     t.familias.length > 0 && {
-      id: 'deute', icono: HandCoins, etiqueta: 'Familhes damb deute',
+      id: 'deute', grupo: 'familhes', resumen: `${euros(deuda)} per crubar`, icono: HandCoins, etiqueta: 'Familhes damb deute',
       titulo: `Crubar ${pl(t.familias.length, 'familha', 'familhes')} · ${euros(deuda)}`,
       detalle: enLinea(t.familias.map(f => f.alumno.nombre)),
       panel: (
@@ -245,7 +226,7 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
       ),
     },
     listasHoy.length > 0 && {
-      id: 'listes', icono: ClipboardList, etiqueta: 'Listes d’aué sense passar',
+      id: 'listes', grupo: 'classes', resumen: `${pl(listasHoy.length, 'lista', 'listes')} d’aué`, icono: ClipboardList, etiqueta: 'Listes d’aué sense passar',
       titulo: listasHoy.length === 1 ? '1 lista d’aué sense passar' : `${listasHoy.length} listes d’aué sense passar`,
       detalle: listasHoy.length === 1
         ? `${corto(nombreActividad(estado, listasHoy[0].actividadId))} · ${nombreMonitor(estado, listasHoy[0].monitorId)}`
@@ -268,7 +249,7 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
       ),
     },
     t.configuracion.length > 0 && {
-      id: 'config', icono: Settings2, etiqueta: 'Configuracion per acabar',
+      id: 'config', grupo: 'classes', resumen: pl(t.configuracion.length, 'configuracion', 'configuracions'), icono: Settings2, etiqueta: 'Configuracion per acabar',
       titulo: `${pl(t.configuracion.length, 'configuracion', 'configuracions')} per acabar`,
       detalle: t.configuracion.length === 1 ? t.configuracion[0].replace(/\.$/, '') : enLinea(t.configuracion.map(c => c.split(':')[0])),
       panel: (
@@ -285,13 +266,11 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
       ),
     },
     extra.calendariPendent === true && {
-      id: 'calendari', icono: CalendarRange, titulo: 'Pujar eth calendari escolar',
+      id: 'calendari', grupo: 'temporada', resumen: 'calendari escolar', icono: CalendarRange, titulo: 'Pujar eth calendari escolar',
       detalle: 'Es dies non lectius dera temporada', ir: () => ir('calendari'),
     },
   ];
   const lista = tareas.filter((x): x is Tarea => !!x);
-  // Las 4 más importantes (en este orden); el resto, tras «Veir totes (N)».
-  const vistas = totes ? lista : lista.slice(0, VISIBLES);
   // Tarea resuelta (su fila desaparece al refrescar): no se queda «abierta» para cuando vuelva a salir.
   useCerrarSiDesaparece(!!abierta, lista.some(x => x.id === abierta), () => setAbierta(null));
   const sesiones = rs.reduce((n, r) => n + r.sesiones, 0);
@@ -299,54 +278,75 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
   const crubado = estado.cobros.filter(c => !c.anulado && c.fecha.startsWith(mes)).reduce((n, c) => n + c.importe, 0);
   const cifras = extra.cifras as { alumnes: number; inscripcions: number } | undefined;
   const nombreMes = MESES[Number(mes.slice(5, 7)) - 1];
+  const alternar = () => { setObert(!obert); guardarPendents(!obert); };
+  const Carpeta = obert ? FolderOpen : Folder;
+  // Por grupos de la Consòla (y, dentro, en orden de urgencia).
+  const grupos = GRUPOS_CONSOLA.map(g => ({ g, tareas: lista.filter(x => x.grupo === g.id) })).filter(x => x.tareas.length);
 
-  const perHer = (
-    <section aria-labelledby="per-her" className="space-y-2">
-      <h2 id="per-her" className="flex min-h-8 items-center px-1 text-lg font-black">Per hèr</h2>
-      <ul className="space-y-2" data-testid="per-her">
-        {vistas.map(x => {
-          const abierto = abierta === x.id;
-          return (
-            <li key={x.id} className="overflow-hidden rounded-3xl border-2 border-linha bg-superficie">
-              <button type="button" onClick={() => (x.panel ? setAbierta(abierto ? null : x.id) : x.ir?.())}
-                aria-expanded={x.panel ? abierto : undefined} aria-controls={x.panel ? `tarea-${x.id}` : undefined}
-                className={`flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-fons ${abierto ? 'bg-fons' : ''}`}>
-                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-bosc-suau text-bosc"><x.icono size={19} aria-hidden /></span>
-                <span className="min-w-0 flex-1">
-                  <b className="block text-[15px] font-extrabold leading-snug">{x.titulo}</b>
-                  {x.detalle && <span className="mt-0.5 block truncate text-xs leading-snug text-suau">{x.detalle}</span>}
-                </span>
-                {x.panel
-                  ? <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`} />
-                  : <ChevronRight size={18} aria-hidden className="shrink-0 text-suau" />}
-              </button>
-              {abierto && x.panel && (
-                <div id={`tarea-${x.id}`} role="region" aria-label={x.etiqueta} className="border-t border-linha bg-fons/50">{x.panel}</div>
-              )}
-            </li>
-          );
-        })}
-        {lista.length > VISIBLES && (
-          <li>
-            <button type="button" onClick={() => setTotes(!totes)} aria-expanded={totes}
-              className="flex min-h-11 w-full items-center justify-center gap-1 rounded-2xl text-sm font-extrabold text-bosc hover:bg-bosc-suau">
-              {totes ? 'Veir mens' : `Veir totes (${lista.length})`}
-              <ChevronDown size={16} aria-hidden className={`transition-transform motion-reduce:transition-none ${totes ? 'rotate-180' : ''}`} />
-            </button>
-          </li>
+  const fila = (x: Tarea) => {
+    const abierto = abierta === x.id;
+    return (
+      <li key={x.id} className="overflow-hidden rounded-3xl border-2 border-linha bg-superficie">
+        <button type="button" onClick={() => (x.panel ? setAbierta(abierto ? null : x.id) : x.ir?.())}
+          aria-expanded={x.panel ? abierto : undefined} aria-controls={x.panel ? `tarea-${x.id}` : undefined}
+          className={`flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-fons ${abierto ? 'bg-fons' : ''}`}>
+          <span className="fons-g grid size-10 shrink-0 place-items-center rounded-2xl"><x.icono size={19} aria-hidden /></span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-[15px] font-extrabold leading-snug">{x.titulo}</b>
+            {x.detalle && <span className="mt-0.5 block truncate text-xs leading-snug text-suau">{x.detalle}</span>}
+          </span>
+          {x.panel
+            ? <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`} />
+            : <ChevronRight size={18} aria-hidden className="shrink-0 text-suau" />}
+        </button>
+        {abierto && x.panel && (
+          <div id={`tarea-${x.id}`} role="region" aria-label={x.etiqueta} className="border-t border-linha bg-fons/50">{x.panel}</div>
         )}
-        {!lista.length && (
-          <li className="flex min-h-14 items-center gap-2 rounded-3xl border-2 border-dashed border-linha px-4 py-3 font-bold text-ok">
-            <CircleCheckBig size={19} aria-hidden /> Tot en orde ✓
-          </li>
-        )}
-      </ul>
+      </li>
+    );
+  };
+
+  /*
+   * «Pendents dera consòla»: una CARPETA plegable (como Scenaris, ADR 0019), cerrada por defecto: una línea con el
+   * total y el resumen; abierta, las tareas por grupos de la Consòla. Abierta o cerrada se recuerda en el aparato.
+   */
+  const carpeta = lista.length ? (
+    <section aria-labelledby="pendents-consola" data-testid="pendents-consola" style={varCss('--g', COLOR_CONSOLA)}
+      className="rounded-3xl border-2 border-lila/25 bg-lila-suau/60">
+      <h2 id="pendents-consola">
+        <button type="button" onClick={alternar} aria-expanded={obert} aria-controls="pendents-consola-lista"
+          className="flex min-h-16 w-full items-center gap-3 rounded-3xl px-3 py-2 text-left">
+          <span aria-hidden className="fons-g inclinat-e grid size-11 shrink-0 place-items-center rounded-2xl"><Carpeta size={22} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2 text-[17px] font-black">
+              Pendents dera consòla
+              <span className="rounded-full bg-lila px-2 py-0.5 text-xs font-black text-white" data-testid="pendents-consola-total" aria-label={pl(lista.length, 'pendent', 'pendents')}>{lista.length}</span>
+            </span>
+            <span className="block truncate text-sm font-semibold leading-snug text-suau" data-testid="pendents-consola-resum">{lista.map(x => x.resumen).join(' · ')}</span>
+          </span>
+          <ChevronDown size={20} aria-hidden className={`shrink-0 text-suau transition motion-reduce:transition-none ${obert ? 'rotate-180' : ''}`} />
+        </button>
+      </h2>
+      {obert && (
+        <div id="pendents-consola-lista" className="space-y-3 px-3 pb-3" data-testid="per-her">
+          {grupos.map(({ g, tareas: ts }) => (
+            <div key={g.id} style={varCss('--g', g.color)}>
+              <h3 className="tinta-g mb-1.5 flex items-center gap-1.5 px-1 text-xs font-extrabold uppercase tracking-wider"><g.icono size={14} aria-hidden />{g.t} <span className="text-suau">· {ts.length}</span></h3>
+              <ul className="space-y-2" aria-label={g.t}>{ts.map(fila)}</ul>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
+  ) : (
+    <p data-testid="pendents-consola" className="flex min-h-14 items-center gap-2 rounded-3xl border-2 border-dashed border-linha px-4 py-3 font-bold text-ok">
+      <CircleCheckBig size={19} aria-hidden /> Pendents dera consòla: tot en orde ✓
+    </p>
   );
 
   // Cifras de la AEE: cada tesela lleva a su pantalla de la Consòla.
   const teselas = (
-    <div className="grid grid-cols-2 gap-3" data-testid="cifres">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="cifres">
       {cifras && <Tesela icono={Users} color="#18654c" titulo="Alumnes inscrits" valor={cifras.alumnes} nota={pl(cifras.inscripcions, 'inscripcion', 'inscripcions')} onClick={() => ir('familhes')} />}
       <Tesela icono={HandCoins} color="#9a5a00" titulo="Per crubar" valor={euros(deuda)} tono={deuda ? 'avis' : 'ok'}
         nota={deuda ? pl(t.familias.length, 'familha', 'familhes') : 'Cap familha damb deute'} onClick={() => ir('familhes', { filtro: 'deute' })} />
@@ -356,22 +356,11 @@ function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
     </div>
   );
 
-  const hoja = crubar && <HojaCrubar alumnoId={crubar} cerrar={() => setCrubar(null)} />;
-  if (conMonitor) {
-    return (
-      <div className="space-y-4">
-        <RotuloBloque icono={Shield} color={COLOR_CONSOLA}>Consòla</RotuloBloque>
-        {perHer}
-        {teselas}
-        {hoja}
-      </div>
-    );
-  }
-  // Solo administración: «Per hèr» en la columna ancha y las cifras al lado.
   return (
-    <>
-      <div>{perHer}</div>
-      <div className="space-y-4">{teselas}{hoja}</div>
-    </>
+    <div className="space-y-4">
+      {carpeta}
+      {teselas}
+      {crubar && <HojaCrubar alumnoId={crubar} cerrar={() => setCrubar(null)} />}
+    </div>
   );
 }
