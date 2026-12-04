@@ -32,8 +32,7 @@ repositorio lleva el id de la D1 de producción (no es secreto) y ningún secret
   Entran con «Prumèr accès» (usuario + código + PIN nuevo). Si caduca: hace falta la ruta de arranque (ver abajo).
 - **Pendiente:** CNAME en GoDaddy `scenaris` → `scenaris-escolagarona.pages.dev` (el dominio `scenaris.escolagarona.com`
   ya está añadido en Pages, esperando el CNAME). El alumnado (fichero con usuarios escolares), el profesorado, tutorías,
-  responsables y carátulas los pone la administración desde la consola. El proyecto `scenaris-demo` se borró el 2026-12-04 (ya no
-  haga falta.
+  responsables y carátulas los pone la administración desde la consola. El proyecto `scenaris-demo` se borró el 2026-12-04.
 
 ## Piezas
 - **Proyecto de Pages `scenaris-escolagarona`** conectado a GitHub (como la AEE; `wrangler pages deploy` no funciona
