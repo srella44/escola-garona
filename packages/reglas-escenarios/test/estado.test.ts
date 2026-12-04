@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CUPO, abierta, agrupar, ajustar, ajustePendiente, alternarAbsencia, alternarTurnoAlumnado, atribuirAutoria, avisosDe, barrarTorn, cerrarParticipacion,
   cerrarTrimestre, crearTurno, diffPalabras, documentoDe, eleccionDe, enlazarPendientes, fijarModoMedia, guardarTexto, historial, informe,
-  marcarNoRealizado, motivoPendiente, ocupadas, opcionesTurno, ordenTrabajo, participacionDe, planCambioCurso, plazasCurso, ponerNotas, reabrirInforme,
+  marcarNoRealizado, motivoPendiente, ocupadas, opcionesTurno, ordenTrabajo, participacionDe, pendientesCierre, planCambioCurso, plazasCurso, ponerNotas, reabrirInforme,
   reabrirParticipacion, reabrirTorn, registrarEleccion, rellenarBloque, resumenBloque, revisarInforme, siguienteIndicadorVacio, siguientePendiente,
   suprimirEleccion, trimestrePorDefecto, turnosAbiertosAlumno, versionesDe, indicadoresDe,
   type Docente, type EstadoEscenaris, type Resultado,
@@ -14,6 +14,8 @@ const s0 = estadoInicial();
 const conTurnosAbiertos = (s: EstadoEscenaris): EstadoEscenaris => ({ ...s, turnos: s.turnos.map(t => ({ ...t, abierto: true })) });
 const yo = (id: string) => s0.docentes.find(d => d.id === id)!;
 const admin = yo('d-admin');
+/** La dirección tras confirmar la excepción en la interfaz (evaluar fuera de sus grupos, reabrir con motivo). */
+const adminExc = { ...admin, excepcion: { motivo: 'Prova' } };
 const ok = <X extends object>(r: Resultado<X>): EstadoEscenaris & {} => {
   if (!r.ok) throw new Error(r.mensaje);
   return r.estado;
@@ -175,6 +177,23 @@ describe('registrar elecciones', () => {
     const a = libres(s)[0];
     expect(elegir(s, a.id, nuevoPara(s, a.id), admin).ok).toBe(false);
     expect(cerrarTrimestre(s0, tutor4a, 't1', true, T).ok).toBe(false);
+    // Fecha y autor del cierre (la interfaz los enseña); al dubrir se borran.
+    expect(s.trimestres.find(t => t.id === 't1')).toMatchObject({ cerrado: true, cerradoAt: T, cerradoPor: admin.nombre });
+    expect(ok(cerrarTrimestre(s, admin, 't1', false, T)).trimestres.find(t => t.id === 't1')?.cerradoAt).toBeUndefined();
+  });
+
+  it('pendientes antes de barrar: recuentos por grupo y por clase', () => {
+    for (const tri of s0.trimestres) {
+      const pc = pendientesCierre(s0, tri.id);
+      const abiertas = s0.participaciones.filter(p => p.trimestreId === tri.id && abierta(p)).length;
+      const lista = tri.modo === 'escrita' ? pc.textos : pc.evaluaciones;
+      expect(lista.reduce((n, g) => n + g.n, 0)).toBe(abiertas);
+      expect((tri.modo === 'escrita' ? pc.evaluaciones : pc.textos)).toEqual([]);
+      const conPart = new Set(s0.participaciones.filter(p => p.trimestreId === tri.id && p.estado !== 'ABSENT').map(p => p.alumnoId));
+      const sinValidar = [...conPart].filter(a => documentoDe(s0, a, tri.id).estado !== 'Validat').length;
+      expect(pc.informes.reduce((n, c) => n + c.n, 0)).toBe(sinValidar);
+    }
+    expect(pendientesCierre(s0, 't1').evaluaciones.length).toBeGreaterThan(0);
   });
 
   it('ABSENT, suprimir y evaluación protegida', () => {
@@ -242,7 +261,7 @@ describe('evaluación con rúbrica', () => {
     expect(Object.keys(c.notas)).toHaveLength(INDICADORES.length);
     expect(ponerNotas(s, m1, p.id, { 'i-1': 1 }).ok).toBe(false);
     expect(reabrirParticipacion(s, m1, p.id, T).ok).toBe(false);
-    const r = ok(reabrirParticipacion(s, admin, p.id, T));
+    const r = ok(reabrirParticipacion(s, adminExc, p.id, T));
     expect(r.participaciones.find(x => x.id === p.id)!.estado).toBe('En cors');
     expect(r.registro[0].accion).toBe('Avaloracion tornada a dubrir');
   });
@@ -252,7 +271,7 @@ describe('evaluación con rúbrica', () => {
     expect(alternarAbsencia(s0, yo('d-m2'), p.id, T).ok).toBe(false);
     const s1 = ok(alternarAbsencia(s0, yo('d-t4a'), p.id, T));
     expect(s1.participaciones.find(x => x.id === p.id)!.estado).toBe('ABSENT');
-    const s2 = ok(alternarAbsencia(s1, admin, p.id, T));
+    const s2 = ok(alternarAbsencia(s1, adminExc, p.id, T));
     expect(s2.participaciones.find(x => x.id === p.id)!.estado).toBe(p.estado);
   });
 
@@ -309,7 +328,7 @@ describe('informe, medias y ajustes', () => {
     expect(informe(s, conDos.id, 't1', 'celdas').bloques.find(b => b.codigo === 'A1')!.media).toBe(2.67);
     // Una ABSENT no cuenta.
     const p2 = s.participaciones.find(p => p.alumnoId === conDos.id && p.trimestreId === 't1' && p.turno === 2)!;
-    const s2 = ok(alternarAbsencia(s, admin, p2.id, T));
+    const s2 = ok(alternarAbsencia(s, adminExc, p2.id, T));
     expect(informe(s2, conDos.id, 't1', 'medias').filas.find(f => f.ind.id === 'i-1')!.media).toBe(4);
   });
 
@@ -340,7 +359,7 @@ describe('informe, medias y ajustes', () => {
     const s = ok(revisarInforme(s0, tutor, d.alumnoId, 't1', null, true, T));
     expect(documentoDe(s, d.alumnoId, 't1')).toMatchObject({ estado: 'Validat', validadoPor: tutor.nombre });
     expect(ajustar(s, tutor, d.alumnoId, 't1', 'area:AA', 3, 'x', T).ok).toBe(false);
-    const s2 = ok(ajustar(s, admin, d.alumnoId, 't1', 'area:AA', 3, 'Revision de direccion', T));
+    const s2 = ok(ajustar(s, adminExc, d.alumnoId, 't1', 'area:AA', 3, 'Revision de direccion', T));
     expect(documentoDe(s2, d.alumnoId, 't1').estado).toBe('Entà revisar');
   });
 });
@@ -404,7 +423,7 @@ describe('texto compartido del 2.º trimestre', () => {
     expect(documentoDe(v, a, 't2')).toMatchObject({ estado: 'Validat', textoFamilias: 'Tèxte unificat entàs families.' });
     expect(reabrirTorn(v, autor, t2.id, T).ok).toBe(false);
     expect(reabrirInforme(v, tutor, a, 't2', T).ok).toBe(false);
-    expect(documentoDe(ok(reabrirInforme(v, admin, a, 't2', T)), a, 't2').estado).toBe('Entà revisar');
+    expect(documentoDe(ok(reabrirInforme(v, adminExc, a, 't2', T)), a, 't2').estado).toBe('Entà revisar');
   });
 
   it('reabrir mi turno antes de validar; un turno ABSENT cuenta como hecho', () => {
@@ -413,7 +432,7 @@ describe('texto compartido del 2.º trimestre', () => {
     const s = ok(reabrirTorn(s0, yo(t1.responsables[0]), t1.id, T));
     expect(participacionDe(s, a, 't2', 1)!.estado).toBe('En cors');
     const t2 = participacionDe(s0, a, 't2', 2)!;
-    expect(documentoDe(ok(alternarAbsencia(s0, admin, t2.id, T)), a, 't2').estado).toBe('Entà revisar');
+    expect(documentoDe(ok(alternarAbsencia(s0, adminExc, t2.id, T)), a, 't2').estado).toBe('Entà revisar');
   });
 
   it('la rúbrica no se cierra en el trimestre de texto', () => {

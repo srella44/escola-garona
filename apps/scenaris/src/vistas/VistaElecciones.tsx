@@ -4,10 +4,10 @@ import { clasesParaElecciones, CUPO, estadoTurno, esAdministracion, pl, poderesN
 import { EstatTorn, IconoTorn } from '../componentes/EstatTorn';
 import { useSesion } from '../sesion';
 import {
-  alumnosDeClase, nombresResponsables, trimestreDe,
+  alumnosDeClase, nombresResponsables, trimestreDe, AvisoBarrat, MarcaBarrat,
 } from '../componentes/comun';
 import { Boton, Chips, Etiqueta, Modal, Progreso, Segmentado, Vacio } from '../ui';
-import { ConfirmarPoder, type PeticionPoder } from '../componentes/ConfirmarPoder';
+import { ConfirmarPoder, textoPoder, type PeticionPoder } from '../componentes/ConfirmarPoder';
 import { PastillaEsc, varEsc } from '../componentes/Escenario';
 import { Caratula } from '../componentes/Caratula';
 import { TarjetaAventura } from '../componentes/TarjetaAventura';
@@ -132,7 +132,8 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
       </div>
       {chipsClases}
       <Segmentado etiqueta="Trimèstre" valor={triId} onCambio={id => { setTriSel(id); const t = estado.turnos.filter(x => x.trimestreId === id && usable(x)).sort((a, b) => a.numero - b.numero)[0]; if (t) setTurnoId(t.id); }}
-        opciones={estado.trimestres.map(t => ({ v: t.id, t: t.nombre.replace(' trimèstre', ' trim.') }))} />
+        opciones={estado.trimestres.map(t => ({ v: t.id, barrat: t.cerrado, aria: t.cerrado ? `${t.nombre} (barrat)` : undefined, t: <span className="flex flex-col items-center leading-tight">{t.cerrado && <MarcaBarrat />}<span>{t.nombre.replace(' trimèstre', ' trim.')}</span></span> }))} />
+      <AvisoBarrat trimestreId={triId} />
       {/* Turnos del trimestre: pestañas con el recuento de la clase. «Pròxim»: candado (iguales para todos). */}
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Torn">
         {turnosTri.map(t => {
@@ -154,7 +155,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
     </>
   );
   const dialogo = pide && (
-    <ConfirmarPoder peticion={pide} onCerrar={() => setPide(null)} onOk={e => { const p = pide; setPide(null); p.luego(e); }} />
+    <ConfirmarPoder texto={textoPoder(pide)} conMotivo={pide.poderes.includes('torn')} admin={pide.admin} onCerrar={() => setPide(null)} onOk={e => { const p = pide; setPide(null); p.luego(e); }} />
   );
   if (!turnoSel) {
     return (

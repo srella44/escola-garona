@@ -1,7 +1,8 @@
 import { Link2, Radio } from 'lucide-react';
 import { ESTADOS_TURNO, esAdministracion, escenario, estadoTurno, motivoPendiente, nombreAlumno, trimestre, type EstadoTurno } from '@garona/reglas-escenarios';
 import { EstatTorn } from '../componentes/EstatTorn';
-import { Boton, Etiqueta, Segmentado, Tarjeta, Vacio } from '../ui';
+import { Boton, Segmentado, Tarjeta, Vacio } from '../ui';
+import { MarcaBarrat } from '../componentes/comun';
 import { CabeceraConsola } from './consola/Consola';
 import { useDatos } from '../datos';
 
@@ -36,7 +37,7 @@ export function VistaDireccion() {
             return (
               <div key={tri.id} className="mb-4 last:mb-0">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
-                  <p className="flex items-center gap-2 text-xs font-bold tracking-wider text-suau uppercase">{tri.nombre}{tri.cerrado && <Etiqueta tono="error">Barrat</Etiqueta>}</p>
+                  <p className="flex items-center gap-2 text-xs font-bold tracking-wider text-suau uppercase">{tri.nombre}{tri.cerrado && <span className="trim-barrat-sel rounded-full px-2 py-0.5"><MarcaBarrat /></span>}</p>
                   {!tri.cerrado && <Boton variante="suave" aria-label={`Naut torn en ${tri.nombre}`} onClick={() => void ejecutar({ t: 'nuevoTurno', trimestreId: tri.id })}>+ Naut torn</Boton>}
                 </div>
                 {!turnos.length && <Vacio>Sense torns en aguest trimèstre.</Vacio>}

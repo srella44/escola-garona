@@ -6,7 +6,7 @@ import {
   type FilaClase,
 } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
-import { claseTutor, ESTILO_NIVEL } from '../componentes/comun';
+import { claseTutor, ESTILO_NIVEL, AvisoBarrat, opcionesTrimestre } from '../componentes/comun';
 import { IconoEsc, varEsc } from '../componentes/Escenario';
 import { Caratula } from '../componentes/Caratula';
 import { Avatar, Chips, Segmentado, Vacio, Volver } from '../ui';
@@ -91,7 +91,7 @@ export function VistaClase({ claseId, tutoria = false }: { claseId?: string; tut
 
       <div className="flex flex-wrap items-center gap-2">
         <Segmentado etiqueta="Trimèstre" className="flex-1" valor={tri} onCambio={v => { setTri(v); setTurnoSel(null); }}
-          opciones={estado.trimestres.map(t => ({ v: t.id, t: `T${t.numero}`, aria: t.nombre }))} />
+          opciones={opcionesTrimestre(estado)} />
         {turnos.length > 1 && (
           <span className="flex flex-1 items-center gap-2">
             <span className="text-xs font-extrabold text-suau">Torn</span>
@@ -100,6 +100,7 @@ export function VistaClase({ claseId, tutoria = false }: { claseId?: string; tut
           </span>
         )}
       </div>
+      <AvisoBarrat trimestreId={tri} />
 
       <Segmentado etiqueta="Vista dera classa" valor={pestana} onCambio={setPestana} opciones={[
         { v: 'alumnes', t: 'Alumnes' }, { v: 'scenaris', t: 'Scenaris' },

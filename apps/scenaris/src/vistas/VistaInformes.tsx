@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChartColumn, ChevronRight, FileText } from 'lucide-react';
 import { useSesion } from '../sesion';
-import { alumnosDeClase, claseDeAlumno, clasesConAlumnos } from '../componentes/comun';
+import { alumnosDeClase, claseDeAlumno, clasesConAlumnos, AvisoBarrat, opcionesTrimestre } from '../componentes/comun';
 import { Cabecera, Etiqueta, Segmentado, Vacio, type Tono } from '../ui';
 import { esResponsable, documentoDe, esDireccion, esTutorDe, type EstadoInforme } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
@@ -33,7 +33,8 @@ export function VistaInformes() {
           {clasesTut.length > 1 && (
             <Segmentado etiqueta="Classa" valor={claseId} onCambio={setClaseId} opciones={clasesTut.map(c => ({ v: c.id, t: c.nombre }))} />
           )}
-          <Segmentado etiqueta="Trimèstre" valor={tri} onCambio={setTri} opciones={estado.trimestres.map(t => ({ v: t.id, t: `T${t.numero}`, aria: t.nombre }))} />
+          <Segmentado etiqueta="Trimèstre" valor={tri} onCambio={setTri} opciones={opcionesTrimestre(estado)} />
+          <AvisoBarrat trimestreId={tri} />
           <ul className="divide-y-2 divide-linha overflow-hidden rounded-3xl border-2 border-linha bg-superficie" aria-label="Informes dera classa">
             {filas.map(({ a, doc }) => (
               <li key={a.id}>

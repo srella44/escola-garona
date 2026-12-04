@@ -2,7 +2,7 @@ import { pl } from '@garona/reglas-escenarios';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, Info, Lock, UserRound, Zap } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
-import { alumnoDe, claseDeAlumno, grupoDe, guardarModo, rutaEvaluar, rutaGrupo, trimestreDe } from '../componentes/comun';
+import { alumnoDe, claseDeAlumno, grupoDe, guardarModo, rutaEvaluar, rutaGrupo, trimestreDe, AvisoBarrat } from '../componentes/comun';
 import { ChipEtapa, PastillaEsc, varEsc } from '../componentes/Escenario';
 import { Descriptores, Desfer, FilaNotas } from '../componentes/Notas';
 import { Vacio } from '../ui';
@@ -92,6 +92,7 @@ export function VistaIndicador({ ruta }: { ruta: RutaIndicador }) {
           </span>
         </div>
       </div>
+      <AvisoBarrat trimestreId={g.trimestreId} />
 
       <section className="rounded-3xl border-2 border-linha bg-superficie px-4 py-3.5">
         <div className="flex items-start gap-2">

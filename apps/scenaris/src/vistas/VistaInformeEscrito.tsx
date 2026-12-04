@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, Copy, FileText, Lock, RotateCcw } from 'lucide-react';
 import { useSesion } from '../sesion';
 import {
-  turnosDe, alumnoDe, claseDeAlumno, trimestreDe,
+  turnosDe, alumnoDe, claseDeAlumno, trimestreDe, AvisoBarrat,
 } from '../componentes/comun';
 import { DocumentoColoreado, colorTurno, fechaCorta } from '../componentes/TextoCompartido';
 import { Boton, Confirmar, EstadoChip, Etiqueta, Tarjeta, Volver, type Tono } from '../ui';
@@ -18,7 +18,8 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
   const doc = documentoDe(estado, alumnoId, trimestreId);
   const [familias, setFamilias] = useState(doc.textoFamilias ?? doc.texto);
   const [validar, setValidar] = useState(false);
-  const puedeRevisar = esDireccion(yo) || esTutorDe(estado, yo, claseDeAlumno(estado, alumnoId).id);
+  const barrat = trimestreDe(estado, trimestreId).cerrado;
+  const puedeRevisar = !barrat && (esDireccion(yo) || esTutorDe(estado, yo, claseDeAlumno(estado, alumnoId).id));
   const versiones = versionesDe(estado, alumnoId, trimestreId);
   const turnos = turnosDe(estado, trimestreId).map(t => ({
     turno: t.numero,
@@ -44,7 +45,7 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
         <>
           <p className="rounded-xl bg-ok-suau p-3 text-[15px] leading-7 whitespace-pre-wrap">{doc.textoFamilias}</p>
           <p className="mt-2 flex items-center gap-1.5 text-sm text-ok"><CheckCircle2 size={16} /> Validat per {doc.validadoPor}</p>
-          {esDireccion(yo) && (
+          {esDireccion(yo) && !barrat && (
             <Boton variante="secundario" className="mt-3" onClick={() => {
               void ejecutar({ t: 'reabrirInforme', alumnoId, trimestreId }).then(r => { if (r.ok) avisar('ok', 'Informe tornat a dubrir.'); });
             }}><RotateCcw size={15} /> Tornar a dubrir (direccion)</Boton>
@@ -55,7 +56,7 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
           <Lock size={16} className="shrink-0" /> Se pòt revisar quan toti es torns sigen barradi o absents ({hechos}/{conTurno}).
         </p>
       ) : !puedeRevisar ? (
-        <p className="text-sm text-suau">Er informe ei entà revisar peth tutor dera classa.</p>
+        <p className="text-sm text-suau">{barrat ? 'Eth trimèstre ei barrat: er informe non se pòt modificar.' : 'Er informe ei entà revisar peth tutor dera classa.'}</p>
       ) : (
         <>
           <p className="mb-2 text-xs text-suau">Partís deth tèxte compartit: unifica ortografia, repeticions e ton. Eth document des mèstres non cambie.</p>
@@ -91,6 +92,7 @@ export function VistaInformeEscrito({ alumnoId, trimestreId }: { alumnoId: strin
             </li>
           ))}
         </ul>
+        <AvisoBarrat trimestreId={trimestreId} className="mt-3" />
         <div className="mt-3 flex flex-wrap gap-2">
           <Boton variante="secundario" onClick={copiar}><Copy size={16} /> Copiar</Boton>
           <Boton variante="secundario" onClick={() => window.print()}><FileText size={16} /> Imprimir</Boton>

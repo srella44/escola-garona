@@ -10,7 +10,11 @@ import type { Etapa, Nivel } from './etapas';
 /** Rol de una cuenta del profesorado. «Tutor» no es un rol: sale de la clase (`Clase.tutorId`). */
 export type RolDocente = 'mestre' | 'direccio' | 'admin';
 
-export interface Docente { id: string; nombre: string; rol: RolDocente }
+export interface Docente {
+  id: string; nombre: string; rol: RolDocente;
+  /** Solo al actuar: excepción de la dirección confirmada en la interfaz (poderes.ts). Nunca se guarda. */
+  excepcion?: Excepcion;
+}
 
 export interface Clase { id: string; nombre: string; nivel: Nivel; grupo: string; tutorId: string | null }
 
@@ -45,7 +49,14 @@ export interface Escenario {
 
 /** 1.º y 3.º: rúbrica; 2.º: texto cualitativo compartido. */
 export type ModoTrimestre = 'rubrica' | 'escrita';
-export interface Trimestre { id: string; nombre: string; numero: 1 | 2 | 3; cerrado: boolean; modo: ModoTrimestre }
+export interface Trimestre {
+  id: string; nombre: string; numero: 1 | 2 | 3; cerrado: boolean; modo: ModoTrimestre;
+  /** Cuándo y quién lo barró (si está barrado y se sabe). */
+  cerradoAt?: string; cerradoPor?: string;
+}
+
+/** Excepción de la dirección confirmada en la interfaz (motivo si la regla lo pide). */
+export interface Excepcion { motivo?: string }
 
 export type EstadoTurno = 'Pròxim' | 'Dubèrt' | 'Acabat';
 export const ESTADOS_TURNO: readonly EstadoTurno[] = ['Pròxim', 'Dubèrt', 'Acabat'];

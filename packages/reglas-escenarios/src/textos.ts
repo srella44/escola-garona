@@ -1,4 +1,5 @@
 import { anotar, claseDe, esDireccion, esTutorDe, fallo, firma, nombreAlumno, puedeEvaluar, trimestre } from './base';
+import { anotarPoder, comprobarPoder, poderInforme, poderParticipacion } from './poderes';
 import type { DocumentoTexto, Docente, EstadoEscenaris, EstadoInforme, Participacion, Resultado, VersionTexto } from './tipos';
 
 /*
@@ -112,6 +113,8 @@ function comprobarTurnoAbierto(s: EstadoEscenaris, yo: Docente, p: Participacion
   if (tri.modo !== 'escrita') return 'Aguest trimèstre s’avalore damb rubrica.';
   if (tri.cerrado) return 'Eth trimèstre ei barrat.';
   if (!puedeEvaluar(s, yo, p)) return 'Sonque es responsables d’aguest scenari pòden escríuer en sòn torn.';
+  const poder = comprobarPoder(yo, poderParticipacion(s, yo, p, 'avalorar'));
+  if (poder) return poder;
   if (p.estado === 'Acabada') return 'Eth tòn torn ei barrat. Torna-lo a dubrir entà editar.';
   if (p.estado === 'ABSENT') return 'Aguest torn ei mercat coma absència.';
   if (documentoDe(s, p.alumnoId, p.trimestreId).estado === 'Validat') return 'Er informe ja ei validat.';
@@ -144,7 +147,7 @@ export function guardarTexto(s: EstadoEscenaris, yo: Docente, partId: string, te
     versiones: [...s.versiones, version],
     participaciones: s.participaciones.map(x => (x.id === p.id ? { ...x, estado: 'En cors' as const } : x)),
   }, { ...doc, texto, revision, estado: 'En cors' });
-  return { ok: true, estado, revision };
+  return { ok: true, estado: anotarPoder(estado, yo, poderParticipacion(s, yo, p, 'avalorar'), `${nombreAlumno(s, p.alumnoId)} · Torn ${p.turno} · tèxte`, instante), revision };
 }
 
 /** Para cerrar mi turno, el documento guardado tiene que ser la última revisión de mi turno (cada uno aporta). */
@@ -166,7 +169,7 @@ export function barrarTorn(s: EstadoEscenaris, yo: Docente, partId: string, inst
   const estado = recalcularInforme({
     ...s, participaciones: s.participaciones.map(x => (x.id === p.id ? { ...x, estado: 'Acabada' as const } : x)),
   }, p.alumnoId, p.trimestreId);
-  return { ok: true, estado: anotar(estado, firma(s, yo, p.responsables).nombre, 'Torn barrat', `${nombreAlumno(s, p.alumnoId)} · ${trimestre(s, p.trimestreId)?.nombre} · Torn ${p.turno}`, instante) };
+  return { ok: true, estado: anotar(anotarPoder(estado, yo, poderParticipacion(s, yo, p, 'avalorar'), `${nombreAlumno(s, p.alumnoId)} · Torn ${p.turno} · barrat`, instante), firma(s, yo, p.responsables).nombre, 'Torn barrat', `${nombreAlumno(s, p.alumnoId)} · ${trimestre(s, p.trimestreId)?.nombre} · Torn ${p.turno}`, instante) };
 }
 
 /** Un turno cerrado se reabre (responsable o dirección) mientras el informe no esté validado. */
@@ -177,10 +180,13 @@ export function reabrirTorn(s: EstadoEscenaris, yo: Docente, partId: string, ins
   if (trimestre(s, p.trimestreId)?.cerrado) return fallo('Eth trimèstre ei barrat.');
   if (!puedeEvaluar(s, yo, p)) return fallo('Sonque es responsables o era direccion pòden tornar a dubrir eth torn.');
   if (documentoDe(s, p.alumnoId, p.trimestreId).estado === 'Validat') return fallo('Er informe ja ei validat: sonque era direccion lo pòt tornar a dubrir.');
+  const poder = poderParticipacion(s, yo, p, 'reobrirTorn');
+  const errPoder = comprobarPoder(yo, poder);
+  if (errPoder) return fallo(errPoder);
   const estado = recalcularInforme({
     ...s, participaciones: s.participaciones.map(x => (x.id === p.id ? { ...x, estado: 'En cors' as const } : x)),
   }, p.alumnoId, p.trimestreId);
-  return { ok: true, estado: anotar(estado, firma(s, yo, p.responsables).nombre, 'Torn tornat a dubrir', `${nombreAlumno(s, p.alumnoId)} · Torn ${p.turno}`, instante) };
+  return { ok: true, estado: anotar(anotarPoder(estado, yo, poder, `${nombreAlumno(s, p.alumnoId)} · Torn ${p.turno} · tornat a dubrir`, instante), firma(s, yo, p.responsables).nombre, 'Torn tornat a dubrir', `${nombreAlumno(s, p.alumnoId)} · Torn ${p.turno}`, instante) };
 }
 
 /**
@@ -195,6 +201,9 @@ export function revisarInforme(s: EstadoEscenaris, yo: Docente, alumnoId: string
   if (tri.cerrado) return fallo('Eth trimèstre ei barrat.');
   const doc = documentoDe(s, alumnoId, trimestreId);
   if (doc.estado !== 'Entà revisar') return fallo(doc.estado === 'Validat' ? 'Er informe ja ei validat.' : 'Encara manquen torns per barrar.');
+  const poder = poderInforme(s, yo, alumnoId, 'revisar');
+  const errPoder = comprobarPoder(yo, poder);
+  if (errPoder) return fallo(errPoder);
   if (tri.modo === 'escrita') {
     if (!textoFamilias?.trim()) return fallo('Eth tèxte entàs families non pòt èster vuet.');
     if (textoFamilias.length > MAX_TEXTO) return fallo(`Eth tèxte ei massa long (màxim ${MAX_TEXTO} caràcters).`);
@@ -203,7 +212,7 @@ export function revisarInforme(s: EstadoEscenaris, yo: Docente, alumnoId: string
     ...doc, textoFamilias: tri.modo === 'escrita' ? textoFamilias : doc.textoFamilias,
     ...(validar ? { estado: 'Validat' as const, validadoPor: firma(s, yo, [cl.tutorId]).nombre } : {}),
   };
-  const estado = ponerDocumento(s, nuevo);
+  const estado = anotarPoder(ponerDocumento(s, nuevo), yo, poder, `${nombreAlumno(s, alumnoId)} · ${tri.nombre} · informe${validar ? ' validat' : ''}`, instante);
   return { ok: true, estado: validar ? anotar(estado, firma(s, yo, [cl.tutorId]).nombre, 'Informe validat', `${nombreAlumno(s, alumnoId)} · ${tri.nombre}`, instante) : estado };
 }
 
@@ -213,6 +222,9 @@ export function reabrirInforme(s: EstadoEscenaris, yo: Docente, alumnoId: string
   const doc = documentoDe(s, alumnoId, trimestreId);
   if (doc.estado !== 'Validat') return fallo('Er informe non ei validat.');
   if (trimestre(s, trimestreId)?.cerrado) return fallo('Eth trimèstre ei barrat.');
+  const poder = poderInforme(s, yo, alumnoId, 'reobrir');
+  const errPoder = comprobarPoder(yo, poder);
+  if (errPoder) return fallo(errPoder);
   const estado = recalcularInforme(ponerDocumento(s, { ...doc, estado: 'En cors', validadoPor: undefined }), alumnoId, trimestreId);
-  return { ok: true, estado: anotar(estado, yo.nombre, 'Informe tornat a dubrir', `${nombreAlumno(s, alumnoId)} · ${trimestre(s, trimestreId)?.nombre}`, instante) };
+  return { ok: true, estado: anotar(anotarPoder(estado, yo, poder, `${nombreAlumno(s, alumnoId)} · ${trimestre(s, trimestreId)?.nombre} · informe tornat a dubrir`, instante), yo.nombre, 'Informe tornat a dubrir', `${nombreAlumno(s, alumnoId)} · ${trimestre(s, trimestreId)?.nombre}`, instante) };
 }

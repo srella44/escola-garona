@@ -264,7 +264,12 @@ describe('evaluación y textos', () => {
     expect(m.sql(`SELECT count(*) AS n FROM notes WHERE participacio_id = ?`, p.id)[0].n).toBe(15);
     expect((await m.pedir('POST', `/api/avaloracions/${p.id}/notes`, { canvis: { 'i-1': 1 } }, { cookie: resp })).estado).toBe(422);
     expect((await m.pedir('POST', `/api/avaloracions/${p.id}/reobrir`, {}, { cookie: resp })).estado).toBe(403);
-    expect((await m.pedir('POST', `/api/avaloracions/${p.id}/reobrir`, {}, { cookie: await m.entrar('d-admin') })).estado).toBe(200);
+    // La dirección: solo con la excepción confirmada y un motivo (queda en el registro).
+    const adm = await m.entrar('d-admin');
+    const sinMotivo = await m.pedir('POST', `/api/avaloracions/${p.id}/reobrir`, { excepcio: true }, { cookie: adm });
+    expect([sinMotivo.estado, sinMotivo.datos.missatge]).toEqual([422, 'Coma direccion, cau confirmar era excepcion damb un motiu.']);
+    expect((await m.pedir('POST', `/api/avaloracions/${p.id}/reobrir`, { excepcio: true, motiuExcepcio: 'Error de nòta' }, { cookie: adm })).estado).toBe(200);
+    expect(String(m.sql(`SELECT detall FROM registre WHERE accio = 'Excepcion de direccion' ORDER BY id DESC LIMIT 1`)[0].detall)).toContain('(tornar a dubrir) · Motiu: Error de nòta');
   });
 
   it('texto compartido: versiones, conflicto (409 con el texto actual) y cerrar el turno', async () => {

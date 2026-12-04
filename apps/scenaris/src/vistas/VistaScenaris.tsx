@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, LayoutGrid, Link2Off } from 'lucide-react';
-import { ListaGrupos, abierta, agrupar, nombresResponsables } from '../componentes/comun';
+import { ListaGrupos, abierta, agrupar, nombresResponsables, AvisoBarrat, MarcaBarrat } from '../componentes/comun';
 import { Boton, Cabecera, Chips, LeyendaPuntos, Segmentado, Vacio } from '../ui';
 import {
   ETAPAS, ciclosDe, disponibleEnEtapa, esDireccion, contarEstados, escenariosDe, esEvaluacionMia, etapaDeParticipacion, nombreAlumno, pendientesDeEnlace, pl,
@@ -71,8 +71,9 @@ export function VistaScenaris({ mios = false }: { mios?: boolean }) {
           )}
           <Segmentado etiqueta="Trimèstre" valor={tri} onCambio={setTri} opciones={estado.trimestres.map(t => {
             const c = contarEstados(estado.participaciones.filter(p => p.trimestreId === t.id && entra(p)));
-            return { v: t.id, t: <span className="leading-tight">{t.nombre.replace(' trimèstre', ' trim.')}{c.Pendent + c['En cors'] ? <span className="ml-1 rounded-full bg-avis-suau px-1.5 text-xs text-avis">{c.Pendent + c['En cors']}</span> : null}</span> };
+            return { v: t.id, barrat: t.cerrado, aria: t.cerrado ? `${t.nombre} (barrat)` : undefined, t: <span className="flex flex-col items-center leading-tight">{t.cerrado && <MarcaBarrat />}<span>{t.nombre.replace(' trimèstre', ' trim.')}{c.Pendent + c['En cors'] ? <span className="ml-1 rounded-full bg-avis-suau px-1.5 text-xs text-avis">{c.Pendent + c['En cors']}</span> : null}</span></span> };
           })} />
+          <AvisoBarrat trimestreId={tri} />
           <Chips valor={soloPend} onCambio={setSoloPend} opciones={[
             { v: 'toti', t: 'Toti es grops' }, { v: 'pend', t: 'Damb pendents', n: agrupar(estado, deTri).filter(g => g.parts.some(abierta)).length },
           ]} />

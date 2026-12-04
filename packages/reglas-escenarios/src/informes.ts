@@ -1,7 +1,8 @@
 import { anotar, claseDe, esDireccion, escenario, esTutorDe, fallo, firma, indicadoresDe, media, nombreAlumno, r2, trimestre } from './base';
 import { esResponsable } from './efectivo';
-import { abierta } from './evaluacion';
+import { abierta, agrupar } from './evaluacion';
 import { documentoDe, recalcularInforme } from './textos';
+import { anotarPoder, comprobarPoder, poderInforme } from './poderes';
 import type { Ajuste, Docente, EstadoEscenaris, Indicador, ModoMedia, Nota, Participacion, Resultado } from './tipos';
 
 /*
@@ -93,6 +94,10 @@ export function ajustar(s: EstadoEscenaris, yo: Docente, alumnoId: string, trime
   if (calculada === undefined) return fallo('Objectiu non valid.');
   const doc = documentoDe(s, alumnoId, trimestreId);
   if (doc.estado === 'Validat' && !esDireccion(yo)) return fallo('Er informe ja ei validat: sonque era direccion lo pòt cambiar.');
+  // Fuera de su tutoría, la dirección confirma la excepción (el motivo pedagógico ya es obligatorio).
+  const poder = poderInforme(s, yo, alumnoId, 'revisar');
+  const errPoder = comprobarPoder(yo, poder);
+  if (errPoder) return fallo(errPoder);
   const nuevo: Ajuste = { alumnoId, trimestreId, objetivo, valor: r2(valor), motivo: motivo.trim(), autor: firma(s, yo, [cl.tutorId]).nombre, calculada };
   let estado: EstadoEscenaris = { ...s, ajustes: [...s.ajustes.filter(a => !(a.alumnoId === alumnoId && a.trimestreId === trimestreId && a.objetivo === objetivo)), nuevo] };
   if (doc.estado === 'Validat') {
@@ -100,7 +105,7 @@ export function ajustar(s: EstadoEscenaris, yo: Docente, alumnoId: string, trime
     estado = recalcularInforme(estado, alumnoId, trimestreId);
   }
   const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(2).replace('.', ','));
-  return { ok: true, estado: anotar(estado, nuevo.autor, 'Ajustament finau', `${nombreAlumno(s, alumnoId)} · ${objetivo}: ${fmt(calculada)} → ${fmt(nuevo.valor)} · ${nuevo.motivo}`, instante) };
+  return { ok: true, estado: anotar(anotarPoder(estado, yo, poder, `${nombreAlumno(s, alumnoId)} · ajustament ${objetivo}`, instante), nuevo.autor, 'Ajustament finau', `${nombreAlumno(s, alumnoId)} · ${objetivo}: ${fmt(calculada)} → ${fmt(nuevo.valor)} · ${nuevo.motivo}`, instante) };
 }
 
 /** La dirección cambia la regla de la media de bloque y área (queda en el registro). */
@@ -119,10 +124,39 @@ export function cerrarTrimestre(s: EstadoEscenaris, yo: Docente, trimestreId: st
     ok: true,
     estado: anotar({
       ...s,
-      trimestres: s.trimestres.map(t => (t.id === trimestreId ? { ...t, cerrado: cerrar } : t)),
+      trimestres: s.trimestres.map(t => (t.id === trimestreId
+        ? { ...t, cerrado: cerrar, cerradoAt: cerrar ? instante : undefined, cerradoPor: cerrar ? yo.nombre : undefined } : t)),
       // Barrar el trimestre da sus turnos por «Acabat» (se consultan; ya no se elige en ellos).
       turnos: cerrar ? s.turnos.map(t => (t.trimestreId === trimestreId ? { ...t, abierto: false, estado: 'Acabat' as const } : t)) : s.turnos,
     }, yo.nombre, cerrar ? 'Trimèstre barrat' : 'Trimèstre tornat a dubrir', tri.nombre, instante),
+  };
+}
+
+/** Lo que falta antes de barrar un trimestre, con recuentos (la consola lo enseña en la confirmación). */
+export interface PendientesCierre {
+  /** Evaluaciones de rúbrica sin acabar, por escenario · turno · etapa. */
+  evaluaciones: { escenarioId: string; turno: number; etapa: string | null; n: number }[];
+  /** Textos compartidos (2.º trimestre) sin barrar, por escenario · turno · etapa. */
+  textos: { escenarioId: string; turno: number; etapa: string | null; n: number }[];
+  /** Informes sin validar, por clase. */
+  informes: { claseId: string; n: number }[];
+}
+
+export function pendientesCierre(s: EstadoEscenaris, trimestreId: string): PendientesCierre {
+  const tri = trimestre(s, trimestreId);
+  const deTri = s.participaciones.filter(p => p.trimestreId === trimestreId);
+  const grupos = agrupar(s, deTri.filter(abierta)).map(g => ({ escenarioId: g.escenarioId, turno: g.turno, etapa: g.etapa, n: g.parts.length }));
+  const porClase = new Map<string, number>();
+  for (const alumnoId of new Set(deTri.filter(p => p.estado !== 'ABSENT').map(p => p.alumnoId))) {
+    if (documentoDe(s, alumnoId, trimestreId).estado === 'Validat') continue;
+    const cl = claseDe(s, alumnoId);
+    if (cl) porClase.set(cl.id, (porClase.get(cl.id) ?? 0) + 1);
+  }
+  const orden = (id: string) => s.clases.findIndex(c => c.id === id);
+  return {
+    evaluaciones: tri?.modo === 'escrita' ? [] : grupos,
+    textos: tri?.modo === 'escrita' ? grupos : [],
+    informes: [...porClase].map(([claseId, n]) => ({ claseId, n })).sort((a, b) => orden(a.claseId) - orden(b.claseId)),
   };
 }
 

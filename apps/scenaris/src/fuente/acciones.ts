@@ -11,7 +11,9 @@ import type { Accion, ResultadoAccion } from './tipos';
  * aplica primero en local (respuesta inmediata y el mismo mensaje de error sin ir al servidor) y el
  * servidor, que vuelve a decidir con sus datos, tiene la última palabra.
  */
-export function aplicar(s: EstadoEscenaris, a: Accion, yo: Docente, instante: string, idNuevo = () => `nou-${Date.now()}`): ResultadoAccion {
+export function aplicar(s: EstadoEscenaris, a: Accion, yoBase: Docente, instante: string, idNuevo = () => `nou-${Date.now()}`): ResultadoAccion {
+  // La excepción confirmada en la interfaz viaja con quien actúa (las reglas la miran en `yo.excepcion`).
+  const yo: Docente = a.excepcion ? { ...yoBase, excepcion: a.excepcion } : yoBase;
   switch (a.t) {
     case 'elegir': return registrarEleccion(s, { alumnoId: a.alumnoId, escenarioId: a.escenarioId, trimestreId: a.trimestreId, turno: a.turno, plazaExcepcional: a.excepcional, motivo: a.motivo, excepcion: a.excepcion }, yo, instante);
     case 'absent': return marcarNoRealizado(s, yo, a.alumnoId, a.trimestreId, a.turno, instante, a.excepcion);

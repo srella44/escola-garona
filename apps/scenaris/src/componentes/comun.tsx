@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Award, Blocks, BookOpen, ChevronDown, ChevronRight, Lightbulb, Puzzle, Rocket, Shapes, Sparkles, Star } from 'lucide-react';
+import { Award, Blocks, Lock, BookOpen, ChevronDown, ChevronRight, Lightbulb, Puzzle, Rocket, Shapes, Sparkles, Star } from 'lucide-react';
 import {
-  clasesTutor,
+  clasesTutor, fechaCorta, fechaLocal,
   abierta, agrupar, alumno, claseDe, contarEstados, escenario, indicadoresDe, nombresHoy, ordenTrabajo, puedeEvaluar, siguienteIndicadorGrupo, trimestre,
   type Alumno, type Clase, type Docente, type EstadoEscenaris, type Grupo, type Nivel, type Participacion, type Trimestre,
 } from '@garona/reglas-escenarios';
@@ -14,6 +14,46 @@ import { ChipEtapa, PastillaEsc } from './Escenario';
 export const alumnoDe = (s: EstadoEscenaris, id: string): Alumno => alumno(s, id) ?? { id, nombre: '—', claseId: '' };
 export const claseDeAlumno = (s: EstadoEscenaris, id: string): Clase => claseDe(s, id) ?? { id: '', nombre: '—', nivel: '4au', grupo: '', tutorId: null };
 export const trimestreDe = (s: EstadoEscenaris, id: string): Trimestre => trimestre(s, id) ?? { id, nombre: '—', numero: 1, cerrado: false, modo: 'rubrica' };
+/* ---------- Trimestre barrat: visible en todas partes ---------- */
+
+/** Opción de un selector de trimestre: candado, rayado y «Barrat» cuando está cerrado. */
+export function opcionTrimestre(t: Trimestre) {
+  return {
+    v: t.id, aria: t.cerrado ? `${t.nombre} (barrat)` : t.nombre, barrat: t.cerrado,
+    t: t.cerrado
+      ? <span className="flex flex-col items-center leading-tight"><MarcaBarrat /><span>T{t.numero}</span></span>
+      : `T${t.numero}`,
+  };
+}
+/** Marca pequeña «🔒 Barrat» para opciones de trimestre con contenido propio. */
+export const MarcaBarrat = () => (
+  <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold uppercase"><Lock size={11} aria-hidden="true" />Barrat</span>
+);
+export const opcionesTrimestre = (s: EstadoEscenaris) => s.trimestres.map(opcionTrimestre);
+
+/** «Barrat eth 12/03/2027 per Direccion» (cuando se sabe). */
+export function quanBarrat(t: Trimestre) {
+  const dia = t.cerradoAt ? fechaCorta(fechaLocal(t.cerradoAt)) : '';
+  return [dia && `eth ${dia}`, t.cerradoPor && `per ${t.cerradoPor}`].filter(Boolean).join(' ');
+}
+
+/** Banda de cabecera: «1èr trimèstre barrat · sonque consulta». Nada si el trimestre está abierto. */
+export function AvisoBarrat({ trimestreId, className = '' }: { trimestreId: string | null | undefined; className?: string }) {
+  const { estado } = useDatos();
+  const t = trimestreId ? trimestre(estado, trimestreId) : undefined;
+  if (!t?.cerrado) return null;
+  const quan = quanBarrat(t);
+  return (
+    <div role="status" data-testid="trimestre-barrat" className={`aviso-barrat flex items-start gap-3 rounded-2xl px-4 py-3 ${className}`}>
+      <Lock size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <p className="min-w-0 text-sm">
+        <b className="font-extrabold">{t.nombre} barrat · sonque consulta</b>
+        <span className="block text-xs">Es avaloracions, es tèxtes e es informes d’aguest trimèstre non se pòden modificar{quan ? `. Barrat ${quan}` : ''}.</span>
+      </p>
+    </div>
+  );
+}
+
 /** Clases con alumnado (las demás no tienen nada que mostrar). */
 export const clasesConAlumnos = (s: EstadoEscenaris) => s.clases.filter(c => s.alumnos.some(a => a.claseId === c.id));
 
@@ -154,6 +194,7 @@ export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false,
               ? <span className="block truncate font-extrabold">Torn {g.turno}</span>
               : <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-extrabold">{e.nombre} <span className="font-semibold text-suau">· Torn {g.turno}</span></span><ChipEtapa etapa={g.etapa} /></span>}
             <span className="block truncate text-xs text-suau">
+              {trimestre(estado, g.trimestreId)?.cerrado && <span className="mr-1 text-barrat"><MarcaBarrat /></span>}
               {conTrimestre ? `${trimCorto(estado, g.trimestreId)} · ` : ''}{clases}{conResponsables ? ` · ${nombresResponsables(estado, g.parts[0].responsables)}` : ''}
             </span>
             <Puntos className="mt-1" estados={g.parts.map(p => p.estado)} />

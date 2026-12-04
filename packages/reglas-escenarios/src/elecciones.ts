@@ -6,7 +6,7 @@ import { CUPO, ocupacion, yaRealizado, type Plaza } from './plazas';
 import { eligeElAlumno, etapaDe, type Etapa } from './etapas';
 import { validarEleccion, type ErrorEleccion } from './eleccion';
 import { turnoAdmiteNivel, turnoOfreceEscenario } from './turnos';
-import { ESTADOS_TURNO, type Docente, type Eleccion, type EstadoTurno, type FormaCaratula, type IconoEscenario, type EstadoEscenaris, type Participacion, type Resultado, type TipoPlazaEleccion, type TurnoEleccion } from './tipos';
+import { ESTADOS_TURNO, type Docente, type Excepcion, type Eleccion, type EstadoTurno, type FormaCaratula, type IconoEscenario, type EstadoEscenaris, type Participacion, type Resultado, type TipoPlazaEleccion, type TurnoEleccion } from './tipos';
 
 /*
  * Elecciones sobre el estado: registrar (tutor, dirección o alumno), turno no realizado, suprimir,
@@ -79,7 +79,6 @@ export const estadoTurno = (t: Pick<TurnoEleccion, 'abierto' | 'estado'>): Estad
  * que un docente no podría hacer, la interfaz pide confirmarlo (con motivo si la regla lo pide) y la petición
  * lleva la excepción explícita. Sin ella, el servidor la rechaza; con ella, queda en el registro.
  */
-export interface Excepcion { motivo?: string }
 export const MENSAJE_CORRECCION = 'Torn non dubèrt: era direccion i pòt actuar sonque coma excepcion confirmada, damb un motiu.';
 export const MENSAJE_FORA_TUTORIA = 'Aguesta classa non ei era tua tutoria: coma direccion, cau confirmar era excepcion.';
 

@@ -12,7 +12,7 @@ const acciones: [string, (m: M) => [string, unknown]][] = [
   ['turno nuevo', () => ['/api/direccio/torns', { trimestreId: 't3' }]],
   ['regla de la media', () => ['/api/direccio/mitjana', { mode: 'celdas' }]],
   ['barrar el trimestre', () => ['/api/direccio/trimestres/t3', { barrat: true }]],
-  ['reabrir una evaluación', m => [`/api/avaloracions/${m.sql(`SELECT id FROM participacions WHERE estat = 'Acabada' LIMIT 1`)[0].id}/reobrir`, {}]],
+  ['reabrir una evaluación', m => [`/api/avaloracions/${m.sql(`SELECT id FROM participacions WHERE estat = 'Acabada' LIMIT 1`)[0].id}/reobrir`, { excepcio: true, motiuExcepcio: 'Prova' }]],
   ['alta de alumno', () => ['/api/direccio/alumnes', { nom: 'Nil', cognoms: 'Prova', classeId: 'c-4a', usuari: 'n.prova2017' }]],
   ['tutor', () => ['/api/direccio/classes/c-6au-a/tutor', { docentId: 'd-m1' }]],
   ['responsables', () => ['/api/direccio/escenaris/e-cuina/responsables', { etapa: 'Infantila', docents: ['d-m1', 'd-m2'] }]],
@@ -173,5 +173,21 @@ describe('/api/estat recortado a los ciclos del docente («Distribucion Scenaris
     const dir = await de('d-admin');
     expect(dir.alumnos.some((x: { id: string }) => x.id === a)).toBe(true);
     expect(dir.alumnosPorClase[i3]).toBe(1);
+  });
+});
+
+describe('evaluar fuera de sus grupos por la API: «excepcio» explícita', () => {
+  it('la dirección sin «excepcio» → 422; con ella → 200 y registro; el responsable, sin nada', async () => {
+    const m = await montar();
+    const p = m.sql(`SELECT p.id, p.responsables FROM participacions p JOIN trimestres t ON t.id = p.trimestre_id
+      WHERE p.estat = 'En cors' AND t.estat = 'Obèrt' AND t.mode = 'rubrica' AND p.responsables NOT LIKE '%d-admin%' LIMIT 1`)[0];
+    const ind = String(m.sql(`SELECT i.id FROM indicadors i JOIN participacions p ON p.rubrica_id = i.rubrica_id WHERE p.id = ? LIMIT 1`, p.id)[0].id);
+    const adm = await m.entrar('d-admin');
+    const sin = await m.pedir('POST', `/api/avaloracions/${p.id}/notes`, { canvis: { [ind]: 3 } }, { cookie: adm });
+    expect([sin.estado, sin.datos.missatge]).toEqual([422, 'Non ès responsable d’aguest grop: coma direccion, cau confirmar era excepcion.']);
+    expect((await m.pedir('POST', `/api/avaloracions/${p.id}/notes`, { canvis: { [ind]: 3 }, excepcio: true }, { cookie: adm })).estado).toBe(200);
+    expect(String(m.sql(`SELECT detall FROM registre WHERE accio = 'Excepcion de direccion' ORDER BY id DESC LIMIT 1`)[0].detall)).toContain('fòra des sòns grops');
+    const resp = await m.entrar(JSON.parse(String(p.responsables))[0]);
+    expect((await m.pedir('POST', `/api/avaloracions/${p.id}/notes`, { canvis: { [ind]: 2 } }, { cookie: resp })).estado).toBe(200);
   });
 });

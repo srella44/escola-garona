@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alternarTurnoAlumnado, asignarResponsables, asignarTutor, cerrarTrimestre, clasesParaElecciones, crearSustitucion, crearTurno, esDireccion,
   fijarFormaCaratula, fijarModoMedia, guardarAlumno, importarDocentes, ponerNotas, previaImportacionDocentes, puedeAsignar, puedeEvaluar,
-  enlazarPendientes, MOTIVO_EN_CAMIN, SOLO_ADMIN_WEB, pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, escenariosDe, tareasEleccion, momentoDocente, evaluable, suprimirEleccion, MENSAJE_TORN_BARRAT, MENSAJE_CORRECCION, MENSAJE_FORA_TUTORIA, poderesNecesarios, ciclosDe, recortarACiclos, puedeRegistrarEnTurno, estadoTurno, fijarEstadoTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
+  enlazarPendientes, MOTIVO_EN_CAMIN, SOLO_ADMIN_WEB, pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, escenariosDe, tareasEleccion, momentoDocente, evaluable, suprimirEleccion, MENSAJE_TORN_BARRAT, MENSAJE_CORRECCION, MENSAJE_FORA_TUTORIA, poderesNecesarios, ciclosDe, recortarACiclos, MENSAJE_FORA_GROP, MENSAJE_MOTIU_EXCEPCION, poderParticipacion, poderInforme, puedeRegistrarEnTurno, estadoTurno, fijarEstadoTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
 } from '../src';
 import { INSTANTE_DEMO, estadoInicial } from '../src/semilla';
 
@@ -30,8 +30,8 @@ const acciones: [string, (s: EstadoEscenaris, d: Docente) => Resultado<object>][
   ['turno nuevo', (s, d) => crearTurno(s, d, 't3', 'r-nou', T)],
   ['regla de la media', (s, d) => fijarModoMedia(s, d, 'celdas', T)],
   ['barrar el trimestre', (s, d) => cerrarTrimestre(s, d, 't3', true, T)],
-  ['reabrir una evaluación acabada', (s, d) => reabrirParticipacion(s, d, s.participaciones.find(p => p.estado === 'Acabada')!.id, T)],
-  ['evaluar cualquier escenario', (s, d) => ponerNotas(s, d, s.participaciones.find(p => p.estado === 'En cors' && !p.responsables.includes('d-m2'))!.id, { 'i-1': 3 })],
+  ['reabrir una evaluación acabada', (s, d) => reabrirParticipacion(s, { ...d, excepcion: { motivo: 'Prova' } }, s.participaciones.find(p => p.estado === 'Acabada')!.id, T)],
+  ['evaluar cualquier escenario', (s, d) => ponerNotas(s, { ...d, excepcion: {} }, s.participaciones.find(p => p.estado === 'En cors' && !p.responsables.includes('d-m2'))!.id, { 'i-1': 3 })],
   ['5.ª plaza con motivo', (s, d) => {
     const { esc, alumnos } = cinco(s);
     let st = s;
@@ -270,5 +270,36 @@ describe('ciclos de un docente y estado recortado a sus ciclos («Distribucion S
     expect(r.escenarios.every(e => Object.keys(e.responsables).every(k => k === 'Cicle superior'))).toBe(true);
     expect(recortarACiclos(conInf, ['Infantila']).alumnos.map(a => a.id)).toEqual(['a-inf']);
     expect(recortarACiclos(conInf, ['Infantila']).elecciones).toEqual([]);
+  });
+});
+
+describe('evaluar fuera de sus grupos: la dirección confirma la excepción (CONFIRMADO)', () => {
+  const ajena = s0.participaciones.find(p => p.estado === 'En cors' && !p.responsables.includes('d-admin'))!;
+  const acabada = s0.participaciones.find(p => p.estado === 'Acabada' && !p.responsables.includes('d-admin'))!;
+  it.each(['direccio', 'admin'] as const)('%s: notas sin excepción → no; con ella → sí y queda en el registro', rol => {
+    expect(ponerNotas(s0, como(rol), ajena.id, { 'i-1': 3 })).toMatchObject({ ok: false, mensaje: MENSAJE_FORA_GROP });
+    const r = ponerNotas(s0, { ...como(rol), excepcion: {} }, ajena.id, { 'i-1': 3 });
+    if (!r.ok) throw new Error(r.mensaje);
+    expect(r.estado.registro[0]).toMatchObject({ accion: 'Excepcion de direccion', detalle: expect.stringContaining('Excepcion confirmada (fòra des sòns grops)') });
+  });
+  it('reabrir una evaluación acabada pide motivo (también con la excepción sin él)', () => {
+    expect(reabrirParticipacion(s0, como('admin'), acabada.id, T)).toMatchObject({ ok: false, mensaje: MENSAJE_MOTIU_EXCEPCION });
+    expect(reabrirParticipacion(s0, { ...como('admin'), excepcion: {} }, acabada.id, T)).toMatchObject({ ok: false, mensaje: MENSAJE_MOTIU_EXCEPCION });
+    const r = reabrirParticipacion(s0, { ...como('admin'), excepcion: { motivo: 'Error de nòta' } }, acabada.id, T);
+    if (!r.ok) throw new Error(r.mensaje);
+    expect(r.estado.registro[0].accion).toBe('Avaloracion tornada a dubrir');
+    expect(r.estado.registro[1]).toMatchObject({ accion: 'Excepcion de direccion', detalle: expect.stringContaining('(tornar a dubrir) · Motiu: Error de nòta') });
+  });
+  it('un docente responsable no necesita nada; un docente ajeno no puede ni con «excepcion»', () => {
+    const resp = s0.docentes.find(d => ajena.responsables.includes(d.id))!;
+    expect(poderParticipacion(s0, resp, ajena, 'avalorar')).toBeNull();
+    expect(ponerNotas(s0, resp, ajena.id, { 'i-1': 2 }).ok).toBe(true);
+    const otro: Docente = { id: 'd-ningu', nombre: 'X', rol: 'mestre' };
+    expect(ponerNotas(s0, { ...otro, excepcion: {} }, ajena.id, { 'i-1': 2 }).ok).toBe(false);
+  });
+  it('informes: revisar o ajustar fuera de su tutoría pide la excepción', () => {
+    expect(poderInforme(s0, como('admin'), ajena.alumnoId, 'revisar')).toEqual({ poder: 'tutoria', conMotivo: false });
+    expect(poderInforme(s0, { id: 'd-t4a', nombre: 'Aura', rol: 'direccio' }, s0.alumnos.find(a => a.claseId === 'c-4a')!.id, 'revisar')).toBeNull();
+    expect(poderInforme(s0, como('admin'), ajena.alumnoId, 'reobrir')).toEqual({ poder: 'reobrir', conMotivo: true });
   });
 });

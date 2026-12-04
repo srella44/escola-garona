@@ -1,6 +1,6 @@
 import { ajustar, MAX_TEXTO, reabrirInforme, revisarInforme } from '@garona/reglas-escenarios';
 import { Carga } from '../carga';
-import { quien, type Ruta } from '../comun';
+import { excepcio, quien, type Ruta } from '../comun';
 import { ejecutar } from '../guardar';
 import { booleano, invalid, json, texto, type Cuerpo } from '../http';
 import { docenteDe, type Ctx } from '../tipos';
@@ -12,7 +12,7 @@ async function cargar(ctx: Ctx, b: Cuerpo) {
   const trimestreId = texto(b, 'trimestreId', { max: 80 });
   const c = await Carga.abrir(ctx);
   await c.paraAlumno(alumnoId, trimestreId);
-  return { c, alumnoId, trimestreId, yo: docenteDe(ctx.usuario!) };
+  return { c, alumnoId, trimestreId, yo: { ...docenteDe(ctx.usuario!), excepcion: excepcio(b) } };
 }
 
 /** POST /api/informes/revisar {alumneId, trimestreId, texteFamilies?, validar} */

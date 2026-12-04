@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { CalendarRange, ChartColumn, ChevronRight, LayoutGrid, Lock, LockOpen, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useSesion } from '../sesion';
-import { claseDeAlumno, clasesConAlumnos } from '../componentes/comun';
+import { claseDeAlumno, clasesConAlumnos, quanBarrat } from '../componentes/comun';
 import { BarraApilada, Boton, Buscador, COLOR_ESTADO, Confirmar, Etiqueta, Progreso, Segmentado, Selector, Tarjeta, Vacio } from '../ui';
-import { esResponsable, contarEstados, EXPLICACION_MEDIA, FORMAS_CARATULA, type ModoMedia , pl } from '@garona/reglas-escenarios';
+import { escenario, esResponsable, contarEstados, pendientesCierre, EXPLICACION_MEDIA, FORMAS_CARATULA, type ModoMedia , pl } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { useDatos } from '../datos';
 import { CabeceraConsola } from './consola/Consola';
@@ -101,9 +101,15 @@ export function VistaTrimestres() {
           const c = contarEstados(estado.participaciones.filter(p => p.trimestreId === t.id));
           const abiertas = c.Pendent + c['En cors'];
           return (
-            <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-3xl border-2 border-linha bg-superficie p-3">
+            <li key={t.id} data-testid={`trimestre-${t.id}`} className={`flex flex-wrap items-center gap-3 rounded-3xl border-2 p-3 ${t.cerrado ? 'aviso-barrat' : 'border-linha bg-superficie'}`}>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-2 font-black">{t.nombre} <Etiqueta tono={t.cerrado ? 'error' : 'ok'}>{t.cerrado ? 'Barrat' : 'Dubèrt'}</Etiqueta></span>
+                {t.cerrado && (
+                  <span className="trim-barrat-sel mb-2 inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-base font-black tracking-wide uppercase">
+                    <Lock size={18} aria-hidden="true" /> Barrat
+                  </span>
+                )}
+                <span className="flex flex-wrap items-center gap-2 font-black text-tinta">{t.nombre} {!t.cerrado && <Etiqueta tono="ok">Dubèrt</Etiqueta>}</span>
+                {t.cerrado && quanBarrat(t) && <span className="block text-sm font-bold">Barrat {quanBarrat(t)}</span>}
                 <span className="block text-xs font-semibold text-suau">{t.modo === 'escrita' ? 'Comentari compartit' : 'Rubrica'} · {pl(c.Acabada, 'acabada', 'acabades')} · {pl(abiertas, 'pendenta', 'pendentes')}</span>
               </span>
               <Boton variante={t.cerrado ? 'secundario' : 'primario'} onClick={() => setCerrar({ id: t.id, nombre: t.nombre, cerrado: !t.cerrado })}>
@@ -145,10 +151,40 @@ export function VistaTrimestres() {
         <Confirmar titulo={cerrar.cerrado ? `Barrar eth ${cerrar.nombre}?` : `Tornar a dubrir eth ${cerrar.nombre}?`} textoOk={cerrar.cerrado ? 'Barrar' : 'Dubrir'} peligro={cerrar.cerrado}
           onCerrar={() => setCerrar(null)} onOk={() => { const c = cerrar; setCerrar(null); void ejecutar({ t: 'trimestre', trimestreId: c.id, cerrado: c.cerrado }); }}>
           {cerrar.cerrado
-            ? <p>Ja non se podràn cambiar eleccions, nòtes, tèxtes ni ajustaments d’aguest trimèstre, e era web der alumnat se barre. Sonque era direccion lo pòt tornar a dubrir.</p>
+            ? <><PendientesCierre trimestreId={cerrar.id} /><p className="mt-3">Ja non se podràn cambiar eleccions, nòtes, tèxtes ni ajustaments d’aguest trimèstre, e era web der alumnat se barre. Sonque era direccion lo pòt tornar a dubrir.</p></>
             : <p>Eth profesorat poderà tornar a cambiar eleccions e avaloracions d’aguest trimèstre.</p>}
         </Confirmar>
       )}
+    </div>
+  );
+}
+
+/** Lo que aún falta en el trimestre, con recuentos por grupo y por clase (antes de «Barrar»). */
+function PendientesCierre({ trimestreId }: { trimestreId: string }) {
+  const { estado } = useDatos();
+  const pc = pendientesCierre(estado, trimestreId);
+  const nombreGrupo = (g: { escenarioId: string; turno: number; etapa: string | null }) =>
+    `${escenario(estado, g.escenarioId)?.nombre ?? '—'} · Torn ${g.turno}${g.etapa ? ` · ${g.etapa}` : ''}`;
+  const total = (xs: { n: number }[]) => xs.reduce((a, x) => a + x.n, 0);
+  const bloques = [
+    { titulo: 'Avaloracions non acabades', filas: pc.evaluaciones.map(g => ({ k: nombreGrupo(g), n: g.n })), unidad: ['pendenta', 'pendentes'] as const },
+    { titulo: 'Tèxtes compartits non barradi', filas: pc.textos.map(g => ({ k: nombreGrupo(g), n: g.n })), unidad: ['tèxte', 'tèxtes'] as const },
+    { titulo: 'Informes non validats', filas: pc.informes.map(c => ({ k: estado.clases.find(x => x.id === c.claseId)?.nombre ?? c.claseId, n: c.n })), unidad: ['informe', 'informes'] as const },
+  ].filter(b => b.filas.length);
+  if (!bloques.length) return <p className="rounded-2xl bg-ok-suau p-3 font-bold text-ok">Tot ei a punt: cap d’avaloracion, tèxte o informe pendent.</p>;
+  return (
+    <div className="space-y-3" data-testid="pendents-barrar">
+      <p className="font-bold">Encara i a causes pendentes:</p>
+      {bloques.map(b => (
+        <section key={b.titulo} aria-label={b.titulo} className="rounded-2xl bg-avis-suau p-3">
+          <h3 className="flex items-baseline justify-between gap-2 text-sm font-black text-avis">{b.titulo} <span className="shrink-0">{pl(total(b.filas), b.unidad[0], b.unidad[1])}</span></h3>
+          <ul className="mt-1 max-h-48 space-y-0.5 overflow-y-auto text-sm">
+            {b.filas.map(f => (
+              <li key={f.k} className="flex justify-between gap-2"><span className="min-w-0 truncate">{f.k}</span><b className="shrink-0 tabular-nums">{f.n}</b></li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

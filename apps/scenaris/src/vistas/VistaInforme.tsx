@@ -4,7 +4,7 @@ import { useSesion } from '../sesion';
 import { Boton, EstadoChip, Etiqueta, Modal, Selector, Tarjeta, Volver } from '../ui';
 import { ajustePendiente, documentoDe, escenario, esTutorDe, esDireccion, EXPLICACION_MEDIA, informe, type ModoMedia } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
-import { claseDeAlumno, trimestreDe } from '../componentes/comun';
+import { claseDeAlumno, trimestreDe, AvisoBarrat } from '../componentes/comun';
 import { PastillaEsc } from '../componentes/Escenario';
 
 const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(2).replace('.', ','));
@@ -13,7 +13,7 @@ const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(2).replace('.'
 export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trimestreId: string }) {
   const { estado, ejecutar, avisar, yo } = useDatos();
   const { tornar } = useSesion();
-  const puedeAjustar = esDireccion(yo) || esTutorDe(estado, yo, claseDeAlumno(estado, alumnoId).id);
+  const puedeAjustar = !trimestreDe(estado, trimestreId).cerrado && (esDireccion(yo) || esTutorDe(estado, yo, claseDeAlumno(estado, alumnoId).id));
   const modo = estado.config.modoMedia;
   const [ajustando, setAjustando] = useState<{ objetivo: string; titulo: string; calculada: number | null } | null>(null);
   const [valor, setValor] = useState('');
@@ -76,6 +76,7 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
             return <li key={p.id} className="flex items-center gap-1.5 rounded-full border-2 border-linha bg-superficie py-0.5 pr-1.5 pl-0.5"><PastillaEsc e={e} mida="sm" /><b className="font-black">{e.nombre}</b><EstadoChip estado={p.estado} /></li>;
           })}
         </ul>
+        <AvisoBarrat trimestreId={trimestreId} className="mt-3" />
       </div>
 
       {puedeAjustar && doc.estado === 'Entà revisar' && (
@@ -84,7 +85,7 @@ export function VistaInforme({ alumnoId, trimestreId }: { alumnoId: string; trim
           <Boton onClick={validar}><CheckCircle2 size={16} /> Validar er informe</Boton>
         </div>
       )}
-      {esDireccion(yo) && doc.estado === 'Validat' && (
+      {esDireccion(yo) && doc.estado === 'Validat' && !tri.cerrado && (
         <Boton variante="secundario" onClick={() => void ejecutar({ t: 'reabrirInforme', alumnoId, trimestreId })}>Tornar a dubrir er informe (direccion)</Boton>
       )}
 

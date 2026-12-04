@@ -44,6 +44,18 @@ camino que la AEE (ADR 0005 y 0008). Datos de menores: notas, textos cualitativo
   *Ciclos (ronda 3, CONFIRMADO):* `GET /api/estat` recorta el estado de cada docente a sus ciclos (`ciclosDe`:
   responsable de un escenario activo del ciclo o sustituto de quien lo es, tutor de una clase del ciclo, o
   responsable de una evaluación de un alumno del ciclo; `recortarACiclos`). La dirección y la administración, todo.
+  *Evaluar como excepción (ronda 4, 2026-12-04, CONFIRMADO por el usuario):* lo mismo vale al EVALUAR: notas de
+  rúbrica, barrar/tornar a dubrir una evaluación, absencias, texto compartido del 2.º trimestre y ajustes/validación
+  de informes de un grupo o alumno del que la dirección no es responsable (ni sustituta) o tutora. La primera
+  escritura en ese grupo pide «Confirmar era excepcion» (sin motivo) y no se vuelve a pedir en la sesión; tornar a
+  dubrir (evaluación, turno de texto, informe) pide siempre motivo. El servidor exige `excepcio: true`
+  (`poderes.ts`: `poderParticipacion`, `poderInforme`; 422 `MENSAJE_FORA_GROP`, `MENSAJE_FORA_TUTORIA_INFORME`,
+  `MENSAJE_MOTIU_EXCEPCION`) y lo anota en el registro («Excepcion de direccion … · Excepcion confirmada (fòra des
+  sòns grops | fòra dera tutoria | tornar a dubrir) · Motiu: …»). Ver no pide nada.
+  *Trimestre barrat (ronda 4):* `trimestres.barrat_at` y `barrat_per` (migración 0007, compatible: columnas nulas)
+  guardan cuándo y quién lo barró; al dubrir se vacían. La interfaz lo enseña en todas partes (candado y rayado en
+  los selectores, banda «… barrat · sonque consulta», pantallas de solo consulta) y la consola lista lo pendiente
+  antes de barrar (`pendientesCierre`).
   *Enlace elección → evaluación (2026-12-04):* siempre activo, sin interruptor; `GET /api/estat` repara en silencio
   las elecciones «Enregistrada» que ya se pueden enlazar (`repararEnlaces`).
 - **Alumnado (ADR 0004):** solo usuario escolar, y **solo mientras la dirección tiene un turno abierto** (si no, la

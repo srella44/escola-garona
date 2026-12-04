@@ -1,4 +1,5 @@
-import type { Cuerpo } from './http';
+import type { Excepcion } from '@garona/reglas-escenarios';
+import { booleano, texto, type Cuerpo } from './http';
 import type { Ctx, Env, Usuario } from './tipos';
 
 export type Manejador = (ctx: Ctx, b: Cuerpo) => Promise<Response> | Response;
@@ -17,3 +18,10 @@ export interface Ruta {
 }
 
 export const quien = (u: Usuario) => ({ id: u.id, nombre: u.nombre });
+
+/**
+ * Dirección y administración: excepción confirmada en la interfaz («excepcio: true»), con su motivo cuando la regla
+ * lo pide («motiuExcepcio»). Sin ella, lo que un docente no podría hacer se rechaza (reglas del paquete).
+ */
+export const excepcio = (b: Cuerpo): Excepcion | undefined =>
+  (booleano(b, 'excepcio', false) ? { motivo: texto(b, 'motiuExcepcio', { max: 500, opcional: true }) || undefined } : undefined);

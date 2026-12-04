@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ClipboardCheck, ListChecks } from 'lucide-react';
 import {
-  ListaGrupos, agrupar, claseDeAlumno, clasesConAlumnos,
+  ListaGrupos, agrupar, claseDeAlumno, clasesConAlumnos, AvisoBarrat, opcionesTrimestre,
 } from '../componentes/comun';
 import { BarraApilada, COLOR_ESTADO, Cabecera, Chips, LeyendaPuntos, Segmentado, Selector, Vacio } from '../ui';
 import { esResponsable, esDireccion, contarEstados, type Participacion } from '@garona/reglas-escenarios';
@@ -37,7 +37,8 @@ export function VistaSeguimiento({ general }: { general: boolean }) {
       ) : (
         <>
           <Segmentado etiqueta="Trimèstre" valor={tri} onCambio={setTri}
-            opciones={[{ v: 'toti', t: 'Toti' }, ...estado.trimestres.map(t => ({ v: t.id, t: `T${t.numero}`, aria: t.nombre }))]} />
+            opciones={[{ v: 'toti', t: 'Toti' }, ...opcionesTrimestre(estado)]} />
+          <AvisoBarrat trimestreId={tri} />
           {general && (
             <div className="grid grid-cols-2 gap-2">
               <Selector etiqueta="Classa" valor={clase} onCambio={setClase} opciones={[{ v: '', t: 'Totes' }, ...clasesConAlumnos(estado).map(x => ({ v: x.id, t: x.nombre }))]} />

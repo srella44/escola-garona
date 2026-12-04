@@ -185,12 +185,12 @@ export const COLOR_ESTADO = { Acabada: '#21a366', 'En cors': '#2b59c3', Pendent:
 
 /** Control segmentado (trimestre, turno…): una fila de botones de ≥ 44 px, uno activo. */
 export function Segmentado<T extends string>({ valor, opciones, onCambio, etiqueta, className = '' }:
-  { valor: T; opciones: { v: T; t: ReactNode; disabled?: boolean; aria?: string }[]; onCambio: (v: T) => void; etiqueta: string; className?: string }) {
+  { valor: T; opciones: { v: T; t: ReactNode; disabled?: boolean; aria?: string; barrat?: boolean }[]; onCambio: (v: T) => void; etiqueta: string; className?: string }) {
   return (
     <div role="group" aria-label={etiqueta} className={`flex gap-1 rounded-[1.25rem] border-2 border-linha bg-superficie p-1 ${className}`}>
       {opciones.map(o => (
         <button key={o.v} type="button" disabled={o.disabled} aria-pressed={valor === o.v} aria-label={o.aria} onClick={() => onCambio(o.v)}
-          className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl px-2 text-sm font-bold transition disabled:opacity-40 ${valor === o.v ? 'bg-blau text-white shadow-sm' : 'text-tinta enabled:hover:bg-fons'}`}>
+          className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl px-2 text-sm font-bold transition disabled:opacity-40 ${o.barrat ? (valor === o.v ? 'trim-barrat-sel shadow-sm' : 'trim-barrat') : valor === o.v ? 'bg-blau text-white shadow-sm' : 'text-tinta enabled:hover:bg-fons'}`}>
           {o.t}
         </button>
       ))}

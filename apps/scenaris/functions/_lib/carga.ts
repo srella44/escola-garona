@@ -109,6 +109,7 @@ export class Carga {
     const res = (x: D1Result) => x.results as R[];
     const trimestres: Trimestre[] = res(tri).map(r => ({
       id: String(r.id), nombre: String(r.nom), numero: Number(r.numero) as 1 | 2 | 3, cerrado: r.estat === 'Barrat', modo: r.mode === 'escrita' ? 'escrita' : 'rubrica',
+      ...(r.estat === 'Barrat' && r.barrat_at ? { cerradoAt: String(r.barrat_at), cerradoPor: str(r.barrat_per) ?? undefined } : {}),
     }));
     const clases: Clase[] = res(cla).map(r => ({ id: String(r.id), nombre: String(r.nom), nivel: String(r.nivell) as Nivel, grupo: String(r.grup), tutorId: str(r.tutor_id) }))
       .sort((a, b) => NIVELES.indexOf(a.nivel) - NIVELES.indexOf(b.nivel) || a.grupo.localeCompare(b.grupo));

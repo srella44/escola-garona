@@ -14,7 +14,10 @@ import type {
 
 export interface Perfil { id: string; nombre: string; usuario: string; rol: RolDocente }
 
-export type Accion =
+/** Cualquier acción puede llevar la excepción que la dirección ha confirmado en la interfaz (`excepcio` en la API). */
+export type Accion = AccionBase & { excepcion?: Excepcion };
+
+type AccionBase =
   | { t: 'elegir'; alumnoId: string; trimestreId: string; turno: number; escenarioId: string; excepcional?: boolean; motivo?: string; excepcion?: Excepcion }
   | { t: 'absent'; alumnoId: string; trimestreId: string; turno: number; excepcion?: Excepcion }
   | { t: 'suprimir'; alumnoId: string; trimestreId: string; turno: number; excepcion?: Excepcion }

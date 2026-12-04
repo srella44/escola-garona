@@ -2,7 +2,7 @@ import { useEffect, useRef, type TouchEvent } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, FileText, ListChecks, UserX } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
 import {
-  abierta, guardarModo, grupoDe, nombresResponsables, rutaGrupo, trimestrePorDefecto, turnosDe, alumnoDe, claseDeAlumno, trimestreDe,
+  abierta, guardarModo, grupoDe, nombresResponsables, rutaGrupo, trimestrePorDefecto, turnosDe, alumnoDe, claseDeAlumno, trimestreDe, AvisoBarrat, MarcaBarrat,
 } from '../componentes/comun';
 import { ChipEtapa, PastillaEsc } from '../componentes/Escenario';
 import { Rubrica } from '../componentes/Rubrica';
@@ -112,8 +112,9 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
           opciones={estado.trimestres.map(t => {
             const es = estadoTrim(t.id);
             return {
-              v: t.id, aria: `${t.nombre}${es.length ? '' : ', sense scenaris'}`,
+              v: t.id, aria: `${t.nombre}${t.cerrado ? ' (barrat)' : ''}${es.length ? '' : ', sense scenaris'}`, barrat: t.cerrado,
               t: <span className="flex flex-col items-center leading-tight sm:flex-row sm:gap-2">
+                {t.cerrado && <MarcaBarrat />}
                 <span>{t.numero}{t.numero === 1 ? 'èr' : 'au'} <span className="hidden sm:inline">trimèstre</span><span className="sm:hidden">trim.</span></span>
                 <Puntos estados={es} />
               </span>,
@@ -126,6 +127,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
           </button>
         )}
       </div>
+      <AvisoBarrat trimestreId={trimestreId} />
 
       {!filas.length && <Vacio>Encara non i a torns en {tri.nombre}.</Vacio>}
       {filas.length > 0 && (
@@ -171,7 +173,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
             <span className="min-w-0 truncate font-black">{escenario(estado, elegida.escenarioId)?.nombre} · Torn {elegida.turno}</span>
             <ChipEtapa etapa={etapaDeParticipacion(estado, elegida)} />
             <EstadoChip estado={elegida.estado} />
-            {(puedeEvaluar(estado, yo, elegida) || esTutorDe(estado, yo, clase.id)) && doc?.estado !== 'Validat' && (
+            {(puedeEvaluar(estado, yo, elegida) || esTutorDe(estado, yo, clase.id)) && doc?.estado !== 'Validat' && !tri.cerrado && (
               <button type="button" onClick={() => absencia(elegida)}
                 className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-suau hover:bg-fons">
                 <UserX size={15} /> {elegida.estado === 'ABSENT' ? 'Desmercar absència' : 'Absència'}

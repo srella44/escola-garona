@@ -32,6 +32,8 @@
   --color-error-suau: #fde7ea;
   --color-info: #2b59c3;
   --color-info-suau: #e6edff;
+  --color-barrat: #3f5873;
+  --color-barrat-suau: #e9eef4;
   --font-sans: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --radius-4xl: 2rem;
 }
@@ -61,6 +63,11 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--color-blau); outline-offset: 2px; }
 li > button:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--color-blau), inset 0 0 0 5px #fff; }
+
+/* ---------- Trimestre barrat: gris pizarra calmado, rayado ---------- */
+.trim-barrat { background: repeating-linear-gradient(-45deg, var(--color-barrat-suau) 0 6px, #fff 6px 12px); color: var(--color-barrat); }
+.trim-barrat-sel { background: var(--color-barrat); color: #fff; }
+.aviso-barrat { background: var(--color-barrat-suau); color: var(--color-barrat); border: 2px solid color-mix(in srgb, var(--color-barrat) 25%, #fff); }
 
 /* ---------- Escenario: color e icono propios (`--esc` en el elemento) ---------- */
 .esc-icono { background: var(--esc); color: #fff; }

@@ -1,6 +1,6 @@
 import { marcarNoRealizado, participacionDe, registrarEleccion, suprimirEleccion } from '@garona/reglas-escenarios';
 import { Carga } from '../carga';
-import { quien, type Ruta } from '../comun';
+import { excepcio, quien, type Ruta } from '../comun';
 import { ejecutar } from '../guardar';
 import { booleano, entero, json, texto, type Cuerpo } from '../http';
 import { docenteDe, type Ctx } from '../tipos';
@@ -22,12 +22,6 @@ export function guardaSinDatos(ctx: Ctx, alumnoId: string, trimestreId: string, 
 const peticion = (b: Cuerpo) => ({
   alumnoId: texto(b, 'alumneId', { max: 80 }), trimestreId: texto(b, 'trimestreId', { max: 80 }), turno: entero(b, 'torn', { min: 1, max: 50 }),
 });
-/**
- * Dirección y administración: excepción confirmada en la interfaz («excepcio: true»), con su motivo cuando la regla
- * lo pide («motiuExcepcio»: turno no abierto). Sin ella, lo que un docente no podría hacer se rechaza.
- */
-const excepcio = (b: Cuerpo) => (booleano(b, 'excepcio', false) ? { motivo: texto(b, 'motiuExcepcio', { max: 500, opcional: true }) || undefined } : undefined);
-
 async function cargar(ctx: Ctx, p: ReturnType<typeof peticion>) {
   const c = await Carga.abrir(ctx);
   await c.paraEleccion(p.alumnoId, p.trimestreId, p.turno);

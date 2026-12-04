@@ -94,7 +94,9 @@ export function crearFuenteApi(): Fuente {
       return { estado: r.estado, yo: r.docente };
     },
     accion: async (a, local): Promise<ResultadoAccion> => {
-      const [ruta, cuerpo] = peticion(a);
+      const [ruta, base] = peticion(a);
+      // La excepción confirmada de la dirección va explícita en cualquier escritura.
+      const cuerpo = a.excepcion ? { ...base, excepcio: true, ...(a.excepcion.motivo ? { motiuExcepcio: a.excepcion.motivo } : {}) } : base;
       try {
         const extra = await pedir<Datos>('POST', ruta, cuerpo);
         return { ok: true, estado: local, extra };

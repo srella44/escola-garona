@@ -4,7 +4,7 @@ import { ArrowDown, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, 
 import { useSesion } from '../sesion';
 import { Boton, Confirmar } from '../ui';
 import { estaDeBaja, nombreAutor, nombresHoy,
-  deshacerRelleno, escenario, indicadoresDe, puedeEvaluar, siguientePendiente, rellenarBloque, siguienteIndicadorVacio, resumenBloque,
+  deshacerRelleno, escenario, trimestre, indicadoresDe, puedeEvaluar, siguientePendiente, rellenarBloque, siguienteIndicadorVacio, resumenBloque,
   type Docente, type Nota, type Participacion,
 } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
@@ -52,7 +52,8 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
 
   const cerrada = p.estado === 'Acabada';
   const puede = puedeEvaluar(estado, yo, p);
-  const bloqueada = cerrada || !puede || p.estado === 'ABSENT';
+  const barrat = !!trimestre(estado, p.trimestreId)?.cerrado;
+  const bloqueada = cerrada || barrat || !puede || p.estado === 'ABSENT';
   const valorados = INDICADORES.filter(i => p.notas[i.id] !== undefined).length;
   const puntuados = INDICADORES.filter(i => typeof p.notas[i.id] === 'number').length;
   const sinValor = INDICADORES.length - valorados;
@@ -130,7 +131,7 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
             <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
               <span><b className="text-base font-black">{valorados}/{INDICADORES.length}</b> <span className="text-suau">indicadors</span></span>
               <span className={`font-extrabold whitespace-nowrap ${bloqueada ? 'text-suau' : sinValor ? 'text-avis' : 'text-ok'}`}>
-                {bloqueada ? (cerrada ? 'Acabada' : 'Consulta e avaloracions') : sinValor ? pl(sinValor, 'pendent', 'pendents') : 'Complèt'}
+                {bloqueada ? (barrat ? 'Trimèstre barrat' : cerrada ? 'Acabada' : 'Consulta e avaloracions') : sinValor ? pl(sinValor, 'pendent', 'pendents') : 'Complèt'}
               </span>
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-linha" role="progressbar" aria-valuemin={0} aria-valuemax={INDICADORES.length} aria-valuenow={valorados}>
@@ -239,7 +240,9 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
       <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-linha bg-superficie/95 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-72" data-testid="barra-accion">
         <div className="mx-auto flex max-w-3xl items-center gap-2">
           {anterior !== undefined && <button type="button" aria-label="Alumne anterior" className={flecha} disabled={!anterior} onClick={() => anterior?.()}><ChevronLeft size={20} /></button>}
-          {puede && !cerrada && p.estado !== 'ABSENT' ? (
+          {barrat ? (
+            <p className="flex min-w-0 flex-1 items-center justify-center gap-1.5 truncate px-1 text-sm font-bold text-barrat"><Lock size={15} className="shrink-0" /> Trimèstre barrat · sonque consulta.</p>
+          ) : puede && !cerrada && p.estado !== 'ABSENT' ? (
             <Boton variante="accio" className="min-h-12 flex-1 text-base" disabled={!puntuados} onClick={() => (sinValor ? setConfirmar(true) : cerrar())}>
               <CheckCircle2 size={18} /> Barrar avaloracion
             </Boton>
@@ -255,7 +258,7 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
           {siguienteAlumno !== undefined && <button type="button" aria-label="Alumne següent" className={flecha} disabled={!siguienteAlumno} onClick={() => siguienteAlumno?.()}><ChevronRight size={20} /></button>}
         </div>
       </div>
-      {cerrada && (
+      {cerrada && !barrat && (
         <div className="space-y-1 rounded-3xl border-2 border-ok/25 bg-ok-suau p-3 text-sm text-ok">
           <p><b>Avaloracion acabada.</b> Sonque era direccion la pòt tornar a dubrir.</p>
           {puede && !siguiente && <p className="font-bold">Non te demore cap alumne pendent en aguest trimèstre.</p>}

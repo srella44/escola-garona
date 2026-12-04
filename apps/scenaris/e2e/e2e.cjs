@@ -511,7 +511,7 @@ async function main() {
       await area.fill(`${await area.inputValue()} Eth mèn tèxte (prova).`);
       // La dirección guarda el mismo documento antes (otro navegador).
       const doc = sd.documentos.find(dd => dd.alumnoId === objetivo && dd.trimestreId === 't2');
-      const r = await post(d, `/api/avaloracions/${part.id}/text`, { texte: `${doc.texto} Nòta dera direccion (prova).`, revisio: doc.revision });
+      const r = await post(d, `/api/avaloracions/${part.id}/text`, { texte: `${doc.texto} Nòta dera direccion (prova).`, revisio: doc.revision, excepcio: true });
       if (!r.ok()) throw new Error(`direccion ${r.status()}`);
       await x.getByRole('button', { name: 'Sauvar', exact: true }).click();
       await x.getByText('Conflicte: non s’a sauvat arren').waitFor();
@@ -545,6 +545,76 @@ async function main() {
       await tutor.captura('informe-validat');
       sinErrores(tutor, 'tutor');
     });
+
+    // ---------------------------------------------------------------- Dirección evaluando fuera de sus grupos
+    /** Ficha de un alumno desde «Classes» (buscador), en un trimestre. */
+    const fichaDe = async (page, nombre, tri) => {
+      await page.goto(BASE);
+      await inici(page);
+      await page.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Classes' }).click();
+      await page.getByRole('main').getByLabel('Cercar un alumne…').fill(nombre.split(' ')[0]);
+      await page.getByRole('main').locator('ul li button', { hasText: nombre }).first().click();
+      await page.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: tri }).click();
+    };
+    await paso('dirección · evaluar un grupo ajeno: «Confirmar era excepcion» una vez por grupo; queda en el registro', async () => {
+      await d.setViewportSize({ width: 390, height: 844 });
+      await d.goto(BASE);
+      await inici(d);
+      const s = await estado(d);
+      const p = s.participaciones.find(x => x.trimestreId === 't1' && x.estado === 'Pendent' && !x.responsables.includes('d-admin')
+        && s.rubricas.some(r => r.id === x.rubricaId));
+      if (!p) throw new Error('sin evaluación pendiente en T1');
+      const nom = s.alumnos.find(a => a.id === p.alumnoId).nombre;
+      await fichaDe(d, nom, /^1èr/);
+      await d.getByRole('list', { name: 'Scenaris deth trimèstre' }).getByRole('button', { name: new RegExp(`Torn ${p.turno}`) }).click();
+      await d.getByTestId('barra-rubrica').waitFor();
+      const filas = d.getByRole('group', { name: /^Indicador / });
+      await filas.first().getByRole('button', { name: '3', exact: true }).click();
+      const dlg = d.getByRole('dialog', { name: 'Confirmar era excepcion' });
+      await dlg.waitFor();
+      if (!/Non ès responsable d’aguest grop/.test(await dlg.textContent())) throw new Error('texto del diálogo');
+      if (await dlg.getByRole('textbox').count()) throw new Error('evaluar no pide motivo');
+      await dir.captura('excepcion-avalorar');
+      await d.setViewportSize({ width: 1280, height: 800 });
+      await dir.captura('excepcion-avalorar-ample');
+      await d.setViewportSize({ width: 390, height: 844 });
+      await confirmarPoder(d);
+      await filas.first().getByRole('button', { name: '3', exact: true, pressed: true }).waitFor();
+      // Mismo grupo: ya no se vuelve a preguntar.
+      await filas.nth(1).getByRole('button', { name: '2', exact: true }).click();
+      await filas.nth(1).getByRole('button', { name: '2', exact: true, pressed: true }).waitFor();
+      await d.waitForTimeout(400);
+      if (await dlg.count()) throw new Error('se vuelve a preguntar en el mismo grupo');
+      let s2 = await estado(d);
+      for (let i = 0; i < 20 && Object.keys(s2.participaciones.find(x => x.id === p.id).notas).length < Object.keys(p.notas).length + 2; i++) { await d.waitForTimeout(250); s2 = await estado(d); }
+      if (Object.keys(s2.participaciones.find(x => x.id === p.id).notas).length < Object.keys(p.notas).length + 2) throw new Error('notas de la dirección no guardadas');
+      if (!s2.registro.some(r => r.accion === 'Excepcion de direccion' && /fòra des sòns grops/.test(r.detalle))) throw new Error('excepción no registrada');
+      // Sin «excepcio» la API lo rechaza.
+      const ind = Object.keys(p.notas).length ? null : s2.rubricas.find(r => r.id === p.rubricaId).indicadores.at(-1).id;
+      if (ind) {
+        const r = await post(d, `/api/avaloracions/${p.id}/notes`, { canvis: { [ind]: 1 } });
+        if (r.status() !== 422 && r.status() !== 403) throw new Error(`notas sin excepción: ${r.status()}`);
+      }
+      sinErrores(dir, 'direccio');
+    });
+    await paso('dirección · tornar a dubrir un informe validado pide motivo', async () => {
+      await fichaDe(d, nomObj, /^2au/);
+      await d.getByRole('button', { name: /^Informe deth/ }).click();
+      await d.getByRole('button', { name: /Tornar a dubrir \(direccion\)/ }).click();
+      const dlg = d.getByRole('dialog', { name: 'Confirmar era excepcion' });
+      await dlg.waitFor();
+      if (!await dlg.getByRole('button', { name: 'Contunhar' }).isDisabled()) throw new Error('tornar a dubrir sin motivo');
+      await dlg.getByRole('textbox').fill('Error en validar (prova)');
+      await dir.captura('excepcion-reobrir');
+      await dlg.getByRole('button', { name: 'Contunhar' }).click();
+      await aviso(d, /Informe tornat a dubrir/);
+      const s = await estado(d);
+      if (!s.registro.some(r => r.accion === 'Excepcion de direccion' && /Motiu: Error en validar/.test(r.detalle))) throw new Error('motivo no registrado');
+      sinErrores(dir, 'direccio');
+    });
+    // La consola sigue desde «Inici» (la ficha esconde la barra de navegación).
+    await d.goto(BASE);
+    await inici(d);
 
     // ---------------------------------------------------------------- Classes
     await paso('classes · vista general por nivel y clase con «Agrupar: Per estat» recordado', async () => {
@@ -604,6 +674,11 @@ async function main() {
       await f.getByLabel('Repetís-lo').fill(PIN_NOU);
       await f.getByRole('button', { name: 'Activar e entrar' }).click();
       await inici(n.page);
+      // Sin escenarios ni tutoría: «Distribucion Scenaris» explica que aún no tiene ciclo.
+      await menuMes(n.page, 'Distribucion Scenaris');
+      await n.page.getByTestId('sense-cicles').waitFor();
+      if (await n.page.getByRole('tablist', { name: 'Cicles' }).count()) throw new Error('pestañas sin ciclo');
+      await n.captura('sense-cicles');
       sinErrores(n, 'docent-nau');
     });
     await paso('consola · alumno nuevo con usuario escolar propuesto', async () => {
@@ -1336,6 +1411,85 @@ async function main() {
       await u.unroute('**/version.json*');
       await alDia();
       sinErrores(act, 'actualizacion');
+    });
+
+    // ---------------------------------------------------------------- Trimestre barrat
+    await paso('trimestre barrat · la consola lista lo pendiente; barrado: candado, «Barrat» y «sonque consulta» en todas partes', async () => {
+      await d.setViewportSize({ width: 390, height: 844 });
+      await d.goto(BASE);
+      await inici(d);
+      await menuMes(d, 'Trimèstres');
+      await d.getByTestId('trimestre-t1').getByRole('button', { name: /Barrar/ }).click();
+      const dlg = d.getByRole('dialog', { name: /^Barrar eth 1èr trimèstre/ });
+      const pend = dlg.getByTestId('pendents-barrar');
+      await pend.waitFor();
+      if (!await pend.getByRole('region', { name: 'Avaloracions non acabades' }).count()) throw new Error('sin evaluaciones pendientes por grupo');
+      if (!/Torn \d/.test(await pend.textContent())) throw new Error('pendientes sin grupo');
+      await dir.captura('barrar-pendents');
+      await d.setViewportSize({ width: 1280, height: 800 });
+      await dir.captura('barrar-pendents-ample');
+      await dlg.locator('button', { hasText: /^Barrar$/ }).click();
+      const fila = d.getByTestId('trimestre-t1');
+      await fila.getByText(/^Barrat eth \d\d\/\d\d\/\d{4} per /).waitFor();
+      await dir.captura('trimestres-barrat-ample');
+      await d.setViewportSize({ width: 390, height: 844 });
+      await dir.captura('trimestres-barrat');
+      const s = await estado(d);
+      const t1 = s.trimestres.find(x => x.id === 't1');
+      if (!t1.cerrado || !t1.cerradoAt || !t1.cerradoPor) throw new Error(`trimestre sin fecha/autor: ${JSON.stringify(t1)}`);
+      await d.getByRole('button', { name: 'Seguiment generau' }).click();
+      await d.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^1èr trimèstre \(barrat\)/ }).click();
+      await d.getByTestId('trimestre-barrat').waitFor();
+      await dir.captura('seguiment-barrat');
+      sinErrores(dir, 'direccio');
+
+      // La tutora: selectores con candado y la banda en cada pantalla del trimestre.
+      const b = await abrir(browser, 'barrat', { permitidos: [/status of 4\d\d/] });
+      ctxs.push(b);
+      const bp = b.page;
+      await entrar(bp, 'aura.demo');
+      await inici(bp);
+      const banda = async () => {
+        const x = bp.getByTestId('trimestre-barrat');
+        await x.waitFor();
+        if (!/1èr trimèstre barrat · sonque consulta/.test(await x.textContent())) throw new Error('texto de la banda');
+      };
+      const elegirT1 = () => bp.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^1èr trimèstre \(barrat\)/ }).click();
+      await bp.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Classes' }).click();
+      await bp.getByRole('button', { name: /^4au A · era mia tutoria/ }).click();
+      await elegirT1();
+      await banda();
+      await b.captura('classa');
+      await menuMes(bp, 'Es mèns scenaris');
+      await elegirT1();
+      await banda();
+      await b.captura('mens-scenaris');
+      await menuMes(bp, 'Distribucion Scenaris');
+      await elegirT1();
+      await banda();
+      await b.captura('distribucion');
+      await bp.setViewportSize({ width: 1280, height: 800 });
+      await b.captura('distribucion-ample');
+      await bp.setViewportSize({ width: 390, height: 844 });
+      // Rúbrica y informe: sin notas editables ni botones de guardar.
+      const sb = await estado(bp);
+      const p = sb.participaciones.find(x => x.trimestreId === 't1' && x.estado !== 'ABSENT' && sb.alumnos.find(a => a.id === x.alumnoId)?.claseId === 'c-4a');
+      const nom = sb.alumnos.find(a => a.id === p.alumnoId).nombre;
+      await fichaDe(bp, nom, /^1èr/);
+      await banda();
+      await bp.getByRole('list', { name: 'Scenaris deth trimèstre' }).getByRole('button', { name: new RegExp(`Torn ${p.turno}`) }).click();
+      await bp.getByTestId('barra-accion').getByText('Trimèstre barrat · sonque consulta.').waitFor();
+      if (await bp.getByRole('button', { name: 'Barrar avaloracion' }).count()) throw new Error('«Barrar avaloracion» en trimestre barrat');
+      const nota = bp.getByRole('group', { name: /^Indicador / }).first().getByRole('button', { name: '1', exact: true });
+      if (await nota.count() && !await nota.isDisabled()) throw new Error('nota editable en trimestre barrat');
+      await b.captura('rubrica');
+      await bp.getByRole('button', { name: /^Informe deth/ }).click();
+      await banda();
+      if (await bp.getByRole('button', { name: /Validar er informe|^Ajustar / }).count()) throw new Error('informe editable en trimestre barrat');
+      await b.captura('informe');
+      await bp.setViewportSize({ width: 1280, height: 800 });
+      await b.captura('informe-ample');
+      sinErrores(b, 'barrat');
     });
 
     // ---------------------------------------------------------------- Bloqueos

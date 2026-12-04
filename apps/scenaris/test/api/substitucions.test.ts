@@ -62,7 +62,7 @@ describe('bajas temporales · API', () => {
     expect((await m.pedir('POST', `/api/direccio/baixes/${id}/fi`, {}, { cookie: admin })).estado).toBe(422);
     expect((await estado(m, aura)).participaciones.find(x => x.id === p.id)).toMatchObject({ estado: 'Acabada', autorId: 'd-m2', sustituyeA: 'd-t4a' });
     // La dirección la reabre: ahora escribe la titular y el sustituto ya no.
-    expect((await m.pedir('POST', `/api/avaloracions/${p.id}/reobrir`, {}, { cookie: admin })).estado).toBe(200);
+    expect((await m.pedir('POST', `/api/avaloracions/${p.id}/reobrir`, { excepcio: true, motiuExcepcio: 'Prova' }, { cookie: admin })).estado).toBe(200);
     expect((await notas(m, elna, p, ind, 2)).estado).toBe(422);
     expect((await notas(m, aura, p, ind, 4)).estado).toBe(200);
     expect(m.sql(`SELECT avaluat_per, substitucio_de FROM participacions WHERE id = ?`, p.id)[0]).toEqual({ avaluat_per: 'd-t4a', substitucio_de: null });

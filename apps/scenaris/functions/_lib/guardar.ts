@@ -38,7 +38,8 @@ export function sentenciasCambios(ctx: Ctx, antes: EstadoEscenaris, despues: Est
   // Trimestres: reabrir primero; barrar al final (después de lo demás del lote).
   for (const [a, d] of diff(antes, despues, s => s.trimestres, x => x.id).cambiados) {
     if (a.cerrado === d.cerrado) continue;
-    const st = db.prepare(`UPDATE trimestres SET estat = ? WHERE id = ?`).bind(d.cerrado ? 'Barrat' : 'Obèrt', d.id);
+    const st = db.prepare(`UPDATE trimestres SET estat = ?, barrat_at = ?, barrat_per = ? WHERE id = ?`)
+      .bind(d.cerrado ? 'Barrat' : 'Obèrt', d.cerrado ? d.cerradoAt ?? null : null, d.cerrado ? d.cerradoPor ?? null : null, d.id);
     if (d.cerrado) cierres.push(st); else out.push(st);
   }
   if (!igual(antes.config, despues.config)) {

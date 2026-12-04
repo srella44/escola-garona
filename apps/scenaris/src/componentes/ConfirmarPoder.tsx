@@ -25,13 +25,13 @@ export function textoPoder(p: PeticionPoder): string {
   return `${partes.join(' ')} Coma ${rol}, ${accion}. Vòs contunhar?`;
 }
 
-export function ConfirmarPoder({ peticion, onOk, onCerrar }: { peticion: PeticionPoder; onOk: (e: Excepcion) => void; onCerrar: () => void }) {
+/** Diálogo genérico: el texto (poder y consecuencia) y si pide motivo. */
+export function ConfirmarPoder({ texto, conMotivo, admin, onOk, onCerrar }: { texto: string; conMotivo: boolean; admin: boolean; onOk: (e: Excepcion) => void; onCerrar: () => void }) {
   const [motivo, setMotivo] = useState('');
-  const conMotivo = peticion.poderes.includes('torn');
   return (
     <Modal titulo="Confirmar era excepcion" onCerrar={onCerrar}>
       <div className="space-y-3 text-sm" data-testid="confirmar-poder">
-        <p className="flex gap-2 rounded-2xl bg-avis-suau/60 p-3 font-semibold"><ShieldAlert size={18} className="shrink-0 text-avis" /> {textoPoder(peticion)}</p>
+        <p className="flex gap-2 rounded-2xl bg-avis-suau/60 p-3 font-semibold"><ShieldAlert size={18} className="shrink-0 text-avis" /> {texto}</p>
         {conMotivo && (
           <label className="block">
             <span className="text-xs font-bold text-suau">Motiu (obligatòri; quede en registre)</span>
@@ -39,7 +39,7 @@ export function ConfirmarPoder({ peticion, onOk, onCerrar }: { peticion: Peticio
               className="mt-1 w-full rounded-xl border-2 border-linha bg-superficie p-3" />
           </label>
         )}
-        {!conMotivo && <p className="text-xs text-suau">Quedarà en registre coma excepcion de {peticion.admin ? 'administracion' : 'direccion'}.</p>}
+        {!conMotivo && <p className="text-xs text-suau">Quedarà en registre coma excepcion de {admin ? 'administracion' : 'direccion'}.</p>}
         <div className="grid grid-cols-2 gap-2">
           <Boton variante="secundario" onClick={onCerrar}>Anullar</Boton>
           <Boton variante="accio" disabled={conMotivo && !motivo.trim()} onClick={() => onOk(conMotivo ? { motivo: motivo.trim() } : {})}>Contunhar</Boton>

@@ -3,7 +3,7 @@ import { useSinSauvar } from '@garona/actualizacion/react';
 import { actualizador } from '../version';
 import { AlertTriangle, Lock, NotebookPen, RotateCcw, Save } from 'lucide-react';
 import { Boton, Segmentado, Tarjeta } from '../ui';
-import { escenario, nombreAutor, puedeEvaluar, participacionDe, documentoDe, versionesDe, atribuirAutoria, puedeBarrarTorn, type Participacion, type Docente, type EstadoEscenaris } from '@garona/reglas-escenarios';
+import { escenario, nombreAutor, puedeEvaluar, participacionDe, documentoDe, versionesDe, atribuirAutoria, puedeBarrarTorn, trimestre, type Participacion, type Docente, type EstadoEscenaris } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { useDatos } from '../datos';
 
@@ -69,7 +69,8 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
   const esc = escenario(estado, p.escenarioId)!;
   const puede = puedeEvaluar(estado, yo, p);
   const validado = doc.estado === 'Validat';
-  const editable = puede && (p.estado === 'Pendent' || p.estado === 'En cors') && !validado;
+  const barrat = !!trimestre(estado, p.trimestreId)?.cerrado;
+  const editable = puede && !barrat && (p.estado === 'Pendent' || p.estado === 'En cors') && !validado;
   const sucio = borrador !== versionBase(estado, p, base);
   const cambiadoFuera = doc.revision !== base;
   // Texto escrito y aún sin sauvar: si llega una versión nueva, la pantalla de actualizar avisa de que se perderá.
@@ -169,15 +170,16 @@ export function TextoCompartido({ p, yo }: { p: Participacion; yo: Docente }) {
       )}
 
       {!editable && (
-        <div className={`flex flex-wrap items-center gap-3 rounded-2xl p-3 text-sm ring-1 ${p.estado === 'Acabada' && puede ? 'bg-ok-suau text-ok ring-ok/20' : 'bg-superficie text-suau ring-linha'}`}>
+        <div className={`flex flex-wrap items-center gap-3 rounded-2xl p-3 text-sm ring-1 ${barrat ? 'aviso-barrat' : p.estado === 'Acabada' && puede ? 'bg-ok-suau text-ok ring-ok/20' : 'bg-superficie text-suau ring-linha'}`}>
           <Lock size={16} className="shrink-0" />
           <span className="flex-1">
-            {validado ? 'Er informe ja ei validat peth tutor.'
+            {barrat ? 'Eth trimèstre ei barrat: eth tèxte sonque se pòt consultar.'
+              : validado ? 'Er informe ja ei validat peth tutor.'
               : !puede ? 'Consulta e avaloracions: escriuen es responsables d’aguest scenari.'
               : p.estado === 'ABSENT' ? 'Absència mercada: aguest torn non s’escriu.'
               : 'Eth tòn torn ei barrat. Gràcies!'}
           </span>
-          {puede && p.estado === 'Acabada' && !validado && <Boton variante="secundario" onClick={reabrir}><RotateCcw size={15} /> Tornar a dubrir</Boton>}
+          {puede && !barrat && p.estado === 'Acabada' && !validado && <Boton variante="secundario" onClick={reabrir}><RotateCcw size={15} /> Tornar a dubrir</Boton>}
         </div>
       )}
 
