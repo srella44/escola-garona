@@ -83,7 +83,8 @@ export interface Fuente {
   salir(): Promise<void>;
   cambiarPin(actual: string, pin: string, pin2: string): Promise<void>;
   /** Clave de enlace con Tutoria (ADR 0022): la activa (sin el secreto), crear una nueva (se ve una vez) y revocarla. */
-  clauEnllac(): Promise<EstatClauEnllac | null>;
+  /** `undefined`: el enlace no está activado para este docente (no se enseña nada). */
+  clauEnllac(): Promise<EstatClauEnllac | null | undefined>;
   crearClauEnllac(): Promise<{ clau: string; estat: EstatClauEnllac }>;
   revocarClauEnllac(): Promise<void>;
   estado(): Promise<{ estado: EstadoEscenaris; yo: Docente }>;

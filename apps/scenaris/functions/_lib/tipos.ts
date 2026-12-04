@@ -13,6 +13,8 @@ export interface Env {
   ASSETS?: Fetcher;
   /** Orígenes permitidos además del de la propia petición (separados por comas), p. ej. el de `wrangler pages dev`. */
   ORIGENS?: string;
+  /** Docentes (ids, separados por comas) que pueden usar el enlace con Tutoria (ADR 0022). Sin la variable, nadie. */
+  TUTORIA_ENLLAC?: string;
 }
 
 /** Docente de la petición (sesión válida). */

@@ -39,18 +39,25 @@ export function preflight(req: Request): Response {
   });
 }
 
+/** Solo los docentes de `TUTORIA_ENLLAC` (variable de Cloudflare, ids separados por comas) usan el enlace; sin ella, nadie. */
+export const enllacPermes = (ctx: Ctx, docenteId: string) =>
+  (ctx.env.TUTORIA_ENLLAC ?? '').split(',').map(x => x.trim()).filter(Boolean).includes(docenteId);
+const noPermes = () => new ErrorApi(403, 'enllac_non_permes', 'Er enllaç damb Tutoria non ei activat entà tu.');
+
 const pista = (clau: string) => `${clau.slice(0, 4)}…${clau.slice(-4)}`;
 const estadoClau = (r: Record<string, unknown> | null) => (r ? { pista: String(r.pista), creada: String(r.creat), darrerUs: str(r.darrer_us) } : null);
 
 /** GET /api/enllac/clau: la clave activa (sin el secreto) o null. */
 async function verClau(ctx: Ctx) {
   const u = requerirUsuario(ctx);
-  return json({ clau: estadoClau(await fila(ctx.db, `SELECT pista, creat, darrer_us FROM claus_enllac WHERE docent_id = ? AND revocada IS NULL`, u.id)) });
+  if (!enllacPermes(ctx, u.id)) return json({ permes: false, clau: null });
+  return json({ permes: true, clau: estadoClau(await fila(ctx.db, `SELECT pista, creat, darrer_us FROM claus_enllac WHERE docent_id = ? AND revocada IS NULL`, u.id)) });
 }
 
 /** POST /api/enllac/clau: clave nueva (revoca la anterior). Es la única vez que se devuelve en claro. */
 async function crearClau(ctx: Ctx) {
   const u = requerirUsuario(ctx);
+  if (!enllacPermes(ctx, u.id)) throw noPermes();
   const clau = `scn_${tokenNuevo()}`;
   await ctx.db.batch([
     ctx.db.prepare(`UPDATE claus_enllac SET revocada = ? WHERE docent_id = ? AND revocada IS NULL`).bind(ctx.instante, u.id),
@@ -83,7 +90,7 @@ async function exportar(ctx: Ctx) {
     ? await fila(ctx.db, `SELECT k.id, k.docent_id FROM claus_enllac k JOIN docents d ON d.id = k.docent_id
         WHERE k.hash = ? AND k.revocada IS NULL AND d.actiu = 1`, await sha256(clau))
     : null;
-  if (!r) {
+  if (!r || !enllacPermes(ctx, String(r.docent_id))) {
     if (ctx.azar() < 0.02) await purgarAcceso(ctx);
     throw claveInvalida();
   }

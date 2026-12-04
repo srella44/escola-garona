@@ -148,3 +148,23 @@ describe('enlace con Tutoria · exportación', () => {
     expect(ses.cabeceras.get('Access-Control-Allow-Origin')).toBeNull();
   });
 });
+
+describe('enlace con Tutoria · solo los docentes activados (TUTORIA_ENLLAC)', () => {
+  it('fuera de la lista: no ve el apartado, no crea clave y una clave antigua deja de exportar', async () => {
+    const m = await montar();
+    const fuera = await m.entrar('d-t5a');
+    const ver = await m.pedir('GET', '/api/enllac/clau', undefined, { cookie: fuera });
+    expect(ver.datos).toMatchObject({ permes: false, clau: null });
+    expect((await m.pedir('POST', '/api/enllac/clau', {}, { cookie: fuera })).estado).toBe(403);
+    expect(m.sql(`SELECT count(*) AS n FROM claus_enllac`)[0].n).toBe(0);
+
+    const { clau } = await clauDe(m, 'd-t4a');
+    expect((await exportar(m, clau)).estado).toBe(200);
+    m.env.TUTORIA_ENLLAC = 'd-admin';
+    expect((await exportar(m, clau)).estado).toBe(401);
+    const dentro = await m.entrar('d-t4a');
+    expect((await m.pedir('GET', '/api/enllac/clau', undefined, { cookie: dentro })).datos).toMatchObject({ permes: false });
+    m.env.TUTORIA_ENLLAC = undefined;
+    expect((await exportar(m, clau)).estado).toBe(401);
+  });
+});

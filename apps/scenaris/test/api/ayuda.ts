@@ -18,7 +18,7 @@ let semilla: string[] | null = null;
 
 export async function montar(op: { sembrar?: boolean } = {}) {
   const db = crearD1();
-  const env: Env = { ESCOLA: db, PIN_PEBRE: PEBRE, IP_CLAU: 'ip-de-proves' };
+  const env: Env = { ESCOLA: db, PIN_PEBRE: PEBRE, IP_CLAU: 'ip-de-proves', TUTORIA_ENLLAC: 'd-admin, d-t4a,d-t4b,d-m2' };
   const reloj = { instante: INSTANTE_DEMO };
   const azar = { valor: 1 };
   let n = 0;

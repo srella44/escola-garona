@@ -39,7 +39,7 @@ let fallos = 0;
 const resultados = [];
 
 async function arrancarServidor() {
-  const p = spawn('npx', ['-y', WRANGLER, 'pages', 'dev', 'dist', '--port', String(PUERTO)], { cwd: RAIZ, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const p = spawn('npx', ['-y', WRANGLER, 'pages', 'dev', 'dist', '--port', String(PUERTO), '--binding', 'TUTORIA_ENLLAC=d-t4a'], { cwd: RAIZ, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let log = '';
   p.stdout.on('data', d => { log += d; });
   p.stderr.on('data', d => { log += d; });

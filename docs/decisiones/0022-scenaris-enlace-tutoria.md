@@ -36,3 +36,6 @@ la rúbrica, comentarios e informes) y usarlo como evidencia, sin copiarlo a man
   límite, CORS), `packages/reglas-escenarios/test/enlace.test.ts` y el esquema; paso e2e del perfil.
 - Para usarlo: el tutor crea la clave en Scenaris y la pega en Tutoria (Ajustes › Enllaç damb Scenaris).
 - Migración segura antes del código (solo añade una tabla); el código nuevo la usa también al generar códigos.
+
+## Actualización (2026-12-04): solo para quien lo tiene activado
+A petición del usuario, el enlace no es para todo el profesorado. La variable de Cloudflare `TUTORIA_ENLLAC` (ids de docente separados por comas, fijada en el proyecto de Pages, no en el repositorio) dice quién lo usa; sin ella, nadie. Fuera de la lista: el perfil no enseña «Enllaç damb Tutoria» (`GET /api/enllac/clau` → `permes: false`), crear una clave da 403 y una clave ya creada deja de exportar (401) en cuanto el docente sale de la lista. Para dárselo a otro tutor, añadir su id a la variable.

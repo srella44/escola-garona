@@ -19,13 +19,15 @@ const fechaHora = (iso: string) => {
 export function EnllacTutoria() {
   const { avisar } = useDatos();
   const [estat, setEstat] = useState<EstatClauEnllac | null | undefined>(undefined);
+  // Solo los docentes con el enlace activado (TUTORIA_ENLLAC en el servidor) ven el apartado.
+  const [permes, setPermes] = useState(false);
   const [nova, setNova] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [ocupat, setOcupat] = useState(false);
   const [pregunta, setPregunta] = useState<'naua' | 'revocar' | null>(null);
   useEffect(() => {
     let viu = true;
-    fuente.clauEnllac().then(e => { if (viu) setEstat(e); }).catch(e => { if (viu) { setEstat(null); setError(mensajeError(e)); } });
+    fuente.clauEnllac().then(e => { if (viu && e !== undefined) { setPermes(true); setEstat(e); } }).catch(() => { /* sin permiso o sin red: no se enseña */ });
     return () => { viu = false; };
   }, []);
   const fer = async (f: () => Promise<void>) => {
@@ -47,6 +49,7 @@ export function EnllacTutoria() {
     if (!nova) return;
     try { await navigator.clipboard.writeText(nova); avisar('ok', 'Clau copiada.'); } catch { /* sense pòrtapapèrs: se còpie a man */ }
   };
+  if (!permes) return null;
   return (
     <details className="mb-4 rounded-2xl bg-fons px-3" open={nova !== null || undefined}>
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold"><Link2 size={16} /> Enllaç damb Tutoria</summary>

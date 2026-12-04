@@ -90,7 +90,7 @@ export function crearFuenteApi(): Fuente {
     activar: async (usuari, codi, pin, pin2) => (await pedir<{ usuari: Perfil }>('POST', '/api/acceso/activar', { usuari, codi, pin, pin2 })).usuari,
     salir: async () => { await pedir('POST', '/api/acceso/sortir'); },
     cambiarPin: async (actual, pin, pin2) => { await pedir('POST', '/api/acceso/pin', { actual, pin, pin2 }); },
-    clauEnllac: async () => (await pedir<{ clau: EstatClauEnllac | null }>('GET', '/api/enllac/clau')).clau,
+    clauEnllac: async () => { const r = await pedir<{ permes?: boolean; clau: EstatClauEnllac | null }>('GET', '/api/enllac/clau'); return r.permes === false ? undefined : r.clau; },
     crearClauEnllac: async () => pedir<{ clau: string; estat: EstatClauEnllac }>('POST', '/api/enllac/clau'),
     revocarClauEnllac: async () => { await pedir('POST', '/api/enllac/clau/revocar'); },
     estado: async () => {

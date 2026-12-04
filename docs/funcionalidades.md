@@ -240,3 +240,5 @@ Regla pura con tests (`packages/reglas-aee/test/final.test.ts`), servidor que va
 - «Eth mèn perfil › Enllaç damb Tutoria»: «Crear era clau» (se ve una sola vez, con «Copiar era clau»), después solo la pista, «Creada» y «Darrèr usatge»; «Clau naua» (revoca la anterior) y «Revocar», con confirmación. Solo en la app real (la demo no la enseña).
 - `GET /api/enllac/tutoria` (Bearer): solo lectura, tutoría efectiva del curso actual (también el sustituto), escenarios por trimestre y turno, notas por indicador, informes y su estado; CORS solo para Tutoria y localhost; límite como el acceso. Tabla `claus_enllac` (migración 0010).
 
+## Scenaris · enlace con Tutoria solo para quien lo tiene activado (2026-12-04, ADR 0022)
+- «Enllaç damb Tutoria» (perfil) y la exportación solo para los docentes de la variable `TUTORIA_ENLLAC` del proyecto de Cloudflare; el resto del profesorado no ve el apartado ni puede crear ni usar una clave. Tests en `apps/scenaris/test/api/enllac.test.ts`.
