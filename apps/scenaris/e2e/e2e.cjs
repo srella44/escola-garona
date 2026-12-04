@@ -375,7 +375,7 @@ async function main() {
       await fet.getByText(triat).waitFor();
       await web.captura('fet');
       await fet.getByRole('button', { name: 'D’acòrd!' }).click();
-      await w.getByText(/Fèt! ·/).waitFor();
+      await w.getByText(/Hèt! ·/).waitFor();
     });
     await paso('tutor de 4au B · ve la elección del alumno («alumne») y la puede revisar', async () => {
       const b = await abrir(browser, 'tutor-b');

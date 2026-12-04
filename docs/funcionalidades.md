@@ -22,7 +22,7 @@
   - Auei (lo pendiente primero, «Contunhar»), tutoría y clases, Scenari, Seguiment, ficha del alumno con rúbrica rápida (indicador «Sauvant…») o texto compartido (conflicto con el texto del servidor, «Partir deth tèxte actuau», «Sauvar e barrar»), informes de rúbrica (validar, ajustes con «revisar» si cambian las notas, regla de media de la dirección, «Imprimir») y del 2.º trimestre (versión para las familias, validar).
   - Eleccions (tutor o dirección): hoja alumno a alumno, 4.ª plaza del tutor, plaza de dirección con motivo, ABSENT, suprimir, marca «alumne» en lo elegido por el alumnado; la hoja no se vuelve a abrir si se cierra mientras guarda.
   - Consòla (dirección, ADR 0012): lista de secciones con su estado — Alumnat, Professorat (solo administración cambia), Tutories, Scenaris (carátula, etapas y responsables), Web der alumnat (turnos y enlace con «Comprovar enlaç»), Trimèstres (barrar/dubrir y rúbricas), Progrès y Configuracion (regla de la media, forma de las carátulas, registro).
-  - Web del alumnado en `/alumnat`: «Era web ei barrada» si no hay turno abierto; entrar con el usuario escolar; tarjetas con plazas, «JA REALIZAT», «COMPLÈT»; confirmar abajo; «Fèt!» y recorrido.
+  - Web del alumnado en `/alumnat`: «Era web ei barrada» si no hay turno abierto; entrar con el usuario escolar; tarjetas con plazas, «JA REALIZAT», «COMPLÈT»; confirmar abajo; «Hèt!» y recorrido.
   - PWA (manifiesto, iconos provisionales, service worker de carcasa), `public/_headers` con CSP estricta, Nunito en `/assets`, `wrangler.toml` (D1 `escola`, id marcador). E2E con Playwright (`npm run e2e`, 17 pasos).
   - Falta: pantalla de cambio de curso, alta e importación de alumnado, versión nueva de rúbrica, anular evaluaciones con copia, PDF propio de informes y de la clase.
 - `apps/biblioteca` · **demo local**. Catálogo público; quioscos de 4au y generau con tema propio (`src/temas.ts`), pasos guiados Prèstec / Retorn / Catalòg / Estat como en la app actual; préstamo por código de ejemplar (también sin ISBN) con ISBN como alternativa; devolución de un escaneo sin carnet; quiosco como dispositivo autorizado o revocado; bloqueo por vencidos, límite entre bibliotecas, permisos por curso, una prórroga; consola con préstamos, títulos y ejemplares (sinopsis IA ocultas hasta verificar), carnets imprimibles, incidencias con vuelta a circulación, inventario y registro. 26 tests.
@@ -40,7 +40,7 @@
 - Alumnat (buscador, tutoría, clases) e Informes (informes de la tutoría por trimestre y estadísticas por clase).
 - Eleccions: tarjetas de escenario con barra de plazas (verde · ámbar la última · rojo COMPLÈT); la hoja de un alumno solo enseña lo que puede elegir (los ya hechos, ocultos con aviso).
 - Consòla › Progrès: progreso de la evaluación por clase y por docente («endarrèr» para quien va por detrás), por trimestre.
-- Web del alumnado: tarjetas como cromos (icono, color, frase, plazas), pasos «1 Aventura · 2 Confirmar · 3 Fèt!», hoja «Ja as triat!» con confeti CSS.
+- Web del alumnado: tarjetas como cromos (icono, color, frase, plazas), pasos «1 Aventura · 2 Confirmar · 3 Hèt!», hoja «Ja as triat!» con confeti CSS.
 - Pie de créditos con la píldora «Prètzhèt» (0/4 → 4/4 ✓ al verse), también en el acceso y en la web del alumnado.
 - «triar» unificado (interfaz y servidor; `POST /api/alumnat/triar`). E2E: 17 pasos (nuevos: por indicador y «Tot eth blòc a 3» con «Desfèr»).
 

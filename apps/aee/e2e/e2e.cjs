@@ -413,7 +413,7 @@ async function administracion(browser, ancho) {
     const sec = await tarea(page, /^Validar \d+ substitucions?/, 'Substitucions per validar');
     const todas = sec.getByRole('button', { name: 'Validar totes' });
     await (await todas.isVisible().catch(() => false) ? todas : sec.getByRole('button', { name: 'Validar' })).click();
-    await aviso(page, /validad|Fèt|substituc/i);
+    await aviso(page, /validad|Hèt|substituc/i);
     await sec.waitFor({ state: 'detached' });
     if (await page.getByTestId('per-her').getByRole('button', { name: /^Validar \d+ substitucion/ }).count()) throw new Error('la fila sigue');
   });

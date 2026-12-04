@@ -14,7 +14,7 @@ import { TarjetaAventura } from '../componentes/TarjetaAventura';
  * Web del alumnado de 4au a 6au (9–12 años; ADR 0004): solo existe mientras la dirección tiene un turno abierto.
  * Se entra con el usuario del correo escolar; el servidor limita los intentos (por IP y por usuario).
  * Tres pasos: «1 Aventura» (tarjetas grandes, como cromos, con icono, color, una frase y las plazas),
- * «2 Confirmar» (hoja abajo) y «3 Fèt!» (hoja de celebración «Ja as triat!» con confeti solo CSS).
+ * «2 Confirmar» (hoja abajo) y «3 Hèt!» (hoja de celebración «Ja as triat!» con confeti solo CSS).
  * Las tarjetas no disponibles se ven apagadas («COMPLÈT», «JA REALIZAT») y no se pueden tocar.
  */
 /** Cada cuánto vuelve a mirar la web cerrada si se ha abierto un turno. */
@@ -184,7 +184,7 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
                   </div>
                 )}
                 <div className="p-5 text-center">
-                  <p className="text-sm font-black text-ok">Fèt! · {t.trimestre} · {t.nom}</p>
+                  <p className="text-sm font-black text-ok">Hèt! · {t.trimestre} · {t.nom}</p>
                   <p className="esc-tinta mt-1 text-3xl font-black">{esc?.nombre ?? 'ABSENT'}</p>
                   {esc && <p className="font-semibold text-suau">{esc.espacio}</p>}
                   <p className="mt-3 text-sm font-semibold text-suau">Se te cau cambiar, parla damb eth tòn tutor.</p>
@@ -254,7 +254,7 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
   );
 }
 
-/** «3 Fèt!»: hoja de celebración con confeti (CSS; quieto con «reducir movimiento»). */
+/** «3 Hèt!»: hoja de celebración con confeti (CSS; quieto con «reducir movimiento»). */
 function Celebracion({ esc, torn, onCerrar }: { esc: EscenarioPublico; torn: string; onCerrar: () => void }) {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
@@ -281,9 +281,9 @@ function Celebracion({ esc, torn, onCerrar }: { esc: EscenarioPublico; torn: str
   );
 }
 
-/** Pasos: «1 Aventura · 2 Confirmar · 3 Fèt!». */
+/** Pasos: «1 Aventura · 2 Confirmar · 3 Hèt!». */
 function Pasos({ actual, centrat = false }: { actual: 1 | 2 | 3; centrat?: boolean }) {
-  const pasos = ['Aventura', 'Confirmar', 'Fèt!'];
+  const pasos = ['Aventura', 'Confirmar', 'Hèt!'];
   return (
     <ol className={`mb-3 flex gap-1.5 ${centrat ? 'relative justify-center' : ''}`} aria-label={`Pas ${actual} de 3`}>
       {pasos.map((p, i) => {

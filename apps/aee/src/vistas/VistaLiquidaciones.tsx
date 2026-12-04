@@ -78,7 +78,7 @@ function VistaLiquidacionesIn({ mes, setMes }: { mes: string; setMes: (m: string
   const actual = hechos.indexOf(false) === -1 ? 4 : hechos.indexOf(false) + 1;
   const v = (n: number) => (n === actual ? 'primario' : 'secundario');
   const avanzar = (ids: string[], destino: EstadoLiq, op: { fechaPago?: string } = {}) =>
-    void hacer({ t: 'avanzarLiq', mes, ids, destino, ...op }, { ok: 'Fèt.' });
+    void hacer({ t: 'avanzarLiq', mes, ids, destino, ...op }, { ok: 'Hèt.' });
   const docs = useDocumentos(mes);
 
   return (

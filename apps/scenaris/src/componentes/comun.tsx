@@ -210,7 +210,7 @@ export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false,
         ) : pendientes.length ? (
           <span className="shrink-0 rounded-full bg-avis-suau px-2 py-0.5 text-xs font-bold text-avis">{pendientes.length} pend.</span>
         ) : (
-          <span className="shrink-0 rounded-full bg-ok-suau px-2 py-0.5 text-xs font-bold text-ok">Fèt</span>
+          <span className="shrink-0 rounded-full bg-ok-suau px-2 py-0.5 text-xs font-bold text-ok">Hèt</span>
         )}
       </div>
       {abiertoG && (

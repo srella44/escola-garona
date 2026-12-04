@@ -60,7 +60,7 @@ export function VistaAvalorar() {
                         <p className="truncate font-black">{e?.nombre ?? '—'} <span className="font-bold text-suau">· Torn {g.turno}</span></p>
                         <p className="truncate text-xs font-semibold text-suau">{trimCorto(estado, g.trimestreId)} · {escrita ? 'tèxte compartit' : 'rubrica'} · {clases}</p>
                       </div>
-                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-black ${pend ? 'bg-avis-suau text-avis' : 'bg-ok-suau text-ok'}`}>{pend ? `${pend} pend.` : 'Fèt'}</span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-black ${pend ? 'bg-avis-suau text-avis' : 'bg-ok-suau text-ok'}`}>{pend ? `${pend} pend.` : 'Hèt'}</span>
                     </div>
                     <div className="mt-2.5 flex items-center gap-3">
                       <Puntos estados={g.parts.map(p => p.estado)} className="min-w-0 flex-1" />
