@@ -249,6 +249,10 @@ async function main() {
       await inici(t);
       await eleccionesT3(t);
       await t.getByTestId('torn-barrat').getByText('Torn acabat: sonque se pòt consultar.').waitFor();
+      { // La pestaña del turno acabado se distingue a simple vista: verde (como «Acabat»), no blanca como un turno cualquiera.
+        const fondo = await t.locator('button[data-estat="Acabat"]').first().evaluate(b => getComputedStyle(b).backgroundColor);
+        if (!/rgb\((23, 128, 78|226, 245, 234)\)/.test(fondo)) throw new Error(`pestaña de turno acabado sin el verde: ${fondo}`);
+      }
       if (!(await t.getByRole('main').locator('li > button', { hasText: a1.nombre }).first().isDisabled())) throw new Error('fila activa con el turno acabado');
       if (await t.getByRole('button', { name: /^Enregistrar/ }).count()) throw new Error('«Enregistrar N pendents» en un turno acabado');
       await t.getByRole('main').locator('li > button', { hasText: a1.nombre }).first().getByText('Sense scenari').waitFor();

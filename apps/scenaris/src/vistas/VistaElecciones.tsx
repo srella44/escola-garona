@@ -141,13 +141,17 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
           const act = t.id === turnoSel?.id;
           const et = estadoTurno(t);
           const cerrado = et === 'Pròxim' && !usable(t);
+          // Acabat: verde (como la etiqueta «Acabat»), tan reconocible de un vistazo como el punto naranja de «Dubèrt» o el candado de «Pròxim».
+          const acabat = et === 'Acabat';
           return (
             <button key={t.id} type="button" aria-pressed={act} onClick={() => cambiarTurno(t)} disabled={cerrado && !esAdmin} title={et}
-              aria-label={`${t.nombre} · ${et} · ${hechos}/${alumnos.length}`} data-proxim={cerrado || undefined}
-              className={`flex min-h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 px-3 text-sm font-extrabold ${cerrado ? 'cursor-not-allowed border-dashed border-linha bg-fons text-suau/70' : act ? 'border-blau bg-blau text-white' : 'border-linha bg-superficie hover:bg-fons'}`}>
-              <IconoTorn estado={et} />
+              aria-label={`${t.nombre} · ${et} · ${hechos}/${alumnos.length}`} data-proxim={cerrado || undefined} data-estat={et}
+              className={`flex min-h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 px-3 text-sm font-extrabold ${cerrado ? 'cursor-not-allowed border-dashed border-linha bg-fons text-suau/70' : acabat ? (act ? 'border-ok bg-ok text-white' : 'border-ok/60 bg-ok-suau text-ok hover:border-ok') : act ? 'border-blau bg-blau text-white' : 'border-linha bg-superficie hover:bg-fons'}`}>
+              <IconoTorn estado={et} size={acabat ? 16 : 13} />
               {t.nombre}
-              <span className={`rounded-full px-1.5 text-xs ${act ? 'bg-white/20' : cerrado ? '' : hechos === alumnos.length ? 'bg-ok-suau text-ok' : 'bg-avis-suau text-avis'}`}>{hechos}/{alumnos.length}</span>
+              {acabat
+                ? <span className={`rounded-full px-1.5 text-xs ${act ? 'bg-white/20' : 'bg-white/70'}`}>{hechos}/{alumnos.length}</span>
+                : <span className={`rounded-full px-1.5 text-xs ${act ? 'bg-white/20' : cerrado ? '' : hechos === alumnos.length ? 'bg-ok-suau text-ok' : 'bg-avis-suau text-avis'}`}>{hechos}/{alumnos.length}</span>}
             </button>
           );
         })}

@@ -7,7 +7,7 @@ import type { EstadoTurno } from '@garona/reglas-escenarios';
  */
 export function IconoTorn({ estado, size = 13 }: { estado: EstadoTurno; size?: number }) {
   if (estado === 'Dubèrt') return <span className="size-2 shrink-0 rounded-full bg-irange" aria-hidden />;
-  if (estado === 'Acabat') return <CheckCircle2 size={size} className="shrink-0" aria-hidden />;
+  if (estado === 'Acabat') return <CheckCircle2 size={size} strokeWidth={2.6} className="shrink-0" aria-hidden />;
   return <Lock size={size} className="shrink-0" aria-hidden />;
 }
 

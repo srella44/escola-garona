@@ -227,3 +227,5 @@ Regla pura con tests (`packages/reglas-aee/test/final.test.ts`), servidor que va
 - **Menús sin repeticiones** (`apps/aee/src/navegacion.ts`): barra inferior de monitor «Inici · [Passar lista] · Es mies classes»; de la Consòla «Consòla · [Crubar] · Mès». «Mès» solo con las secciones de la Consòla por grupos. Barra lateral: bloque de monitor o Consòla, según la cara. El perfil, una vez (avatar de arriba; ya no al pie de la barra lateral ni en «Mès»).
 - Tests: `apps/aee/test/navegacion.test.ts` (inicio por rol, vistas antiguas, barra por cara, interruptor, cara recordada) y e2e por rol y cara a 390 y 1280 px.
 
+## Scenaris · turno acabado a simple vista (2026-12-04)
+- En «Eleccions», la pestaña de un turno **Acabat** es verde (fondo verde suave y borde verde; seleccionada, verde lleno) con su marca ✓, igual de reconocible que el punto naranja de «Dubèrt» o el candado discontinuo de «Pròxim». e2e: la pestaña acabada lleva el verde.
