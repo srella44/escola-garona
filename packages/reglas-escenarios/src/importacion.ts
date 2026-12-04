@@ -57,7 +57,7 @@ export const CAMPOS_IMPORTACION: { campo: CampoImportacion; t: string; obligator
 ];
 const norm = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 /** Cabecera normalizada: sin acentos, apóstrofo recto, «_» y «.» como espacio. */
-const normCab = (t: string) => norm(t).replace(/[’`´]/g, "'").replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim();
+export const normCab = (t: string) => norm(t).replace(/[’`´]/g, "'").replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim();
 /*
  * Pistas por cabecera (aranés, catalán, castellano e inglés), en orden de prioridad: primero el usuario escolar
  * («Nom d'usuari» no es el nombre), luego el correo (se queda la parte antes de @), el segundo apellido antes

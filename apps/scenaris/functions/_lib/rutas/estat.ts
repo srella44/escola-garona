@@ -43,7 +43,10 @@ async function estat(ctx: Ctx) {
     ? (await filas(ctx.db, `SELECT at, actor_nom, accio, detall FROM registre ORDER BY id DESC LIMIT 300`))
       .map(r => ({ at: String(r.at), quien: String(r.actor_nom), accion: String(r.accio), detalle: String(r.detall) }))
     : [];
-  return json({ usuari: perfil(u.id, u.nombre, u.usuario, u.rol), estado: { ...c.s, registro }, ara: ctx.instante, docente: docenteDe(u) });
+  // Cuántos alumnos tiene cada clase (solo números: también para quien no ve a esos alumnos).
+  const alumnosPorClase = Object.fromEntries((await filas(ctx.db, `SELECT m.classe_id, count(*) AS n FROM matricules m JOIN alumnes a ON a.id = m.alumne_id
+    WHERE m.curs_id = ? AND a.actiu = 1 GROUP BY m.classe_id`, curso)).map(r => [String(r.classe_id), Number(r.n)]));
+  return json({ usuari: perfil(u.id, u.nombre, u.usuario, u.rol), estado: { ...c.s, registro, alumnosPorClase }, ara: ctx.instante, docente: docenteDe(u) });
 }
 
 export const RUTAS_ESTAT: Ruta[] = [{ m: 'GET', p: '/api/estat', a: 'docent', f: estat }];

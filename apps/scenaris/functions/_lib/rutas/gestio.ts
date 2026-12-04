@@ -96,6 +96,21 @@ async function cargarAbiertas(c: Carga, escenarioId: string, obertes: boolean) {
     escenarioId, c.s.curso.id);
 }
 
+/**
+ * Con el enlace activo, las elecciones del curso que esperan enlace en este escenario (y lo de esos alumnos): al
+ * darle responsables, la regla las enlaza en el mismo lote.
+ */
+async function cargarEsperando(c: Carga, escenarioId: string) {
+  if (!c.s.config.enlace) return;
+  const curso = c.s.curso.id;
+  await c.elecciones(`e.estat = 'Enregistrada' AND e.escenari_id = ? AND t.curs_id = ?`, escenarioId, curso);
+  const alumnos = [...new Set(c.s.elecciones.filter(e => e.estado === 'Enregistrada' && e.escenarioId === escenarioId).map(e => e.alumnoId))];
+  if (!alumnos.length) return;
+  await c.participaciones(`p.trimestre_id IN (SELECT id FROM trimestres WHERE curs_id = ?) AND p.alumne_id IN (SELECT alumne_id FROM eleccions WHERE estat = 'Enregistrada' AND escenari_id = ?)`,
+    curso, escenarioId);
+  await c.textos(alumnos);
+}
+
 /** POST /api/direccio/escenaris/:id/responsables {etapa, docents: [] | null, obertes} */
 async function responsables(ctx: Ctx, b: Cuerpo) {
   const etapa = uno(b, 'etapa', ETAPAS);
@@ -103,8 +118,9 @@ async function responsables(ctx: Ctx, b: Cuerpo) {
   const obertes = booleano(b, 'obertes', false);
   const c = await Carga.abrir(ctx);
   await cargarAbiertas(c, ctx.params.id, obertes);
+  await cargarEsperando(c, ctx.params.id);
   const r = await ejecutar(ctx, c.s, asignarResponsables(c.s, yo(ctx), ctx.params.id, etapa, docents, ctx.instante, { abiertas: obertes }), quien(ctx.usuario!));
-  return json({ ok: true, actualizades: r.actualizadas });
+  return json({ ok: true, actualizades: r.actualizadas, enlacades: r.enlazadas });
 }
 
 /** POST /api/direccio/escenaris {id?, nom, descripcio, espai, color, icona, actiu, responsables: {etapa: ids}, obertes} */
@@ -124,9 +140,9 @@ async function escenari(ctx: Ctx, b: Cuerpo) {
   };
   const obertes = booleano(b, 'obertes', false);
   const c = await Carga.abrir(ctx);
-  if (id) await cargarAbiertas(c, id, obertes);
+  if (id) { await cargarAbiertas(c, id, obertes); await cargarEsperando(c, id); }
   const r = await ejecutar(ctx, c.s, guardarEscenario(c.s, yo(ctx), id, datos, ctx.uuid(), ctx.instante, { abiertas: obertes }), quien(ctx.usuario!));
-  return json({ ok: true, id: r.escenario.id, actualizades: r.actualizadas });
+  return json({ ok: true, id: r.escenario.id, actualizades: r.actualizadas, enlacades: r.enlazadas });
 }
 
 /** POST /api/direccio/caratules/forma {forma} */

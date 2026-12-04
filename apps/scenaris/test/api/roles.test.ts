@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { montar } from './ayuda';
+
+/*
+ * Roles contra la API real: la administración (admin) puede EXACTAMENTE lo mismo que la dirección (direccio) en
+ * cada ruta de la dirección, y además las cuentas; el profesorado, ninguna de las dos cosas. Y «Assignar
+ * scenaris»: el tutor de una clase sin alumnado (también si es de la administración) la tiene en su estado.
+ */
+
+type M = Awaited<ReturnType<typeof montar>>;
+const acciones: [string, (m: M) => [string, unknown]][] = [
+  ['abrir la web del alumnado', () => ['/api/direccio/torns/r-6/alumnat', { obert: true }]],
+  ['turno nuevo', () => ['/api/direccio/torns', { trimestreId: 't3' }]],
+  ['enlace', () => ['/api/direccio/enlac', { actiu: true }]],
+  ['regla de la media', () => ['/api/direccio/mitjana', { mode: 'celdas' }]],
+  ['barrar el trimestre', () => ['/api/direccio/trimestres/t3', { barrat: true }]],
+  ['reabrir una evaluación', m => [`/api/avaloracions/${m.sql(`SELECT id FROM participacions WHERE estat = 'Acabada' LIMIT 1`)[0].id}/reobrir`, {}]],
+  ['alta de alumno', () => ['/api/direccio/alumnes', { nom: 'Nil', cognoms: 'Prova', classeId: 'c-4a', usuari: 'n.prova2017' }]],
+  ['tutor', () => ['/api/direccio/classes/c-6au-a/tutor', { docentId: 'd-m1' }]],
+  ['responsables', () => ['/api/direccio/escenaris/e-cuina/responsables', { etapa: 'Infantila', docents: ['d-m1', 'd-m2'] }]],
+  ['forma de las carátulas', () => ['/api/direccio/caratules/forma', { forma: 'arc' }]],
+  ['baja temporal', () => ['/api/direccio/baixes', { titularId: 'd-t4a', substitutId: 'd-m1', inici: '2026-12-01' }]],
+];
+
+async function con(rol: 'admin' | 'direccio' | 'mestre') {
+  const m = await montar();
+  // d-t4b hace de persona con cada rol (la semilla solo tiene administración).
+  m.sql(`UPDATE docents SET rol = ? WHERE id = 'd-t4b'`, rol);
+  return { m, cookie: await m.entrar('d-t4b') };
+}
+
+describe('roles en la API: administración = dirección', () => {
+  for (const rol of ['direccio', 'admin'] as const) {
+    it.each(acciones)(`${rol} · %s`, async (_n, f) => {
+      const { m, cookie } = await con(rol);
+      const [ruta, cuerpo] = f(m);
+      const r = await m.pedir('POST', ruta, cuerpo, { cookie });
+      expect(r.estado, JSON.stringify(r.datos)).toBeLessThan(300);
+    });
+    it(`${rol} · ve todo el curso (evaluaciones, usuarios escolares y registro)`, async () => {
+      const { m, cookie } = await con(rol);
+      const est = (await m.pedir('GET', '/api/estat', undefined, { cookie })).datos.estado;
+      expect(est.participaciones.length).toBe(Number(m.sql(`SELECT count(*) AS n FROM participacions`)[0].n));
+      expect(est.alumnos.every((a: { usuario?: string }) => a.usuario)).toBe(true);
+      expect(est.registro.length).toBeGreaterThan(0);
+    });
+  }
+  it.each(acciones.filter(([n]) => n !== 'reabrir una evaluación'))('mestre · %s → 403', async (_n, f) => {
+    const { m, cookie } = await con('mestre');
+    const [ruta, cuerpo] = f(m);
+    expect((await m.pedir('POST', ruta, cuerpo, { cookie })).estado).toBe(403);
+  });
+  it('las cuentas, solo la administración', async () => {
+    const d = await con('direccio');
+    expect((await d.m.pedir('POST', '/api/admin/docents', { nom: 'X Y', usuari: 'x.y', rol: 'mestre' }, { cookie: d.cookie })).estado).toBe(403);
+    const a = await con('admin');
+    expect((await a.m.pedir('POST', '/api/admin/docents', { nom: 'X Y', usuari: 'x.y', rol: 'mestre' }, { cookie: a.cookie })).estado).toBe(200);
+  });
+});
+
+describe('«Assignar scenaris» con una tutoría sin alumnado', () => {
+  it('la administración, tutora de una clase vacía, la tiene en su estado y puede registrar en ella', async () => {
+    const m = await montar();
+    const admin = await m.entrar('d-admin');
+    expect((await m.pedir('POST', '/api/direccio/classes/c-6au-a/tutor', { docentId: 'd-admin' }, { cookie: admin })).estado).toBe(200);
+    const est = (await m.pedir('GET', '/api/estat', undefined, { cookie: admin })).datos.estado;
+    expect(est.clases.find((c: { id: string }) => c.id === 'c-6au-a').tutorId).toBe('d-admin');
+    expect(est.alumnos.some((a: { claseId: string }) => a.claseId === 'c-6au-a')).toBe(false);
+  });
+});
+
+describe('elección sin responsables → «enlaç pendent» → al asignarlos se crea la evaluación', () => {
+  it('el servidor carga las elecciones que esperan y las enlaza en el mismo lote', async () => {
+    const m = await montar();
+    const admin = await m.entrar('d-admin');
+    expect((await m.pedir('POST', '/api/direccio/enlac', { actiu: true }, { cookie: admin })).estado).toBe(200);
+    expect((await m.pedir('POST', '/api/direccio/escenaris/e-cuina/responsables', { etapa: 'Cicle superior', docents: [] }, { cookie: admin })).estado).toBe(200);
+    const a = String(m.sql(`SELECT m.alumne_id FROM matricules m WHERE m.classe_id = 'c-4a' AND m.alumne_id NOT IN (SELECT alumne_id FROM eleccions WHERE escenari_id = 'e-cuina'
+      OR (trimestre_id = 't3' AND torn = 1)) LIMIT 1`)[0].alumne_id);
+    const el = await m.pedir('POST', '/api/eleccions', { alumneId: a, trimestreId: 't3', torn: 1, escenariId: 'e-cuina' }, { cookie: admin });
+    expect(el.estado, JSON.stringify(el.datos)).toBe(200);
+    expect(m.sql(`SELECT estat FROM eleccions WHERE alumne_id = ? AND trimestre_id = 't3' AND torn = 1`, a)[0].estat).toBe('Enregistrada');
+    expect(m.sql(`SELECT count(*) AS n FROM participacions WHERE alumne_id = ? AND trimestre_id = 't3' AND torn = 1`, a)[0].n).toBe(0);
+    const r = await m.pedir('POST', '/api/direccio/escenaris/e-cuina/responsables', { etapa: 'Cicle superior', docents: ['d-m2'] }, { cookie: admin });
+    expect([r.estado, r.datos.enlacades]).toEqual([200, 1]);
+    expect(m.sql(`SELECT estat FROM eleccions WHERE alumne_id = ? AND trimestre_id = 't3' AND torn = 1`, a)[0].estat).toBe('Enlaçada');
+    expect(m.sql(`SELECT escenari_id, responsables, estat FROM participacions WHERE alumne_id = ? AND trimestre_id = 't3' AND torn = 1`, a)[0])
+      .toEqual({ escenari_id: 'e-cuina', responsables: '["d-m2"]', estat: 'Pendent' });
+  });
+  it('/api/estat da el número de alumnos de cada clase a todo el profesorado', async () => {
+    const m = await montar();
+    const est = (await m.pedir('GET', '/api/estat', undefined, { cookie: await m.entrar('d-m2') })).datos.estado;
+    const n = Number(m.sql(`SELECT count(*) AS n FROM matricules m JOIN alumnes a ON a.id = m.alumne_id WHERE m.classe_id = 'c-4b' AND a.actiu = 1`)[0].n);
+    expect(est.alumnosPorClase['c-4b']).toBe(n);
+    expect(n).toBeGreaterThan(0);
+    expect(est.alumnosPorClase['c-6au-a']).toBeUndefined();
+  });
+});

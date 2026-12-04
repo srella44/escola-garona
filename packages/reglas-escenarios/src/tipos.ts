@@ -166,6 +166,11 @@ export interface EstadoEscenaris {
   hoy?: string;
   /** Bajas temporales del profesorado del curso (con su historial). */
   sustituciones?: Sustitucion[];
+  /**
+   * Alumnado activo matriculado en cada clase (id → número), para todo el profesorado aunque no vea a todos los
+   * alumnos (pestaña «Classes»). Lo pone el servidor; sin él, se cuenta `alumnos`.
+   */
+  alumnosPorClase?: Record<string, number>;
   trimestres: Trimestre[];
   clases: Clase[];
   alumnos: Alumno[];

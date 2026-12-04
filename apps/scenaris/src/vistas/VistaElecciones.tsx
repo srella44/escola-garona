@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, Lock, Plus, ShieldAlert, Trash2, UserX, Zap } from 'lucide-react';
-import { esTutorDe, CUPO } from '@garona/reglas-escenarios';
+import { clasesParaElecciones, CUPO } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import {
-  alumnosDeClase, nombresResponsables, trimestreDe, clasesConAlumnos,
+  alumnosDeClase, nombresResponsables, trimestreDe,
 } from '../componentes/comun';
 import { Boton, Chips, Etiqueta, Interruptor, Modal, Progreso, Segmentado, Vacio } from '../ui';
 import { PastillaEsc, Plazas, varEsc } from '../componentes/Escenario';
@@ -26,10 +26,11 @@ type Filtro = 'toti' | 'sense' | 'enlacos';
 
 export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?: string; turnoInicial?: string }) {
   const { estado, ejecutar, avisar, yo } = useDatos();
-  const { verAlumnat } = useSesion();
+  const { verAlumnat, raiz } = useSesion();
   const esAdmin = esDireccion(yo);
-  const misClases = esAdmin ? clasesConAlumnos(estado) : clasesConAlumnos(estado).filter(c => esTutorDe(estado, yo, c.id));
-  const [claseId, setClaseId] = useState(misClases.find(c => c.id === claseInicial)?.id ?? misClases[0]?.id ?? '');
+  // Su tutoría aunque aún no tenga alumnado; la dirección y la administración, además todas las clases con alumnado.
+  const misClases = clasesParaElecciones(estado, yo);
+  const [claseSel, setClaseId] = useState(misClases.find(c => c.id === claseInicial)?.id ?? misClases[0]?.id ?? '');
   // Turno por defecto: el indicado, o el primero en el que a algún alumno de la clase le falta la elección.
   const [turnoId, setTurnoId] = useState(() => {
     if (turnoInicial && estado.turnos.some(t => t.id === turnoInicial)) return turnoInicial;
@@ -44,17 +45,38 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
   const [motivo, setMotivo] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('toti');
 
+  const irAlumnat = esAdmin ? <Boton variante="secundario" onClick={() => raiz({ v: 'cAlumnat' })}>Anar a Consòla › Alumnat</Boton> : null;
   if (!misClases.length) {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-black">Eleccions</h1>
-        <Vacio>Non ès tutor de cap de classa. Es eleccions les enregistre eth tutor o era direccion.</Vacio>
+        <Vacio accion={irAlumnat}>
+          {esAdmin ? 'Encara non i a alumnat en cap de classa: importa-lo en Consòla › Alumnat.' : 'Non ès tutor de cap de classa. Es eleccions les enregistre eth tutor o era direccion.'}
+        </Vacio>
       </div>
     );
   }
 
-  const clase = clasesConAlumnos(estado).find(c => c.id === claseId)!;
+  // La clase elegida (si deja de estar en la lista tras recargar, la primera).
+  const claseId = misClases.some(c => c.id === claseSel) ? claseSel : misClases[0].id;
+  const clase = misClases.find(c => c.id === claseId)!;
   const alumnos = alumnosDeClase(estado, claseId);
+  const chipsClases = misClases.length > 1 && (
+    <Chips valor={claseId} onCambio={setClaseId} opciones={misClases.map(c => ({ v: c.id, t: c.nombre }))} />
+  );
+  if (!alumnos.length) {
+    return (
+      <div className="space-y-3">
+        <h1 className="text-2xl font-black">Eleccions</h1>
+        {chipsClases}
+        <Vacio accion={irAlumnat}>
+          <span data-testid="classa-sense-alumnat">
+            {esAdmin ? `${clase.nombre} encara non a alumnat: importa-lo en Consòla › Alumnat.` : `${clase.nombre} encara non a alumnat: era direccion l’a d’importar.`}
+          </span>
+        </Vacio>
+      </div>
+    );
+  }
   const turno = estado.turnos.find(t => t.id === turnoId) ?? estado.turnos[0];
   const tri = trimestreDe(estado, turno.trimestreId);
   const turnosTri = estado.turnos.filter(t => t.trimestreId === turno.trimestreId).sort((a, b) => a.numero - b.numero);
@@ -127,9 +149,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
         )}
       </div>
 
-      {misClases.length > 1 && (
-        <Chips valor={claseId} onCambio={setClaseId} opciones={misClases.map(c => ({ v: c.id, t: c.nombre }))} />
-      )}
+      {chipsClases}
       <Segmentado etiqueta="Trimèstre" valor={turno.trimestreId}
         onCambio={id => setTurnoId(estado.turnos.filter(t => t.trimestreId === id).sort((a, b) => a.numero - b.numero)[0].id)}
         opciones={estado.trimestres.map(t => ({ v: t.id, t: t.nombre.replace(' trimèstre', ' trim.'), disabled: !trimestresConTurnos.includes(t) }))} />

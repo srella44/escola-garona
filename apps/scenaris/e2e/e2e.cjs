@@ -13,7 +13,8 @@
  * alumno elige → el tutor lo ve y lo revisa; rúbrica del 1.er trimestre; texto compartido del 2.º con
  * conflicto (409) y cierre del turno; validación del informe; consola de la dirección (docente nuevo y su
  * activación, alumno nuevo, importación con una fila errónea, tutor, responsable de escenario y carátula
- * generada al vuelo que se ve en la tarjeta del alumno); baja temporal con sustituto nuevo (código, evalúa como suyo, «Fin dera baixa» y
+ * generada al vuelo que se ve en la tarjeta del alumno; importación del profesorado con sus códigos y el código escrito en el PIN que
+ * lleva a «Prumèr accès»; tutoría sin alumnado en «Assignar scenaris»); baja temporal con sustituto nuevo (código, evalúa como suyo, «Fin dera baixa» y
  * la titular ve la autoría); pestaña «Classes» con «Agrupar» recordado; actualización obligatoria (app vieja → 409 VERSION y
  * pantalla «Ia ua version naua» con aviso de rúbrica o texto sin sauvar; despliegue nuevo → «Actualizant…»);
  * bloqueo por intentos. En cada pantalla:
@@ -612,6 +613,89 @@ async function main() {
       await aviso(d, /Web der alumnat barrada/);
     });
 
+    // ---------------------------------------------------------------- Importación del profesorado y código en el PIN
+    let codiLia;
+    await paso('consola · importar profesorado: 3 cuentas (una tutora de 6au A), una fila errónea; códigos una sola vez', async () => {
+      await seccion('Professorat');
+      await d.getByRole('button', { name: 'Importar', exact: true }).click();
+      const h = d.getByRole('dialog', { name: 'Importar professorat' });
+      await h.getByLabel('Files entà importar').fill('Nòm;Cognòms;Usatgèr;Ròtle;Tutoria;Scenaris\nLia;Bosc Prova;;mestra;6au A;Codina (Cicle superior)\n'
+        + 'Marc;Pujol Prova;Marc.Pujol@escola.test;Direcció;;\nIvet;Coma Prova;;maestro;;\nPèir;Erro;;conserge;;\n');
+      await h.getByRole('button', { name: 'Veir era vista prèvia' }).click();
+      const r = h.getByTestId('resum-importacio-docents');
+      await r.getByText('3 naui').waitFor();
+      await r.getByText('1 damb error').waitFor();
+      await h.getByText(/Ròtle «conserge» desconeishut/).waitFor();
+      await h.getByText('tutor de 6au A · Codina (Cicle superior)').waitFor();
+      await dir.captura('consola-importar-docents-previa');
+      await h.getByRole('button', { name: 'Importar 3 docents' }).click();
+      const c = d.getByRole('dialog', { name: 'Còdis d’accès' });
+      const lista = c.getByTestId('codis-importacio');
+      await lista.waitFor();
+      if (await lista.getByRole('listitem').count() !== 3) throw new Error('tres códigos');
+      await c.getByTestId('avis-codis').getByText(/Cadufen en 72 h/).waitFor();
+      codiLia = (await lista.getByRole('listitem').filter({ hasText: 'lia.bosc' }).locator('span.font-mono').textContent()).trim();
+      if (!/^\d{6}$/.test(codiLia)) throw new Error(`código ${codiLia}`);
+      await dir.captura('consola-importar-docents-codis');
+      // Cerrar sin guardarlos pide confirmación; el CSV se genera en el navegador.
+      await c.getByText('Barrar', { exact: true }).click();
+      await c.getByRole('group', { name: 'Barrar sense guardar' }).waitFor();
+      await c.getByRole('button', { name: 'Tornar', exact: true }).click();
+      const [descarga] = await Promise.all([d.waitForEvent('download'), c.getByRole('button', { name: 'Descargar CSV' }).click()]);
+      const csv = fs.readFileSync(await descarga.path(), 'utf8');
+      if (!/^﻿nom;usuari;rotle;codi;caduca/.test(csv) || !csv.includes(`lia.bosc;mestre;${codiLia}`) || !csv.includes('marc.pujol;direccio;')) throw new Error(`csv ${csv.slice(0, 200)}`);
+      await c.getByRole('button', { name: 'Acabat' }).click();
+      await c.waitFor({ state: 'detached' });
+      const s = await estado(d);
+      const lia = s.docentes.find(x => x.nombre === 'Lia Bosc Prova');
+      if (!lia || s.clases.find(x => x.nombre === '6au A').tutorId !== lia.id) throw new Error('tutoría importada');
+      if (!s.escenarios.find(x => x.nombre === 'Codina').responsables['Cicle superior'].includes(lia.id)) throw new Error('responsable importado');
+      if (s.docentes.some(x => x.nombre.startsWith('Pèir'))) throw new Error('la fila errónea se ha importado');
+    });
+    await paso('acceso · el código escrito en el PIN lleva a «Prumèr accès» con todo puesto; la tutora ve su clase sin alumnado', async () => {
+      const n = await abrir(browser, 'docent-importat');
+      ctxs.push(n);
+      const p = n.page;
+      await p.goto(BASE);
+      await p.getByRole('button', { name: /Prumèr accès/ }).waitFor();
+      await n.captura('acces-prumer-acces-visible');
+      await p.getByLabel(/usatgèr/i).fill('lia.bosc');
+      await p.getByRole('button', { name: 'Continuar' }).click();
+      for (const dd of codiLia) await p.getByRole('button', { name: dd, exact: true }).click();
+      await p.getByTestId('avis-codi-activacion').waitFor();
+      const f = p.locator('form');
+      if (await f.getByLabel('Usatgèr').inputValue() !== 'lia.bosc' || await f.getByLabel('Còdi d’activacion').inputValue() !== codiLia) throw new Error('no se ha rellenado');
+      await n.captura('acces-codi-en-pin');
+      await f.getByLabel('PIN nau').fill(PIN_NOU);
+      await f.getByLabel('Repetís-lo').fill(PIN_NOU);
+      await f.getByRole('button', { name: 'Activar e entrar' }).click();
+      await inici(p);
+      await menuMes(p, 'Assignar scenaris');
+      await p.getByTestId('classa-sense-alumnat').getByText('6au A encara non a alumnat: era direccion l’a d’importar.').waitFor();
+      sinErrores(n, 'docent-importat');
+    });
+    await paso('eleccions · la administración, tutora de una clase sin alumnado, la ve en «Assignar scenaris» al momento', async () => {
+      await seccion('Tutories');
+      await d.getByLabel('Tutor de 5au C').selectOption({ label: 'Direccion (demo)' });
+      await aviso(d, /5au C: Direccion \(demo\)/);
+      await menuMes(d, 'Assignar scenaris');
+      await d.getByRole('heading', { name: 'Eleccions' }).waitFor();
+      await d.getByRole('main').getByRole('button', { name: '5au C', exact: true }).click();
+      await d.getByTestId('classa-sense-alumnat').getByText('5au C encara non a alumnat: importa-lo en Consòla › Alumnat.').waitFor();
+      await dir.captura('eleccions-classa-sense-alumnat');
+      await d.setViewportSize({ width: 1280, height: 800 });
+      await dir.captura('eleccions-classa-sense-alumnat-ample');
+      await d.setViewportSize({ width: 390, height: 844 });
+      await d.getByRole('main').getByRole('button', { name: 'Anar a Consòla › Alumnat' }).click();
+      await d.getByRole('heading', { name: 'Alumnat', exact: true }).waitFor();
+      // Tutora: su «Tutoria» en el menú aunque la clase esté vacía.
+      await d.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Mès' }).click();
+      await d.getByRole('navigation', { name: 'Menú principal' }).getByRole('button', { name: 'Tutoria', exact: true }).click();
+      await d.getByRole('main').getByRole('region', { name: /^Classa (4au B|5au C)$/ }).waitFor();
+      if (await d.getByText('Non ès tutor de cap de classa', { exact: false }).count()) throw new Error('sin tutoría');
+      sinErrores(dir, 'direccio');
+    });
+
     // ---------------------------------------------------------------- Baja temporal con sustituto (ADR 0013)
     const sub = await abrir(browser, 'substitut', { permitidos: [/status of 4\d\d/] });
     ctxs.push(sub);
@@ -734,6 +818,61 @@ async function main() {
       throw new Error('la app no llega a la versión desplegada');
     };
     let versioActual = '';
+    // ---------------------------------------------------------------- «Es mèns scenaris» sin responsables y «Classes» con el número de alumnos
+    await paso('scenaris · elección sin responsable → aparece con «enlaç pendent»; al asignarlo se crea la evaluación', async () => {
+      if (!(await post(d, '/api/direccio/enlac', { actiu: true })).ok()) throw new Error('enlace');
+      if (!(await post(d, '/api/direccio/escenaris/e-cuina/responsables', { etapa: 'Cicle superior', docents: [] })).ok()) throw new Error('sin responsables');
+      let s = await estado(d);
+      const a = candidatos(s, 'c-4b', 'e-cuina').find(x => !s.elecciones.some(e => e.alumnoId === x.id && e.trimestreId === 't3' && e.turno === 1));
+      const r = await post(d, '/api/eleccions', { alumneId: a.id, trimestreId: 't3', torn: 1, escenariId: 'e-cuina' });
+      if (!r.ok()) throw new Error(`elección ${r.status()} ${await r.text()}`);
+      await d.goto(BASE);
+      await inici(d);
+      await menuMes(d, 'Es mèns scenaris');
+      await d.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^3au trim/ }).click();
+      const esp = d.getByRole('list', { name: 'Codina: alumnat sense avaloracion' });
+      await esp.getByText('Sense responsable: assigna-li-ne en Consòla › Scenaris.').waitFor();
+      await esp.getByText(a.nombre).waitFor();
+      await esp.scrollIntoViewIfNeeded();
+      await dir.captura('mens-scenaris-sense-responsable');
+      await d.setViewportSize({ width: 1280, height: 800 });
+      await esp.scrollIntoViewIfNeeded();
+      await dir.captura('mens-scenaris-sense-responsable-ample');
+      await d.setViewportSize({ width: 390, height: 844 });
+      await esp.getByRole('button', { name: 'Assignar responsable' }).click();
+      await d.getByRole('heading', { name: 'Codina' }).waitFor();
+      await d.getByRole('main').locator('li', { hasText: 'Cicle superior' }).getByLabel('Responsable 1').selectOption({ label: 'Mèstra Elna' });
+      await d.getByRole('button', { name: 'Sauvar', exact: true }).click();
+      await aviso(d, /Codina sauvat/);
+      s = await estado(d);
+      const p = s.participaciones.find(x => x.alumnoId === a.id && x.trimestreId === 't3' && x.turno === 1);
+      if (!p || p.escenarioId !== 'e-cuina' || p.responsables.join() !== 'd-m2') throw new Error(`sin evaluación ${JSON.stringify(p)}`);
+      await d.goto(BASE);
+      await inici(d);
+      await menuMes(d, 'Es mèns scenaris');
+      await d.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^3au trim/ }).click();
+      await d.getByRole('heading', { name: /Codina/ }).first().waitFor();
+      if (await d.getByRole('list', { name: 'Codina: alumnat sense avaloracion' }).count()) throw new Error('sigue pendiente');
+      await dir.captura('mens-scenaris-enlacat');
+      if (!(await post(d, '/api/direccio/enlac', { actiu: false })).ok()) throw new Error('enlace off');
+      sinErrores(dir, 'direccio');
+    });
+    await paso('classes · cada grupo enseña cuántos alumnos tiene', async () => {
+      await d.goto(BASE);
+      await inici(d);
+      await d.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Classes' }).click();
+      await d.getByRole('heading', { name: 'Classes', exact: true }).waitFor();
+      const s = await estado(d);
+      const n4a = s.alumnos.filter(x => x.claseId === 'c-4a').length;
+      await d.getByRole('button', { name: new RegExp(`^4au A · ${n4a} alumnes`) }).waitFor();
+      await d.getByRole('button', { name: /^6au B · 0 alumnes/ }).waitFor();
+      await dir.captura('classes-alumnes-per-grop', true);
+      await d.setViewportSize({ width: 1280, height: 800 });
+      await dir.captura('classes-alumnes-per-grop-ample', true);
+      await d.setViewportSize({ width: 390, height: 844 });
+      sinErrores(dir, 'direccio');
+    });
+
     await paso('actualizacion · version.json sin caché y 409 VERSION para una app vieja (también al entrar)', async () => {
       const v = await fetch(`${BASE}/version.json`);
       if (!/no-cache/.test(v.headers.get('cache-control') || '')) throw new Error(`version.json: Cache-Control ${v.headers.get('cache-control')}`);

@@ -1,4 +1,5 @@
 import { alumnoDeSesion, comprobarCsrf, limitarPeticionesAcceso, secretosListos, usuarioDeSesion } from './acceso';
+import { esDireccion } from '@garona/reglas-escenarios';
 import type { Acceso, Ruta } from './comun';
 import { rechazoPorVersion, versionDesplegada } from '@garona/actualizacion/servidor';
 import { ErrorApi, errorDeBase, invalid, json, leerCuerpo, MSG, noAutenticat, prohibit, respuestaError } from './http';
@@ -41,7 +42,8 @@ function autorizar(a: Acceso, ctx: Ctx) {
   }
   const u = ctx.usuario;
   if (!u) throw noAutenticat();
-  if (a === 'direccio' && u.rol !== 'direccio' && u.rol !== 'admin') throw prohibit('Sonque era direccion pòt hèr aquerò.');
+  // Dirección = rol direccio o admin (la administración puede todo lo de la dirección, más las cuentas).
+  if (a === 'direccio' && !esDireccion(u)) throw prohibit('Sonque era direccion pòt hèr aquerò.');
   if (a === 'admin' && u.rol !== 'admin') throw prohibit('Sonque era administracion pòt hèr aquerò.');
 }
 

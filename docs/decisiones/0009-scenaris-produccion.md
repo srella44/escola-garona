@@ -25,6 +25,12 @@ camino que la AEE (ADR 0005 y 0008). Datos de menores: notas, textos cualitativo
 - **Roles:** `mestre`, `direccio` y `admin`. Dirección y administración deciden lo mismo en las reglas (abrir la web
   del alumnado, 5.ª plaza, reabrir, cerrar trimestre); solo `admin` gestiona cuentas (alta, código, desbloqueo).
   «Tutor» no es un rol: sale de la clase.
+  *Nota 2026-12-04 (confirmado por el usuario):* `admin` tiene **exactamente** los poderes de `direccio` en todas
+  partes (elecciones de todas las clases con 4.ª/5.ª plaza, web del alumnado, trimestres, evaluar y consultar todo,
+  validar informes, configuración, progreso, consola) más la gestión de cuentas. Una sola comprobación,
+  `esDireccion` (= `direccio` o `admin`), en reglas, enrutador e interfaz; tests acción por acción
+  (`packages/reglas-escenarios/test/roles.test.ts`, `apps/scenaris/test/api/roles.test.ts`). Un tutor (de
+  cualquier rol) tiene su clase en «Assignar scenaris» aunque aún no tenga alumnado (`clasesParaElecciones`).
 - **Alumnado (ADR 0004):** solo usuario escolar, y **solo mientras la dirección tiene un turno abierto** (si no, la
   API ni mira el usuario y la web dice «barrada»). 5 fallos por usuario → pausa de 5 min y el doble después (hasta
   24 h), límites por IP, cookie aparte `__Host-scenaris-alumne` (`SameSite=Strict`, 30 min), datos mínimos

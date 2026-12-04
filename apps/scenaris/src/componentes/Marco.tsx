@@ -6,9 +6,8 @@ import {
 import { useSesion, type Ruta } from '../sesion';
 import { Perfil } from './Perfil';
 import { Modal } from '../ui';
-import { esTutorDe, esDireccion, puedeAsignar, avisosDe, type Docente, type RolDocente } from '@garona/reglas-escenarios';
+import { clasesTutor, esDireccion, puedeAsignar, avisosDe, type Docente, type RolDocente } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
-import { clasesConAlumnos } from './comun';
 import { SECCIONES } from '../vistas/consola/Consola';
 
 export const ROL: Record<RolDocente, string> = { admin: 'Administracion', direccio: 'Direccion', mestre: 'Mèstre' };
@@ -184,7 +183,8 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
   const { estado, yo } = useDatos();
   const { ruta, raiz } = useSesion();
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({ classes: true, seguiment: true, admin: true });
-  const esTutor = clasesConAlumnos(estado).some(c => esTutorDe(estado, yo, c.id));
+  // Tutor aunque la clase aún no tenga alumnado (también la dirección y la administración).
+  const esTutor = clasesTutor(estado, yo).length > 0;
   const go = (r: Ruta) => { raiz(r); alNavegar?.(); };
 
   const Item = ({ e, sub = false }: { e: Entrada; sub?: boolean }) => {

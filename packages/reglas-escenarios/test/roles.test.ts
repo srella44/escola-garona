@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import {
+  alternarTurnoAlumnado, asignarResponsables, asignarTutor, cerrarTrimestre, clasesParaElecciones, crearSustitucion, crearTurno, esDireccion,
+  fijarEnlace, fijarFormaCaratula, fijarModoMedia, guardarAlumno, importarDocentes, ponerNotas, previaImportacionDocentes, puedeAsignar, puedeEvaluar,
+  pendientesDeEnlace, reabrirParticipacion, registrarEleccion, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
+} from '../src';
+import { INSTANTE_DEMO, estadoInicial } from '../src/semilla';
+
+/*
+ * La administración decide EXACTAMENTE lo mismo que la dirección en todas las reglas (más la gestión de cuentas,
+ * solo suya). Cada acción de la dirección, con los dos roles; y un docente sin cargo no puede.
+ */
+
+const T = INSTANTE_DEMO;
+const s0 = estadoInicial();
+const como = (rol: RolDocente): Docente => ({ id: 'd-admin', nombre: 'Direccion (demo)', rol });
+const sinCargo: Docente = { id: 'd-m2', nombre: 'Mèstra Elna', rol: 'mestre' };
+
+/** 5 alumnos de 4au A que aún no han hecho un escenario, y ese escenario. */
+function cinco(s: EstadoEscenaris) {
+  for (const e of s.escenarios) {
+    const hecho = new Set([...s.elecciones, ...s.historico].filter(x => x.escenarioId === e.id).map(x => x.alumnoId));
+    const libres = s.alumnos.filter(a => a.claseId === 'c-4a' && !hecho.has(a.id) && !s.elecciones.some(x => x.alumnoId === a.id && x.trimestreId === 't3' && x.turno === 1));
+    if (libres.length >= 5) return { esc: e.id, alumnos: libres.slice(0, 5) };
+  }
+  throw new Error('semilla sin hueco');
+}
+
+const acciones: [string, (s: EstadoEscenaris, d: Docente) => Resultado<object>][] = [
+  ['abrir la web del alumnado', (s, d) => alternarTurnoAlumnado(s, d, 'r-6', true, T)],
+  ['turno nuevo', (s, d) => crearTurno(s, d, 't3', 'r-nou', T)],
+  ['enlace elección → evaluación', (s, d) => fijarEnlace(s, d, true, T)],
+  ['regla de la media', (s, d) => fijarModoMedia(s, d, 'celdas', T)],
+  ['barrar el trimestre', (s, d) => cerrarTrimestre(s, d, 't3', true, T)],
+  ['reabrir una evaluación acabada', (s, d) => reabrirParticipacion(s, d, s.participaciones.find(p => p.estado === 'Acabada')!.id, T)],
+  ['evaluar cualquier escenario', (s, d) => ponerNotas(s, d, s.participaciones.find(p => p.estado === 'En cors' && !p.responsables.includes('d-m2'))!.id, { 'i-1': 3 })],
+  ['5.ª plaza con motivo', (s, d) => {
+    const { esc, alumnos } = cinco(s);
+    let st = s;
+    for (const [i, a] of alumnos.entries()) {
+      const r = registrarEleccion(st, { alumnoId: a.id, escenarioId: esc, trimestreId: 't3', turno: 1, plazaExcepcional: i >= 3, motivo: i >= 3 ? 'Prova' : undefined }, d, T);
+      if (!r.ok) return r;
+      st = r.estado;
+    }
+    return { ok: true, estado: st };
+  }],
+  ['alta de alumno', (s, d) => guardarAlumno(s, d, null, { nombrePila: 'Nil', apellidos: 'Prova', claseId: 'c-4a', usuario: 'n.prova2017' }, 'a-nou', T)],
+  ['tutor de una clase', (s, d) => asignarTutor(s, d, 'c-6au-a', 'd-m2', T)],
+  ['responsables de un escenario', (s, d) => asignarResponsables(s, d, 'e-cuina', 'Infantila', ['d-m2', 'd-m1'], T)],
+  ['forma de las carátulas', (s, d) => fijarFormaCaratula(s, d, 'arc', T)],
+  ['baja temporal', (s, d) => crearSustitucion(s, d, { titularId: 'd-t4a', sustitutoId: 'd-m1', inicio: '2026-12-01', finPrevista: null }, 'b-1', T)],
+];
+
+describe('roles: administración = dirección', () => {
+  it('esDireccion: dirección y administración, no el profesorado', () => {
+    expect((['direccio', 'admin', 'mestre'] as const).map(r => esDireccion({ rol: r }))).toEqual([true, true, false]);
+  });
+  for (const rol of ['direccio', 'admin'] as const) {
+    it.each(acciones)(`${rol} · %s`, (_n, f) => {
+      const r = f(s0, como(rol));
+      expect(r.ok ? '' : r.mensaje).toBe('');
+    });
+    it(`${rol} · registra en todas las clases con alumnado y evalúa todo`, () => {
+      const d = como(rol);
+      expect(s0.clases.filter(c => s0.alumnos.some(a => a.claseId === c.id)).every(c => puedeAsignar(s0, d, c.id))).toBe(true);
+      expect(s0.participaciones.every(p => puedeEvaluar(s0, d, p))).toBe(true);
+      expect(clasesParaElecciones(s0, d).map(c => c.id)).toEqual(['c-4a', 'c-4b', 'c-5a']);
+    });
+  }
+  it.each(acciones.filter(([n]) => !['evaluar cualquier escenario', '5.ª plaza con motivo'].includes(n)))('mestre sense carga · %s: no', (_n, f) => {
+    expect(f(s0, sinCargo).ok).toBe(false);
+  });
+  it('solo la administración gestiona cuentas (importar profesorado)', () => {
+    const previa = previaImportacionDocentes(s0, [{ nombre: 'Lia Bosc', apellidos: '', usuario: '', rol: '', tutoria: '', escenarios: '' }]);
+    expect(importarDocentes(s0, como('direccio'), previa, () => 'd-x', T).ok).toBe(false);
+    expect(importarDocentes(s0, como('admin'), previa, () => 'd-x', T).ok).toBe(true);
+  });
+});
+
+describe('«Assignar scenaris»: la tutoría aunque no tenga alumnado', () => {
+  it('un tutor (también de la administración) ve su clase vacía; la dirección, además las que tienen alumnado', () => {
+    const s = { ...s0, clases: s0.clases.map(c => (c.id === 'c-4au-b' || c.nombre === '6au A' ? { ...c, tutorId: 'd-admin' } : c)) };
+    const ids = clasesParaElecciones(s, como('admin')).map(c => c.nombre);
+    expect(ids).toEqual(['4au A', '4au B', '5au A', '6au A']);
+    const sinAlumnado = { ...s0, alumnos: [], clases: s0.clases.map(c => (c.nombre === '6au A' ? { ...c, tutorId: 'd-admin' } : c)) };
+    expect(clasesParaElecciones(sinAlumnado, como('admin')).map(c => c.nombre)).toEqual(['6au A']);
+    expect(clasesParaElecciones(sinAlumnado, como('direccio')).map(c => c.nombre)).toEqual(['6au A']);
+    const mestre: Docente = { id: 'd-m2', nombre: 'Mèstra Elna', rol: 'mestre' };
+    expect(clasesParaElecciones(sinAlumnado, mestre)).toEqual([]);
+    const tutorVacia = { ...sinAlumnado, clases: sinAlumnado.clases.map(c => (c.nombre === '5au B' ? { ...c, tutorId: 'd-m2' } : c)) };
+    expect(clasesParaElecciones(tutorVacia, mestre).map(c => c.nombre)).toEqual(['5au B']);
+    expect(puedeAsignar(tutorVacia, mestre, 'c-5au-b')).toBe(true);
+  });
+});
+
+describe('«Es mèns scenaris»: elecciones sin evaluación y enlace al dar responsables', () => {
+  /** Codina sin responsables en Cicle superior y una elección de 4au A en el 3.er trimestre, torn 1. */
+  function preparar(enlace: boolean) {
+    const s = { ...s0, config: { ...s0.config, enlace }, escenarios: s0.escenarios.map(e => (e.id === 'e-cuina' ? { ...e, responsables: { ...e.responsables, 'Cicle superior': [] } } : e)) };
+    const hecho = new Set([...s.elecciones, ...s.historico].filter(x => x.escenarioId === 'e-cuina').map(x => x.alumnoId));
+    const a = s.alumnos.find(x => x.claseId === 'c-4a' && !hecho.has(x.id) && !s.elecciones.some(e => e.alumnoId === x.id && e.trimestreId === 't3' && e.turno === 1))!;
+    const r = registrarEleccion(s, { alumnoId: a.id, escenarioId: 'e-cuina', trimestreId: 't3', turno: 1 }, como('admin'), T);
+    if (!r.ok) throw new Error(r.mensaje);
+    return { s: r.estado, a };
+  }
+  it('sin responsables: la elección queda esperando, con su causa; al asignarlos se enlaza sola', () => {
+    const { s, a } = preparar(true);
+    expect(s.participaciones.some(p => p.alumnoId === a.id && p.trimestreId === 't3' && p.turno === 1)).toBe(false);
+    expect(pendientesDeEnlace(s, 'e-cuina', 't3')).toEqual([{ turno: 1, alumnoIds: [a.id], causa: 'responsables', motivo: expect.stringMatching(/responsables/) }]);
+    const r = asignarResponsables(s, como('admin'), 'e-cuina', 'Cicle superior', ['d-m2'], T);
+    if (!r.ok) throw new Error(r.mensaje);
+    expect(r.enlazadas).toBe(1);
+    expect(r.estado.participaciones.find(p => p.alumnoId === a.id && p.trimestreId === 't3' && p.turno === 1)).toMatchObject({ escenarioId: 'e-cuina', responsables: ['d-m2'], estado: 'Pendent' });
+    expect(pendientesDeEnlace(r.estado, 'e-cuina', 't3')).toEqual([]);
+    expect(r.estado.registro[0]).toMatchObject({ accion: 'Enlaç', detalle: 'Codina · 1 avaloracions creades' });
+  });
+  it('con el enlace desactivado: causa «enlace» y los responsables no enlazan nada', () => {
+    const { s, a } = preparar(false);
+    expect(pendientesDeEnlace(s, 'e-cuina', 't3')).toMatchObject([{ turno: 1, alumnoIds: [a.id], causa: 'enlace' }]);
+    const r = asignarResponsables(s, como('admin'), 'e-cuina', 'Cicle superior', ['d-m2'], T);
+    expect(r.ok && r.enlazadas).toBe(0);
+  });
+});

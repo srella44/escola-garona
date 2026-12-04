@@ -1,10 +1,14 @@
-import { limpiarDocente, motivoNoBaja, motivoNoCambioRol, type RolDocente } from '@garona/reglas-escenarios';
+import {
+  candidatosUsuarioDocente, importarDocentes, limpiarDocente, MAX_FILAS_IMPORTACION_DOCENTES, motivoNoBaja, motivoNoCambioRol,
+  normalizarUsuarioDocente, previaImportacionDocentes, type EntradaDocente, type RolDocente,
+} from '@garona/reglas-escenarios';
 import { desbloquear, generarCodigo } from '../acceso';
 import { Carga } from '../carga';
-import { anotacion, fila, filas, str } from '../db';
-import { booleano, json, noTrobat, regla, texto, uno, type Cuerpo } from '../http';
-import type { Ruta } from '../comun';
-import type { Ctx } from '../tipos';
+import { anotacion, fila, filas, filasEn, str } from '../db';
+import { sentenciasCambios } from '../guardar';
+import { booleano, invalid, json, noTrobat, regla, texto, uno, type Cuerpo } from '../http';
+import { quien, type Ruta } from '../comun';
+import { docenteDe, type Ctx } from '../tipos';
 
 /*
  * Administración de cuentas del profesorado (rol admin): lista con el estado del acceso, alta, cambio de
@@ -89,9 +93,52 @@ async function actiu(ctx: Ctx, b: Cuerpo) {
   return json({ ok: true });
 }
 
+/**
+ * POST /api/admin/docents/importar {files: [{nom, cognoms, usuari, rol, tutoria, scenaris}], importar}: vista previa
+ * con los datos del servidor (usuarios y nombres de toda la base, también de cuentas de baja); con `importar`, crea
+ * en un solo lote las cuentas buenas, sus tutorías y responsabilidades y el registro. Los códigos de activación los
+ * pide después la interfaz, uno por cuenta, con «Còdi d’accès» (POST /api/admin/docents/:id/codi): así cada
+ * petición deriva un solo PBKDF2 (límite de CPU de los Workers) y el código solo viaja en su respuesta.
+ */
+async function importar(ctx: Ctx, b: Cuerpo) {
+  const crudas = b.files;
+  if (!Array.isArray(crudas) || !crudas.length) throw invalid('Manquen es files.');
+  if (crudas.length > MAX_FILAS_IMPORTACION_DOCENTES) throw invalid(`Massa files (maxim ${MAX_FILAS_IMPORTACION_DOCENTES}).`);
+  const entradas: EntradaDocente[] = crudas.map(f => {
+    if (!f || typeof f !== 'object') throw invalid('Fila non valida.');
+    const x = f as Cuerpo;
+    const t = (k: string, max: number) => texto(x, k, { max, opcional: true });
+    return { nombre: t('nom', 120), apellidos: t('cognoms', 120), usuario: t('usuari', 120), rol: t('rol', 40), tutoria: t('tutoria', 80), escenarios: t('scenaris', 400) };
+  });
+  const c = await Carga.abrir(ctx);
+  // Usuarios que podrían salir (los del fichero y los propuestos) y nombres: ¿cuáles ya existen en la base?
+  const candidatos = new Set<string>();
+  const nombres = new Set<string>();
+  for (const e of entradas) {
+    const nombre = `${e.nombre} ${e.apellidos}`.replace(/\s+/g, ' ').trim();
+    if (e.usuario) candidatos.add(normalizarUsuarioDocente(e.usuario));
+    for (const u of candidatosUsuarioDocente(nombre)) candidatos.add(u);
+    if (nombre) nombres.add(nombre);
+  }
+  const ocupados = new Set((await filasEn(ctx.db, `SELECT usuari FROM docents WHERE usuari IN (?#)`, [...candidatos])).map(r => String(r.usuari)));
+  const conNombre = new Set((await filasEn(ctx.db, `SELECT nom FROM docents WHERE nom IN (?#)`, [...nombres])).map(r => String(r.nom)));
+  const previa = previaImportacionDocentes(c.s, entradas, { ocupado: u => ocupados.has(u), nombreExiste: n => conNombre.has(n) });
+  if (!booleano(b, 'importar', false)) return json({ files: previa, creats: [] });
+  const u = ctx.usuario!;
+  const r = importarDocentes(c.s, docenteDe(u), previa, ctx.uuid, ctx.instante);
+  if (!r.ok) throw regla(r.mensaje);
+  // Cuentas primero (las tutorías y los responsables las referencian); después, la diferencia y el registro.
+  await ctx.db.batch([
+    ...r.creados.map(d => ctx.db.prepare(`INSERT INTO docents (id, nom, usuari, rol) VALUES (?, ?, ?, ?)`).bind(d.id, d.nombre, d.usuario, d.rol)),
+    ...sentenciasCambios(ctx, c.s, r.estado, quien(u)),
+  ]);
+  return json({ files: previa, creats: r.creados.map(d => ({ id: d.id, nom: d.nombre, usuari: d.usuario, rol: d.rol })) });
+}
+
 export const RUTAS_ADMIN: Ruta[] = [
   { m: 'GET', p: '/api/admin/docents', a: 'admin', f: docents },
   { m: 'POST', p: '/api/admin/docents', a: 'admin', f: alta, max: 500 },
+  { m: 'POST', p: '/api/admin/docents/importar', a: 'admin', f: importar, max: 200_000 },
   { m: 'POST', p: '/api/admin/docents/:id', a: 'admin', f: editar, max: 500 },
   { m: 'POST', p: '/api/admin/docents/:id/actiu', a: 'admin', f: actiu, max: 100 },
   { m: 'POST', p: '/api/admin/docents/:id/codi', a: 'admin', f: ctx => generarCodigo(ctx, ctx.params.id), max: 100 },

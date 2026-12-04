@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check, UsersRound } from 'lucide-react';
 import { esTutorDe, ETAPAS, NIVELES, etapaDe, pendientesClase, trimCorto, trimestreActual, turnoActual, type Clase } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import { BuscadorAlumnos, ESTILO_NIVEL, alumnosDeClase } from '../componentes/comun';
@@ -55,12 +55,18 @@ function Pastilla({ c, propia, trimestreId, abrir }: { c: Clase; propia: boolean
   const { estado } = useDatos();
   const st = ESTILO_NIVEL[c.nivel];
   const alumnos = alumnosDeClase(estado, c.id).length;
+  // Matriculados en la clase (el servidor lo cuenta para todos; sin el dato, los que se ven).
+  const matriculados = estado.alumnosPorClase?.[c.id] ?? alumnos;
   const { pendientes, total } = pendientesClase(estado, c.id, trimestreId);
-  const etiqueta = `${c.nombre}${propia ? ' · era mia tutoria' : ''}: ${!alumnos ? 'sense alumnat' : pendientes ? `${pendientes} pendentes` : total ? 'tot avalorat' : 'sense avaloracions'}`;
+  const nAl = `${matriculados} ${matriculados === 1 ? 'alumne' : 'alumnes'}`;
+  const etiqueta = `${c.nombre}${propia ? ' · era mia tutoria' : ''} · ${nAl}: ${!alumnos ? (matriculados ? 'sense donades visibles' : 'sense alumnat') : pendientes ? `${pendientes} pendentes` : total ? 'tot avalorat' : 'sense avaloracions'}`;
   return (
     <button type="button" onClick={abrir} aria-label={etiqueta} disabled={!alumnos} style={{ ...varEsc({ color: st.color }), background: st.fondo }}
-      className={`flex min-h-12 items-center justify-between rounded-2xl border-2 px-3 transition enabled:hover:brightness-[.97] disabled:opacity-45 ${propia ? 'border-irange shadow-[0_0_0_1px_var(--color-irange)]' : 'esc-borde'}`}>
-      <span className="text-xl font-black" style={{ color: st.color }}>{c.grupo}</span>
+      className={`flex min-h-14 items-center justify-between rounded-2xl border-2 px-3 transition enabled:hover:brightness-[.97] disabled:opacity-45 ${propia ? 'border-irange shadow-[0_0_0_1px_var(--color-irange)]' : 'esc-borde'}`}>
+      <span className="flex min-w-0 flex-col items-start leading-none">
+        <span className="text-xl font-black" style={{ color: st.color }}>{c.grupo}</span>
+        <span className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-extrabold text-suau" data-testid="alumnes-classa"><UsersRound size={11} aria-hidden />{matriculados}</span>
+      </span>
       {!alumnos ? <span className="text-sm font-bold text-suau">–</span>
         : pendientes ? <span className="grid h-7 min-w-7 place-items-center rounded-full bg-irange px-1.5 text-xs font-black text-irange-tinta">{pendientes}</span>
           : <span className="grid size-7 place-items-center rounded-full bg-ok-suau text-ok"><Check size={15} strokeWidth={3} /></span>}

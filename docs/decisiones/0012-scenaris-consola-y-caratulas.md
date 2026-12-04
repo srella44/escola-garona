@@ -27,6 +27,11 @@ poner el cartel de cada escenario (los pósteres de la escuela) como carátula, 
 - **Importación:** Excel (.xlsx, con el mismo lector que la AEE, `read-excel-file`, cargado solo en esa hoja) o
   CSV, en fichero o pegado; vista previa calculada por el servidor (errores, repetidos en el fichero, ya
   existentes) y «Importar N» crea solo las filas buenas en un lote.
+- **Importación del profesorado** (2026-12-04, solo administración): mismo camino que la del alumnado
+  (`importacionDocentes.ts`, `POST /api/admin/docents/importar`): columnas nombre, apellidos, usuario (o correo), rol,
+  tutoría y escenarios con etapa; las cuentas existentes no se tocan; avisos (clase con tutor, escenario con dos
+  responsables) sin bloquear la cuenta. Los códigos de activación se piden después, uno por petición (un PBKDF2 por
+  petición: límite de CPU de los Workers), y se muestran una sola vez (copiar / CSV generado en el navegador).
 - **Responsables:** se mantienen **por escenario y etapa** (lo que dice la especificación; el catálogo es del
   centro, no del curso), **para todo el curso escolar** (no cambian por trimestre ni turno; confirmado por el
   usuario el 2026-12-01). Las bajas temporales no los cambian: ver ADR 0013. Cada evaluación guarda sus responsables al crearse; al cambiarlos se puede (por

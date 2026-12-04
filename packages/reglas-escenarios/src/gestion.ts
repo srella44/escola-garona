@@ -1,5 +1,6 @@
 import { anotar, clase, docente, esDireccion, escenario, fallo, nombresDocentes } from './base';
 import { motivoNoBajaCuenta } from './sustituciones';
+import { enlazarPendientesDe } from './elecciones';
 import { ETAPAS, etapaDe, NIVELES, type Etapa, type Nivel } from './etapas';
 import {
   FORMAS_CARATULA, ICONOS_ESCENARIO, type Alumno, type Docente, type Escenario, type EstadoEscenaris, type FormaCaratula, type IconoEscenario,
@@ -176,7 +177,7 @@ function aplicarAbiertas(s: EstadoEscenaris, escenarioId: string, etapa: Etapa, 
  * pasan a las evaluaciones abiertas (las acabadas conservan quién las hizo). Solo la dirección.
  */
 export function asignarResponsables(s: EstadoEscenaris, yo: Docente, escenarioId: string, etapa: Etapa, ids: readonly string[] | null, instante: string,
-  op: { abiertas?: boolean } = {}): Resultado<{ actualizadas: number }> {
+  op: { abiertas?: boolean } = {}): Resultado<{ actualizadas: number; enlazadas: number }> {
   if (!esDireccion(yo)) return fallo(SOLO_DIRECCION);
   const e = escenario(s, escenarioId);
   if (!e) return fallo('Scenari non trobat.');
@@ -198,7 +199,14 @@ export function asignarResponsables(s: EstadoEscenaris, yo: Docente, escenarioId
     actualizadas = r.n;
     st = r.n ? anotar(r.estado, yo.nombre, 'Responsables actualizadi', `${e.nombre} · ${etapa} · ${r.n} avaloracions dubèrtes`, instante) : st;
   }
-  return { ok: true, estado: st, actualizadas };
+  const en = enlazarNuevos(st, e.id, e.nombre, yo, instante);
+  return { ok: true, estado: en.estado, actualizadas, enlazadas: en.enlazadas };
+}
+
+/** Con responsables nuevos, las elecciones que esperaban el enlace se enlazan ya (si el enlace está activo). */
+function enlazarNuevos(s: EstadoEscenaris, escenarioId: string, nombre: string, yo: Docente, instante: string) {
+  const r = enlazarPendientesDe(s, escenarioId);
+  return { estado: r.enlazadas ? anotar(r.estado, yo.nombre, 'Enlaç', `${nombre} · ${r.enlazadas} avaloracions creades`, instante) : r.estado, enlazadas: r.enlazadas };
 }
 
 export interface DatosEscenario {
@@ -220,7 +228,7 @@ export const esColor = (c: string) => /^#[0-9a-fA-F]{6}$/.test(c);
  * evaluaciones abiertas. Solo la dirección.
  */
 export function guardarEscenario(s: EstadoEscenaris, yo: Docente, id: string | null, d: DatosEscenario, idNuevo: string, instante: string,
-  op: { abiertas?: boolean } = {}): Resultado<{ escenario: Escenario; actualizadas: number }> {
+  op: { abiertas?: boolean } = {}): Resultado<{ escenario: Escenario; actualizadas: number; enlazadas: number }> {
   if (!esDireccion(yo)) return fallo(SOLO_DIRECCION);
   const previo = id ? escenario(s, id) : undefined;
   if (id && !previo) return fallo('Scenari non trobat.');
@@ -261,7 +269,8 @@ export function guardarEscenario(s: EstadoEscenaris, yo: Docente, id: string | n
     }
     if (actualizadas) st = anotar(st, yo.nombre, 'Responsables actualizadi', `${nombre} · ${actualizadas} avaloracions dubèrtes`, instante);
   }
-  return { ok: true, estado: st, escenario: nuevo, actualizadas };
+  const en = previo ? enlazarNuevos(st, nuevo.id, nombre, yo, instante) : { estado: st, enlazadas: 0 };
+  return { ok: true, estado: en.estado, escenario: nuevo, actualizadas, enlazadas: en.enlazadas };
 }
 
 /* ---------------------------------------------------------------- Carátulas */

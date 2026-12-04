@@ -134,11 +134,11 @@ function HojaAlumno({ alumno, baja, cerrar }: { alumno: Alumno | null; baja: boo
 
 /* ---------------------------------------------------------------- Importación */
 
-const MAX_BYTES = 5_000_000;
-const TONO: Record<EstadoFilaImportacion, Tono> = { crear: 'ok', existent: 'info', repetit: 'neutro', error: 'error' };
-const TXT: Record<EstadoFilaImportacion, string> = { crear: 'Nau', existent: 'Ja existís', repetit: 'Repetit', error: 'Error' };
+export const MAX_BYTES = 5_000_000;
+export const TONO: Record<EstadoFilaImportacion, Tono> = { crear: 'ok', existent: 'info', repetit: 'neutro', error: 'error' };
+export const TXT: Record<EstadoFilaImportacion, string> = { crear: 'Nau', existent: 'Ja existís', repetit: 'Repetit', error: 'Error' };
 
-async function leerFichero(f: File): Promise<string[][]> {
+export async function leerFichero(f: File): Promise<string[][]> {
   const nombre = f.name.toLowerCase();
   if (nombre.endsWith('.csv') || nombre.endsWith('.txt') || f.type === 'text/csv') return parsearCsv(await f.text());
   if (nombre.endsWith('.xlsx')) {

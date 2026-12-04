@@ -253,6 +253,45 @@ export function enlazarPendientes(s: EstadoEscenaris): { estado: EstadoEscenaris
   return { estado, pendientes };
 }
 
+/**
+ * Con el enlace activo, enlaza las elecciones pendientes de UN escenario (al darle responsables, por ejemplo).
+ * Devuelve cuántas evaluaciones se han creado; las que aún no se pueden siguen pendientes.
+ */
+export function enlazarPendientesDe(s: EstadoEscenaris, escenarioId: string): { estado: EstadoEscenaris; enlazadas: number } {
+  if (!s.config.enlace) return { estado: s, enlazadas: 0 };
+  let estado = s;
+  let enlazadas = 0;
+  for (const e of s.elecciones.filter(x => x.estado === 'Enregistrada' && x.escenarioId === escenarioId)) {
+    const r = enlazarEleccion(estado, e.id);
+    estado = r.estado;
+    if (!r.motivo) enlazadas++;
+  }
+  return { estado, enlazadas };
+}
+
+export type CausaPendiente = 'enlace' | 'responsables' | 'otra';
+export interface GrupoPendiente { turno: number; alumnoIds: string[]; causa: CausaPendiente; motivo: string }
+export const MOTIVO_ENLACE_DESACTIVAT = 'Er enlaç eleccion → avaloracion ei desactivat.';
+
+/**
+ * Alumnado elegido en un escenario y trimestre que AÚN no tiene evaluación (elección «Enregistrada»), por turno
+ * y causa: el enlace desactivado, el escenario sin responsables en la etapa, u otra (rúbrica, conflicto…).
+ * «Es mèns scenaris» lo enseña bajo el escenario para que nadie desaparezca.
+ */
+export function pendientesDeEnlace(s: EstadoEscenaris, escenarioId: string, trimestreId: string): GrupoPendiente[] {
+  const out: GrupoPendiente[] = [];
+  const els = s.elecciones.filter(e => e.estado === 'Enregistrada' && e.escenarioId === escenarioId && e.trimestreId === trimestreId)
+    .sort((a, b) => a.turno - b.turno);
+  for (const e of els) {
+    const m = s.config.enlace ? motivoPendiente(s, e) : MOTIVO_ENLACE_DESACTIVAT;
+    if (!m) continue;
+    const causa: CausaPendiente = !s.config.enlace ? 'enlace' : /responsable/.test(m) ? 'responsables' : 'otra';
+    const g = out.find(x => x.turno === e.turno && x.motivo === m);
+    if (g) g.alumnoIds.push(e.alumnoId); else out.push({ turno: e.turno, alumnoIds: [e.alumnoId], causa, motivo: m });
+  }
+  return out;
+}
+
 /* ---------- Dirección: enlace, turnos y web del alumnado ---------- */
 
 const SOLO_DIRECCION = 'Sonque era direccion pòt hèr aquerò.';

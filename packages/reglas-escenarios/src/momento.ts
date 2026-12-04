@@ -24,6 +24,16 @@ export function clasesDeEleccion(s: EstadoEscenaris, yo: Docente) {
   return esDireccion(yo) ? conAlumnos : clasesTutor(s, yo).filter(c => conAlumnos.includes(c));
 }
 
+/**
+ * Clases de «Assignar scenaris»: las de su tutoría (efectiva), AUNQUE aún no tengan alumnado (la pantalla dice
+ * entonces que falta importarlo), y, para la dirección y la administración, además todas las que tienen alumnado.
+ * En el orden del centro.
+ */
+export function clasesParaElecciones(s: EstadoEscenaris, yo: Docente) {
+  const tut = new Set(clasesTutor(s, yo).map(c => c.id));
+  return s.clases.filter(c => tut.has(c.id) || (esDireccion(yo) && s.alumnos.some(a => a.claseId === c.id)));
+}
+
 /** Alumnos de la clase sin elección (ni ABSENT) en un turno. */
 export const sinEscenario = (s: EstadoEscenaris, claseId: string, t: TurnoEleccion) =>
   alumnosDeClase(s, claseId).filter(a => !eleccionDe(s, a.id, t.trimestreId, t.numero));

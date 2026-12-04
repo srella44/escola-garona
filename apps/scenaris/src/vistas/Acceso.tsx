@@ -13,6 +13,8 @@ import { Boton, Campo } from '../ui';
  * «Desbrembar» los quita. Primer acceso: código de un solo uso que da la administración.
  */
 const CLAVE_RECORDADOS = 'scenaris_usuaris';
+/** Espera tras la 4.ª cifra antes de enviar el PIN, por si es un código de 6 que sigue. */
+const ESPERA_PIN = 450;
 function leerRecordados(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(CLAVE_RECORDADOS) ?? 'null');
@@ -32,38 +34,77 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [act, setAct] = useState({ usuario: '', codigo: '', pin: '', pin2: '' });
+  const [avisoCodigo, setAvisoCodigo] = useState(false);
 
   const recordar = (u: string) => {
     const v = [u, ...recordados.filter(x => x !== u)];
     setRecordados(v); guardarRecordados(v);
   };
   const olvidar = (u: string) => { const v = recordados.filter(x => x !== u); setRecordados(v); guardarRecordados(v); };
+  /*
+   * Un código de activación (6 cifras) escrito en el PIN no se envía como PIN: al llegar a 4 cifras se espera un
+   * momento (ESPERA_PIN) por si siguen; con 5 se avisa y con 6 se pasa a «Prumèr accès» con el usuario y el
+   * código ya puestos. Las cifras tecleadas mientras un PIN de 4 viaja al servidor se guardan: si falla y con
+   * ellas suman 6, también. Nada de esto cambia los límites de intentos (los aplica el servidor).
+   */
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enVuelo = useRef('');
+  const pararEspera = () => { if (espera.current) { clearTimeout(espera.current); espera.current = null; } };
+  useEffect(() => pararEspera, []);
+  const aActivacion = (codigo: string) => {
+    pararEspera();
+    setAct({ usuario: usuario.trim().toLowerCase(), codigo, pin: '', pin2: '' });
+    setPin(''); setError(''); setAvisoCodigo(true); setPaso('activar');
+  };
   const enviarPin = (p4: string) => {
     if (enviando) return;
+    pararEspera();
+    enVuelo.current = '';
     setEnviando(true);
     fuente.entrar(usuario, p4)
       .then(p => { recordar(normalizarUsuario(usuario)); entrar(p); })
-      .catch(e => { setError(mensajeError(e)); setPin(''); })
+      .catch(e => {
+        const todo = p4 + enVuelo.current;
+        enVuelo.current = '';
+        if (todo.length >= 6) return aActivacion(todo.slice(0, 6));
+        setError(mensajeError(e)); setPin('');
+      })
       .finally(() => setEnviando(false));
   };
   const teclear = (d: string) => {
-    if (pin.length >= 4 || enviando) return;
+    if (enviando) { if (enVuelo.current.length < 2) enVuelo.current += d; return; }
+    if (pin.length >= 6) return;
     const nuevo = pin + d;
     setPin(nuevo); setError('');
-    if (nuevo.length === 4) enviarPin(nuevo);
+    pararEspera();
+    if (nuevo.length === 4) espera.current = setTimeout(() => enviarPin(nuevo), ESPERA_PIN);
+    else if (nuevo.length === 6) aActivacion(nuevo);
   };
-  // Teclado físico (escritorio): cifras y borrar.
+  const borrar = () => { pararEspera(); setPin(x => x.slice(0, -1)); };
+  // Teclado físico (escritorio): cifras y borrar; pegar un PIN o un código.
   const teclearRef = useRef(teclear);
   teclearRef.current = teclear;
+  const pegarRef = useRef((_t: string) => undefined as void);
+  pegarRef.current = (t: string) => {
+    const c = t.replace(/\D/g, '');
+    if (c.length >= 5) aActivacion(c.slice(0, 6));
+    else if (c.length === 4 && !enviando) { setPin(c); enviarPin(c); }
+  };
   useEffect(() => {
     if (paso !== 'pin') return;
     const tecla = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
       if (/^\d$/.test(e.key)) teclearRef.current(e.key);
-      else if (e.key === 'Backspace') setPin(x => x.slice(0, -1));
+      else if (e.key === 'Backspace') { if (espera.current) { clearTimeout(espera.current); espera.current = null; } setPin(x => x.slice(0, -1)); }
+    };
+    const pegar = (e: ClipboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      e.preventDefault();
+      pegarRef.current(e.clipboardData?.getData('text') ?? '');
     };
     document.addEventListener('keydown', tecla);
-    return () => document.removeEventListener('keydown', tecla);
+    document.addEventListener('paste', pegar);
+    return () => { document.removeEventListener('keydown', tecla); document.removeEventListener('paste', pegar); };
   }, [paso]);
   const tecla = 'h-14 rounded-2xl border-2 border-linha bg-superficie text-xl font-black text-tinta transition hover:bg-fons active:scale-95 active:border-sorelh active:bg-sorelh motion-reduce:active:scale-100';
 
@@ -95,31 +136,34 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
             )}
             <Campo etiqueta={recordados.length ? 'Un aute usatgèr' : 'Usatgèr'} autoComplete="username" autoCapitalize="none" placeholder="nòm.cognòm" value={usuario} onChange={e => setUsuario(e.target.value)} />
             <Boton type="submit" className="mt-3 w-full" disabled={!usuario.trim()}>Continuar</Boton>
-            <button type="button" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-blau" onClick={() => { setPaso('activar'); setError(''); }}>
-              <KeyRound size={16} /> Prumèr accès (còdi d’activacion)
-            </button>
+            <div className="mt-4 flex items-center gap-3 text-xs font-bold text-suau" aria-hidden><span className="h-0.5 flex-1 bg-linha" />o<span className="h-0.5 flex-1 bg-linha" /></div>
+            <Boton variante="secundario" className="mt-3 w-full" onClick={() => { setAct(a => ({ ...a, usuario: a.usuario || usuario.trim().toLowerCase() })); setAvisoCodigo(false); setPaso('activar'); setError(''); }}>
+              <KeyRound size={18} /> Prumèr accès (còdi d’activacion)
+            </Boton>
+            <p className="mt-1.5 text-center text-xs text-suau">As un còdi de 6 chifres dera administracion? Entra aciu entà triar eth tòn PIN.</p>
           </form>
         )}
         {paso === 'pin' && (
           <div className="space-y-3">
-            <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border-2 border-linha bg-fons px-3 text-left text-sm font-bold" onClick={() => { setPaso('usuari'); setError(''); }}>
+            <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border-2 border-linha bg-fons px-3 text-left text-sm font-bold" onClick={() => { pararEspera(); setPaso('usuari'); setError(''); }}>
               <span className="truncate">{usuario.trim().toLowerCase()}</span>
               <span className="flex shrink-0 items-center gap-1 text-xs"><Check size={14} /> Cambiar d’usatgèr</span>
             </button>
             <div>
               <p className="mb-1 text-xs font-semibold text-suau">PIN</p>
               <div className="flex h-14 items-center justify-center gap-4 rounded-2xl border-2 border-linha bg-fons" aria-label={`${pin.length} de 4 chifres`} aria-live="polite">
-                {[0, 1, 2, 3].map(i => <span key={i} className={`size-3 rounded-full transition ${i < pin.length ? 'bg-tinta' : 'bg-linha'}`} />)}
+                {Array.from({ length: Math.max(4, pin.length) }, (_, i) => <span key={i} className={`size-3 rounded-full transition ${i < pin.length ? (i < 4 ? 'bg-tinta' : 'bg-blau') : 'bg-linha'}`} />)}
               </div>
             </div>
+            {pin.length > 4 && <p role="status" className="rounded-xl bg-info-suau p-3 text-sm font-semibold text-info">Eth PIN a 4 chifres. Un còdi d’activacion n’a 6: contunha e te pòrti a «Prumèr accès».</p>}
             {error && <p role="alert" className="rounded-xl bg-error-suau p-3 text-sm font-semibold text-error">{error}</p>}
             <div className="grid grid-cols-3 gap-2">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => <button key={d} type="button" onClick={() => teclear(d)} className={tecla}>{d}</button>)}
               <span />
               <button type="button" onClick={() => teclear('0')} className={tecla}>0</button>
-              <button type="button" aria-label="Esborrar" onClick={() => setPin(pin.slice(0, -1))} className="grid h-14 place-items-center rounded-xl text-suau hover:bg-fons"><Delete size={22} /></button>
+              <button type="button" aria-label="Esborrar" onClick={borrar} className="grid h-14 place-items-center rounded-xl text-suau hover:bg-fons"><Delete size={22} /></button>
             </div>
-            <Boton className="w-full" disabled={pin.length < 4 || enviando} onClick={() => enviarPin(pin)}><ShieldCheck size={18} /> {enviando ? 'Entrant…' : 'Entrar'}</Boton>
+            <Boton className="w-full" disabled={pin.length !== 4 || enviando} onClick={() => enviarPin(pin)}><ShieldCheck size={18} /> {enviando ? 'Entrant…' : 'Entrar'}</Boton>
           </div>
         )}
         {paso === 'activar' && (
@@ -132,14 +176,15 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
               .catch(er => setError(mensajeError(er)))
               .finally(() => setEnviando(false));
           }}>
-            <button type="button" className="-ml-1 mb-2 flex min-h-11 items-center gap-2 text-sm font-semibold text-suau hover:text-tinta" onClick={() => { setPaso('usuari'); setError(''); }}><ArrowLeft size={16} /> Tornar</button>
+            <button type="button" className="-ml-1 mb-2 flex min-h-11 items-center gap-2 text-sm font-semibold text-suau hover:text-tinta" onClick={() => { setPaso('usuari'); setError(''); setAvisoCodigo(false); }}><ArrowLeft size={16} /> Tornar</button>
             <h1 className="mb-1 text-lg font-bold">Prumèr accès</h1>
+            {avisoCodigo && <p role="status" data-testid="avis-codi-activacion" className="mb-2 rounded-xl bg-info-suau p-3 text-sm font-bold text-info">Aquerò semble un còdi d’activacion: tria eth tòn PIN.</p>}
             <p className="mb-3 text-sm text-suau">Era administracion te balhe un còdi d’un solet usatge. Damb eth tòn usatgèr e eth còdi, tria eth tòn PIN.</p>
             <div className="grid gap-3">
               <Campo etiqueta="Usatgèr" autoCapitalize="none" value={act.usuario} onChange={e => setAct({ ...act, usuario: e.target.value })} />
               <Campo etiqueta="Còdi d’activacion" inputMode="numeric" value={act.codigo} onChange={e => setAct({ ...act, codigo: e.target.value })} />
               <div className="grid grid-cols-2 gap-2">
-                <Campo etiqueta="PIN nau" type="password" inputMode="numeric" maxLength={4} value={act.pin} onChange={e => setAct({ ...act, pin: e.target.value })} />
+                <Campo etiqueta="PIN nau" autoFocus={avisoCodigo} type="password" inputMode="numeric" maxLength={4} value={act.pin} onChange={e => setAct({ ...act, pin: e.target.value })} />
                 <Campo etiqueta="Repetís-lo" type="password" inputMode="numeric" maxLength={4} value={act.pin2} onChange={e => setAct({ ...act, pin2: e.target.value })} />
               </div>
             </div>

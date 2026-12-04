@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { BookOpen, LayoutGrid } from 'lucide-react';
+import { BookOpen, LayoutGrid, Link2Off } from 'lucide-react';
 import { ListaGrupos, abierta, agrupar, nombresResponsables } from '../componentes/comun';
-import { Cabecera, Chips, LeyendaPuntos, Segmentado, Vacio } from '../ui';
-import { esDireccion, contarEstados, type Escenario } from '@garona/reglas-escenarios';
+import { Boton, Cabecera, Chips, LeyendaPuntos, Segmentado, Vacio } from '../ui';
+import { esDireccion, contarEstados, nombreAlumno, pendientesDeEnlace, type Escenario, type GrupoPendiente } from '@garona/reglas-escenarios';
+import { useSesion } from '../sesion';
 import { useDatos } from '../datos';
 import { Caratula } from '../componentes/Caratula';
 
@@ -38,15 +39,19 @@ export function VistaScenaris({ mios = false }: { mios?: boolean }) {
           ]} />
           {lista.map(e => {
             const grupos = agrupar(estado, deTri.filter(p => p.escenarioId === e.id)).filter(g => soloPend === 'toti' || g.parts.some(abierta));
-            if (!grupos.length && soloPend === 'pend') return null;
+            // Alumnado elegido que aún no tiene evaluación (enlace desactivado, sin responsables…): nunca desaparece.
+            const esperando = pendientesDeEnlace(estado, e.id, tri);
+            if (!grupos.length && !esperando.length && soloPend === 'pend') return null;
+            const detalle = [e.espacio, nombresResponsables(estado, todosResponsables(e))].filter(x => x && x.trim()).join(' · ');
             return (
               <section key={e.id}>
                 <h2 className="mb-1.5 flex flex-wrap items-baseline gap-x-2 px-1">
                   <span className="inline-flex items-center gap-2.5 font-black"><Caratula e={e} forma={estado.config.formaCaratula} mida="xs" inclinada={false} className="w-10" /> {e.nombre}</span>
-                  <span className="text-xs text-suau">{e.espacio} · {nombresResponsables(estado, todosResponsables(e))}</span>
+                  {detalle && <span className="text-xs text-suau">{detalle}</span>}
                 </h2>
                 {!mios && <p className="mb-1.5 px-1 text-xs text-suau">{e.descripcion}</p>}
-                <ListaGrupos grupos={grupos} yo={yo} conTrimestre={false} vacio="Sense alumnes en aguest trimèstre." />
+                {esperando.length > 0 && <Esperando e={e} grupos={esperando} />}
+                {(grupos.length > 0 || !esperando.length) && <ListaGrupos grupos={grupos} yo={yo} conTrimestre={false} vacio="Sense alumnes en aguest trimèstre." />}
               </section>
             );
           })}
@@ -55,5 +60,30 @@ export function VistaScenaris({ mios = false }: { mios?: boolean }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Alumnado elegido sin evaluación aún, por turno, con la causa y (dirección) dónde arreglarlo. */
+function Esperando({ e, grupos }: { e: Escenario; grupos: GrupoPendiente[] }) {
+  const { estado, yo } = useDatos();
+  const { raiz } = useSesion();
+  const dir = esDireccion(yo);
+  const texto = (g: GrupoPendiente) => g.causa === 'responsables'
+    ? (dir ? 'Sense responsable: assigna-li-ne en Consòla › Scenaris.' : 'Sense responsable: era direccion l’a d’assignar.')
+    : g.causa === 'enlace' ? (dir ? 'Er enlaç ei desactivat: activa-lo en Consòla › Web der alumnat.' : 'Er enlaç encara non ei actiu.') : g.motivo;
+  return (
+    <ul className="mb-2 space-y-2" aria-label={`${e.nombre}: alumnat sense avaloracion`} data-testid="esperant-enlac">
+      {grupos.map(g => (
+        <li key={`${g.turno}-${g.motivo}`} className="rounded-3xl border-2 border-avis/40 bg-avis-suau/60 px-3 py-2.5 text-sm">
+          <p className="flex items-center gap-2 font-extrabold"><Link2Off size={16} className="shrink-0 text-avis" aria-hidden />Torn {g.turno} · {g.alumnoIds.length} {g.alumnoIds.length === 1 ? 'alumne' : 'alumnes'} · enlaç pendent</p>
+          <p className="mt-0.5 truncate text-xs font-semibold text-suau">{g.alumnoIds.map(id => nombreAlumno(estado, id)).join(', ')}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className="flex-1 text-xs font-bold text-avis">{texto(g)}</span>
+            {dir && g.causa === 'responsables' && <Boton variante="secundario" className="min-h-9 text-xs" onClick={() => raiz({ v: 'cEscenari', id: e.id })}>Assignar responsable</Boton>}
+            {dir && g.causa === 'enlace' && <Boton variante="secundario" className="min-h-9 text-xs" onClick={() => raiz({ v: 'cWeb' })}>Anar ar enlaç</Boton>}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

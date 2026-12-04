@@ -1,6 +1,6 @@
 import { normalizarUsuarioEscolar } from '@garona/acceso';
 import {
-  cambiarCaratula, crearSustitucion, enlazarPendientes, fechaLocal, escenario, importarAlumnos, limpiarDocente, motivoNoBaja, motivoNoCambioRol, nombreAlumno, previaImportacion,
+  cambiarCaratula, crearSustitucion, enlazarPendientes, fechaLocal, escenario, importarAlumnos, importarDocentes, previaImportacionDocentes, limpiarDocente, motivoNoBaja, motivoNoCambioRol, nombreAlumno, previaImportacion,
   registrarEleccion, trimestre, turnosAbiertosAlumno, vistaAlumno,
   type Docente, type EstadoEscenaris, type RolDocente,
 } from '@garona/reglas-escenarios';
@@ -99,6 +99,18 @@ export function crearFuenteDemo(): Fuente {
       if (m) throw new ErrorFuente(422, m, 'regla');
       estado = { ...estado, docentes: estado.docentes.filter(x => x.id !== id) };
       inactivos = [...inactivos, d];
+    },
+    importarDocentes: async (filas, importar) => {
+      if (yo().rol !== 'admin') throw new ErrorFuente(403, 'Sonque era administracion gestione es compdes.', 'prohibit');
+      const usados = new Set(Object.values(USUARIOS_DOCENTES));
+      const nombres = new Set(inactivos.map(d => d.nombre));
+      const previa = previaImportacionDocentes(estado, filas, { ocupado: u => usados.has(u), nombreExiste: x => nombres.has(x) });
+      if (!importar) return { files: previa, creats: [] };
+      const r = importarDocentes(estado, yo(), previa, () => `d-nou-${++n}`, instante());
+      if (!r.ok) throw new ErrorFuente(422, r.mensaje, 'regla');
+      for (const d of r.creados) USUARIOS_DOCENTES[d.id] = d.usuario;
+      estado = r.estado;
+      return { files: previa, creats: r.creados.map(d => ({ id: d.id, nom: d.nombre, usuari: d.usuario, rol: d.rol })) };
     },
     importarAlumnos: async (filas, importar) => {
       const previa = previaImportacion(estado, filas);

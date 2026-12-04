@@ -94,7 +94,8 @@ export function VistaConsolaEscenari({ id }: { id: string | null }) {
     setOcupado(false);
     if (!r.ok) return setError(r.mensaje);
     const act = Number(r.extra?.actualizades ?? 0);
-    avisar('ok', `${prueba.escenario.nombre} sauvat${act ? ` · ${act} avaloracions dubèrtes damb es responsables naui` : ''}.`);
+    const enl = Number(r.extra?.enlacades ?? prueba.enlazadas);
+    avisar('ok', `${prueba.escenario.nombre} sauvat${act ? ` · ${act} avaloracions dubèrtes damb es responsables naui` : ''}${enl ? ` · ${enl} avaloracions creades (enlaç)` : ''}.`);
     if (!id && typeof r.extra?.id === 'string') reemplazar({ v: 'cEscenari', id: r.extra.id });
   };
 

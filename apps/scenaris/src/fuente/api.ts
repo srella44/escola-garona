@@ -1,7 +1,7 @@
-import type { Docente, EstadoEscenaris, FilaPrevista, RolDocente } from '@garona/reglas-escenarios';
+import type { Docente, EstadoEscenaris, FilaPreviaDocente, FilaPrevista, RolDocente } from '@garona/reglas-escenarios';
 import { CODIGO_VERSION } from '@garona/actualizacion';
 import { actualizador } from '../version';
-import { ErrorFuente, type Accion, type CuentaDocente, type DatosAlumno, type Fuente, type PendienteEnlace, type Perfil, type ResultadoAccion } from './tipos';
+import { ErrorFuente, type Accion, type CuentaDocente, type DatosAlumno, type DocenteCreado, type Fuente, type PendienteEnlace, type Perfil, type ResultadoAccion } from './tipos';
 
 /*
  * Fuente «api»: Pages Functions + D1. Cookies de sesión HttpOnly (`credentials: 'same-origin'`);
@@ -109,6 +109,9 @@ export function crearFuenteApi(): Fuente {
     desbloquear: async id => { await pedir('POST', `/api/admin/docents/${enc(id)}/desblocar`); },
     editarDocente: async (id, nom, rol) => { await pedir('POST', `/api/admin/docents/${enc(id)}`, { nom, rol }); },
     activarDocente: async (id, actiu) => { await pedir('POST', `/api/admin/docents/${enc(id)}/actiu`, { actiu }); },
+    importarDocentes: async (filas, importar) => pedir<{ files: FilaPreviaDocente[]; creats: DocenteCreado[] }>('POST', '/api/admin/docents/importar', {
+      files: filas.map(f => ({ nom: f.nombre, cognoms: f.apellidos, usuari: f.usuario, rol: f.rol, tutoria: f.tutoria, scenaris: f.escenarios })), importar,
+    }),
     importarAlumnos: async (filas, importar) => pedir<{ files: FilaPrevista[]; creats: number }>('POST', '/api/direccio/alumnes/importar', {
       files: filas.map(f => ({ nom: f.nombre, cognoms: f.apellidos, classe: f.clase, usuari: f.usuario })), importar,
     }),

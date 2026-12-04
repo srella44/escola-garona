@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, KeyRound, LockOpen, Undo2, UserCog, UserMinus, UserPlus } from 'lucide-react';
+import { CalendarClock, FileUp, KeyRound, LockOpen, Undo2, UserCog, UserMinus, UserPlus } from 'lucide-react';
 import {
-  bajaVigente, docente, esDireccion, estadoSustitucion, fechaCorta, limpiarDocente, resumenCargas, sustitucionesDe, sustituidosPor,
+  bajaVigente, docente, esDireccion, estadoSustitucion, fechaCorta, limpiarDocente, resumenCargas, sustitucionesDe, sustituidosPor, usuarioDocenteDe,
   type EstadoEscenaris, type RolDocente, type Sustitucion,
 } from '@garona/reglas-escenarios';
 import { useDatos } from '../../datos';
@@ -9,6 +9,7 @@ import { fuente } from '../../fuente';
 import { mensajeError, type CuentaDocente } from '../../fuente/tipos';
 import { Avatar, Boton, Campo, Etiqueta, Modal, Segmentado, Selector, Vacio } from '../../ui';
 import { CabeceraConsola } from './Consola';
+import { HojaImportarDocentes } from './ImportarDocents';
 
 /*
  * Consòla › Professorat. La administración (rol admin) da de alta, cambia nombre y rol, da de baja y genera el
@@ -20,12 +21,8 @@ import { CabeceraConsola } from './Consola';
 
 export const ROLES: Record<RolDocente, string> = { mestre: 'Mèstre', direccio: 'Direccion', admin: 'Administracion' };
 const opcionesRol = (Object.keys(ROLES) as RolDocente[]).map(r => ({ v: r, t: ROLES[r] }));
-/** «Mèstra Aura Sèrra» → «aura.serra» */
-export const usuarioDe = (nom: string) => {
-  const p = nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/)
-    .filter(x => x && !['mestre', 'mestra', 'senher', 'senhora'].includes(x));
-  return p.length ? (p.length > 1 ? `${p[0]}.${p[1]}` : p[0]) : '';
-};
+/** «Mèstra Aura Sèrra» → «aura.serra» (regla del paquete: la misma que propone la importación). */
+export const usuarioDe = usuarioDocenteDe;
 
 function EstadoAcceso({ d }: { d: CuentaDocente }) {
   if (!d.actiu) return <Etiqueta>De baixa</Etiqueta>;
@@ -57,6 +54,7 @@ export function VistaConsolaProfessorat() {
   const [hoja, setHoja] = useState<{ d: CuentaDocente | null } | null>(null);
   const [baja, setBaja] = useState<CuentaDocente | null>(null);
   const [codigo, setCodigo] = useState<{ nom: string; codi: string } | null>(null);
+  const [importar, setImportar] = useState(false);
   const cargar = useCallback(() => fuente.docentes().then(setLista).catch(e => avisar('error', mensajeError(e))), [avisar]);
   useEffect(() => { if (admin) void cargar(); }, [admin, cargar]);
   const tutorDe = (id: string) => estado.clases.filter(c => c.tutorId === id).map(c => c.nombre);
@@ -72,7 +70,12 @@ export function VistaConsolaProfessorat() {
   return (
     <div className="space-y-3">
       <CabeceraConsola titulo="Professorat" icono={<UserCog />} subtitulo="Compdes, ròtles e accès (usatgèr + PIN de 4 chifres)." />
-      {admin ? <Boton variante="accio" className="w-full sm:w-auto" onClick={() => setHoja({ d: null })}><UserPlus size={18} /> Nau docent</Boton>
+      {admin ? (
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Boton variante="accio" onClick={() => setHoja({ d: null })}><UserPlus size={18} /> Nau docent</Boton>
+          <Boton variante="secundario" onClick={() => setImportar(true)}><FileUp size={18} /> Importar</Boton>
+        </div>
+      )
         : <p className="rounded-2xl bg-fons p-3 text-sm text-suau">Sonque era administracion gestione es compdes (altes, ròtles, còdis e PIN).</p>}
       {admin && !lista ? <p className="text-sm text-suau" role="status">Cargant…</p> : !lineas.length ? <Vacio>Cap de docent.</Vacio> : (
         <ul className="divide-y-2 divide-linha overflow-hidden rounded-3xl border-2 border-linha bg-superficie" aria-label="Professorat">
@@ -102,6 +105,7 @@ export function VistaConsolaProfessorat() {
           })}
         </ul>
       )}
+      {importar && <HojaImportarDocentes cerrar={() => setImportar(false)} alCambiar={async () => { await cargar(); await recargar(); }} />}
       {hoja && <HojaDocente d={hoja.d} admin={admin} cerrar={() => setHoja(null)} generar={generar} alCambiar={async () => { await cargar(); await recargar(); }}
         abrirBaja={d => { setHoja(null); setBaja(d); }} />}
       {baja && <HojaBaja titular={baja} admin={admin} cerrar={() => setBaja(null)}

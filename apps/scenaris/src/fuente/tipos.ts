@@ -1,5 +1,5 @@
 import type {
-  DatosAlumno as DatosAlumnoRegla, DatosEscenario, Docente, EntradaImportacion, EstadoEscenaris, Etapa, FilaPrevista, FormaCaratula, ModoMedia, Nota,
+  DatosAlumno as DatosAlumnoRegla, DatosEscenario, Docente, EntradaDocente, EntradaImportacion, EstadoEscenaris, Etapa, FilaPreviaDocente, FilaPrevista, FormaCaratula, ModoMedia, Nota,
   RolDocente, VistaAlumno,
 } from '@garona/reglas-escenarios';
 
@@ -52,6 +52,7 @@ export interface CuentaDocente {
   id: string; nom: string; usuari: string; rol: RolDocente; actiu: boolean;
   acces: 'actiu' | 'codi' | 'sense'; intents: number; blocatFins: string | null;
 }
+export interface DocenteCreado { id: string; nom: string; usuari: string; rol: RolDocente }
 export interface PendienteEnlace { alumne: string; escenari: string; trimestre: string; torn: number; motiu: string }
 
 export type DatosAlumno = VistaAlumno | { obert: false };
@@ -89,6 +90,11 @@ export interface Fuente {
   enlacePendientes(): Promise<{ actiu: boolean; pendents: PendienteEnlace[] }>;
   /** Baja temporal con un sustituto NUEVO (solo administración): cuenta, código de activación y baja en un paso. */
   bajaConSustitutoNuevo(d: { titularId: string; nom: string; usuari: string; inicio: string; finPrevista: string | null }): Promise<{ codi: string; caduca: string }>;
+  /**
+   * Importación del profesorado (solo administración): vista previa; con `importar`, crea las cuentas buenas (sin
+   * código: la interfaz pide después uno por cuenta con `codigo`).
+   */
+  importarDocentes(filas: EntradaDocente[], importar: boolean): Promise<{ files: FilaPreviaDocente[]; creats: DocenteCreado[] }>;
   /** Importación de alumnado: vista previa (y, con `importar`, crea las filas buenas). */
   importarAlumnos(filas: EntradaImportacion[], importar: boolean): Promise<{ files: FilaPrevista[]; creats: number }>;
   /** Carátula ya reducida (WebP o JPEG) de un escenario; devuelve la versión nueva. */
