@@ -1,7 +1,7 @@
 import {
   alternarTurnoAlumnado, anotar, ESTADOS_TURNO, fijarEstadoTurno, cerrarTrimestre, crearTurno, enlazarPendientes, fijarModoMedia,
 } from '@garona/reglas-escenarios';
-import { Carga } from '../carga';
+import { alumneActiu, Carga } from '../carga';
 import { quien, type Ruta } from '../comun';
 import { ejecutar } from '../guardar';
 import { booleano, json, texto, uno, type Cuerpo } from '../http';
@@ -45,13 +45,13 @@ async function nouTorn(ctx: Ctx, b: Cuerpo) {
  * segunda falla en la clave y se ignora).
  */
 export async function repararEnlaces(ctx: Ctx): Promise<number> {
-  const hay = await ctx.db.prepare(`SELECT 1 FROM eleccions WHERE estat = 'Enregistrada' AND escenari_id IS NOT NULL LIMIT 1`).first();
+  const hay = await ctx.db.prepare(`SELECT 1 FROM eleccions WHERE estat = 'Enregistrada' AND escenari_id IS NOT NULL AND ${alumneActiu('alumne_id')} LIMIT 1`).first();
   if (!hay) return 0;
   try {
     const c = await Carga.abrir(ctx);
     const curso = c.s.curso.id;
     await c.elecciones(`e.estat = 'Enregistrada' AND t.curs_id = ?`, curso);
-    const pend = c.s.elecciones;
+    const pend = c.s.elecciones; // solo del alumnado activo: a uno de baja no se le crea evaluación
     if (!pend.length) return 0;
     await c.participaciones(`p.trimestre_id IN (SELECT id FROM trimestres WHERE curs_id = ?) AND p.alumne_id IN (SELECT alumne_id FROM eleccions WHERE estat = 'Enregistrada')`, curso);
     await c.textos([...new Set(pend.map(e => e.alumnoId))]);

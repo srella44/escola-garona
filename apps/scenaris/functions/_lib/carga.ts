@@ -1,5 +1,5 @@
 import {
-  ETAPAS, fechaLocal, FORMAS_CARATULA, ICONOS_ESCENARIO, MODO_MEDIA_POR_DEFECTO, NIVELES, type Alumno, type Ajuste, type Clase, type Docente, type DocumentoTexto, type Eleccion, type Escenario,
+  ETAPAS, fechaLocal, soloAlumnadoActivo, FORMAS_CARATULA, ICONOS_ESCENARIO, MODO_MEDIA_POR_DEFECTO, NIVELES, type Alumno, type Ajuste, type Clase, type Docente, type DocumentoTexto, type Eleccion, type Escenario,
   type EstadoEscenaris, type Etapa, type FormaCaratula, type IconoEscenario, type Indicador, type Nivel, type Nota, type Participacion, type Rubrica, type RolDocente, type Sustitucion, type Trimestre,
   type TurnoEleccion, type VersionTexto,
 } from '@garona/reglas-escenarios';
@@ -13,6 +13,13 @@ import type { Ctx } from './tipos';
  * configuración) es pequeño y se lee siempre, en un solo lote. Lo demás (elecciones, evaluaciones con
  * sus notas, textos, informes, ajustes, histórico) se lee filtrado por alumno, clase, trimestre o turno.
  */
+
+/**
+ * Condición SQL de «alumno activo» (`alumnes.actiu = 1`) sobre una columna con el id del alumno: la usan las
+ * consultas que cuentan sin pasar por el estado (alumnos por clase, ¿hay elecciones por enlazar?). Es la misma
+ * definición que `s.alumnos` (+ `soloAlumnadoActivo`) en el estado.
+ */
+export const alumneActiu = (col: string) => `${col} IN (SELECT id FROM alumnes WHERE actiu = 1)`;
 
 const PLAZA: Record<string, Eleccion['plaza']> = { normal: 'normal', quarta: 'cuarta', direccio: 'administracion' };
 export const PLAZA_BD: Record<Eleccion['plaza'], string> = { normal: 'normal', cuarta: 'quarta', administracion: 'direccio' };
@@ -156,6 +163,15 @@ export class Carga {
     });
   }
 
+  /**
+   * Tras cada lectura: fuera todo lo del alumnado de baja (salvo sus plazas, que la base cuenta en el cupo).
+   * La misma regla que aplica la demo (`soloAlumnadoActivo`): recuentos y listas salen de las mismas filas.
+   */
+  private activos() {
+    this.s = soloAlumnadoActivo(this.s);
+    return this;
+  }
+
   private get trimestresCurso() { return new Set(this.s.trimestres.map(t => t.id)); }
 
   /**
@@ -172,7 +188,7 @@ export class Carga {
         this.s.historico.push({ alumnoId: String(r.alumne_id), escenarioId: String(r.escenari_id), curso: String(r.curs) });
       }
     }
-    return this;
+    return this.activos();
   }
 
   /** Evaluaciones (con sus notas) con un filtro SQL sobre `participacions p`. */
@@ -188,7 +204,7 @@ export class Carga {
       }
       this.s.participaciones.push(...nuevas);
     }
-    return this;
+    return this.activos();
   }
 
   /** Informes, versiones del texto y ajustes de unos alumnos en el curso actual. */
@@ -205,7 +221,7 @@ export class Carga {
     for (const d of docs.map(aDocumento)) if (!this.s.documentos.some(x => k(x) === k(d))) this.s.documentos.push(d);
     for (const v of vers.map(aVersion)) if (!this.s.versiones.some(x => x.id === v.id)) this.s.versiones.push(v);
     for (const a of ajs.map(aAjuste)) if (!this.s.ajustes.some(x => k(x) === k(a) && x.objetivo === a.objetivo)) this.s.ajustes.push(a);
-    return this;
+    return this.activos();
   }
 
   /** Lo necesario para decidir una elección: plazas del nivel en ese turno y todo el historial del alumno. */

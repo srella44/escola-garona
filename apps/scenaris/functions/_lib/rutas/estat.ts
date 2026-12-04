@@ -1,7 +1,7 @@
 import { ciclosDe, clasesTutor, esDireccion, etapaDe, recortarACiclos, sustituidosPor, type Etapa, type Registro } from '@garona/reglas-escenarios';
 import { perfil } from '../acceso';
 import { repararEnlaces } from './direccio';
-import { Carga } from '../carga';
+import { alumneActiu, Carga } from '../carga';
 import { filas } from '../db';
 import { invalid, json, type Cuerpo } from '../http';
 import type { Ruta } from '../comun';
@@ -55,8 +55,8 @@ async function estat(ctx: Ctx) {
   // Cuántos alumnos tiene cada clase (solo números: también para quien no ve a esos alumnos).
   const deCiclo = (claseId: string) => dir || ciclos.includes(etapaDe(c.s.clases.find(x => x.id === claseId)?.nivel ?? 'I3'))
     && c.s.clases.some(x => x.id === claseId);
-  const alumnosPorClase = Object.fromEntries((await filas(ctx.db, `SELECT m.classe_id, count(*) AS n FROM matricules m JOIN alumnes a ON a.id = m.alumne_id
-    WHERE m.curs_id = ? AND a.actiu = 1 GROUP BY m.classe_id`, curso)).filter(r => deCiclo(String(r.classe_id))).map(r => [String(r.classe_id), Number(r.n)]));
+  const alumnosPorClase = Object.fromEntries((await filas(ctx.db, `SELECT m.classe_id, count(*) AS n FROM matricules m
+    WHERE m.curs_id = ? AND ${alumneActiu('m.alumne_id')} GROUP BY m.classe_id`, curso)).filter(r => deCiclo(String(r.classe_id))).map(r => [String(r.classe_id), Number(r.n)]));
   const avisosDescartados = (await filas(ctx.db, `SELECT clau FROM avisos_descartats WHERE docent_id = ?`, u.id)).map(r => String(r.clau));
   return json({ usuari: perfil(u.id, u.nombre, u.usuario, u.rol), estado: { ...(dir ? c.s : recortarACiclos(c.s, ciclos)), registro, alumnosPorClase, avisosDescartados }, ara: ctx.instante, docente: docenteDe(u) });
 }

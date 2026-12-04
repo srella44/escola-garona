@@ -1,7 +1,7 @@
 import { normalizarUsuarioEscolar } from '@garona/acceso';
 import {
   cambiarCaratula, crearSustitucion, fechaLocal, importarAlumnos, importarDocentes, previaImportacionDocentes, limpiarDocente, motivoNoBaja, motivoNoCambioRol, previaImportacion,
-  registrarEleccion, trimestre, turnosAbiertosAlumno, vistaAlumno,
+  registrarEleccion, soloAlumnadoActivo, trimestre, turnosAbiertosAlumno, vistaAlumno,
   type Docente, type EstadoEscenaris, type RolDocente,
 } from '@garona/reglas-escenarios';
 import { estadoInicial, USUARIOS_DOCENTES } from '@garona/reglas-escenarios/semilla';
@@ -61,7 +61,7 @@ export function crearFuenteDemo(): Fuente {
     activar: async () => perfil(yo()),
     salir: async () => undefined,
     cambiarPin: async () => undefined,
-    estado: async () => ({ estado: { ...hoy(), avisosDescartados: descartes[persona] ?? [] }, yo: yo() }),
+    estado: async () => ({ estado: { ...soloAlumnadoActivo(hoy()), avisosDescartados: descartes[persona] ?? [] }, yo: yo() }),
     accion: async a => {
       const r = aplicar(hoy(), a, yo(), instante(), () => `r-demo-${++n}`);
       if (r.ok) estado = r.estado;

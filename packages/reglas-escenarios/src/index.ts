@@ -4,6 +4,7 @@ export * from './plazas';
 export * from './eleccion';
 export * from './tipos';
 export * from './base';
+export * from './activos';
 export * from './efectivo';
 export * from './sustituciones';
 export * from './elecciones';

@@ -38,7 +38,11 @@ export function plazasCurso(s: EstadoEscenaris): Plaza[] {
     alumnoId: p.alumnoId, escenarioId: p.escenarioId, trimestreId: p.trimestreId, turno: p.turno,
     claseId: s.elecciones.find(e => e.id === p.eleccionId)?.claseId ?? alumno(s, p.alumnoId)?.claseId ?? null, origen: 'evaluacion' as const,
   }));
-  return [...deEleccion, ...deEvaluacion];
+  // Elecciones de alumnado de baja: siguen ocupando su plaza (la base las cuenta en el cupo).
+  const deBajas = (s.plazasBajas ?? []).map(p => ({
+    alumnoId: p.alumnoId, escenarioId: p.escenarioId, trimestreId: p.trimestreId, turno: p.turno, claseId: p.claseId, origen: 'eleccion' as const,
+  }));
+  return [...deEleccion, ...deEvaluacion, ...deBajas];
 }
 
 /** Todo lo que el alumno ha elegido o hecho, en este curso y en los anteriores. */

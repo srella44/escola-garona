@@ -146,6 +146,7 @@ export function recortarACiclos<S extends EstadoEscenaris>(s: S, ciclos: readonl
     alumnos,
     elecciones: de(s.elecciones), historico: de(s.historico), participaciones: de(s.participaciones),
     documentos: de(s.documentos), versiones: de(s.versiones), ajustes: de(s.ajustes),
+    ...(s.plazasBajas ? { plazasBajas: s.plazasBajas.filter(p => clases.has(p.claseId)) } : {}),
     escenarios: s.escenarios.map(e => ({ ...e, responsables: Object.fromEntries(Object.entries(e.responsables).filter(([et]) => ciclos.includes(et as Etapa))) })),
   };
 }
