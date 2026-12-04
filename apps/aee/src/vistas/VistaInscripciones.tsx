@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ChevronDown } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
 import {
   FRANJA_TXT, PACK_ID, aCentimos, alumno, centimosATexto, conflictosPack, euros, frecuenciasDisponibles, minF,
   nombreActividad, normalizar, objetivosTemporada, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, MOTIVO_EXCLUSION_TXT,
@@ -20,6 +20,7 @@ export function VistaInscripciones({ abrirFicha, nueva, setNueva }: { abrirFicha
   const [texto, setTexto] = useState('');
   const [config, setConfig] = useState(false);
   const [verProblemas, setVerProblemas] = useState(false);
+  const [verPack, setVerPack] = useState<boolean | null>(null);
   const problemas = revisarTarifas(estado);
   const opcionesAct = opcionesActividad(estado);
   const ins = estado.inscripciones
@@ -50,8 +51,12 @@ export function VistaInscripciones({ abrirFicha, nueva, setNueva }: { abrirFicha
         <Buscador etiqueta="Cercar alumne" placeholder="Cercar alumne" valor={texto} onCambio={setTexto} />
         <Selector etiqueta="Activitat" ocultarEtiqueta valor={filtro} onCambio={setFiltro} opciones={[{ v: 'toti', t: 'Totes es activitats' }, ...opcionesAct]} />
       </div>
-      {grupos.map(g => (
-        <Seccion key={g.v} titulo={g.t} n={g.filas.filter(i => i.estado === 'Actiu').length}>
+      {grupos.map(g => {
+        const nAct = g.filas.filter(i => i.estado === 'Actiu').length;
+        // El pack (muchas inscripciones) se pliega: cerrado por defecto si no se busca ni se filtra por él.
+        const plegable = g.v === PACK_ID;
+        const ab = !plegable || (verPack ?? (!!texto || filtro === PACK_ID));
+        const filas = (
           <ul className="divide-y divide-linha">
             {g.filas.map(i => {
               const cs = estado.conceptos.filter(c => c.inscripcionId === i.id && !c.anulado).map(c => saldoConcepto(estado, c));
@@ -66,8 +71,21 @@ export function VistaInscripciones({ abrirFicha, nueva, setNueva }: { abrirFicha
               );
             })}
           </ul>
-        </Seccion>
-      ))}
+        );
+        if (!plegable) return <Seccion key={g.v} titulo={g.t} n={nAct}>{filas}</Seccion>;
+        return (
+          <section key={g.v} aria-label={g.t} data-testid="inscripcions-pack" className="space-y-1">
+            <h2 className="text-[17px] font-black">
+              <button type="button" onClick={() => setVerPack(!ab)} aria-expanded={ab}
+                className="flex min-h-10 w-full items-center gap-2 rounded-xl px-1 text-left hover:bg-fons">
+                <ChevronRight size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${ab ? 'rotate-90' : ''}`} />
+                <span className="min-w-0 flex-1">{g.t}<span className="ml-1.5 rounded-full bg-bosc px-2 py-0.5 text-[11px] font-bold tracking-normal text-white">{nAct}</span></span>
+              </button>
+            </h2>
+            {ab && <div className="overflow-hidden rounded-3xl border border-linha bg-superficie">{filas}</div>}
+          </section>
+        );
+      })}
       {!grupos.length && <div className="rounded-2xl border border-linha bg-superficie"><Vacio>Cap inscripcion.</Vacio></div>}
       {nueva && <NuevaInscripcion cerrar={() => setNueva(false)} />}
       {config && <ConPantalla p={{ p: 'temporada' }}><ConfigTarifas cerrar={() => setConfig(false)} /></ConPantalla>}
@@ -109,7 +127,7 @@ export function NuevaInscripcion({ alumnoId, titulo = 'Inscripcion naua', cerrar
     <div className="grid gap-3">
       {!alumnoId && <Selector etiqueta="Alumne (sonque es non archivadi)" valor={f.alumnoId} onCambio={v => setF({ ...f, alumnoId: v })} opciones={alumnos.map(a => ({ v: a.id, t: `${a.nombre} · ${a.clase}` }))} />}
       <Selector etiqueta="Activitat" valor={f.actividadId} onCambio={v => setF({ ...f, actividadId: v, frecuencia: '' })} opciones={opcionesAct} />
-      {f.actividadId === PACK_ID && <p className="text-xs text-suau">Includís: {estado.temporada.config.packIncluye.map(id => nombreActividad(estado, id)).join(', ')}</p>}
+      {f.actividadId === PACK_ID && <IncluyePack nombres={estado.temporada.config.packIncluye.map(id => nombreActividad(estado, id))} />}
       {frecs.length > 1
         ? <Segmentado etiqueta="Periodicitat" valor={frecuencia ?? frecs[0]} onCambio={v => setF({ ...f, frecuencia: v })}
             opciones={frecs.map(x => ({ v: x, t: `${x === 'Mensuau' ? 'Per mes' : x === 'Annau' ? 'Per cors' : 'Pack'} · ${euros(tarifaDe(estado, f.actividadId, x))}` }))} />
@@ -144,6 +162,7 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
   const c = estado.temporada.config;
   const [f, setF] = useState({ cuota: centimosATexto(c.cuotaSocio), anual: centimosATexto(c.anualEsperado), pack: centimosATexto(c.precioPack), etiqueta: c.etiquetaPack });
   const [incluye, setIncluye] = useState<string[]>(c.packIncluye);
+  const [verIncluye, setVerIncluye] = useState(false);
   const [t, setT] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(false);
   /** Precios que llevar a lo ya inscrito (después de sauvar, los que han cambiado; o todos, a petición). */
@@ -203,9 +222,18 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
         <Campo etiqueta="Nòm deth pack" value={f.etiqueta} onChange={e => setF({ ...f, etiqueta: e.target.value })} />
         <Campo etiqueta="Prètz (€)" inputMode="decimal" value={f.pack} onChange={e => setF({ ...f, pack: e.target.value })} />
       </div>
-      <fieldset className="mt-2" data-testid="pack-activitats">
-        <legend className="mb-1 text-xs font-semibold text-suau">Activitats incluses</legend>
-        <ul className="divide-y divide-linha rounded-xl border border-linha">
+      {/* Plegada por defecto (en producción el pack incluye muchas actividades y la lista es larga). */}
+      <fieldset className="mt-2 overflow-hidden rounded-xl border border-linha" data-testid="pack-activitats">
+        <legend className="sr-only">Activitats incluses</legend>
+        <button type="button" onClick={() => setVerIncluye(!verIncluye)} aria-expanded={verIncluye} aria-controls="pack-incluses"
+          className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-fons">
+          <ChevronRight size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${verIncluye ? 'rotate-90' : ''}`} />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Activitats incluses <span className="text-suau">({incluye.length})</span></span>
+            {!verIncluye && <span className="block truncate text-xs text-suau">{paraPack.filter(a => incluye.includes(a.id)).map(a => a.nombre).join(', ') || '—'}</span>}
+          </span>
+        </button>
+        {verIncluye && <ul id="pack-incluses" className="divide-y divide-linha border-t border-linha">
           {paraPack.map(a => (
             <li key={a.id}>
               <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 text-sm">
@@ -215,7 +243,7 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
               </label>
             </li>
           ))}
-        </ul>
+        </ul>}
       </fieldset>
       {conflictos.length > 0 && (
         <p role="alert" className="mt-2 rounded-xl bg-error-suau px-3 py-2 text-sm font-semibold text-error">
@@ -316,5 +344,20 @@ export function AplicarPrecio({ objetivos, cerrar }: { objetivos: ObjetivoPrecio
         </div>
       )}
     </Modal>
+  );
+}
+
+/** «Includís N activitats» del pack, plegado: un toque despliega la lista (puede ser larga). */
+function IncluyePack({ nombres }: { nombres: string[] }) {
+  const [ver, setVer] = useState(false);
+  return (
+    <div className="text-xs text-suau" data-testid="pack-includis">
+      <button type="button" onClick={() => setVer(!ver)} aria-expanded={ver}
+        className="inline-flex min-h-11 items-center gap-1 rounded-xl px-1 font-semibold text-bosc hover:underline">
+        <ChevronRight size={16} aria-hidden className={`shrink-0 transition-transform motion-reduce:transition-none ${ver ? 'rotate-90' : ''}`} />
+        Includís {nombres.length} {nombres.length === 1 ? 'activitat' : 'activitats'}
+      </button>
+      {ver && <ul className="ml-6 list-disc space-y-0.5 pl-4">{nombres.map(n => <li key={n}>{n}</li>)}</ul>}
+    </div>
   );
 }

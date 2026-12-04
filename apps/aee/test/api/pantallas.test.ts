@@ -1,4 +1,4 @@
-import { agendaMonitor, cifrasInscripcion, mesMonitor, plantilla, tareasAdmin, type EstadoAee } from '@garona/reglas-aee';
+import { agendaMonitor, cifrasInscripcion, compararClases, deudaVencida, mesMonitor, plantilla, tareasAdmin, type EstadoAee } from '@garona/reglas-aee';
 import { estadoInicial } from '@garona/reglas-aee/semilla';
 import { describe, expect, it } from 'vitest';
 import { montar } from './ayuda';
@@ -70,6 +70,16 @@ describe('instantáneas de pantalla', () => {
     expect(r.datos.cuentas.deute).toBeGreaterThan(0);
     expect(r.datos.resumen.previsto).toBeGreaterThan(r.datos.resumen.cobrado);
     expect(r.datos.ids.length).toBe(r.datos.alumnes.length);
+    // Una sola página con toda la escuela, en el orden de las clases (I3 A… 6au; «Sense classa» al final).
+    expect(r.datos.mas).toBe(false);
+    expect(r.datos.ids.length).toBe(r.datos.total);
+    const clases = (r.datos.alumnes as { clase: string }[]).map(a => a.clase);
+    expect(clases).toEqual([...clases].sort(compararClases));
+    expect(clases[0]).toBe('I3 A');
+    expect(r.datos.grops).toEqual([...r.datos.grops].sort(compararClases));
+    // Deuda por fila: la misma que la regla alumno por alumno.
+    const est = r.datos.estat as EstadoAee;
+    for (const a of r.datos.alumnes as { id: string; deuda: number }[]) expect(a.deuda).toBe(deudaVencida(est, a.id, r.datos.ahora));
     const socis = await t.pedir('GET', '/api/admin/familhes?socis=1', undefined, { cookie: ck });
     expect(socis.datos.total).toBe(r.datos.cuentas.socis);
     const ins = await t.pedir('GET', '/api/admin/inscripcions', undefined, { cookie: ck });

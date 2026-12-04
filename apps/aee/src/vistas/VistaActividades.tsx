@@ -27,6 +27,56 @@ function VistaActividadesIn() {
   const [duplicar, setDuplicar] = useState<Actividad | null>(null);
   const lista = estado.actividades.filter(a => filtro === 'toti' || a.estado === 'Activa');
   const nActivas = estado.actividades.filter(a => a.estado === 'Activa').length;
+  // Las actividades del pack (p. ex. «Pack complèt de psicomotricitat»), plegadas en una fila por defecto;
+  // se abre sola si la actividad abierta es del pack.
+  const packIds = new Set(estado.temporada.config.packIncluye);
+  const enPack = lista.filter(a => packIds.has(a.id));
+  const [packToque, setPackAbierto] = useState<boolean | null>(null);
+  const packAb = packToque ?? (!!abierta && packIds.has(abierta));
+  const filaActividad = (a: Actividad) => {
+    const h = horarioVigente(a, ahora.fecha);
+    const asig = estado.asignaciones.filter(x => x.actividadId === a.id).sort((x, y) => x.plaza - y.plaza || x.desde.localeCompare(y.desde));
+    const vigentes = asig.filter(x => !x.hasta || x.hasta >= ahora.fecha);
+    const ab = abierta === a.id;
+    const sinTarifa = a.tipoTarifa !== 'monitor' && a.tarifa === null;
+    return (
+      <li key={a.id}>
+        <Fila onClick={() => setAbierta(ab ? null : a.id)} abierta={ab} titulo={a.nombre}
+          detalle={`${h ? `${h.dias.map(d => DIAS_CORTOS[d]).join(', ')} · ${h.inicio}–${h.fin}` : 'Sense orari'} · ${vigentes.length ? vigentes.map(x => nombreMonitor(estado, x.monitorId)).join(', ') : 'sense monitor'}`}
+          derecha={a.estado !== 'Activa' ? <Etiqueta>{a.estado}</Etiqueta>
+            : !vigentes.length ? <Etiqueta tono="avis">Sense monitor</Etiqueta>
+              : sinTarifa ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : undefined} />
+        {ab && (
+          <div role="region" aria-label={a.nombre} className="space-y-3 border-t border-linha bg-fons/50 px-4 py-3 text-sm">
+            {a.descripcion && <p className="whitespace-pre-line text-tinta" data-testid={`descripcio-${a.id}`}>{a.descripcion}</p>}
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+              <dt className="text-suau">Grop</dt><dd>{a.grupo} · {FRANJA_TXT[a.franja]}</dd>
+              {h && <><dt className="text-suau">Orari</dt><dd>{h.dias.map(d => DIAS_CORTOS[d]).join(', ')} · {h.inicio}–{h.fin} · {horasTxt(minutosEntre(h.inicio, h.fin))}</dd></>}
+              <dt className="text-suau">Tarifa</dt>
+              <dd>{TIPO_TARIFA_TXT[a.tipoTarifa]}{a.tipoTarifa !== 'monitor' && <> · {a.tarifa === null ? <Etiqueta tono="avis">Pendent</Etiqueta> : `${euros(a.tarifa)}${a.tipoTarifa === 'activitat' ? '/h' : ' per classa'}`}</>}</dd>
+              {asig.map(x => (
+                <div key={x.id} className="contents">
+                  <dt className="text-suau">Plaça {x.plaza}</dt>
+                  <dd className={x.hasta && x.hasta < ahora.fecha ? 'text-suau' : ''}>
+                    <b>{nombreMonitor(estado, x.monitorId)}</b> · des de {x.desde}{x.hasta ? ` enquia ${x.hasta}` : ''}
+                    {x.hasta && x.hasta < ahora.fecha && <> <Etiqueta>Finalizada</Etiqueta></>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {!asig.length && <p><Etiqueta tono="avis">Pendent d’assignar</Etiqueta></p>}
+            {a.horarios.length > 1 && <p className="text-xs text-suau">Orari istoric: {a.horarios.map(x => `des de ${x.desde}: ${x.inicio}–${x.fin}`).join(' · ')}</p>}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Boton variante="secundario" className="px-2" onClick={() => setEditar(a)}>Editar</Boton>
+              <Boton variante="secundario" className="px-2" onClick={() => setHorario(a)}>Orari</Boton>
+              <Boton variante="secundario" className="px-2" onClick={() => setAsignar(a)}>Monitors</Boton>
+              <Boton variante="secundario" className="px-2" onClick={() => setDuplicar(a)}><Copy size={15} aria-hidden /> Duplicar</Boton>
+            </div>
+          </div>
+        )}
+      </li>
+    );
+  };
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
@@ -38,45 +88,17 @@ function VistaActividadesIn() {
         opciones={[{ v: 'Activa', t: 'Actives', sub: String(nActivas) }, { v: 'toti', t: 'Totes', sub: String(estado.actividades.length) }]} />
       <Lista>
         {lista.map(a => {
-          const h = horarioVigente(a, ahora.fecha);
-          const asig = estado.asignaciones.filter(x => x.actividadId === a.id).sort((x, y) => x.plaza - y.plaza || x.desde.localeCompare(y.desde));
-          const vigentes = asig.filter(x => !x.hasta || x.hasta >= ahora.fecha);
-          const ab = abierta === a.id;
-          const sinTarifa = a.tipoTarifa !== 'monitor' && a.tarifa === null;
+          if (!packIds.has(a.id)) return filaActividad(a);
+          // Las actividades del pack van juntas en UNA fila plegable, donde salía la primera.
+          if (a.id !== enPack[0]?.id) return null;
           return (
-            <li key={a.id}>
-              <Fila onClick={() => setAbierta(ab ? null : a.id)} abierta={ab} titulo={a.nombre}
-                detalle={`${h ? `${h.dias.map(d => DIAS_CORTOS[d]).join(', ')} · ${h.inicio}–${h.fin}` : 'Sense orari'} · ${vigentes.length ? vigentes.map(x => nombreMonitor(estado, x.monitorId)).join(', ') : 'sense monitor'}`}
-                derecha={a.estado !== 'Activa' ? <Etiqueta>{a.estado}</Etiqueta>
-                  : !vigentes.length ? <Etiqueta tono="avis">Sense monitor</Etiqueta>
-                    : sinTarifa ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : undefined} />
-              {ab && (
-                <div role="region" aria-label={a.nombre} className="space-y-3 border-t border-linha bg-fons/50 px-4 py-3 text-sm">
-                  {a.descripcion && <p className="whitespace-pre-line text-tinta" data-testid={`descripcio-${a.id}`}>{a.descripcion}</p>}
-                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-                    <dt className="text-suau">Grop</dt><dd>{a.grupo} · {FRANJA_TXT[a.franja]}</dd>
-                    {h && <><dt className="text-suau">Orari</dt><dd>{h.dias.map(d => DIAS_CORTOS[d]).join(', ')} · {h.inicio}–{h.fin} · {horasTxt(minutosEntre(h.inicio, h.fin))}</dd></>}
-                    <dt className="text-suau">Tarifa</dt>
-                    <dd>{TIPO_TARIFA_TXT[a.tipoTarifa]}{a.tipoTarifa !== 'monitor' && <> · {a.tarifa === null ? <Etiqueta tono="avis">Pendent</Etiqueta> : `${euros(a.tarifa)}${a.tipoTarifa === 'activitat' ? '/h' : ' per classa'}`}</>}</dd>
-                    {asig.map(x => (
-                      <div key={x.id} className="contents">
-                        <dt className="text-suau">Plaça {x.plaza}</dt>
-                        <dd className={x.hasta && x.hasta < ahora.fecha ? 'text-suau' : ''}>
-                          <b>{nombreMonitor(estado, x.monitorId)}</b> · des de {x.desde}{x.hasta ? ` enquia ${x.hasta}` : ''}
-                          {x.hasta && x.hasta < ahora.fecha && <> <Etiqueta>Finalizada</Etiqueta></>}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {!asig.length && <p><Etiqueta tono="avis">Pendent d’assignar</Etiqueta></p>}
-                  {a.horarios.length > 1 && <p className="text-xs text-suau">Orari istoric: {a.horarios.map(x => `des de ${x.desde}: ${x.inicio}–${x.fin}`).join(' · ')}</p>}
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <Boton variante="secundario" className="px-2" onClick={() => setEditar(a)}>Editar</Boton>
-                    <Boton variante="secundario" className="px-2" onClick={() => setHorario(a)}>Orari</Boton>
-                    <Boton variante="secundario" className="px-2" onClick={() => setAsignar(a)}>Monitors</Boton>
-                    <Boton variante="secundario" className="px-2" onClick={() => setDuplicar(a)}><Copy size={15} aria-hidden /> Duplicar</Boton>
-                  </div>
-                </div>
+            <li key="pack" data-testid="pack-activitats-lista">
+              <Fila onClick={() => setPackAbierto(!packAb)} abierta={packAb} titulo={estado.temporada.config.etiquetaPack}
+                detalle={`Pack · ${enPack.length} ${enPack.length === 1 ? 'activitat' : 'activitats'}`} />
+              {packAb && (
+                <ul aria-label={`Activitats deth pack · ${enPack.length}`} className="divide-y divide-linha border-t border-linha border-l-4 border-l-bosc/30">
+                  {enPack.map(filaActividad)}
+                </ul>
               )}
             </li>
           );

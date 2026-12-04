@@ -77,6 +77,23 @@ export function conceptosPendientes(s: EstadoAee, alumnoId: string, ahora: Ahora
 export const deudaVencida = (s: EstadoAee, alumnoId: string, ahora: Ahora) =>
   conceptosPendientes(s, alumnoId, ahora).reduce((t, x) => t + x.pendiente, 0);
 
+/**
+ * `deudaVencida` de todo el alumnado en UNA pasada por cargos y pagos (listas de cientos de familias:
+ * llamar a `deudaVencida` por alumno recorre todos los pagos por cada cargo). Mismo resultado; quien no
+ * debe nada no aparece en el mapa.
+ */
+export function deudasVencidas(s: EstadoAee, ahora: Ahora): Map<string, number> {
+  const pagado = new Map<string, number>();
+  for (const k of s.cobros) if (!k.anulado) pagado.set(k.conceptoId, (pagado.get(k.conceptoId) ?? 0) + k.importe);
+  const out = new Map<string, number>();
+  for (const c of s.conceptos) {
+    if (c.temporadaId !== s.temporada.id || c.anulado || c.exento || c.saldat || !conceptoVencido(c, ahora)) continue;
+    const pendiente = Math.max(0, c.importe - (pagado.get(c.id) ?? 0));
+    if (pendiente > 0) out.set(c.alumnoId, (out.get(c.alumnoId) ?? 0) + pendiente);
+  }
+  return out;
+}
+
 /** Familias con deuda vencida, de mayor a menor. */
 export function familiasConDeuda(s: EstadoAee, ahora: Ahora) {
   return s.alumnos

@@ -446,6 +446,22 @@ async function administracion(browser, ancho) {
     await page.getByRole('main').getByRole('button', { name: 'Inscripcions' }).click();
     await sinError('inscripcions');
     await page.getByRole('main').getByRole('button', { name: 'Alumnes', exact: true }).click();
+    // «Familhes» agrupada por clase (orden de la escuela), grupos cerrados sin buscar; al buscar, abiertos.
+    const grops = page.getByTestId('grop-familhes');
+    await grops.first().waitFor();
+    const titols = await grops.locator('> button').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label')));
+    const ordre = ['I3', 'I4', 'I5', '1èr', '2au', '3au', '4au', '5au', '6au'];
+    const pos = titols.map(t => ordre.indexOf(t.split(' ')[0]));
+    if (pos.some(x => x < 0) || pos.some((x, i) => i && x < pos[i - 1]) || !/^I3 A · \d+ alumnes?$/.test(titols[0])) throw new Error(`grops: ${titols.join(' | ')}`);
+    if (await grops.locator('> button[aria-expanded=true]').count()) throw new Error('grops dubèrti sense cercar');
+    await page.getByRole('main').getByLabel('Cercar familha').fill('Bruna');
+    await page.locator('main [aria-busy="true"]').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+    await page.getByTestId('lista-familhes').getByRole('button', { name: /^Bruna/ }).first().waitFor();
+    if (await grops.count() !== 1 || await grops.locator('> button[aria-expanded=true]').count() !== 1) throw new Error('era cerca non deishe sonque eth grop damb resultats, dubèrt');
+    await captura('familhes-cerca');
+    await page.getByRole('main').getByLabel('Cercar familha').fill('');
+    await page.locator('main [aria-busy="true"]').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+    await page.getByRole('main').getByRole('button', { name: /^I3 A · / }).click();
     await page.getByRole('main').getByRole('button', { name: /Exemple/ }).first().click();
     await page.getByRole('main').getByRole('button', { name: /^Daurir ficha/ }).click();
     await page.getByRole('heading', { name: /Exemple/ }).waitFor();
@@ -776,6 +792,9 @@ async function finals(browser, ancho) {
   await paso(`${ancho} finals · tarifes e pack damb un solet «Sauvar»`, async () => {
     await mas(/Tarifes dera temporada/);
     const d = page.getByRole('dialog', { name: /^Tarifes/ });
+    // Las actividades del pack, plegadas: un toque las despliega.
+    if (await d.getByTestId('pack-activitats').getByRole('checkbox').count()) throw new Error('activitats deth pack non plegades');
+    await d.getByTestId('pack-activitats').getByRole('button', { name: /^Activitats incluses \(\d+\)/ }).click();
     await d.getByTestId('pack-activitats').getByRole('checkbox').first().waitFor();
     if (await d.getByRole('button', { name: /Sauvar|Sense cambis/ }).count() !== 1) throw new Error('mès d’un botón «Sauvar»');
     await d.getByLabel('Prètz (€)').fill('185,00');
@@ -819,6 +838,26 @@ async function finals(browser, ancho) {
     await c.getByRole('button', { name: 'Eliminar', exact: true }).click();
     await aviso(page, /eliminat/);
     await main().getByRole('button', { name: /Monitor Provisional E2e/ }).waitFor({ state: 'detached', timeout: 10000 });
+  });
+  await paso(`${ancho} finals · activitats deth pack plegades (Activitats e Inscripcions)`, async () => {
+    await mas(/^Activitats/);
+    const pack = page.getByTestId('pack-activitats-lista');
+    const fila = pack.locator('> button');
+    if (await fila.getAttribute('aria-expanded') !== 'false') throw new Error('eth pack non ei plegat');
+    if (!/Pack · 2 activitats/.test(await fila.innerText())) throw new Error(`fila deth pack: ${await fila.innerText()}`);
+    if (await main().getByRole('button', { name: /^Psicomotricitat · deluns/ }).count()) throw new Error('activitat deth pack visible ath plegar');
+    await fila.click();
+    await main().getByRole('button', { name: /^Psicomotricitat · deluns/ }).waitFor();
+    await main().getByRole('button', { name: /^Psicomotricitat · dijaus/ }).waitFor();
+    await captura('activitats-pack-dubèrt');
+    await fila.click();
+    await main().getByRole('button', { name: /^Psicomotricitat · deluns/ }).waitFor({ state: 'detached' });
+    await irA(page, ancho, 'Familhes');
+    await main().getByRole('button', { name: 'Inscripcions' }).click();
+    const ins = page.getByTestId('inscripcions-pack');
+    await ins.getByRole('button', { expanded: false }).click();
+    await ins.getByRole('button', { expanded: true }).waitFor();
+    await main().getByRole('button', { name: 'Alumnes', exact: true }).click();
   });
   await paso(`${ancho} finals · activitat: descripcion e «Duplicar»`, async () => {
     await mas(/^Activitats/);
@@ -1091,6 +1130,7 @@ async function funcions(browser, ancho) {
     await page.getByTestId('sonque-lectura').waitFor();
     if (await page.getByRole('main').getByRole('button', { name: /^Crubar/ }).count()) throw new Error('«Crubar» en ua temporada barrada');
     await captura('familhes-temporada-anteriora');
+    await page.getByTestId('grop-familhes').first().locator('> button').click();
     await page.getByTestId('lista-familhes').locator('li > div > button').first().click();
     await page.getByRole('main').getByRole('button', { name: /^Daurir ficha/ }).click();
     await page.getByTestId('sonque-lectura').waitFor();

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, FileUp, Plus, SlidersHorizontal } from 'lucide-react';
 import {
-  PACK_ID, alumno, esSocio, euros, nombreActividad, normalizar, resumenCobros, conceptosPendientes, deudaVencida, type Metodo,
+  PACK_ID, agruparPorClase, alumno, compararClases, SIN_CLASE_TXT, euros, nombreActividad, normalizar, resumenCobros, conceptosPendientes, deudasVencidas, type Metodo,
 } from '@garona/reglas-aee';
 import { ConPantalla, hoyInicial, idPeticion, useDatos, useRetardado } from '../datos';
 import { fuente } from '../fuente';
@@ -27,6 +27,7 @@ export function VistaFamilias() {
   const [nuevo, setNuevo] = useState(false);
   const [nueva, setNueva] = useState(false);
   const [importar, setImportar] = useState(false);
+  const [plegado, setPlegado] = useState<Plegado>({ clave: '', m: {} });
   // Temporada anterior elegida (solo lectura); null = la activa.
   const [temporadaId, setTemporadaId] = useState<string | null>(null);
   const q = useRetardado(texto.trim());
@@ -50,7 +51,7 @@ export function VistaFamilias() {
           // En la API la lista se filtra y pagina en el servidor (q, filtro, página); en la demo, aquí.
           <ConPantalla p={{ p: 'familhes', q: q || undefined, filtro: filtro === 'toti' ? undefined : filtro, pagina: pagina || undefined, ...(temporadaId ? { temporadaId } : {}) }} mantener>
             <ListaFamilias filtro={filtro} setFiltro={f => { setFiltro(f); setPagina(0); }} texto={texto} setTexto={t => { setTexto(t); setPagina(0); }}
-              pagina={pagina} setPagina={setPagina} abrir={setFicha} temporadaId={temporadaId}
+              pagina={pagina} setPagina={setPagina} abrir={setFicha} temporadaId={temporadaId} plegado={plegado} setPlegado={setPlegado}
               setTemporadaId={t => { setTemporadaId(t); setPagina(0); if (t && filtro === 'archivadi') setFiltro('toti'); }} />
           </ConPantalla>
         )}
@@ -65,9 +66,14 @@ interface Paginacion { total: number; mas: boolean; porPagina: number }
 /** «Pack de psicomotricitat (dus dies)» → «Pack psicomotricitat»; «Psicomotricitat · deluns» → «Psicomotricitat». */
 const actCorta = (n: string) => n.split(' ·')[0].replace(/^Pack de /, 'Pack ').replace(/ \(.*\)$/, '');
 
-function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, abrir, temporadaId, setTemporadaId }: {
+/** Grupos abiertos o cerrados a mano, con la búsqueda y los filtros a los que se refieren. */
+interface Plegado { clave: string; m: Record<string, boolean> }
+
+function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, abrir, temporadaId, setTemporadaId, plegado, setPlegado }: {
   filtro: Filtro; setFiltro: (f: Filtro) => void; texto: string; setTexto: (t: string) => void; pagina: number; setPagina: (n: number) => void; abrir: (id: string) => void;
   temporadaId: string | null; setTemporadaId: (id: string | null) => void;
+  /** Vive fuera de la lista: mientras llega la respuesta del servidor, la lista se vuelve a montar. */
+  plegado: Plegado; setPlegado: (p: Plegado) => void;
 }) {
   const { estado, ahora, extra } = useDatos();
   const [mas, setMas] = useState(false);
@@ -79,11 +85,16 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
   const [crubar, setCrubar] = useState<string | null>(null);
   // API: solo la página que ha mandado el servidor (con sus totales); demo: todo el estado.
   const ids = extra.ids as string[] | undefined;
-  const base = ids ? ids.map(id => estado.alumnos.find(a => a.id === id)!).filter(Boolean) : estado.alumnos;
-  const filas = base.map(a => ({
-    a, deuda: deudaVencida(estado, a.id, ahora), socio: esSocio(estado, a.id),
-    acts: estado.inscripciones.filter(i => i.alumnoId === a.id && i.estado === 'Actiu').map(i => i.actividadId),
-  }));
+  // ~460 familias: deudas, socios y actividades con índices por alumno (una pasada), no una búsqueda por fila.
+  const filas = useMemo(() => {
+    const porId = new Map(estado.alumnos.map(a => [a.id, a]));
+    const base = ids ? ids.map(id => porId.get(id)).filter((a): a is NonNullable<typeof a> => !!a) : estado.alumnos;
+    const deudas = deudasVencidas(estado, ahora);
+    const socios = new Set(estado.socios.filter(x => x.temporadaId === estado.temporada.id && x.socio).map(x => x.alumnoId));
+    const acts = new Map<string, string[]>();
+    for (const i of estado.inscripciones) if (i.estado === 'Actiu') acts.set(i.alumnoId, [...(acts.get(i.alumnoId) ?? []), i.actividadId]);
+    return base.map(a => ({ a, deuda: deudas.get(a.id) ?? 0, socio: socios.has(a.id), acts: acts.get(a.id) ?? [] }));
+  }, [estado, ahora, ids]);
   const cuenta = (extra.cuentas as { deute: number; socis: number; archivadi: number } | undefined)
     ?? { deute: filas.filter(x => x.deuda > 0 && !x.a.archivado).length, socis: filas.filter(x => x.socio).length, archivadi: filas.filter(x => x.a.archivado).length };
   const lista = filas
@@ -97,7 +108,16 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
   const r = (extra.resumen as ReturnType<typeof resumenCobros> | undefined) ?? resumenCobros(estado);
   const vencido = (extra.vencido as number | undefined) ?? filas.reduce((t, x) => t + x.deuda, 0);
   const exportar = () => { fuente.exportarCsv(lista.map(x => x.a.id)).catch(() => {}); };
-  const grupos = (extra.grops as string[] | undefined) ?? [...new Set(estado.alumnos.map(a => a.clase))].sort();
+  const grupos = (extra.grops as string[] | undefined) ?? [...new Set(estado.alumnos.map(a => a.clase))].sort(compararClases);
+  // Agrupada por clase en el orden de la escuela. Sin buscar ni filtrar, los grupos empiezan cerrados (22
+  // cabeceras en vez de ~460 filas); al buscar o filtrar, abiertos (solo salen los grupos con resultados).
+  // Lo que se abre o cierra a mano vale hasta que cambia la búsqueda o un filtro.
+  const porClase = agruparPorClase(lista, x => x.a.clase);
+  const claveFiltro = `${texto}|${filtro}|${f.act}|${f.grop}|${temporadaId ?? ''}`;
+  const filtrando = !!texto || filtro !== 'toti' || f.act !== 'toti' || f.grop !== 'toti';
+  const toques = plegado.clave === claveFiltro ? plegado.m : {};
+  const grupoAbierto = (c: string) => toques[c] ?? (filtrando || porClase.length === 1);
+  const alternarGrupo = (c: string) => setPlegado({ clave: claveFiltro, m: { ...toques, [c]: !grupoAbierto(c) } });
   const pag = ids ? { total: Number(extra.total), mas: !!extra.mas, porPagina: Number(extra.porPagina) } as Paginacion : null;
   const nFiltros = (f.act !== 'toti' ? 1 : 0) + (f.grop !== 'toti' ? 1 : 0) + (filtro === 'archivadi' ? 1 : 0);
 
@@ -149,31 +169,50 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
           opciones={[{ v: 'toti', t: 'Toti' }, { v: 'deute', t: 'Damb deute', sub: String(cuenta.deute) }, { v: 'socis', t: 'Sòcis', sub: String(cuenta.socis) }]} />
       )}
 
-      {/* Una línea por familia (también a 390 px): nombre, deuda y «Crubar». Grupo, actividades y socio, al desplegar. */}
+      {/* Por clase (I3 A… 6au C, «Sense classa» al final): cabecera con la clase y cuántos alumnos; dentro, una
+          línea por familia (también a 390 px): nombre, deuda y «Crubar». Grupo, actividades y socio, al desplegar. */}
       <Lista etiqueta={`${lista.length} familhes`} testid="lista-familhes">
-        {lista.map(({ a, deuda, socio, acts }) => {
-          const ab = abierta === a.id;
+        {porClase.map(g => {
+          const gAb = grupoAbierto(g.clase);
+          const n = `${g.filas.length} ${g.filas.length === 1 ? 'alumne' : 'alumnes'}`;
           return (
-            <li key={a.id}>
-              <div className="flex items-center gap-1 pr-3">
-                <button onClick={() => setAbierta(ab ? null : a.id)} aria-expanded={ab} aria-label={`${a.nombre}${deuda > 0 ? ` · ${euros(deuda)}` : ' · ath dia'}`}
-                  className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left ${ab ? 'bg-fons' : ''}`}>
-                  <Avatar nombre={a.nombre} tono="marca" />
-                  <span className="min-w-0 flex-1 truncate font-semibold">{a.nombre}</span>
-                  {deuda > 0 ? <b className="shrink-0 text-sm">{euros(deuda)}</b> : <span className="shrink-0 text-xs font-bold text-ok">Ath dia</span>}
-                  <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${ab ? 'rotate-180' : ''}`} />
-                </button>
-                {deuda > 0 && !a.archivado && !pasada && (
-                  <Boton variante="fila" className="shrink-0 px-3" aria-label={`Crubar ${euros(deuda)} a ${a.nombre}`} onClick={() => setCrubar(a.id)}>Crubar</Boton>
-                )}
-              </div>
-              {ab && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-linha bg-fons/50 px-4 py-2.5 text-sm">
-                  <span className="min-w-0 flex-1 text-suau">
-                    <b className="text-tinta">{a.clase}</b> · {acts.length ? [...new Set(acts.map(id => actCorta(nombreActividad(estado, id))))].join(', ') : 'sense activitats'}{socio ? ' · sòci' : ''}{a.archivado ? ' · archivat' : ''}
-                  </span>
-                  <Boton variante="secundario" className="shrink-0 px-3" onClick={() => abrir(a.id)}>Daurir ficha <ChevronRight size={16} aria-hidden /></Boton>
-                </div>
+            <li key={g.clase || '·'} data-testid="grop-familhes">
+              <button type="button" onClick={() => alternarGrupo(g.clase)} aria-expanded={gAb} aria-label={`${g.titulo} · ${n}`}
+                className="flex min-h-12 w-full items-center gap-2 bg-fons/60 px-4 py-2 text-left hover:bg-fons">
+                <ChevronRight size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${gAb ? 'rotate-90' : ''}`} />
+                <span className="min-w-0 flex-1 truncate font-black">{g.titulo}</span>
+                <span className="shrink-0 rounded-full bg-superficie px-2 py-0.5 text-xs font-bold text-suau ring-1 ring-linha">{n}</span>
+              </button>
+              {gAb && (
+                <ul aria-label={`${g.titulo} · ${n}`} className="divide-y divide-linha border-t border-linha">
+                  {g.filas.map(({ a, deuda, socio, acts }) => {
+                    const ab = abierta === a.id;
+                    return (
+                      <li key={a.id}>
+                        <div className="flex items-center gap-1 pr-3">
+                          <button onClick={() => setAbierta(ab ? null : a.id)} aria-expanded={ab} aria-label={`${a.nombre}${deuda > 0 ? ` · ${euros(deuda)}` : ' · ath dia'}`}
+                            className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left ${ab ? 'bg-fons' : ''}`}>
+                            <Avatar nombre={a.nombre} tono="marca" />
+                            <span className="min-w-0 flex-1 truncate font-semibold">{a.nombre}</span>
+                            {deuda > 0 ? <b className="shrink-0 text-sm">{euros(deuda)}</b> : <span className="shrink-0 text-xs font-bold text-ok">Ath dia</span>}
+                            <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${ab ? 'rotate-180' : ''}`} />
+                          </button>
+                          {deuda > 0 && !a.archivado && !pasada && (
+                            <Boton variante="fila" className="shrink-0 px-3" aria-label={`Crubar ${euros(deuda)} a ${a.nombre}`} onClick={() => setCrubar(a.id)}>Crubar</Boton>
+                          )}
+                        </div>
+                        {ab && (
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-linha bg-fons/50 px-4 py-2.5 text-sm">
+                            <span className="min-w-0 flex-1 text-suau">
+                              <b className="text-tinta">{a.clase || SIN_CLASE_TXT}</b> · {acts.length ? [...new Set(acts.map(id => actCorta(nombreActividad(estado, id))))].join(', ') : 'sense activitats'}{socio ? ' · sòci' : ''}{a.archivado ? ' · archivat' : ''}
+                            </span>
+                            <Boton variante="secundario" className="shrink-0 px-3" onClick={() => abrir(a.id)}>Daurir ficha <ChevronRight size={16} aria-hidden /></Boton>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </li>
           );

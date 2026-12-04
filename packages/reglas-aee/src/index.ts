@@ -18,6 +18,7 @@ export * from './marcado';
 export * from './gestion';
 export * from './acceso';
 export * from './alumnado';
+export * from './clases';
 export * from './familias';
 export * from './asistencia';
 export * from './informes';

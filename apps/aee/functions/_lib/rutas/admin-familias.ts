@@ -1,10 +1,10 @@
 import {
-  ajustarConcepto, anularConcepto, anularCobros, archivarAlumno, baixaInscripcion, cambiarSocio, claveAlumno, cobrarConceptos, conceptosPendientes,
+  ajustarConcepto, anularConcepto, compararClases, deudasVencidas, anularCobros, archivarAlumno, baixaInscripcion, cambiarSocio, claveAlumno, cobrarConceptos, conceptosPendientes,
   crearAlumno, deudaVencida, editarAlumno, editarInscripcion, eliminarAlumno, eliminarInscripcion, esSocio, estadoPagoAlumno, inscribir, normalizar,
   registrarCobro, resumenCobros, saldarConcepto, saldoConcepto,
 } from '@garona/reglas-aee';
 import { instantanea } from '../instantanea';
-import { Carga, fila, filas, temporadasPasadas } from '../carga';
+import { Carga, fila, filas, filasEn, temporadasPasadas } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { aAlumno } from '../filas';
 import { booleano, entero, enteroONulo, fecha, invalid, json, lista, noTrobat, regla, texto, uno, type Cuerpo } from '../http';
@@ -13,7 +13,11 @@ import { datosInscripcion } from './admin-inici';
 
 /* «Familhes»: alumnado, inscripciones, socios, cargos y cobros (temporada activa). */
 
-const POR_PAGINA = 100;
+/**
+ * La lista se enseña agrupada por clase en el orden de la escuela (I3 A… 6au C): una página cabe la
+ * escuela entera (~460 alumnos) para no partir grupos. Sigue paginada (y con el total) por si acaso.
+ */
+const POR_PAGINA = 1000;
 
 /**
  * GET /api/admin/familhes?q=&classe=&arxivats=1&deute=1&socis=1&pagina=0: lista paginada (nunca trunca en
@@ -48,25 +52,45 @@ async function listar(ctx: Ctx) {
     p.push(c.temporada.id);
   }
   const pagina = Math.max(0, Number(sp.get('pagina') ?? 0) || 0);
-  const total = Number((await fila(ctx.db, `SELECT count(*) AS n FROM alumnes WHERE ${w.join(' AND ')}`, ...p))?.n ?? 0);
-  const rs = await filas(ctx.db, `SELECT * FROM alumnes WHERE ${w.join(' AND ')} ORDER BY classe, nom LIMIT ? OFFSET ?`, ...p, POR_PAGINA, pagina * POR_PAGINA);
-  const alumnos = rs.map(aAlumno);
+  // Orden de la escuela (regla `compararClases`, no el alfabético de SQL): primero solo id, clase y nombre
+  // de los que cumplen el filtro; después, las filas completas de la página.
+  const claves = (await filas(ctx.db, `SELECT id, classe, nom FROM alumnes WHERE ${w.join(' AND ')}`, ...p))
+    .map(r => ({ id: String(r.id), classe: String(r.classe ?? ''), nom: String(r.nom ?? '') }))
+    .sort((a, b) => compararClases(a.classe, b.classe) || a.nom.localeCompare(b.nom));
+  const total = claves.length;
+  const idsPagina = claves.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).map(x => x.id);
+  const porId = new Map((await filasEn(ctx.db, `SELECT * FROM alumnes WHERE id IN (?#)`, idsPagina)).map(r => [String(r.id), aAlumno(r)]));
+  const alumnos = idsPagina.map(id => porId.get(id)).filter((a): a is NonNullable<typeof a> => !!a);
   await c.finanzasTemporada();
   await c.familias(alumnos.map(a => a.id));
   const s = c.estado();
   const activos = s.alumnos.filter(a => !a.archivado || temporadaId);
+  // Toda la temporada en una pasada (con ~460 familias, `deudaVencida` por alumno es cuadrático).
+  const deudas = deudasVencidas(s, ctx.ahora);
+  const deudaDe = (id: string) => deudas.get(id) ?? 0;
   const cuentas = {
-    deute: activos.filter(a => deudaVencida(s, a.id, ctx.ahora) > 0).length,
+    deute: activos.filter(a => deudaDe(a.id) > 0).length,
     socis: Number((await fila(ctx.db, `SELECT count(*) AS n FROM socis x JOIN alumnes a ON a.id = x.alumne_id WHERE x.temporada_id = ? AND x.soci = 1 AND a.archivat = 0`, c.temporada.id))?.n ?? 0),
     archivadi: Number((await fila(ctx.db, `SELECT count(*) AS n FROM alumnes WHERE archivat = 1`))?.n ?? 0),
   };
-  const vencido = activos.reduce((t, a) => t + deudaVencida(s, a.id, ctx.ahora), 0);
-  let filasOut = alumnos.map(a => ({
-    ...a, socio: esSocio(s, a.id), actividades: s.inscripciones.filter(i => i.alumnoId === a.id && i.estado === 'Actiu').length,
-    estadoPago: estadoPagoAlumno(s, a.id), deuda: deudaVencida(s, a.id, ctx.ahora),
-  }));
+  const vencido = activos.reduce((t, a) => t + deudaDe(a.id), 0);
+  // Cada fila mira solo los datos de su alumno (índices por alumno): las reglas son las mismas, sin
+  // recorrer los cargos y pagos de toda la temporada por cada familia.
+  const de = <T extends { alumnoId: string }>(xs: T[]) => {
+    const m = new Map<string, T[]>();
+    for (const x of xs) { const l = m.get(x.alumnoId); if (l) l.push(x); else m.set(x.alumnoId, [x]); }
+    return (id: string) => m.get(id) ?? [];
+  };
+  const [cDe, kDe, sDe, iDe] = [de(s.conceptos), de(s.cobros), de(s.socios), de(s.inscripciones)];
+  let filasOut = alumnos.map(a => {
+    const sa = { ...s, conceptos: cDe(a.id), cobros: kDe(a.id), socios: sDe(a.id), inscripciones: iDe(a.id) };
+    return {
+      ...a, socio: esSocio(sa, a.id), actividades: sa.inscripciones.filter(i => i.estado === 'Actiu').length,
+      estadoPago: estadoPagoAlumno(sa, a.id), deuda: deudaDe(a.id),
+    };
+  });
   if (sp.get('deute') === '1') filasOut = filasOut.filter(f => f.deuda > 0);
-  const grops = (await filas(ctx.db, `SELECT DISTINCT classe FROM alumnes WHERE archivat = 0 ORDER BY classe`)).map(r => String(r.classe));
+  const grops = (await filas(ctx.db, `SELECT DISTINCT classe FROM alumnes WHERE archivat = 0`)).map(r => String(r.classe)).sort(compararClases);
   return json({
     total, pagina, porPagina: POR_PAGINA, mas: (pagina + 1) * POR_PAGINA < total, alumnes: filasOut, ids: alumnos.map(a => a.id),
     resumen: resumenCobros(s), vencido, cuentas, grops, temporades: await temporadasPasadas(ctx.db), soloLectura: !!temporadaId, ...instantanea(c, ctx.usuario!),
