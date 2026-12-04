@@ -7,7 +7,7 @@ import {
 import { ChipEtapa, PastillaEsc, varEsc } from '../componentes/Escenario';
 import {
   bajaVigente, docente, esResponsable, fechaCorta,
-  escenario, momentoDocente, type Escenario,
+  escenario, listaY, momentoDocente, type Escenario,
 } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 import { tareasDocente, type Tarea } from '../componentes/Tareas';
@@ -91,7 +91,7 @@ function Ara({ m, otras }: { m: ReturnType<typeof momentoDocente>; otras: number
     esc = escenario(estado, m.grupo.escenarioId);
     const clases = [...new Set(m.grupo.parts.map(p => claseDeAlumno(estado, p.alumnoId).nombre))];
     titulo = `Avalorar ${esc?.nombre ?? '—'}`;
-    meta = `${clases.join(' e ')} · Torn ${m.grupo.turno} · rubrica T${trimestreDe(estado, m.grupo.trimestreId).numero}`;
+    meta = `${listaY(clases)} · Torn ${m.grupo.turno} · rubrica T${trimestreDe(estado, m.grupo.trimestreId).numero}`;
     barra = { hechos: m.total - m.pendientes, total: m.total, texto: <><b className="font-black">{m.pendientes} de {m.total}</b> pendents</>, derecha: `${m.total - m.pendientes} ${m.total - m.pendientes === 1 ? 'hèt' : 'hèts'}` };
     accion = { t: 'Contunhar', r: rutaGrupo(estado, yo, m.grupo, leerModo()) };
   } else if (m.tipo === 'texto') {

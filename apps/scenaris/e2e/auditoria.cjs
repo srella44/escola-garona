@@ -1,6 +1,6 @@
 /*
  * Auditoría de navegación (revisión L): base local sembrada y llevada a un estado como el de producción
- * (escenarios sin responsables, todos los turnos cerrados, enlace activo, una clase sin alumnado), y para cada
+ * (escenarios sin responsables, todos los turnos cerrados, una clase sin alumnado), y para cada
  * rol (administración, dirección, tutora, mestre responsable), a 390 y a 1280: cada entrada del menú, el «+», cada
  * tarea de «Per hèr» y cada aviso de la campana. Anota a dónde lleva, los estados vacíos, los errores de consola y
  * el desbordamiento. Uso: cd apps/scenaris && npm run build && node e2e/auditoria.cjs  (salida en SCENARIS_AUDIT_OUT).
@@ -29,10 +29,9 @@ const sql = q => execSync(`npx -y wrangler@4.159.0 d1 execute escola --local --c
 
 async function main() {
   execSync('npm run db:seed', { cwd: RAIZ, stdio: 'ignore' });
-  // Como producción: la mitad de los escenarios sin responsables, turnos cerrados, enlace activo, una directora.
+  // Como producción: la mitad de los escenarios sin responsables, turnos cerrados (el enlace es automático), una directora.
   sql(`UPDATE escenaris_etapa SET responsables = '[]' WHERE escenari_id IN (SELECT id FROM escenaris ORDER BY nom LIMIT 5)`);
   sql(`UPDATE torns SET obert_alumnat = 0`);
-  sql(`INSERT OR REPLACE INTO configuracio (clau, valor) VALUES ('enlac', '1')`);
   sql(`UPDATE docents SET rol = 'direccio' WHERE id = 'd-t5a'`);
   const srv = await servidor();
   const browser = await chromium.launch();
@@ -63,7 +62,10 @@ async function main() {
         await nota('Inici');
         const abrirMenu = async () => {
           if (ancho < 1024) await page.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Mès' }).click();
-          return page.getByRole('navigation', { name: 'Menú principal' });
+          const nav = page.getByRole('navigation', { name: 'Menú principal' });
+          // Los grupos están cerrados por defecto: se abren todos.
+          for (let i = 0; i < 8 && await nav.locator('button[aria-expanded="false"]').count(); i++) await nav.locator('button[aria-expanded="false"]').first().click();
+          return nav;
         };
         let menu = await abrirMenu();
         const entradas = (await menu.getByRole('button').allTextContents()).map(x => x.trim()).filter(Boolean);
@@ -94,13 +96,13 @@ async function main() {
         await page.goto(BASE);
         await page.getByRole('region', { name: 'Ara' }).waitFor();
         await page.getByRole('button', { name: /^Avisos/ }).click();
-        const avisos = await page.getByRole('dialog', { name: 'Avisos' }).locator('li button').allTextContents();
+        const avisos = await page.getByRole('dialog', { name: 'Avisos' }).locator('li > button:first-child').allTextContents();
         await nota(`campana (${avisos.length})`);
         for (let i = 0; i < avisos.length; i++) {
           await page.goto(BASE);
           await page.getByRole('region', { name: 'Ara' }).waitFor();
           await page.getByRole('button', { name: /^Avisos/ }).click();
-          await page.getByRole('dialog', { name: 'Avisos' }).locator('li button').nth(i).click();
+          await page.getByRole('dialog', { name: 'Avisos' }).locator('li > button:first-child').nth(i).click();
           await nota(`aviso › ${avisos[i].trim().slice(0, 80)}`);
         }
         // «Ara».

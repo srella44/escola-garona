@@ -92,9 +92,11 @@ export function contarEstados(parts: readonly Pick<Participacion, 'estado'>[]) {
 export const trimCorto = (t: Pick<Trimestre, 'numero'> | undefined) => (t ? `${t.numero}${t.numero === 1 ? 'èr' : 'au'} trim.` : '');
 
 /** «Mèstra Aura e Mèstre Dàrius» */
+/** «A», «A e B», «A, B e C». */
+export const listaY = (n: readonly string[]) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '');
+
 export function nombresDocentes(s: EstadoEscenaris, ids: readonly string[]) {
-  const n = ids.map(id => docente(s, id)?.nombre ?? '—');
-  return n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '';
+  return listaY(ids.map(id => docente(s, id)?.nombre ?? '—'));
 }
 
 /** Como `nombresDocentes`, pero con quien lo hace hoy: «Mèstra Elna (substitucion de Mèstra Aura)». */
