@@ -72,7 +72,7 @@ describe('consola · alumnado', () => {
     expect([imp.estado, imp.datos.creats]).toEqual([200, 2]);
     expect(nAlumnes(m)).toBe(antes + 2);
     expect(m.sql(`SELECT m.classe_id FROM alumnes a JOIN matricules m ON m.alumne_id = a.id WHERE a.usuari = 'o.serra2017'`)[0].classe_id).toBe('c-4b');
-    expect(ultimo(m)).toMatchObject({ accio: 'Alumnat importat', detall: '2 alumnes naui · 1 files sautades' });
+    expect(ultimo(m)).toMatchObject({ accio: 'Alumnat importat', detall: '2 alumnes naui · 1 fila sautada' });
     expect((await m.pedir('POST', '/api/direccio/alumnes/importar', { files: Array(501).fill(files[0]) }, { cookie: admin })).estado).toBe(400);
   });
 });

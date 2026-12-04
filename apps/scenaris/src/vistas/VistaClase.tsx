@@ -1,3 +1,4 @@
+import { pl } from '@garona/reglas-escenarios';
 import { useState, type ReactNode } from 'react';
 import { ChartColumn, Check, ChevronRight, CircleAlert, ClipboardCheck, ListChecks, SlidersHorizontal } from 'lucide-react';
 import {
@@ -233,7 +234,7 @@ function PorEscenario({ filas, abrir, turno, conCaratula = false }: { filas: Fil
               {conCaratula ? <Caratula e={e} forma={estado.config.formaCaratula} mida="xs" inclinada={false} className="w-10" />
                 : <span className="esc-icono grid size-6 place-items-center rounded-lg"><IconoEsc e={e} size={14} /></span>}
               <span className="esc-tinta">{e.nombre}</span>
-              <span className="text-xs font-bold text-suau">{x.filas.length} alumnes{pend ? ` · ${pend} pendentes` : ''}</span>
+              <span className="text-xs font-bold text-suau">{pl(x.filas.length, 'alumne', 'alumnes')}{pend ? ` · ${pl(pend, 'pendenta', 'pendentes')}` : ''}</span>
             </h3>
             <Caja>{x.filas.map(f => <Fila key={f.alumno.id} f={f} abrir={abrir} turno={turno} />)}</Caja>
           </section>
@@ -241,7 +242,7 @@ function PorEscenario({ filas, abrir, turno, conCaratula = false }: { filas: Fil
       })}
       {g.sin.length > 0 && (
         <section aria-label="Sense scenari">
-          <h3 className="mb-1.5 px-1 font-black text-irange-fosc">Sense scenari <span className="text-xs font-bold text-suau">{g.sin.length} alumnes</span></h3>
+          <h3 className="mb-1.5 px-1 font-black text-irange-fosc">Sense scenari <span className="text-xs font-bold text-suau">{pl(g.sin.length, 'alumne', 'alumnes')}</span></h3>
           <Caja>{g.sin.map(f => <Fila key={f.alumno.id} f={f} abrir={abrir} turno={turno} />)}</Caja>
         </section>
       )}
@@ -257,7 +258,7 @@ function Elecciones({ filas, registrar, turno }: { filas: FilaClase[]; registrar
       <div className="flex items-center gap-3 rounded-3xl border-2 border-linha bg-superficie p-3">
         <span className="min-w-0 flex-1 text-sm">
           <b className="block text-base">{sin.length ? `${sin.length} sense scenari en Torn ${turno ?? '–'}` : `Tota era classa a scenari en Torn ${turno ?? '–'}`}</b>
-          <span className="text-suau">{filas.length - sin.length} de {filas.length} alumnes damb eleccion</span>
+          <span className="text-suau">{filas.length - sin.length} de {pl(filas.length, 'alumne', 'alumnes')} damb eleccion</span>
         </span>
         {registrar && <button type="button" onClick={registrar} className="inline-flex min-h-11 items-center gap-1 rounded-2xl bg-blau px-4 text-sm font-extrabold text-white hover:bg-blau-fosc">Registrar <ChevronRight size={16} /></button>}
       </div>

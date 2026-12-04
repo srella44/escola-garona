@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import {
   Bell, BookOpen, School, ChartColumn, ChevronDown, ClipboardCheck, ClipboardList, FileText, GraduationCap, House, LayoutGrid,
-  Menu, Plus, Settings2, Shield, Star, UserRound, Users, X,
+  Menu, Plus, Settings2, Shield, Star, Trash2, UserRound, Users, X,
 } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
 import { Perfil } from './Perfil';
 import { Modal } from '../ui';
-import { clasesTutor, esDireccion, puedeAsignar, type Docente, type RolDocente } from '@garona/reglas-escenarios';
+import { clasesTutor, esDireccion, puedeAsignar, type Docente, type RolDocente , pl } from '@garona/reglas-escenarios';
 import { tareasDocente } from './Tareas';
 import { ChipEtapa } from './Escenario';
 import { useDatos } from '../datos';
+import { fuente } from '../fuente';
+import { mensajeError } from '../fuente/tipos';
 import { SECCIONES } from '../vistas/consola/Consola';
 
 export const ROL: Record<RolDocente, string> = { admin: 'Administracion', direccio: 'Direccion', mestre: 'Mèstre' };
@@ -62,11 +64,22 @@ function guardarVistos(id: string, ks: string[]) {
 }
 
 export function BarraSuperior() {
-  const { estado, yo, pendientes } = useDatos();
+  const { estado, yo, pendientes, avisar } = useDatos();
   const { ir, ruta, salir } = useSesion();
   const [verAvisos, setVerAvisos] = useState(false);
-  // La campana: las mismas tareas que «Per hèr» (y la de «Ara»), cada una con su pantalla.
-  const avisos = tareasDocente(estado, yo);
+  // Avisos borrados por este docente (en el servidor; aquí también al momento, sin esperar a recargar).
+  const [borrados, setBorrados] = useState<Set<string>>(new Set());
+  const descartados = new Set([...(estado.avisosDescartados ?? []), ...borrados]);
+  // La campana: las mismas tareas que «Per hèr» (y la de «Ara»), cada una con su pantalla, menos las borradas.
+  const avisos = tareasDocente(estado, yo).filter(a => !descartados.has(a.k));
+  const borrar = (ks: string[]) => {
+    if (!ks.length) return;
+    setBorrados(b => new Set([...b, ...ks]));
+    fuente.descartarAvisos(ks).catch(e => {
+      setBorrados(b => new Set([...b].filter(k => !ks.includes(k))));
+      avisar('error', mensajeError(e));
+    });
+  };
   const [vistos, setVistos] = useState(() => leerVistos(yo.id));
   const nuevos = avisos.filter(a => !vistos.has(a.k));
   const [nuevosAlAbrir, setNuevosAlAbrir] = useState<Set<string>>(new Set());
@@ -91,7 +104,7 @@ export function BarraSuperior() {
                 onClick={() => ruta.v !== 'eleccions' && ir({ v: 'eleccions' })}
                 className={`grid size-11 place-items-center rounded-2xl text-tinta hover:bg-tinta/5 ${ruta.v === 'eleccions' ? 'bg-sorelh' : ''}`}><Plus size={22} /></button>
             )}
-            <button type="button" aria-label={`Avisos (${nuevos.length} naui de ${avisos.length})`} onClick={abrirAvisos}
+            <button type="button" aria-label={`Avisos (${pl(nuevos.length, 'nau', 'naui')} de ${avisos.length})`} onClick={abrirAvisos}
               className="relative grid size-11 place-items-center rounded-2xl text-tinta hover:bg-tinta/5">
               <Bell size={21} />
               {nuevos.length > 0 && (
@@ -111,9 +124,9 @@ export function BarraSuperior() {
           {!avisos.length && <p className="text-sm text-suau">Arren entà ara: non i a avisos.</p>}
           <ul className="space-y-2" aria-label="Lista d’avisos">
             {avisos.map(a => (
-              <li key={a.k}>
+              <li key={a.k} className="flex items-center gap-1">
                 <button type="button" onClick={() => { setVerAvisos(false); ir(a.r); }}
-                  className="flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 border-linha px-3 py-2 text-left hover:bg-fons">
+                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl border-2 border-linha px-3 py-2 text-left hover:bg-fons">
                   {a.icono}
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-sm font-extrabold">{a.t}</span><ChipEtapa etapa={a.etapa} /></span>
@@ -121,9 +134,18 @@ export function BarraSuperior() {
                   </span>
                   {nuevosAlAbrir.has(a.k) && <span className="shrink-0 rounded-full bg-error-viu px-2 py-0.5 text-[11px] font-black text-white">NAU</span>}
                 </button>
+                <button type="button" aria-label={`Esborrar er avís: ${a.t}`} title="Esborrar" onClick={() => borrar([a.k])}
+                  className="grid size-11 shrink-0 place-items-center rounded-2xl text-suau hover:bg-fons hover:text-tinta"><X size={18} /></button>
               </li>
             ))}
           </ul>
+          {avisos.length > 0 && (
+            <div className="mt-3 flex items-center justify-between gap-2 border-t-2 border-linha pt-3">
+              <p className="text-xs text-suau">Un avís esborrat non torne enquia que cambie era situacion.</p>
+              <button type="button" onClick={() => borrar(avisos.map(a => a.k))}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-linha px-3 text-sm font-extrabold hover:bg-fons"><Trash2 size={16} /> Esborrar totes</button>
+            </div>
+          )}
         </Modal>
       )}
     </>

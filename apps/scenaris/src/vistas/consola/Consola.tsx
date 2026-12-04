@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import {
   CalendarRange, ChartColumn, ChevronRight, GraduationCap, Radio, Shapes, Shield, SlidersHorizontal, UserCog, Users, type LucideIcon,
 } from 'lucide-react';
-import { contarEstados, type EstadoEscenaris } from '@garona/reglas-escenarios';
+import { contarEstados, type EstadoEscenaris , pl } from '@garona/reglas-escenarios';
 import { useDatos } from '../../datos';
 import { useSesion, type Ruta } from '../../sesion';
 import { clasesConAlumnos } from '../../componentes/comun';
@@ -24,11 +24,11 @@ const pct = (s: EstadoEscenaris) => {
 
 export const SECCIONES: Seccion[] = [
   { r: { v: 'cAlumnat' }, t: 'Alumnat', icono: Users, color: '#238a52', fondo: '#e7f5ec',
-    resumen: s => `${s.alumnos.length} alumnes${s.bajas?.length ? ` · ${s.bajas.length} de baixa` : ''} · nau, importar, cambiar de classa` },
+    resumen: s => `${pl(s.alumnos.length, 'alumne', 'alumnes')}${s.bajas?.length ? ` · ${s.bajas.length} de baixa` : ''} · nau, importar, cambiar de classa` },
   { r: { v: 'cProfessorat' }, t: 'Professorat', icono: UserCog, color: '#3567a8', fondo: '#e9f0f9',
-    resumen: s => `${s.docentes.length} docents actius · accèssi e PIN` },
+    resumen: s => `${pl(s.docentes.length, 'docent actiu', 'docents actius')} · accèssi e PIN` },
   { r: { v: 'cTutories' }, t: 'Tutories', icono: GraduationCap, color: '#c48a12', fondo: '#fdf5e2',
-    resumen: s => { const n = clasesConAlumnos(s).filter(c => !c.tutorId).length; return n ? `${n} classes damb alumnat sense tutor` : 'Totes es classes damb alumnat an tutor'; },
+    resumen: s => { const n = clasesConAlumnos(s).filter(c => !c.tutorId).length; return n ? `${pl(n, 'classa', 'classes')} damb alumnat sense tutor` : 'Totes es classes damb alumnat an tutor'; },
     aviso: s => clasesConAlumnos(s).some(c => !c.tutorId) },
   { r: { v: 'cScenaris' }, t: 'Scenaris', icono: Shapes, color: '#cb5b86', fondo: '#fdeef4',
     resumen: s => {

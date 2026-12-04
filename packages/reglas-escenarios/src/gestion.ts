@@ -1,4 +1,4 @@
-import { anotar, clase, docente, esDireccion, escenario, fallo, nombresDocentes } from './base';
+import { anotar, clase, docente, esDireccion, escenario, fallo, nombresDocentes, pl } from './base';
 import { motivoNoBajaCuenta } from './sustituciones';
 import { enlazarPendientesDe } from './elecciones';
 import { ETAPAS, etapaDe, NIVELES, type Etapa, type Nivel } from './etapas';
@@ -197,7 +197,7 @@ export function asignarResponsables(s: EstadoEscenaris, yo: Docente, escenarioId
   if (op.abiertas && lista?.length) {
     const r = aplicarAbiertas(st, e.id, etapa, lista);
     actualizadas = r.n;
-    st = r.n ? anotar(r.estado, yo.nombre, 'Responsables actualizadi', `${e.nombre} · ${etapa} · ${r.n} avaloracions dubèrtes`, instante) : st;
+    st = r.n ? anotar(r.estado, yo.nombre, 'Responsables actualizadi', `${e.nombre} · ${etapa} · ${pl(r.n, 'avaloracion dubèrta', 'avaloracions dubèrtes')}`, instante) : st;
   }
   const en = enlazarNuevos(st, e.id, e.nombre, yo, instante);
   return { ok: true, estado: en.estado, actualizadas, enlazadas: en.enlazadas };
@@ -267,7 +267,7 @@ export function guardarEscenario(s: EstadoEscenaris, yo: Docente, id: string | n
       actualizadas += r.n;
       st = r.estado;
     }
-    if (actualizadas) st = anotar(st, yo.nombre, 'Responsables actualizadi', `${nombre} · ${actualizadas} avaloracions dubèrtes`, instante);
+    if (actualizadas) st = anotar(st, yo.nombre, 'Responsables actualizadi', `${nombre} · ${pl(actualizadas, 'avaloracion dubèrta', 'avaloracions dubèrtes')}`, instante);
   }
   const en = previo ? enlazarNuevos(st, nuevo.id, nombre, yo, instante) : { estado: st, enlazadas: 0 };
   return { ok: true, estado: en.estado, escenario: nuevo, actualizadas, enlazadas: en.enlazadas };

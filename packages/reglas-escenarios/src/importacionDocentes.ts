@@ -1,4 +1,4 @@
-import { anotar, clase, docente, escenario, fallo } from './base';
+import { anotar, clase, docente, escenario, fallo, pl } from './base';
 import { ETAPAS, esNivel, etapaDe, type Etapa } from './etapas';
 import { asignarResponsables, asignarTutor, limpiarDocente, SOLO_ADMINISTRACION } from './gestion';
 import { claseDeTexto, normCab, type EstadoFilaImportacion } from './importacion';
@@ -303,6 +303,6 @@ Resultado<{ creados: DocenteImportado[]; tutorias: number; responsabilidades: nu
   });
   const saltadas = previa.length - filas.length;
   st = anotar(st, yo.nombre, 'Professorat importat',
-    `${creados.length} docents naui${tutorias ? ` · ${tutorias} tutories` : ''}${responsabilidades ? ` · ${responsabilidades} responsabilitats` : ''}${saltadas ? ` · ${saltadas} files sautades` : ''}`, instante);
+    `${pl(creados.length, 'docent nau', 'docents naui')}${tutorias ? ` · ${pl(tutorias, 'tutoria', 'tutories')}` : ''}${responsabilidades ? ` · ${pl(responsabilidades, 'responsabilitat', 'responsabilitats')}` : ''}${saltadas ? ` · ${pl(saltadas, 'fila sautada', 'files sautades')}` : ''}`, instante);
   return { ok: true, estado: st, creados, tutorias, responsabilidades };
 }

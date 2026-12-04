@@ -1,3 +1,4 @@
+import { pl } from '@garona/reglas-escenarios';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ImageOff, ImageUp, Plus, Shapes } from 'lucide-react';
 import {
@@ -95,7 +96,7 @@ export function VistaConsolaEscenari({ id }: { id: string | null }) {
     if (!r.ok) return setError(r.mensaje);
     const act = Number(r.extra?.actualizades ?? 0);
     const enl = Number(r.extra?.enlacades ?? prueba.enlazadas);
-    avisar('ok', `${prueba.escenario.nombre} sauvat${act ? ` · ${act} avaloracions dubèrtes damb es responsables naui` : ''}${enl ? ` · ${enl} avaloracions creades (enlaç)` : ''}.`);
+    avisar('ok', `${prueba.escenario.nombre} sauvat${act ? ` · ${pl(act, 'avaloracion dubèrta', 'avaloracions dubèrtes')} damb es responsables naui` : ''}${enl ? ` · ${pl(enl, 'avaloracion creada', 'avaloracions creades')}` : ''}.`);
     if (!id && typeof r.extra?.id === 'string') reemplazar({ v: 'cEscenari', id: r.extra.id });
   };
 

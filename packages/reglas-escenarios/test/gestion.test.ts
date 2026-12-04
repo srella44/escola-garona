@@ -101,7 +101,7 @@ describe('importación', () => {
     const r = importarAlumnos(s0, admin, p, (() => { let n = 0; return () => `imp-${++n}`; })(), T);
     const s = ok(r);
     expect(s.alumnos.length).toBe(s0.alumnos.length + 1);
-    expect(s.registro[0]).toMatchObject({ accion: 'Alumnat importat', detalle: '1 alumnes naui · 6 files sautades' });
+    expect(s.registro[0]).toMatchObject({ accion: 'Alumnat importat', detalle: '1 alumne nau · 6 files sautades' });
     expect(msg(importarAlumnos(s0, mestre, p, () => 'x', T))).toMatch(/direccion/);
     expect(msg(importarAlumnos(s0, admin, p.filter(f => f.estado === 'error'), () => 'x', T))).toMatch(/cap de fila/);
   });

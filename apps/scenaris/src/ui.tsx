@@ -1,6 +1,6 @@
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ArrowLeft, Search, X } from 'lucide-react';
-import { CUPO, estadoOcupacion } from '@garona/reglas-escenarios';
+import { CUPO, estadoOcupacion , pl } from '@garona/reglas-escenarios';
 import type { EstadoParticipacion } from '@garona/reglas-escenarios';
 
 export function Boton({ variante = 'primario', className = '', ...p }:
@@ -203,7 +203,7 @@ export function Puntos({ estados, className = '' }: { estados: readonly EstadoPa
   if (!estados.length) return <span className={`text-xs text-suau/70 ${className}`} aria-label="sense avaloracions">–</span>;
   const n = (e: EstadoParticipacion) => estados.filter(x => x === e).length;
   const etiqueta = [
-    n('Acabada') && `${n('Acabada')} acabades`, n('En cors') && `${n('En cors')} en cors`,
+    n('Acabada') && pl(n('Acabada'), 'acabada', 'acabades'), n('En cors') && `${n('En cors')} en cors`,
     n('Pendent') && `${n('Pendent')} pendentes`, n('ABSENT') && `${n('ABSENT')} absències`,
   ].filter(Boolean).join(', ');
   return (

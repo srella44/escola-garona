@@ -75,6 +75,9 @@ export function anotar(s: EstadoEscenaris, quien: string, accion: string, detall
   return { ...s, registro: [r, ...s.registro] };
 }
 
+/** «1 alumne», «2 alumnes»: el número con la forma singular o plural (aranés). */
+export const pl = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
+
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const media = (v: readonly number[]) => (v.length ? r2(v.reduce((a, b) => a + b, 0) / v.length) : null);
 export const fallo = (mensaje: string) => ({ ok: false as const, mensaje });

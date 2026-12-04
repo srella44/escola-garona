@@ -330,3 +330,19 @@ describe('web del alumnado · turno nuevo sin filtros (regresión)', () => {
     expect(torn.opcions.length).toBeGreaterThan(3);
   });
 });
+
+describe('avisos de la campana borrados (por docente, en el servidor)', () => {
+  it('se guardan por docente, vuelven en /api/estat y no se mezclan entre docentes', async () => {
+    const m = await montar();
+    const aura = await m.entrar('d-t4a');
+    expect((await m.pedir('POST', '/api/avisos/descartar', { claus: ['g-x', 'inf-2', 'g-x'] }, { cookie: aura })).estado).toBe(200);
+    expect((await m.pedir('POST', '/api/avisos/descartar', { claus: ['g-x'] }, { cookie: aura })).estado).toBe(200);
+    const est = (await m.pedir('GET', '/api/estat', undefined, { cookie: aura })).datos.estado;
+    expect([...est.avisosDescartados].sort()).toEqual(['g-x', 'inf-2']);
+    const otra = (await m.pedir('GET', '/api/estat', undefined, { cookie: await m.entrar('d-t4b') })).datos.estado;
+    expect(otra.avisosDescartados).toEqual([]);
+    expect((await m.pedir('POST', '/api/avisos/descartar', { claus: [] }, { cookie: aura })).estado).toBe(400);
+    expect((await m.pedir('POST', '/api/avisos/descartar', { claus: 'g-x' }, { cookie: aura })).estado).toBe(400);
+    expect((await m.pedir('POST', '/api/avisos/descartar', { claus: ['g-y'] })).estado).toBe(401);
+  });
+});

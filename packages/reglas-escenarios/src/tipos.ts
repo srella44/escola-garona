@@ -169,6 +169,8 @@ export interface EstadoEscenaris {
    * alumnos (pestaña «Classes»). Lo pone el servidor; sin él, se cuenta `alumnos`.
    */
   alumnosPorClase?: Record<string, number>;
+  /** Claves de los avisos de la campana que este docente ha borrado (servidor, por docente). */
+  avisosDescartados?: string[];
   trimestres: Trimestre[];
   clases: Clase[];
   alumnos: Alumno[];

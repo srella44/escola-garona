@@ -1,3 +1,4 @@
+import { pl } from '@garona/reglas-escenarios';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ClipboardCopy, Download, FileSpreadsheet } from 'lucide-react';
 import {
@@ -47,7 +48,7 @@ export function HojaImportarDocentes({ cerrar, alCambiar }: { cerrar: () => void
     setCabecera(cab);
     setMapeo(cab ? sugerirMapeoDocentes(t[0]) : mapeoDocentesSinCabecera(t[0].length));
     setTabla(t);
-    if (nombre) avisar('ok', `${nombre}: ${t.length - (cab ? 1 : 0)} files.`);
+    if (nombre) avisar('ok', `${nombre}: ${pl(t.length - (cab ? 1 : 0), 'fila', 'files')}.`);
   };
   const desdeTexto = () => {
     setError('');
@@ -208,7 +209,7 @@ function ResultadoCodigos({ codigos, cerrar }: { codigos: Codigo[]; cerrar: () =
     try {
       await navigator.clipboard.writeText(t);
       setGuardados(true);
-      avisar('ok', `${con.length} còdis copiadi.`);
+      avisar('ok', `${pl(con.length, 'còdi copiat', 'còdis copiadi')}.`);
     } catch { avisar('error', 'Non s’an podut copiar: descarga eth CSV.'); }
   };
   const descargar = () => {

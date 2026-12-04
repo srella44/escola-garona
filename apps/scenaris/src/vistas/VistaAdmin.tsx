@@ -3,7 +3,7 @@ import { CalendarRange, ChartColumn, ChevronRight, LayoutGrid, Lock, LockOpen, R
 import { useSesion } from '../sesion';
 import { claseDeAlumno, clasesConAlumnos } from '../componentes/comun';
 import { BarraApilada, Boton, Buscador, COLOR_ESTADO, Confirmar, Etiqueta, Progreso, Segmentado, Selector, Tarjeta, Vacio } from '../ui';
-import { esResponsable, contarEstados, EXPLICACION_MEDIA, FORMAS_CARATULA, type ModoMedia } from '@garona/reglas-escenarios';
+import { esResponsable, contarEstados, EXPLICACION_MEDIA, FORMAS_CARATULA, type ModoMedia , pl } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { useDatos } from '../datos';
 import { CabeceraConsola } from './consola/Consola';
@@ -104,7 +104,7 @@ export function VistaTrimestres() {
             <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-3xl border-2 border-linha bg-superficie p-3">
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2 font-black">{t.nombre} <Etiqueta tono={t.cerrado ? 'error' : 'ok'}>{t.cerrado ? 'Barrat' : 'Dubèrt'}</Etiqueta></span>
-                <span className="block text-xs font-semibold text-suau">{t.modo === 'escrita' ? 'Comentari compartit' : 'Rubrica'} · {c.Acabada} acabades · {abiertas} pendentes</span>
+                <span className="block text-xs font-semibold text-suau">{t.modo === 'escrita' ? 'Comentari compartit' : 'Rubrica'} · {pl(c.Acabada, 'acabada', 'acabades')} · {pl(abiertas, 'pendenta', 'pendentes')}</span>
               </span>
               <Boton variante={t.cerrado ? 'secundario' : 'primario'} onClick={() => setCerrar({ id: t.id, nombre: t.nombre, cerrado: !t.cerrado })}>
                 {t.cerrado ? <><LockOpen size={15} /> Dubrir</> : <><Lock size={15} /> Barrar</>}
@@ -121,7 +121,7 @@ export function VistaTrimestres() {
         return (
           <details key={r.id} className="group rounded-3xl border-2 border-linha bg-superficie">
             <summary className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2">
-              <span className="min-w-0 flex-1"><b>{r.nombre} · v{r.version}</b><span className="block text-xs text-suau">{r.etapa} · {r.indicadores.length} indicadors · {r.activa ? 'activa' : 'non activa'}</span></span>
+              <span className="min-w-0 flex-1"><b>{r.nombre} · v{r.version}</b><span className="block text-xs text-suau">{r.etapa} · {pl(r.indicadores.length, 'indicador', 'indicadors')} · {r.activa ? 'activa' : 'non activa'}</span></span>
               <ChevronRight size={18} className="text-suau transition group-open:rotate-90" />
             </summary>
             <div className="px-4 pb-3">

@@ -122,6 +122,7 @@ export function crearFuenteApi(): Fuente {
     bajaConSustitutoNuevo: async d => pedir<{ codi: string; caduca: string }>('POST', '/api/direccio/baixes', {
       titularId: d.titularId, nouSubstitut: { nom: d.nom, usuari: d.usuari }, inici: d.inicio, fiPrevista: d.finPrevista,
     }),
+    descartarAvisos: async claus => { await pedir('POST', '/api/avisos/descartar', { claus }); },
     webAlumnat: async () => pedir<{ obert: boolean; sessio: boolean }>('GET', '/api/alumnat/web'),
     entrarAlumno: async usuari => { await pedir('POST', '/api/alumnat/entrar', { usuari }); },
     salirAlumno: async () => { await pedir('POST', '/api/alumnat/sortir'); },

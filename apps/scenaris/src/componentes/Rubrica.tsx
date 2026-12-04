@@ -1,3 +1,4 @@
+import { pl } from '@garona/reglas-escenarios';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Lock, Zap } from 'lucide-react';
 import { useSesion } from '../sesion';
@@ -129,7 +130,7 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
             <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
               <span><b className="text-base font-black">{valorados}/{INDICADORES.length}</b> <span className="text-suau">indicadors</span></span>
               <span className={`font-extrabold whitespace-nowrap ${bloqueada ? 'text-suau' : sinValor ? 'text-avis' : 'text-ok'}`}>
-                {bloqueada ? (cerrada ? 'Acabada' : 'Consulta e avaloracions') : sinValor ? `${sinValor} pendents` : 'Complèt'}
+                {bloqueada ? (cerrada ? 'Acabada' : 'Consulta e avaloracions') : sinValor ? pl(sinValor, 'pendent', 'pendents') : 'Complèt'}
               </span>
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-linha" role="progressbar" aria-valuemin={0} aria-valuemax={INDICADORES.length} aria-valuenow={valorados}>
@@ -261,13 +262,13 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
         </div>
       )}
       {deshacer && (
-        <Desfer texto={`Blòc ${deshacer.bloque}: ${Object.keys(deshacer.puestos).length} indicadors a ${Object.values(deshacer.puestos)[0]}.`}
+        <Desfer texto={`Blòc ${deshacer.bloque}: ${pl(Object.keys(deshacer.puestos).length, 'indicador', 'indicadors')} a ${Object.values(deshacer.puestos)[0]}.`}
           onDesfer={desfer} onFin={() => setDeshacer(null)} />
       )}
       {confirmar && (
         <Confirmar titulo="Rubrica incompleta" textoOk="Barrar parièr" onOk={cerrar} onCerrar={() => setConfirmar(false)}>
           <p>As avalorat <b>{puntuados} de {INDICADORES.length}</b> indicadors.</p>
-          <p className="mt-2 text-suau">Es {sinValor} indicadors sense valor se mercaràn coma «Non avalorat» e non comptaràn ena mèdia. Un còp barrada, sonque era direccion la pòt tornar a dubrir.</p>
+          <p className="mt-2 text-suau">{sinValor === 1 ? 'Er indicador sense valor se mercarà coma «Non avalorat» e non comptarà ena mèdia.' : `Es ${sinValor} indicadors sense valor se mercaràn coma «Non avalorat» e non comptaràn ena mèdia.`} Un còp barrada, sonque era direccion la pòt tornar a dubrir.</p>
         </Confirmar>
       )}
     </div>

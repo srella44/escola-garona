@@ -41,7 +41,7 @@ describe('esquema D1 «escola»', () => {
     const { db } = base();
     const tablas = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all().map(r => r.name);
     expect(tablas).toEqual([
-      'ajustos', 'alumnes', 'caratules', 'classes', 'configuracio', 'credencials', 'cursos', 'docents', 'eleccions', 'escenaris', 'escenaris_etapa', 'indicadors',
+      'ajustos', 'alumnes', 'avisos_descartats', 'caratules', 'classes', 'configuracio', 'credencials', 'cursos', 'docents', 'eleccions', 'escenaris', 'escenaris_etapa', 'indicadors',
       'informes', 'intents_ip', 'intents_usuari', 'matricules', 'notes', 'participacions', 'peticions_ip', 'registre', 'rubriques', 'sessions_alumne',
       'sessions_auth', 'substitucions', 'torns', 'trimestres', 'versions_text',
     ]);

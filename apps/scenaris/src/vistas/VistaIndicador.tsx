@@ -1,3 +1,4 @@
+import { pl } from '@garona/reglas-escenarios';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, Info, Lock, UserRound, Zap } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
@@ -174,7 +175,7 @@ export function VistaIndicador({ ruta }: { ruta: RutaIndicador }) {
           )}
         </div>
       </div>
-      {deshacer && <Desfer texto={`Blòc ${deshacer.bloque}: ${nPuestos} nòtes a 3.`} onDesfer={desfer} onFin={() => setDeshacer(null)} />}
+      {deshacer && <Desfer texto={`Blòc ${deshacer.bloque}: ${pl(nPuestos, 'nòta', 'nòtes')} a 3.`} onDesfer={desfer} onFin={() => setDeshacer(null)} />}
     </div>
   );
 }

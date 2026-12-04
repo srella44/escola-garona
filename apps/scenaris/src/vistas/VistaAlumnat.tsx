@@ -1,5 +1,5 @@
 import { Check, UsersRound } from 'lucide-react';
-import { esTutorDe, ETAPAS, NIVELES, etapaDe, pendientesClase, trimCorto, trimestreActual, turnoActual, type Clase } from '@garona/reglas-escenarios';
+import { esTutorDe, ETAPAS, NIVELES, etapaDe, pendientesClase, trimCorto, trimestreActual, turnoActual, type Clase , pl } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import { BuscadorAlumnos, ESTILO_NIVEL, alumnosDeClase } from '../componentes/comun';
 import { varEsc } from '../componentes/Escenario';
@@ -19,7 +19,7 @@ export function VistaAlumnat() {
   const { ir } = useSesion();
   const tri = trimestreActual(estado);
   const turno = tri ? turnoActual(estado, tri.id) : null;
-  const subtitulo = [`${estado.clases.length} classes`, `${estado.alumnos.length} alumnes`, tri && trimCorto(tri), turno !== null && `Torn ${turno}`].filter(Boolean).join(' · ');
+  const subtitulo = [pl(estado.clases.length, 'classa', 'classes'), pl(estado.alumnos.length, 'alumne', 'alumnes'), tri && trimCorto(tri), turno !== null && `Torn ${turno}`].filter(Boolean).join(' · ');
   return (
     <div className="space-y-3">
       <div>

@@ -101,6 +101,8 @@ export interface Fuente {
   urlCaratula(escenarioId: string, version: string): string;
   /* Alumnado */
   webAlumnat(): Promise<{ obert: boolean; sessio: boolean }>;
+  /** Borra avisos de la campana (por docente; en la app real, en el servidor). */
+  descartarAvisos(claus: string[]): Promise<void>;
   entrarAlumno(usuari: string): Promise<void>;
   salirAlumno(): Promise<void>;
   vistaAlumno(): Promise<DatosAlumno>;

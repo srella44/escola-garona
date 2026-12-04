@@ -3,7 +3,7 @@ import { perfil } from '../acceso';
 import { repararEnlaces } from './direccio';
 import { Carga } from '../carga';
 import { filas } from '../db';
-import { json } from '../http';
+import { invalid, json, type Cuerpo } from '../http';
 import type { Ruta } from '../comun';
 import { docenteDe, type Ctx } from '../tipos';
 
@@ -48,7 +48,28 @@ async function estat(ctx: Ctx) {
   // Cuántos alumnos tiene cada clase (solo números: también para quien no ve a esos alumnos).
   const alumnosPorClase = Object.fromEntries((await filas(ctx.db, `SELECT m.classe_id, count(*) AS n FROM matricules m JOIN alumnes a ON a.id = m.alumne_id
     WHERE m.curs_id = ? AND a.actiu = 1 GROUP BY m.classe_id`, curso)).map(r => [String(r.classe_id), Number(r.n)]));
-  return json({ usuari: perfil(u.id, u.nombre, u.usuario, u.rol), estado: { ...c.s, registro, alumnosPorClase }, ara: ctx.instante, docente: docenteDe(u) });
+  const avisosDescartados = (await filas(ctx.db, `SELECT clau FROM avisos_descartats WHERE docent_id = ?`, u.id)).map(r => String(r.clau));
+  return json({ usuari: perfil(u.id, u.nombre, u.usuario, u.rol), estado: { ...c.s, registro, alumnosPorClase, avisosDescartados }, ara: ctx.instante, docente: docenteDe(u) });
 }
 
-export const RUTAS_ESTAT: Ruta[] = [{ m: 'GET', p: '/api/estat', a: 'docent', f: estat }];
+/**
+ * POST /api/avisos/descartar {claus: string[]}: avisos de la campana que este docente borra (uno o «Esborrar totes»).
+ * Por docente y en el servidor (cualquier dispositivo). La clave cambia con la situación, así que no vuelve
+ * mientras la situación sea la misma. Se purgan las de más de 180 días.
+ */
+async function descartar(ctx: Ctx, b: Cuerpo) {
+  const claus = b.claus;
+  if (!Array.isArray(claus) || !claus.length || claus.length > 200 || claus.some(k => typeof k !== 'string' || !k || k.length > 300)) throw invalid('«claus» non valides.');
+  const u = ctx.usuario!;
+  const lim = new Date(Date.parse(ctx.instante) - 180 * 86_400_000).toISOString();
+  await ctx.db.batch([
+    ...[...new Set(claus as string[])].map(k => ctx.db.prepare(`INSERT OR IGNORE INTO avisos_descartats (docent_id, clau, at) VALUES (?, ?, ?)`).bind(u.id, k, ctx.instante)),
+    ctx.db.prepare(`DELETE FROM avisos_descartats WHERE docent_id = ? AND at < ?`).bind(u.id, lim),
+  ]);
+  return json({ ok: true });
+}
+
+export const RUTAS_ESTAT: Ruta[] = [
+  { m: 'GET', p: '/api/estat', a: 'docent', f: estat },
+  { m: 'POST', p: '/api/avisos/descartar', a: 'docent', f: descartar, max: 70_000 },
+];

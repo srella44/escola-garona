@@ -1,3 +1,4 @@
+import { pl } from '@garona/reglas-escenarios';
 import { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, FileUp, RefreshCw, Undo2, UserMinus, UserPlus, Users } from 'lucide-react';
 import {
@@ -33,7 +34,7 @@ export function VistaConsolaAlumnat() {
   const nombreClase = (id: string) => claseDe(estado, id)?.nombre ?? '—';
   return (
     <div className="space-y-3">
-      <CabeceraConsola titulo="Alumnat" icono={<Users />} subtitulo={`${estado.alumnos.length} alumnes · ${estado.curso.nombre}`} />
+      <CabeceraConsola titulo="Alumnat" icono={<Users />} subtitulo={`${pl(estado.alumnos.length, 'alumne', 'alumnes')} · ${estado.curso.nombre}`} />
       <div className="grid grid-cols-2 gap-2">
         <Boton variante="accio" onClick={() => setHoja({ alumno: null })}><UserPlus size={18} /> Nau alumne</Boton>
         <Boton variante="secundario" onClick={() => setImportar(true)}><FileUp size={18} /> Importar</Boton>
@@ -169,7 +170,7 @@ function HojaImportar({ cerrar }: { cerrar: () => void }) {
     // Sin cabecera: nombre, apellidos, clase y usuario, en ese orden (lo que dice el ejemplo).
     setMapeo(cab ? m : { nombre: 0, ...(t[0].length > 2 ? { apellidos: 1, clase: 2 } : { clase: 1 }), ...(t[0].length > 3 ? { usuario: 3 } : {}) });
     setTabla(t);
-    if (nombre) avisar('ok', `${nombre}: ${t.length - (cab ? 1 : 0)} files.`);
+    if (nombre) avisar('ok', `${nombre}: ${pl(t.length - (cab ? 1 : 0), 'fila', 'files')}.`);
   };
   const desdeTexto = () => {
     setError('');
@@ -201,7 +202,7 @@ function HojaImportar({ cerrar }: { cerrar: () => void }) {
     setOcupado(true);
     try {
       const r = await fuente.importarAlumnos(entradas, true);
-      avisar('ok', `${r.creats} alumnes importadi.`);
+      avisar('ok', `${pl(r.creats, 'alumne importat', 'alumnes importadi')}.`);
       await recargar();
       cerrar();
     } catch (e) { setError(mensajeError(e)); }

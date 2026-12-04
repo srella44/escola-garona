@@ -106,7 +106,7 @@ describe('importación del profesorado · vista previa e importación', () => {
     expect([r.tutorias, r.responsabilidades]).toEqual([1, 1]);
     const nuevas = r.estado.registro.slice(0, r.estado.registro.length - s0.registro.length).map(x => x.accion);
     expect(nuevas).toEqual(['Professorat importat', 'Responsables de scenari', 'Tutor assignat', 'Docent creat', 'Docent creat', 'Docent creat']);
-    expect(r.estado.registro[0].detalle).toBe('3 docents naui · 1 tutories · 1 responsabilitats · 6 files sautades');
+    expect(r.estado.registro[0].detalle).toBe('3 docents naui · 1 tutoria · 1 responsabilitat · 6 files sautades');
     expect(importarDocentes(s0, admin, previa.filter(f => f.estado !== 'crear'), () => 'x', T)).toMatchObject({ ok: false, mensaje: 'Non i a cap de fila entà importar.' });
   });
 });

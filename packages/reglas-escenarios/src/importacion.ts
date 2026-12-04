@@ -1,4 +1,4 @@
-import { anotar, esDireccion, fallo } from './base';
+import { anotar, esDireccion, fallo, pl } from './base';
 import { esNivel } from './etapas';
 import {
   anyoNacimiento, candidatosUsuario, limpiarDatosAlumno, nombreCompleto, normalizarUsuarioAlumno, usuariosOcupados,
@@ -208,6 +208,6 @@ export function importarAlumnos(s: EstadoEscenaris, yo: Docente, previa: readonl
   }));
   const saltadas = previa.length - filas.length;
   const st = anotar({ ...s, alumnos: [...s.alumnos, ...creados] }, yo.nombre, 'Alumnat importat',
-    `${creados.length} alumnes naui${saltadas ? ` · ${saltadas} files sautades` : ''}`, instante);
+    `${pl(creados.length, 'alumne nau', 'alumnes naui')}${saltadas ? ` · ${pl(saltadas, 'fila sautada', 'files sautades')}` : ''}`, instante);
   return { ok: true, estado: st, creados };
 }

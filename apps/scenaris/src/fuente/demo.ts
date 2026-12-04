@@ -24,6 +24,8 @@ export function crearFuenteDemo(): Fuente {
   const caratulas = new Map<string, string>();
   let persona = 'd-t4b';
   let alumnoId: string | null = null;
+  /** Avisos borrados por persona (en la app real, en el servidor). */
+  const descartes: Record<string, string[]> = {};
   const intentos = { fallos: 0, hasta: 0 };
   let n = 0;
   const instante = () => new Date().toISOString();
@@ -59,7 +61,7 @@ export function crearFuenteDemo(): Fuente {
     activar: async () => perfil(yo()),
     salir: async () => undefined,
     cambiarPin: async () => undefined,
-    estado: async () => ({ estado: hoy(), yo: yo() }),
+    estado: async () => ({ estado: { ...hoy(), avisosDescartados: descartes[persona] ?? [] }, yo: yo() }),
     accion: async a => {
       const r = aplicar(hoy(), a, yo(), instante(), () => `r-demo-${++n}`);
       if (r.ok) estado = r.estado;
@@ -149,6 +151,7 @@ export function crearFuenteDemo(): Fuente {
     },
     codigo: async () => ({ codi: '246810', caduca: new Date(Date.now() + 72 * 3600_000).toISOString() }),
     desbloquear: async () => undefined,
+    descartarAvisos: async claus => { descartes[persona] = [...new Set([...(descartes[persona] ?? []), ...claus])]; },
     webAlumnat: async () => ({ obert: estado.turnos.some(t => t.abierto && !trimestre(estado, t.trimestreId)?.cerrado), sessio: !!alumnoId }),
     entrarAlumno: async (usuari: string) => {
       if (!estado.turnos.some(t => t.abierto)) throw new ErrorFuente(403, 'Ara era web der alumnat ei barrada. Quan era direccion la dubrisque, poderàs triar.', 'web_barrada');

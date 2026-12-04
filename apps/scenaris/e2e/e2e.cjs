@@ -1051,6 +1051,60 @@ async function main() {
       await t.getByRole('button', { name: 'Barrar eth menú' }).click();
       sinErrores(tutor, 'tutor');
     });
+    await paso('O/Q · avisos: sin «Web dubèrta» ni enlaces; la tarea de elección abre clase y turno; borrar uno y «Esborrar totes» (servidor)', async () => {
+      let s = await estado(d);
+      const t3 = s.turnos.find(x => x.trimestreId === 't3' && x.numero === 1);
+      if (!(await post(d, `/api/direccio/torns/${t3.id}/alumnat`, { obert: true })).ok()) throw new Error('abrir');
+      // Dirección: con la web abierta, ni «Web der alumnat dubèrta» ni «eleccions sense avaloracion» en la campana.
+      await d.goto(BASE);
+      await inici(d);
+      await d.getByRole('button', { name: /^Avisos/ }).click();
+      const ld = d.getByRole('dialog', { name: 'Avisos' });
+      await ld.waitFor();
+      if (await ld.getByText(/Web der alumnat dubèrta|sense avaloracion/).count()) throw new Error('aviso informativo en la campana');
+      await d.keyboard.press('Escape');
+      // Tutora: «N alumne(s) sense scenari» → Eleccions con su clase y ESE turno.
+      await t.goto(BASE);
+      await inici(t);
+      await t.getByRole('button', { name: /^Avisos/ }).click();
+      const lt = t.getByRole('dialog', { name: 'Avisos' });
+      const tarea = lt.locator('li', { hasText: /sense scenari/ }).first();
+      const desc = await tarea.textContent();
+      await tarea.getByRole('button').first().click();
+      await t.getByRole('heading', { name: 'Eleccions' }).waitFor();
+      const pulsado = (await t.getByRole('group', { name: 'Torn' }).locator('button[aria-pressed=true]').textContent()) ?? '';
+      if (!pulsado.includes(t3.nombre) || !/3au trim/.test(await t.getByRole('group', { name: 'Trimèstre' }).locator('[aria-pressed=true], [aria-checked=true]').first().textContent())) throw new Error(`turno ${pulsado} · ${desc}`);
+      if (!(await post(d, `/api/direccio/torns/${t3.id}/alumnat`, { obert: false })).ok()) throw new Error('cerrar');
+      // Borrar un aviso: desaparece y no vuelve al recargar (servidor).
+      await t.goto(BASE);
+      await inici(t);
+      await t.getByRole('button', { name: /^Avisos/ }).click();
+      const antes = await lt.getByRole('listitem').count();
+      if (!antes) throw new Error('sin avisos que borrar');
+      const primero = (await lt.getByRole('listitem').first().getByRole('button').first().textContent()).trim();
+      await lt.getByRole('button', { name: /^Esborrar er avís: / }).first().click();
+      await t.waitForFunction(n => document.querySelectorAll('[aria-label="Lista d’avisos"] > li').length === n, antes - 1);
+      await tutor.captura('avisos-borrar-un');
+      await t.waitForTimeout(500);
+      await t.reload();
+      await inici(t);
+      await t.getByRole('button', { name: /^Avisos/ }).click();
+      if ((await lt.getByRole('listitem').count()) !== antes - 1) throw new Error(`vuelve el aviso «${primero}»`);
+      await lt.getByRole('button', { name: 'Esborrar totes' }).click();
+      await lt.getByText('Arren entà ara: non i a avisos.').waitFor();
+      await tutor.captura('avisos-borrats');
+      await t.waitForTimeout(500);
+      await t.reload();
+      await inici(t);
+      if (await t.getByTestId('avisos-naui').count()) throw new Error('insignia con avisos borrados');
+      await t.getByRole('button', { name: /^Avisos/ }).click();
+      await lt.getByText('Arren entà ara: non i a avisos.').waitFor();
+      await t.keyboard.press('Escape');
+      s = await estado(t);
+      if ((s.avisosDescartados ?? []).length < antes) throw new Error('no guardado en el servidor');
+      sinErrores(tutor, 'tutor');
+      sinErrores(dir, 'direccio');
+    });
     await paso('revisión · cada entrada del menú, el «+» y cada tarea de «Per hèr» llevan a su pantalla (administración y tutora)', async () => {
       for (const [w, pg] of [[dir, d], [tutor, t]]) {
         await pg.goto(BASE);

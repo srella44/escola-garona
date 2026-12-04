@@ -1,4 +1,4 @@
-import { esResponsable, etapaDe } from '@garona/reglas-escenarios';
+import { esResponsable, etapaDe , pl } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import {
   abierta, alumnosDeClase, claseDeAlumno, clasesConAlumnos,
@@ -38,7 +38,7 @@ export function VistaEstadisticas({ claseId }: { claseId: string }) {
       <div>
         <Volver onClick={tornar}>Tornar</Volver>
         <h1 className="text-2xl font-black">Estadistiques · {clase.nombre}</h1>
-        <p className="text-sm text-suau">{alumnos.length} alumnes · {etapa}</p>
+        <p className="text-sm text-suau">{pl(alumnos.length, 'alumne', 'alumnes')} · {etapa}</p>
       </div>
 
       <Tarjeta>
@@ -85,7 +85,7 @@ export function VistaEstadisticas({ claseId }: { claseId: string }) {
                 <li key={t.id}>
                   <button type="button" onClick={() => ir({ v: 'eleccions', claseId, turnoId: t.id })} className="flex min-h-11 w-full items-center justify-between text-left">
                     <span className="font-semibold">T{estado.trimestres.find(x => x.id === t.trimestreId)?.numero} · {t.nombre}</span>
-                    <span className="rounded-full bg-avis-suau px-2 font-bold text-avis">{n} alumnes</span>
+                    <span className="rounded-full bg-avis-suau px-2 font-bold text-avis">{pl(n, 'alumne', 'alumnes')}</span>
                   </button>
                 </li>
               ))}

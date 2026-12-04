@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { GraduationCap } from 'lucide-react';
-import { bajaVigente, docente, ETAPAS, etapaDe, fechaCorta } from '@garona/reglas-escenarios';
+import { bajaVigente, docente, ETAPAS, etapaDe, fechaCorta , pl } from '@garona/reglas-escenarios';
 import { useDatos } from '../../datos';
 import { alumnosDeClase, ESTILO_NIVEL } from '../../componentes/comun';
 import { Chips, Etiqueta, Selector } from '../../ui';
@@ -38,7 +38,7 @@ export function VistaConsolaTutories() {
                 return (
                   <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                     <span className="grid size-11 shrink-0 place-items-center rounded-2xl text-sm font-black" style={{ background: st.fondo, color: st.color }}>{c.nombre.replace(' ', '')}</span>
-                    <span className="w-20 shrink-0 text-xs font-semibold text-suau">{n ? `${n} alumnes` : 'sense alumnat'}</span>
+                    <span className="w-20 shrink-0 text-xs font-semibold text-suau">{n ? pl(n, 'alumne', 'alumnes') : 'sense alumnat'}</span>
                     <Selector className="flex-1" oculta etiqueta={`Tutor de ${c.nombre}`} valor={c.tutorId ?? ''} onCambio={v => void cambiar(c.id, c.nombre, v)} opciones={opciones} />
                     {b && (
                       <span className="flex basis-full items-center gap-2 pl-14 text-xs font-semibold text-info">
