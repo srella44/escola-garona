@@ -1,6 +1,7 @@
 import { alumnosDeClase, clasesTutor, esDireccion, indicadoresDe, trimestre } from './base';
 import { esResponsable, sustituidosPor } from './efectivo';
 import { eleccionDe } from './elecciones';
+import { documentoDe } from './textos';
 import { abierta, agrupar, etapaDeParticipacion, ordenTrabajo, type Grupo } from './evaluacion';
 import { ETAPAS, etapaDe, type Etapa } from './etapas';
 import type { Docente, EstadoEscenaris, Participacion, TurnoEleccion } from './tipos';
@@ -25,7 +26,7 @@ export type Momento =
  * tutor y responsable; lo de todo el centro sale en la Consòla (`pendientesConsola`). Lo que PUEDEN hacer no
  * cambia (`clasesParaElecciones`, `puedeAsignar`).
  */
-export function clasesDeEleccion(s: EstadoEscenaris, yo: Docente) {
+export function clasesDeEleccion(s: EstadoEscenaris, yo: Pick<Docente, 'id'>) {
   const conAlumnos = new Set(s.alumnos.map(a => a.claseId));
   return clasesTutor(s, yo).filter(c => conAlumnos.has(c.id));
 }
@@ -39,16 +40,17 @@ export function informesPorRevisar(s: EstadoEscenaris, yo: Pick<Docente, 'id'>) 
 
 /**
  * «Pendents dera consòla» (solo dirección y administración): lo del centro entero que ya no sale en «Per hèr».
- * Turnos ABIERTOS (de trimestres no barrados) con alumnos sin escenario, por clase; informes «Entà revisar» de
+ * Turnos ABIERTOS (de trimestres no barrados) con alumnos sin escenario, por clase y turno; informes «Entà revisar» de
  * clases sin tutor o de otros tutores. Las de la propia tutoría también salen aquí (es la vista del centro).
  */
 export function pendientesConsola(s: EstadoEscenaris) {
   const abiertos = s.turnos.filter(t => t.abierto && !trimestre(s, t.trimestreId)?.cerrado)
     .sort((a, b) => a.trimestreId.localeCompare(b.trimestreId) || a.numero - b.numero);
   const conAlumnos = s.clases.filter(c => s.alumnos.some(a => a.claseId === c.id));
+  // Por clase (en el orden del centro) y, dentro, por turno: la Consòla los agrupa así.
   const eleccions: { claseId: string; turno: TurnoEleccion; sinEscenario: number }[] = [];
-  for (const t of abiertos) {
-    for (const c of conAlumnos) {
+  for (const c of conAlumnos) {
+    for (const t of abiertos) {
       const n = sinEscenario(s, c.id, t).length;
       if (n) eleccions.push({ claseId: c.id, turno: t, sinEscenario: n });
     }
@@ -181,4 +183,19 @@ export function recortarACiclos<S extends EstadoEscenaris>(s: S, ciclos: readonl
     documentos: de(s.documentos), versiones: de(s.versiones), ajustes: de(s.ajustes),
     escenarios: s.escenarios.map(e => ({ ...e, responsables: Object.fromEntries(Object.entries(e.responsables).filter(([et]) => ciclos.includes(et as Etapa))) })),
   };
+}
+
+/**
+ * Clases cuyos informes ve un docente en «Avaloracion › Informes»: SOLO su tutoría efectiva (también la dirección y
+ * la administración; el sustituto de un tutor de baja, en su lugar), con alumnado. Los de todo el centro, en la
+ * Consòla («Informes deth centre»). Pedido del usuario, 2026-12-04.
+ */
+export const clasesDeInformes = (s: EstadoEscenaris, yo: Pick<Docente, 'id'>) => clasesDeEleccion(s, yo);
+
+/** Recuento de informes de una clase en un trimestre (alumnado activo): para el selector de la Consòla. */
+export function resumenInformesClase(s: EstadoEscenaris, claseId: string, trimestreId: string) {
+  const alumnos = alumnosDeClase(s, claseId);
+  const estados = alumnos.map(a => documentoDe(s, a.id, trimestreId).estado);
+  const n = (...e: string[]) => estados.filter(x => e.includes(x)).length;
+  return { total: alumnos.length, validats: n('Validat', 'Barrat'), entaRevisar: n('Entà revisar'), pendents: n('Pendent', 'En cors') };
 }

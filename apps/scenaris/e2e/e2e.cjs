@@ -126,7 +126,7 @@ function candidatos(s, claseId, escenarioId) {
   const hecho = new Set([...s.elecciones, ...s.historico].filter(e => e.escenarioId === escenarioId).map(e => e.alumnoId));
   return s.alumnos.filter(a => a.claseId === claseId && !hecho.has(a.id));
 }
-const SECCIONS_CONSOLA = ['Alumnat', 'Professorat', 'Tutories', 'Scenaris', 'Torns', 'Trimèstres', 'Progrès', 'Configuracion'];
+const SECCIONS_CONSOLA = ['Alumnat', 'Professorat', 'Tutories', 'Scenaris', 'Informes deth centre', 'Torns', 'Trimèstres', 'Progrès', 'Configuracion'];
 /** Abre los grupos cerrados del menú (cerrados por defecto). */
 async function abrirGrupos(nav) {
   for (let i = 0; i < 8 && await nav.locator('button[aria-expanded="false"]').count(); i++) await nav.locator('button[aria-expanded="false"]').first().click();
@@ -1320,16 +1320,122 @@ async function main() {
         const avisos = await lista.locator('li').allInnerTexts();
         if (ajenas(avisos).length) throw new Error(`aviso de elección de otras clases para la dirección: ${ajenas(avisos).join(' | ')}`);
         await d.keyboard.press('Escape');
+        await d.evaluate(() => { try { localStorage.removeItem('scenaris.consola.pendents'); } catch { /* */ } });
         await menuMes(d, 'Consòla');
         const pend = d.getByTestId('pendents-consola');
-        await pend.getByRole('heading', { name: 'Pendents dera consòla' }).waitFor();
-        await pend.getByText(/sense scenari$/).first().waitFor();
-        await dir.captura('consola-pendents');
+        await pend.getByRole('heading', { name: /Pendents dera consòla/ }).waitFor();
+        // Carpeta cerrada por defecto: total y resumen, sin la lista.
+        const carpeta = pend.getByRole('button', { name: /Pendents dera consòla/ });
+        if ((await carpeta.getAttribute('aria-expanded')) !== 'false') throw new Error('carpeta abierta por defecto');
+        if (await pend.locator('li').count()) throw new Error('avisos visibles con la carpeta cerrada');
+        const p = await estado(d);
+        const abiertos = p.turnos.filter(x => x.abierto && !p.trimestres.find(y => y.id === x.trimestreId)?.cerrado);
+        let esperado = 0;
+        for (const c of p.clases) for (const x of abiertos) {
+          if (p.alumnos.some(a => a.claseId === c.id && !p.elecciones.some(e => e.alumnoId === a.id && e.trimestreId === x.trimestreId && e.turno === x.numero))) esperado++;
+        }
+        if (p.documentos.some(x => x.estado === 'Entà revisar')) esperado++;
+        const total = Number(await pend.getByTestId('pendents-consola-total').textContent());
+        if (total !== esperado) throw new Error(`total ${total} ≠ ${esperado}`);
+        await pend.getByText(/classes? damb alumnes sense scenari/).waitFor();
+        await d.setViewportSize({ width: 1180, height: 820 });
+        await dir.captura('consola-pendents-barrat');
+        await carpeta.click();
+        await pend.getByRole('list', { name: 'Alumnes sense scenari' }).waitFor();
+        if ((await pend.locator('li').count()) !== total) throw new Error('la carpeta abierta no enseña todos los avisos');
+        await dir.captura('consola-pendents-dubèrt');
+        // Abierta se recuerda en el aparato.
+        await d.setViewportSize({ width: 390, height: 844 });
+        await d.goto(BASE);
+        await inici(d);
+        await menuMes(d, 'Consòla');
+        await pend.getByRole('list', { name: 'Alumnes sense scenari' }).waitFor();
         await pend.locator('li', { hasText: /sense scenari/ }).first().getByRole('button').click();
         await d.getByRole('heading', { name: 'Eleccions' }).waitFor();
+        await d.evaluate(() => { try { localStorage.removeItem('scenaris.consola.pendents'); } catch { /* */ } });
       } finally {
+        await d.setViewportSize({ width: 390, height: 844 });
         await post(d, `/api/direccio/torns/${t3.id}/alumnat`, { obert: false });
       }
+    });
+    await paso('tutora: aviso «N alumnes de <su clase> sense scenari» en «Per hèr» (aunque «Ara» diga lo mismo), con la cifra de la lista', async () => {
+      let s = await estado(d);
+      const t3 = s.turnos.find(x => x.trimestreId === 't3' && x.numero === 2) ?? s.turnos.find(x => x.trimestreId === 't3');
+      if (!(await post(d, `/api/direccio/torns/${t3.id}/alumnat`, { obert: true })).ok()) throw new Error('abrir');
+      try {
+        s = await estado(t);
+        const mias = s.clases.filter(c => c.tutorId === 'd-t4a'); // aura.demo
+        const sin = c => s.alumnos.filter(a => a.claseId === c.id && !s.elecciones.some(e => e.alumnoId === a.id && e.trimestreId === t3.trimestreId && e.turno === t3.numero)).length;
+        const clase = mias.find(c => sin(c) > 0);
+        if (!clase) throw new Error('la tutora no tiene alumnos sin escenario');
+        const n = sin(clase);
+        await t.goto(BASE);
+        await inici(t);
+        const vt = t.getByRole('button', { name: /^Veir totes/ });
+        if (await vt.count()) await vt.click();
+        const perHer = t.locator('main section:has(h2:text("Per hèr"))');
+        const tarea = perHer.locator('li', { hasText: `${n} ${n === 1 ? 'alumne' : 'alumnes'} de ${clase.nombre} sense scenari` }).filter({ hasText: t3.nombre });
+        await tarea.first().waitFor();
+        await t.setViewportSize({ width: 1180, height: 820 });
+        await tutor.captura('per-her-sense-scenari');
+        await t.setViewportSize({ width: 390, height: 844 });
+        // Ninguna de otras clases.
+        for (const x of await perHer.locator('li', { hasText: /sense scenari/ }).allInnerTexts()) {
+          if (!mias.some(c => x.includes(` ${c.nombre} `))) throw new Error(`aviso de otra clase: ${x}`);
+        }
+        await tarea.first().getByRole('button').click();
+        await t.getByRole('heading', { name: 'Eleccions' }).waitFor();
+        await t.getByRole('button', { name: new RegExp(`Enregistrar ${n} pendents?$`) }).waitFor();
+        sinErrores(tutor, 'tutor');
+      } finally {
+        await t.setViewportSize({ width: 390, height: 844 });
+        await post(d, `/api/direccio/torns/${t3.id}/alumnat`, { obert: false });
+      }
+    });
+    await paso('Informes: cada tutor solo los de su clase (sin selector); la Consòla, los del centro por etapa sin solaparse (390 px)', async () => {
+      const s = await estado(d);
+      // Tutora de una sola clase: sin selector de clase, solo su alumnado.
+      await t.goto(BASE);
+      await inici(t);
+      await menuMes(t, 'Informes');
+      const lista = t.getByRole('list', { name: 'Informes dera classa' });
+      await lista.waitFor();
+      const mias = s.clases.filter(c => c.tutorId === 'd-t4a').map(c => c.id);
+      const n = s.alumnos.filter(a => mias.includes(a.claseId)).length;
+      if ((await lista.locator('li').count()) !== n) throw new Error(`tutora: ${await lista.locator('li').count()} informes ≠ ${n}`);
+      if (await t.getByRole('main').getByRole('group').filter({ hasText: /(au|èr|I\d) [A-D]/ }).count()) throw new Error('selector de clase con una sola tutoría');
+      await tutor.captura('informes-tutoria');
+      // Dirección sin tutoría: ningún informe aquí; enlace a la Consòla.
+      await d.goto(BASE);
+      await inici(d);
+      await menuMes(d, 'Informes');
+      await d.getByText(/Non ès tutor de cap de classa/).waitFor();
+      if (await d.getByRole('list', { name: 'Informes dera classa' }).count()) throw new Error('la dirección ve informes de clases ajenas en Informes');
+      await d.getByRole('button', { name: 'Informes deth centre' }).click();
+      await d.getByRole('heading', { name: 'Informes deth centre' }).waitFor();
+      // Selector por etapa: cada clase en una línea (nada partido ni solapado) y sin desbordar a 390 px.
+      const grupo = d.getByRole('group', { name: 'Classa' });
+      const botones = grupo.getByRole('button');
+      const conAlumnos = s.clases.filter(c => s.alumnos.some(a => a.claseId === c.id));
+      if ((await botones.count()) !== conAlumnos.length) throw new Error(`clases ${await botones.count()} ≠ ${conAlumnos.length}`);
+      const partidas = await grupo.evaluate(g => [...g.querySelectorAll('button > span:first-child')].filter(x => x.getClientRects().length > 1 || x.getBoundingClientRect().height > 26).map(x => x.textContent));
+      if (partidas.length) throw new Error(`etiquetas partidas: ${partidas.join(', ')}`);
+      const solapes = await grupo.evaluate(g => {
+        const r = [...g.querySelectorAll('button')].map(b => b.getBoundingClientRect());
+        return r.some((a, i) => r.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+      });
+      if (solapes) throw new Error('botones de clase solapados');
+      await dir.captura('consola-informes-centre', true);
+      const otra = conAlumnos.at(-1);
+      await grupo.getByRole('button', { name: new RegExp(`^${otra.nombre}:`) }).click();
+      const lc = d.getByRole('list', { name: 'Informes dera classa' });
+      await d.waitForFunction(([nom]) => [...document.querySelectorAll('main h2')].some(h => h.textContent === nom), [otra.nombre]);
+      if ((await lc.locator('li').count()) !== s.alumnos.filter(a => a.claseId === otra.id).length) throw new Error('lista de la clase elegida');
+      // Los segmentados con muchas opciones no parten etiquetas (causa del solapamiento en «Informes»).
+      const seg = await d.evaluate(() => [...document.querySelectorAll('[role=group] > button')].filter(b => b.getBoundingClientRect().height > 60).map(b => b.textContent));
+      if (seg.length) throw new Error(`segmentado partido: ${seg.join(', ')}`);
+      sinErrores(dir, 'direccio');
+      sinErrores(tutor, 'tutor');
     });
     await paso('classes · cada grupo enseña cuántos alumnos tiene', async () => {
       await d.goto(BASE);

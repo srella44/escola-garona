@@ -19,7 +19,7 @@ export type Ruta =
   | { v: 'eleccions'; claseId?: string; turnoId?: string }
   /* Consòla (dirección y administración): la lista de secciones y cada sección. */
   | { v: 'consola' } | { v: 'cAlumnat' } | { v: 'cProfessorat' } | { v: 'cTutories' } | { v: 'cScenaris' }
-  | { v: 'cEscenari'; id: string | null } | { v: 'cWeb' } | { v: 'cTrimestres' } | { v: 'resum' } | { v: 'config' };
+  | { v: 'cEscenari'; id: string | null } | { v: 'cInformes'; claseId?: string; trimestreId?: string } | { v: 'cWeb' } | { v: 'cTrimestres' } | { v: 'resum' } | { v: 'config' };
 
 interface Sesion {
   ruta: Ruta;
@@ -37,7 +37,7 @@ interface Sesion {
 }
 
 const Ctx = createContext<Sesion | null>(null);
-const SECCIONES_CONSOLA = new Set(['cAlumnat', 'cProfessorat', 'cTutories', 'cScenaris', 'cEscenari', 'cWeb', 'cTrimestres', 'resum', 'config']);
+const SECCIONES_CONSOLA = new Set(['cAlumnat', 'cProfessorat', 'cTutories', 'cScenaris', 'cEscenari', 'cInformes', 'cWeb', 'cTrimestres', 'resum', 'config']);
 
 export function SesionProvider({ salir, verAlumnat, children }: { salir: () => void; verAlumnat: () => void; children: ReactNode }) {
   const [pila, setPila] = useState<Ruta[]>([{ v: 'inici' }]);

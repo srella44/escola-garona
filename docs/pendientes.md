@@ -162,3 +162,7 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 
 ## Scenaris · «Per hèr» sin tareas de administración (2026-12-04)
 - Aranés nuevo por validar: «Pendents dera consòla», «Tot eth centre · prumèr: …».
+
+## Scenaris · Carpeta de pendientes, avisos de tutor e informes (2026-12-04)
+- Aranés nuevo por validar: «N avís / N avisos» (insignia de la carpeta, lector de pantalla), «N classa(es) damb alumnes sense scenari», «N informe(s) entà revisar», «Informes entà revisar», «Alumnes sense scenari» (grupos de la carpeta), «N alumne(s) de 4au B sense scenari», «Assignar scenaris · Torn 1 · T2», «Informes deth centre», «Totes es classes, per etapa e trimèstre», «N/M validats», «arren entà revisar», «Non ès tutor de cap de classa: es informes les revisen es tutors.», «Veir es informes de tot eth centre (Consòla) ›», «Es informes dera tutoria (4au A) e es estadistiques.».
+- Confirmar con la dirección: la tarea de elección sale en «Per hèr» aunque «Ara» enseñe la misma (pedido explícito); «validats» cuenta también los informes de trimestres barrados.

@@ -48,10 +48,12 @@ export function tareasDocente(estado: EstadoEscenaris, yo: Docente): Tarea[] {
   }
   for (const x of tareasEleccion(estado, yo)) {
     const c = estado.clases.find(y => y.id === x.claseId)!;
+    // Aviso de tutor (cualquier docente, de la dirección o no; el sustituto en lugar del tutor de baja): sale
+    // SIEMPRE en «Per hèr» y en la campana, aunque «Ara» lleve a lo mismo (pedido del usuario, 2026-12-04).
+    // La cifra es la de la lista de «Assignar scenaris» de esa clase y turno (alumnado activo sin elección).
     tareas.push({ k: `el-${c.id}-${x.turno.id}-${x.sinEscenario}`, icono: <Ic color="#ff8a1f"><ListChecks size={21} /></Ic>,
-      t: `${x.sinEscenario} ${x.sinEscenario === 1 ? 'alumne' : 'alumnes'} sense scenari`,
-      d: `Eleccions · ${c.nombre} · ${x.turno.nombre} · ${trimCorto(estado, x.turno.trimestreId)}`, r: { v: 'eleccions', claseId: c.id, turnoId: x.turno.id },
-      esAra: m.tipo === 'eleccions' && m.claseId === c.id && m.turno.id === x.turno.id });
+      t: `${x.sinEscenario} ${x.sinEscenario === 1 ? 'alumne' : 'alumnes'} de ${c.nombre} sense scenari`,
+      d: `Assignar scenaris · ${x.turno.nombre} · ${trimCorto(estado, x.turno.trimestreId)}`, r: { v: 'eleccions', claseId: c.id, turnoId: x.turno.id } });
   }
   for (const g of agrupar(estado, mias)) {
     const e = escenario(estado, g.escenarioId);

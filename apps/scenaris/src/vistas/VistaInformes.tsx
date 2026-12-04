@@ -1,54 +1,44 @@
 import { useState } from 'react';
-import { ChartColumn, ChevronRight, FileText } from 'lucide-react';
+import { ChartColumn, ChevronRight } from 'lucide-react';
 import { useSesion } from '../sesion';
-import { alumnosDeClase, claseDeAlumno, clasesConAlumnos, AvisoBarrat, opcionesTrimestre } from '../componentes/comun';
-import { Cabecera, Etiqueta, Segmentado, Vacio, type Tono } from '../ui';
-import { esResponsable, documentoDe, esDireccion, esTutorDe, type EstadoInforme } from '@garona/reglas-escenarios';
+import { claseDeAlumno, clasesConAlumnos } from '../componentes/comun';
+import { Boton, Cabecera, Chips, Vacio } from '../ui';
+import { clasesDeInformes, esDireccion, esResponsable } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
-
-const TONO: Record<EstadoInforme, Tono> = { Pendent: 'neutro', 'En cors': 'info', 'Entà revisar': 'avis', Validat: 'ok', Barrat: 'neutro' };
+import { ListaInformesClase, SelectorTrimestreInformes, trimestreInicialInformes } from '../componentes/ListaInformes';
 
 /*
- * «Informes»: los de la tutoría por trimestre (lo que toca revisar primero) y las estadísticas de cada clase.
- * Quien no es tutor ve las estadísticas de las clases donde evalúa. Cada informe abre su pantalla de siempre.
+ * «Informes»: SOLO los de la tutoría (efectiva: el sustituto de un tutor de baja, en su lugar), por trimestre, y
+ * las estadísticas de cada clase. Igual para la dirección y la administración (pedido del usuario, 2026-12-04): los
+ * de todo el centro están en «Consòla › Informes deth centre». Con una tutoría, sin selector de clase; con varias,
+ * chips. Quien no es tutor ve las estadísticas de las clases donde evalúa.
  */
 export function VistaInformes() {
   const { estado, yo } = useDatos();
-  const { ir } = useSesion();
-  const clasesTut = clasesConAlumnos(estado).filter(c => esTutorDe(estado, yo, c.id) || esDireccion(yo));
-  const [claseId, setClaseId] = useState(clasesTut[0]?.id ?? '');
-  const [tri, setTri] = useState(() => estado.trimestres.find(t => estado.documentos.some(d => d.trimestreId === t.id && d.estado === 'Entà revisar'))?.id
-    ?? estado.trimestres.find(t => !t.cerrado)?.id ?? estado.trimestres[0]?.id ?? '');
+  const { ir, raiz } = useSesion();
+  const clasesTut = clasesDeInformes(estado, yo);
+  const [claseSel, setClaseId] = useState(clasesTut[0]?.id ?? '');
+  const claseId = clasesTut.some(c => c.id === claseSel) ? claseSel : clasesTut[0]?.id ?? '';
+  const [tri, setTri] = useState(() => trimestreInicialInformes(estado));
   const misClases = clasesConAlumnos(estado).filter(c => clasesTut.includes(c)
     || estado.participaciones.some(p => esResponsable(estado, yo.id, p) && claseDeAlumno(estado, p.alumnoId).id === c.id));
-  const orden: Record<EstadoInforme, number> = { 'Entà revisar': 0, 'En cors': 1, Pendent: 2, Validat: 3, Barrat: 4 };
-  const filas = alumnosDeClase(estado, claseId).map(a => ({ a, doc: documentoDe(estado, a.id, tri) }))
-    .sort((x, y) => orden[x.doc.estado] - orden[y.doc.estado]);
 
   return (
     <div className="space-y-4">
-      <Cabecera titulo="Informes" subtitulo={clasesTut.length ? 'Es informes dera tutoria e es estadistiques.' : 'Estadistiques des tues classes.'} />
-      {clasesTut.length > 0 && (
+      <Cabecera titulo="Informes" subtitulo={clasesTut.length ? `Es informes dera tutoria (${clasesTut.map(c => c.nombre).join(', ')}) e es estadistiques.` : 'Estadistiques des tues classes.'} />
+      {clasesTut.length > 0 ? (
         <section className="space-y-2">
-          {clasesTut.length > 1 && (
-            <Segmentado etiqueta="Classa" valor={claseId} onCambio={setClaseId} opciones={clasesTut.map(c => ({ v: c.id, t: c.nombre }))} />
-          )}
-          <Segmentado etiqueta="Trimèstre" valor={tri} onCambio={setTri} opciones={opcionesTrimestre(estado)} />
-          <AvisoBarrat trimestreId={tri} />
-          <ul className="divide-y-2 divide-linha overflow-hidden rounded-3xl border-2 border-linha bg-superficie" aria-label="Informes dera classa">
-            {filas.map(({ a, doc }) => (
-              <li key={a.id}>
-                <button type="button" onClick={() => ir({ v: 'informe', alumnoId: a.id, trimestreId: tri })}
-                  className="flex min-h-14 w-full items-center gap-3 px-3 text-left hover:bg-fons/60">
-                  <FileText size={18} className="shrink-0 text-suau" />
-                  <span className="min-w-0 flex-1 truncate font-extrabold">{a.nombre}</span>
-                  <Etiqueta tono={TONO[doc.estado]}>{doc.estado}</Etiqueta>
-                  <ChevronRight size={16} className="shrink-0 text-suau" />
-                </button>
-              </li>
-            ))}
-          </ul>
+          {clasesTut.length > 1 && <Chips valor={claseId} onCambio={setClaseId} opciones={clasesTut.map(c => ({ v: c.id, t: c.nombre }))} />}
+          <SelectorTrimestreInformes tri={tri} onCambio={setTri} />
+          <ListaInformesClase claseId={claseId} tri={tri} />
         </section>
+      ) : (
+        <Vacio accion={esDireccion(yo) ? <Boton variante="secundario" onClick={() => raiz({ v: 'cInformes' })}>Informes deth centre</Boton> : undefined}>
+          Non ès tutor de cap de classa: es informes les revisen es tutors.
+        </Vacio>
+      )}
+      {clasesTut.length > 0 && esDireccion(yo) && (
+        <button type="button" onClick={() => raiz({ v: 'cInformes' })} className="min-h-11 px-1 text-sm font-extrabold text-blau">Veir es informes de tot eth centre (Consòla) ›</button>
       )}
       <section>
         <h2 className="mb-2 px-1 text-lg font-black">Estadistiques per classa</h2>
