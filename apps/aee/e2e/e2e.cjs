@@ -138,7 +138,7 @@ async function irA(page, ancho, seccion) {
 }
 
 /**
- * Menú (ADR 0015): lo de cada monitor arriba y la Consòla separada, solo para la administración; en el móvil,
+ * Menú (ADR 0016): lo de cada monitor arriba y la Consòla separada, solo para la administración; en el móvil,
  * «Consòla» en la barra y «Mès» abre el menú completo. Ninguna pantalla de gestión queda fuera de la Consòla.
  */
 async function comprobarMenu(page, ancho, { admin, imparte }) {

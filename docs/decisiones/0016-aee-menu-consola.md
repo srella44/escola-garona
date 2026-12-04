@@ -1,4 +1,4 @@
-# 0015 · AEE: menú como el de Scenaris (lo de cada monitor / Consòla) e inicio nuevo
+# 0016 · AEE: menú como el de Scenaris (lo de cada monitor / Consòla) e inicio nuevo
 
 Fecha: 2026-12-04 · Estado: hecho
 

@@ -9,7 +9,7 @@ import { iniciales } from './ui';
 import { varCss } from './util';
 
 /*
- * Navegación de la AEE con la misma estructura que el menú del profesorado de Scenaris (ADR 0015):
+ * Navegación de la AEE con la misma estructura que el menú del profesorado de Scenaris (ADR 0016):
  * arriba, lo de cada monitor (Inici y Es mies classes; «Passar lista» es el botón grande); una línea; y
  * abajo, solo para la administración, la «Consòla» (una entrada que abre la página de secciones) con sus
  * grupos de colores, cerrados por defecto. Quien no es de la administración no ve la Consòla.
