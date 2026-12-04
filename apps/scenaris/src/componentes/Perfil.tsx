@@ -5,8 +5,9 @@ import { mensajeError } from '../fuente/tipos';
 import { useDatos } from '../datos';
 import { Boton, Campo, Modal } from '../ui';
 import { ROL } from './Marco';
+import { EnllacTutoria } from './EnllacTutoria';
 
-/** Hoja «Eth mèn perfil»: quién soy, cambiar el PIN y cerrar la sesión. */
+/** Hoja «Eth mèn perfil»: quién soy, cambiar el PIN, la clave de enlace con Tutoria y cerrar la sesión. */
 export function Perfil({ onCerrar, salir }: { onCerrar: () => void; salir: () => void }) {
   const { yo, avisar } = useDatos();
   const [pin, setPin] = useState({ actual: '', nou: '', nou2: '' });
@@ -38,6 +39,7 @@ export function Perfil({ onCerrar, salir }: { onCerrar: () => void; salir: () =>
           </div>
         </details>
       )}
+      {fuente.modo === 'api' && <EnllacTutoria />}
       {fuente.modo === 'api' && <Boton variante="secundario" className="w-full" onClick={salir}><LogOut size={16} /> Barrar session</Boton>}
       {fuente.modo === 'demo' && <p className="text-sm text-suau">Demo: cambia de persona ena franja de dalt.</p>}
     </Modal>

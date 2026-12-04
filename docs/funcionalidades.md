@@ -235,3 +235,8 @@ Regla pura con tests (`packages/reglas-aee/test/final.test.ts`), servidor que va
 - **Profesorado:** barra superior (móvil y escritorio) y cajón «Mès»: estrella + «Scenaris» + el logo, que sustituye al texto «Escòla Garona» (`alt="Escòla Garona"`). En el acceso, el logo grande encima de «Scenaris».
 - **Web del alumnado (`/alumnat`):** el logo en la cabecera de todas las pantallas (web cerrada, «Benvengudi!», «Bon dia, …!»), más grande en la tableta. En la demo, el botón «Professorat» de la cabecera es solo una flecha en el móvil.
 - e2e: el logo carga (`naturalWidth > 0`) en el acceso, en la barra superior y en `/alumnat`.
+
+## Scenaris · enlace con Tutoria (2026-12-04, ADR 0022)
+- «Eth mèn perfil › Enllaç damb Tutoria»: «Crear era clau» (se ve una sola vez, con «Copiar era clau»), después solo la pista, «Creada» y «Darrèr usatge»; «Clau naua» (revoca la anterior) y «Revocar», con confirmación. Solo en la app real (la demo no la enseña).
+- `GET /api/enllac/tutoria` (Bearer): solo lectura, tutoría efectiva del curso actual (también el sustituto), escenarios por trimestre y turno, notas por indicador, informes y su estado; CORS solo para Tutoria y localhost; límite como el acceso. Tabla `claus_enllac` (migración 0010).
+

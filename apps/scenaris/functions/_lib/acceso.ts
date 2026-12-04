@@ -459,7 +459,7 @@ export async function desbloquear(ctx: Ctx, docenteId: string): Promise<Response
 /**
  * Código de activación nuevo (6 cifras, 72 h, un solo uso): anula el PIN, desbloquea y revoca las
  * sesiones abiertas del docente. Devuelve el código en claro (solo para la respuesta) y las
- * sentencias del lote (incluida la entrada del registro con `actor` y `accio`).
+ * sentencias del lote (también revoca la clave de enlace con Tutoria; incluida la entrada del registro con `actor` y `accio`).
  */
 export async function emitirCodigo(ctx: Ctx, docenteId: string, nombre: string, actor: { id: string | null; nombre: string }, accio: string) {
   const codi = codigoNuevo();
@@ -471,6 +471,8 @@ export async function emitirCodigo(ctx: Ctx, docenteId: string, nombre: string, 
       codi_activacio_salt = excluded.codi_activacio_salt, codi_caduca = excluded.codi_caduca, intents = 0, bloquejada = 0, bloquejat_fins = NULL, modificat = excluded.modificat`)
       .bind(docenteId, await derivar(codi, sal, ctx.env.PIN_PEBRE), sal, caduca, ctx.instante),
     ctx.db.prepare(`UPDATE sessions_auth SET revocada = 1 WHERE docent_id = ? AND revocada = 0`).bind(docenteId),
+    // La clave de enlace con Tutoria (ADR 0022) también cae: la cuenta vuelve a empezar.
+    ctx.db.prepare(`UPDATE claus_enllac SET revocada = ? WHERE docent_id = ? AND revocada IS NULL`).bind(ctx.instante, docenteId),
     anotacion(ctx.db, actor, accio, nombre, ['docent', docenteId]),
   ];
   return { codi, caduca, sentencias };

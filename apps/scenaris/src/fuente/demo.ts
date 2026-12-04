@@ -61,6 +61,10 @@ export function crearFuenteDemo(): Fuente {
     activar: async () => perfil(yo()),
     salir: async () => undefined,
     cambiarPin: async () => undefined,
+    // La demo no tiene servidor: el enlace con Tutoria solo existe en la app real (el perfil no lo enseña).
+    clauEnllac: async () => null,
+    crearClauEnllac: async () => { throw new ErrorFuente(400, 'Non disponible ena demo.'); },
+    revocarClauEnllac: async () => undefined,
     estado: async () => ({ estado: { ...soloAlumnadoActivo(hoy()), avisosDescartados: descartes[persona] ?? [] }, yo: yo() }),
     accion: async a => {
       const r = aplicar(hoy(), a, yo(), instante(), () => `r-demo-${++n}`);

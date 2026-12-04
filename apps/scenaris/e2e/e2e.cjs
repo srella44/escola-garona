@@ -17,7 +17,7 @@
  * lleva a «Prumèr accès»; tutoría sin alumnado en «Assignar scenaris»); baja temporal con sustituto nuevo (código, evalúa como suyo, «Fin dera baixa» y
  * la titular ve la autoría); pestaña «Classes» con «Agrupar» recordado; actualización obligatoria (app vieja → 409 VERSION y
  * pantalla «Ia ua version naua» con aviso de rúbrica o texto sin sauvar; despliegue nuevo → «Actualizant…»);
- * bloqueo por intentos. En cada pantalla:
+ * bloqueo por intentos; perfil con la clave de enlace con Tutoria (ADR 0022). En cada pantalla:
  * sin errores en la consola ni de la página (salvo los 4xx provocados a propósito) y sin desbordamiento.
  */
 const { spawn, execSync } = require('node:child_process');
@@ -233,6 +233,36 @@ async function main() {
       await tutor.captura('inici-completa', true);
       s0 = await estado(t);
       if (s0.alumnos.some(a => a.usuario)) throw new Error('un tutor ve usuarios escolares');
+    });
+
+    await paso('perfil · «Enllaç damb Tutoria»: clave vista una vez, exporta solo la tutoría con CORS de Tutoria, revocar', async () => {
+      await t.getByRole('button', { name: /^Eth mèn perfil · / }).click();
+      const hoja = t.getByRole('dialog', { name: 'Eth mèn perfil' });
+      await hoja.getByText('Enllaç damb Tutoria').click();
+      await hoja.getByText('Non as cap clau activa.').waitFor();
+      await hoja.getByRole('button', { name: 'Crear era clau' }).click();
+      const clau = (await hoja.getByLabel('Clau d’enllaç').textContent()).trim();
+      if (!/^scn_[A-Za-z0-9_-]{43}$/.test(clau)) throw new Error(`clau: ${clau}`);
+      await hoja.getByText('Encara non s’a utilizat').waitFor();
+      await tutor.captura('perfil-clau-tutoria');
+      const r = await fetch(`${BASE}/api/enllac/tutoria`, { headers: { Authorization: `Bearer ${clau}`, Origin: 'http://localhost:5173' } });
+      if (r.status !== 200 || r.headers.get('access-control-allow-origin') !== 'http://localhost:5173') throw new Error(`exportació ${r.status}`);
+      const d = await r.json();
+      if (d.classes.map(c => c.id).join() !== 'c-4a' || !d.alumnes.length || JSON.stringify(d).includes('usuari')) throw new Error('abast de l’exportació');
+      const mala = await fetch(`${BASE}/api/enllac/tutoria`, { headers: { Authorization: `Bearer ${clau}`, Origin: 'https://mala.test' } });
+      if (mala.status !== 403) throw new Error(`origen aliè ${mala.status}`);
+      // Al volver a abrir el perfil, la clave ya no se ve: solo la pista y el último uso.
+      await cerrarHoja(t);
+      await t.getByRole('button', { name: /^Eth mèn perfil · / }).click();
+      await hoja.getByText('Enllaç damb Tutoria').click();
+      await hoja.getByText(/^scn_…/).waitFor();
+      if (await hoja.getByText(clau).count()) throw new Error('la clave se ve otra vez');
+      await hoja.getByRole('button', { name: 'Revocar' }).click();
+      await t.getByRole('dialog', { name: 'Revocar era clau' }).getByRole('button', { name: 'Revocar' }).click();
+      await hoja.getByText('Non as cap clau activa.').waitFor();
+      const revocada = await fetch(`${BASE}/api/enllac/tutoria`, { headers: { Authorization: `Bearer ${clau}` } });
+      if (revocada.status !== 401) throw new Error(`revocada ${revocada.status}`);
+      await cerrarHoja(t);
     });
 
     const esc = s0.escenarios.find(e => candidatos(s0, 'c-4a', e.id).length >= 5);

@@ -41,7 +41,7 @@ describe('esquema D1 «escola»', () => {
     const { db } = base();
     const tablas = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all().map(r => r.name);
     expect(tablas).toEqual([
-      'ajustos', 'alumnes', 'avisos_descartats', 'caratules', 'classes', 'configuracio', 'credencials', 'cursos', 'docents', 'eleccions', 'escenaris', 'escenaris_etapa', 'indicadors',
+      'ajustos', 'alumnes', 'avisos_descartats', 'caratules', 'classes', 'claus_enllac', 'configuracio', 'credencials', 'cursos', 'docents', 'eleccions', 'escenaris', 'escenaris_etapa', 'indicadors',
       'informes', 'intents_ip', 'intents_usuari', 'matricules', 'notes', 'participacions', 'peticions_ip', 'registre', 'rubriques', 'sessions_alumne',
       'sessions_auth', 'substitucions', 'torns', 'trimestres', 'versions_text',
     ]);
@@ -204,5 +204,17 @@ describe('esquema D1 «escola»', () => {
     falla(/sonque se pòt acabar/, `UPDATE substitucions SET fi = '2027-02-21' WHERE id = 'b2'`);
     falla(/s’esborren/, `DELETE FROM substitucions WHERE id = 'b1'`);
     baixa('b4', 'd1', 'd3', '2027-02-20'); // el día de «fi» el titular ya ha vuelto
+  });
+
+  it('claves de enlace con Tutoria: hash único y una sola activa por docente', () => {
+    const { run, falla } = base();
+    const clau = (id, hash, revocada = null) => run(`INSERT INTO claus_enllac (id, docent_id, hash, pista, creat, revocada) VALUES (?, 'd1', ?, 'scn_…abcd', '2027-02-15', ?)`, id, hash, revocada);
+    clau('k1', 'h1');
+    falla(/UNIQUE/, `INSERT INTO claus_enllac (id, docent_id, hash, pista, creat) VALUES ('k2', 'd1', 'h2', 'p', '2027-02-15')`);
+    falla(/UNIQUE/, `INSERT INTO claus_enllac (id, docent_id, hash, pista, creat, revocada) VALUES ('k3', 'd2', 'h1', 'p', '2027-02-15', '2027-02-16')`);
+    clau('k4', 'h4', '2027-02-15');
+    run(`UPDATE claus_enllac SET revocada = '2027-02-16' WHERE id = 'k1'`);
+    clau('k5', 'h5');
+    falla(/FOREIGN KEY/, `INSERT INTO claus_enllac (id, docent_id, hash, pista, creat) VALUES ('k6', 'd9', 'h6', 'p', '2027-02-15')`);
   });
 });

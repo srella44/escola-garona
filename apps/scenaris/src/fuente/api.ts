@@ -1,7 +1,7 @@
 import type { Docente, EstadoEscenaris, Excepcion, FilaPreviaDocente, FilaPrevista, RolDocente } from '@garona/reglas-escenarios';
 import { CODIGO_VERSION } from '@garona/actualizacion';
 import { actualizador } from '../version';
-import { ErrorFuente, type Accion, type CuentaDocente, type DatosAlumno, type DocenteCreado, type Fuente, type Perfil, type ResultadoAccion } from './tipos';
+import { ErrorFuente, type Accion, type CuentaDocente, type DatosAlumno, type DocenteCreado, type EstatClauEnllac, type Fuente, type Perfil, type ResultadoAccion } from './tipos';
 
 /*
  * Fuente «api»: Pages Functions + D1. Cookies de sesión HttpOnly (`credentials: 'same-origin'`);
@@ -90,6 +90,9 @@ export function crearFuenteApi(): Fuente {
     activar: async (usuari, codi, pin, pin2) => (await pedir<{ usuari: Perfil }>('POST', '/api/acceso/activar', { usuari, codi, pin, pin2 })).usuari,
     salir: async () => { await pedir('POST', '/api/acceso/sortir'); },
     cambiarPin: async (actual, pin, pin2) => { await pedir('POST', '/api/acceso/pin', { actual, pin, pin2 }); },
+    clauEnllac: async () => (await pedir<{ clau: EstatClauEnllac | null }>('GET', '/api/enllac/clau')).clau,
+    crearClauEnllac: async () => pedir<{ clau: string; estat: EstatClauEnllac }>('POST', '/api/enllac/clau'),
+    revocarClauEnllac: async () => { await pedir('POST', '/api/enllac/clau/revocar'); },
     estado: async () => {
       const r = await pedir<{ estado: EstadoEscenaris; docente: Docente }>('GET', '/api/estat');
       return { estado: r.estado, yo: r.docente };

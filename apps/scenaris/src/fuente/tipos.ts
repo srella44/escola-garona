@@ -12,6 +12,8 @@ import type {
  * mismas reglas (y la base de datos repite las duras).
  */
 
+export interface EstatClauEnllac { pista: string; creada: string; darrerUs: string | null }
+
 export interface Perfil { id: string; nombre: string; usuario: string; rol: RolDocente }
 
 /** Cualquier acción puede llevar la excepción que la dirección ha confirmado en la interfaz (`excepcio` en la API). */
@@ -80,6 +82,10 @@ export interface Fuente {
   activar(usuari: string, codi: string, pin: string, pin2: string): Promise<Perfil>;
   salir(): Promise<void>;
   cambiarPin(actual: string, pin: string, pin2: string): Promise<void>;
+  /** Clave de enlace con Tutoria (ADR 0022): la activa (sin el secreto), crear una nueva (se ve una vez) y revocarla. */
+  clauEnllac(): Promise<EstatClauEnllac | null>;
+  crearClauEnllac(): Promise<{ clau: string; estat: EstatClauEnllac }>;
+  revocarClauEnllac(): Promise<void>;
   estado(): Promise<{ estado: EstadoEscenaris; yo: Docente }>;
   /** Aplica la acción en el servidor (la demo, en memoria). `local` = el estado ya calculado aquí con la misma regla. */
   accion(a: Accion, local: EstadoEscenaris): Promise<ResultadoAccion>;

@@ -13,6 +13,7 @@ import { RUTAS_DIRECCIO } from './rutas/direccio';
 import { RUTAS_ADMIN } from './rutas/admin';
 import { RUTAS_ALUMNAT } from './rutas/alumnat';
 import { RUTAS_GESTIO } from './rutas/gestio';
+import { cabecerasCors, origenTutoriaPermitido, preflight, RUTA_EXPORTACION, RUTAS_ENLLAC } from './rutas/enllac';
 
 /*
  * Enrutador de la API (una sola Pages Function: functions/api/[[ruta]].ts). Cada ruta declara quién la
@@ -21,7 +22,7 @@ import { RUTAS_GESTIO } from './rutas/gestio';
  */
 
 export const RUTAS: Ruta[] = [
-  ...RUTAS_ACCESO, ...RUTAS_ESTAT, ...RUTAS_ELECCIONS, ...RUTAS_AVALORACIONS, ...RUTAS_INFORMES, ...RUTAS_DIRECCIO, ...RUTAS_ADMIN, ...RUTAS_ALUMNAT, ...RUTAS_GESTIO,
+  ...RUTAS_ACCESO, ...RUTAS_ESTAT, ...RUTAS_ELECCIONS, ...RUTAS_AVALORACIONS, ...RUTAS_INFORMES, ...RUTAS_DIRECCIO, ...RUTAS_ADMIN, ...RUTAS_ALUMNAT, ...RUTAS_GESTIO, ...RUTAS_ENLLAC,
 ];
 
 const COMPILADAS = RUTAS.map(r => {
@@ -47,9 +48,26 @@ function autorizar(a: Acceso, ctx: Ctx) {
   if (a === 'admin' && u.rol !== 'admin') throw prohibit('Sonque era administracion pòt hèr aquerò.');
 }
 
-const esAcceso = (p: string) => p.startsWith('/api/acceso/') || p === '/api/alumnat/entrar';
+const esAcceso = (p: string) => p.startsWith('/api/acceso/') || p === '/api/alumnat/entrar' || p === RUTA_EXPORTACION;
 
+/**
+ * Exportación para Tutoria (ADR 0022): la única ruta con CORS. Preflight OPTIONS; con `Origin` de otra web, 403;
+ * sin `Origin` (no es un navegador) se atiende igual (la clave es la que autoriza). Las respuestas, también los
+ * errores, llevan `Access-Control-Allow-Origin` para que Tutoria pueda leer el motivo.
+ */
 export async function manejar(req: Request, env: Env, op: Opciones = {}): Promise<Response> {
+  if (new URL(req.url).pathname !== RUTA_EXPORTACION) return manejarApi(req, env, op);
+  if (req.method === 'OPTIONS') return preflight(req);
+  const origen = req.headers.get('Origin');
+  if (origen !== null && !origenTutoriaPermitido(origen)) return respuestaError(prohibit('Origen non permetut.'));
+  const res = await manejarApi(req, env, op);
+  if (origen === null) return res;
+  const h = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cabecerasCors(origen))) h.set(k, v);
+  return new Response(res.body, { status: res.status, headers: h });
+}
+
+async function manejarApi(req: Request, env: Env, op: Opciones): Promise<Response> {
   const url = new URL(req.url);
   const momento = (op.reloj ?? (() => new Date()))();
   const ctx: Ctx = {

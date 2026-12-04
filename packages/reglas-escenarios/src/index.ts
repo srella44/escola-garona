@@ -18,3 +18,4 @@ export * from './importacion';
 export * from './clases';
 export * from './importacionDocentes';
 export * from './poderes';
+export * from './enlace';
