@@ -46,7 +46,7 @@ export function VistaInici() {
           tu pòs consultar-les, mès non cambiar-les.
         </p>
       )}
-      <Ara m={m} />
+      <Ara m={m} otras={tareas.length} />
 
       <section>
         <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
@@ -81,7 +81,7 @@ export function VistaInici() {
 }
 
 /** Tarjeta «Ara»: el momento del curso y el botón «Contunhar». */
-function Ara({ m }: { m: ReturnType<typeof momentoDocente> }) {
+function Ara({ m, otras }: { m: ReturnType<typeof momentoDocente>; otras: number }) {
   const { estado, yo } = useDatos();
   const { ir } = useSesion();
   let esc: Escenario | undefined;
@@ -108,8 +108,9 @@ function Ara({ m }: { m: ReturnType<typeof momentoDocente> }) {
     barra = { hechos: m.total - m.sinEscenario, total: m.total, texto: <><b className="font-black">{m.total - m.sinEscenario} de {m.total}</b> damb scenari</>, derecha: 'Eleccions' };
     accion = { t: 'Assignar scenaris', r: { v: 'eleccions', claseId: m.claseId, turnoId: m.turno.id } };
   } else {
-    titulo = 'As tot al dia!';
-    meta = 'Non te demore arren pendent. Bon trabalh!';
+    // Sin nada que evaluar ni elegir, pero con otras tareas (informes, enlaces…): no decir «tot al dia».
+    titulo = otras ? 'Arren entà avalorar ara' : 'As tot al dia!';
+    meta = otras ? `Te demoren ${otras} ${otras === 1 ? 'tasca' : 'tasques'} en «Per hèr».` : 'Non te demore arren pendent. Bon trabalh!';
   }
   if (m.tipo === 'eleccions') icono = <span style={varEsc({ color: '#ff8a1f' })} className="esc-icono inclinat-d grid size-14 shrink-0 place-items-center rounded-[22px]" aria-hidden><Users size={28} /></span>;
   else if (m.tipo === 'aldia') icono = <span style={varEsc({ color: '#21a366' })} className="esc-icono inclinat-d grid size-14 shrink-0 place-items-center rounded-[22px]" aria-hidden><PartyPopper size={28} /></span>;

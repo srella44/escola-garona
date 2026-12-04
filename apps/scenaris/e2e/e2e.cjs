@@ -165,7 +165,11 @@ const filaCon = (page, alumno, texto) => page.getByRole('main').locator('li > bu
 /** Cierra la hoja abierta y espera a que desaparezca. */
 async function cerrarHoja(page) {
   await page.keyboard.press('Escape');
-  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  // A veces el Escape llega antes de que la hoja escuche el teclado: entonces, su botón «Barrar».
+  try { await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 3000 }); } catch {
+    await page.getByRole('dialog').getByRole('button', { name: 'Barrar', exact: true }).first().click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+  }
 }
 
 async function main() {
@@ -978,6 +982,42 @@ async function main() {
       await tutor.captura('menu-mes');
       await t.getByRole('button', { name: 'Barrar eth menú' }).click();
       sinErrores(tutor, 'tutor');
+    });
+    await paso('revisión · cada entrada del menú, el «+» y cada tarea de «Per hèr» llevan a su pantalla (administración y tutora)', async () => {
+      for (const [w, pg] of [[dir, d], [tutor, t]]) {
+        await pg.goto(BASE);
+        await inici(pg);
+        await pg.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Mès' }).click();
+        const menu = pg.getByRole('navigation', { name: 'Menú principal' });
+        const botones = menu.getByRole('button');
+        const nombres = [];
+        for (let i = 0; i < await botones.count(); i++) {
+          if ((await botones.nth(i).getAttribute('aria-expanded')) === null) nombres.push((await botones.nth(i).textContent()).trim());
+        }
+        await pg.getByRole('button', { name: 'Barrar eth menú' }).click();
+        for (const n of nombres) {
+          await menuMes(pg, n);
+          await pg.locator('main h1').first().waitFor();
+          if (await pg.getByText(/Non ès tutor de cap de classa/).count() && n === 'Tutoria') throw new Error('Tutoria sin clase');
+        }
+        await pg.locator('header').getByRole('button', { name: 'Assignar scenaris' }).click();
+        await pg.getByRole('heading', { name: 'Eleccions' }).waitFor();
+        await pg.goto(BASE);
+        await inici(pg);
+        const tareas = pg.locator('main section:has(h2:text("Per hèr")) li button');
+        for (let i = 0; i < Math.min(await tareas.count(), 4); i++) {
+          await pg.goto(BASE);
+          await inici(pg);
+          await tareas.nth(i).click();
+          await pg.locator('main h1').first().waitFor();
+        }
+        sinErrores(w, w === dir ? 'direccio' : 'tutor');
+      }
+      // La administración sin nada que evaluar pero con tareas: «Ara» no dice «As tot al dia!».
+      await d.goto(BASE);
+      await inici(d);
+      const ara = d.getByRole('region', { name: 'Ara' });
+      if ((await d.locator('main section:has(h2:text("Per hèr")) li').count()) && (await ara.getByText('As tot al dia!').count())) throw new Error('«tot al dia» con tareas');
     });
     await paso('classes · cada grupo enseña cuántos alumnos tiene', async () => {
       await d.goto(BASE);

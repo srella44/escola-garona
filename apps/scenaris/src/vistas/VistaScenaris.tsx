@@ -42,7 +42,8 @@ export function VistaScenaris({ mios = false }: { mios?: boolean }) {
           {lista.map(e => {
             const grupos = agrupar(estado, deTri.filter(p => p.escenarioId === e.id)).filter(g => soloPend === 'toti' || g.parts.some(abierta));
             // Alumnado elegido que aún no tiene evaluación (enlace desactivado, sin responsables…): nunca desaparece.
-            const esperando = pendientesDeEnlace(estado, e.id, tri);
+            // En «Es mèns scenaris», solo lo que espera al enlace; «Sense responsable» se arregla desde «Scenari» y la Consòla.
+            const esperando = pendientesDeEnlace(estado, e.id, tri).filter(g => !mios || g.causa !== 'responsables');
             if (!grupos.length && !esperando.length && soloPend === 'pend') return null;
             const detalle = [e.espacio, nombresResponsables(estado, todosResponsables(e))].filter(x => x && x.trim()).join(' · ');
             return (
