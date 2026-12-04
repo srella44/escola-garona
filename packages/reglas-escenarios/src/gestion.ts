@@ -129,6 +129,41 @@ export function alternarBajaAlumno(s: EstadoEscenaris, yo: Docente, id: string, 
   return { ok: true, estado: anotar(st, yo.nombre, activo ? 'Alumne tornat d’alta' : 'Alumne de baixa', `${a.nombre} · ${clase(s, a.claseId)?.nombre ?? '—'}`, instante) };
 }
 
+/** Alumnos de baja que se pueden eliminar de una vez. */
+export const MAX_ELIMINAR_ALUMNOS = 50;
+
+/**
+ * Eliminar DEFINITIVAMENTE alumnos de baja con todos sus datos (elecciones, evaluaciones con sus notas, textos,
+ * informes, ajustes, sesiones, matrículas). No se puede deshacer; queda en el registro. Solo la dirección y solo
+ * alumnos que hoy están de baja (un alumno activo primero se da de baja). El servidor lo repite en la base
+ * (migración 0008: `alumnes.esborrant` y triggers).
+ */
+export function eliminarAlumnos(s: EstadoEscenaris, yo: Docente, ids: readonly string[], instante: string): Resultado<{ eliminados: Alumno[] }> {
+  if (!esDireccion(yo)) return fallo(SOLO_DIRECCION);
+  const unicos = [...new Set(ids)];
+  if (!unicos.length) return fallo('Tria quin alumne vòs eliminar.');
+  if (unicos.length > MAX_ELIMINAR_ALUMNOS) return fallo(`Coma maxim, ${MAX_ELIMINAR_ALUMNOS} alumnes de cada còp.`);
+  const bajas = s.bajas ?? [];
+  const eliminados: Alumno[] = [];
+  for (const id of unicos) {
+    const a = bajas.find(x => x.id === id);
+    if (!a) return fallo(s.alumnos.some(x => x.id === id) ? 'Sonque se pòt eliminar un alumne de baixa: prumèr da-lo de baixa.' : 'Alumne non trobat.');
+    eliminados.push(a);
+  }
+  const fuera = new Set(unicos);
+  const de = <T extends { alumnoId: string }>(xs: T[]) => xs.filter(x => !fuera.has(x.alumnoId));
+  let st: EstadoEscenaris = {
+    ...s, bajas: bajas.filter(x => !fuera.has(x.id)),
+    elecciones: de(s.elecciones), historico: de(s.historico), participaciones: de(s.participaciones),
+    documentos: de(s.documentos), versiones: de(s.versiones), ajustes: de(s.ajustes),
+    ...(s.plazasBajas ? { plazasBajas: de(s.plazasBajas) } : {}),
+  };
+  for (const a of eliminados) {
+    st = anotar(st, yo.nombre, 'Alumne eliminat', `${a.nombre} · ${clase(s, a.claseId)?.nombre ?? '—'} · definitivament, damb totes es sues donades`, instante);
+  }
+  return { ok: true, estado: st, eliminados };
+}
+
 /* ---------------------------------------------------------------- Tutorías */
 
 /** Tutor de una clase (o ninguno). Un docente puede ser tutor de más de una clase. Solo la dirección. */

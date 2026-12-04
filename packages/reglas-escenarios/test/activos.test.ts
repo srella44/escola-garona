@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  abierta, agrupar, alternarBajaAlumno, esResponsable, momentoDocente, ocupadas, plazasCurso, recortarACiclos, soloAlumnadoActivo, tareasEleccion,
+  abierta, agrupar, alternarBajaAlumno, eliminarAlumnos, esResponsable, MAX_ELIMINAR_ALUMNOS, momentoDocente, ocupadas, plazasCurso, recortarACiclos, soloAlumnadoActivo, tareasEleccion,
   type EstadoEscenaris, type Resultado,
 } from '../src';
 import { INSTANTE_DEMO, estadoInicial } from '../src/semilla';
@@ -81,5 +81,36 @@ describe('alumnado activo: recuentos y listas con alumnos de baja', () => {
     const vuelta = soloAlumnadoActivo(BAJAS.reduce((x, id) => ok(alternarBajaAlumno(x, admin, id, true, T)), crudo));
     expect(vuelta.participaciones.length).toBe(s0.participaciones.length);
     expect(vuelta.plazasBajas).toBeUndefined();
+  });
+});
+
+describe('eliminar definitivamente alumnos de baja', () => {
+  const crudo = conBajas(BAJAS);
+  const tutor = s0.docentes.find(d => d.id === 'd-t4a')!;
+  it('solo la dirección, solo alumnos de baja, sin repetir ni pasar del máximo', () => {
+    expect(eliminarAlumnos(crudo, tutor, [BAJAS[0]], T)).toMatchObject({ ok: false, mensaje: expect.stringMatching(/direccion/) });
+    expect(eliminarAlumnos(crudo, admin, [], T).ok).toBe(false);
+    expect(eliminarAlumnos(crudo, admin, ['a-c-4a-1'], T)).toMatchObject({ ok: false, mensaje: expect.stringMatching(/de baixa/) });
+    expect(eliminarAlumnos(crudo, admin, ['no-existis'], T)).toMatchObject({ ok: false, mensaje: 'Alumne non trobat.' });
+    expect(eliminarAlumnos(crudo, admin, Array.from({ length: MAX_ELIMINAR_ALUMNOS + 1 }, (_, i) => `x${i}`), T).ok).toBe(false);
+  });
+  it('quita al alumno y todo lo suyo (también sus plazas); lo de los demás no cambia; queda en el registro', () => {
+    const conPlazas = soloAlumnadoActivo(crudo);
+    const r = eliminarAlumnos(conPlazas, admin, [BAJAS[0], BAJAS[0]], T);
+    if (!r.ok) throw new Error(r.mensaje);
+    const s = r.estado;
+    expect(r.eliminados.map(a => a.id)).toEqual([BAJAS[0]]);
+    expect(s.bajas?.map(a => a.id)).toEqual([BAJAS[1]]);
+    for (const k of ['elecciones', 'participaciones', 'documentos', 'versiones', 'ajustes', 'historico', 'plazasBajas'] as const) {
+      expect((s[k] ?? []).some(x => x.alumnoId === BAJAS[0]), k).toBe(false);
+    }
+    expect(s.plazasBajas?.some(p => p.alumnoId === BAJAS[1])).toBe(true);
+    expect(s.alumnos).toEqual(conPlazas.alumnos);
+    expect(s.registro[0]).toMatchObject({ quien: admin.nombre, accion: 'Alumne eliminat', detalle: expect.stringMatching(/definitivament/) });
+    // Sobre el estado crudo (la demo): también sus evaluaciones y textos.
+    const d = eliminarAlumnos(crudo, admin, BAJAS, T);
+    if (!d.ok) throw new Error(d.mensaje);
+    expect(d.estado.participaciones.some(p => BAJAS.includes(p.alumnoId))).toBe(false);
+    expect(d.estado.registro.slice(0, 2).map(x => x.accion)).toEqual(['Alumne eliminat', 'Alumne eliminat']);
   });
 });

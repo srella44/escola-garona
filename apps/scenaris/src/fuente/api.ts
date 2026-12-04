@@ -69,6 +69,7 @@ function peticion(a: Accion): [string, Datos] {
     case 'trimestre': return [`/api/direccio/trimestres/${enc(a.trimestreId)}`, { barrat: a.cerrado }];
     case 'alumno': return ['/api/direccio/alumnes', { id: a.id, nom: a.datos.nombrePila, cognoms: a.datos.apellidos, classeId: a.datos.claseId, usuari: a.datos.usuario }];
     case 'bajaAlumno': return [`/api/direccio/alumnes/${enc(a.id)}/actiu`, { actiu: a.activo }];
+    case 'eliminarAlumnos': return ['/api/direccio/alumnes/eliminar', { ids: a.ids, confirmar: true }];
     case 'tutor': return [`/api/direccio/classes/${enc(a.claseId)}/tutor`, { docentId: a.docenteId }];
     case 'responsables': return [`/api/direccio/escenaris/${enc(a.escenarioId)}/responsables`, { etapa: a.etapa, docents: a.docentes, obertes: a.abiertas }];
     case 'escenario': return ['/api/direccio/escenaris', {

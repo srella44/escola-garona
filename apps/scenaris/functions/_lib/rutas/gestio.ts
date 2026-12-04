@@ -1,5 +1,5 @@
 import {
-  alternarBajaAlumno, anyoNacimiento, asignarResponsables, asignarTutor, candidatosUsuario, cambiarCaratula, claseDeTexto, ETAPAS, fijarFormaCaratula,
+  alternarBajaAlumno, anyoNacimiento, eliminarAlumnos, MAX_ELIMINAR_ALUMNOS, asignarResponsables, asignarTutor, candidatosUsuario, cambiarCaratula, claseDeTexto, ETAPAS, fijarFormaCaratula,
   FORMAS_CARATULA, guardarAlumno, guardarEscenario, ICONOS_ESCENARIO, importarAlumnos, MAX_CARATULA, MAX_FILAS_IMPORTACION, normalizarUsuarioAlumno,
   previaImportacion, validarCaratula, type EntradaImportacion, type Etapa, type IconoEscenario,
   acabarSustitucion, crearSustitucion, limpiarDocente, type EstadoEscenaris,
@@ -43,6 +43,45 @@ async function actiuAlumne(ctx: Ctx, b: Cuerpo) {
   const c = await abrir(ctx);
   await ejecutar(ctx, c.s, alternarBajaAlumno(c.s, yo(ctx), ctx.params.id, booleano(b, 'actiu'), ctx.instante), quien(ctx.usuario!));
   return json({ ok: true });
+}
+
+/**
+ * POST /api/direccio/alumnes/eliminar {ids: string[], confirmar: true}: elimina DEFINITIVAMENTE alumnos de baja con
+ * todos sus datos, en un solo lote (D1: todo o nada). La regla del paquete decide (solo dirección, solo alumnos de
+ * baja del curso); la base lo repite (migración 0008): marcar `esborrant` a un alumno activo falla, y
+ * sin esa marca los triggers no dejan borrar sus versiones, evaluaciones con datos, elecciones de trimestres barrados
+ * ni al alumno. Si alguien lo ha dado de alta mientras tanto, falla todo el lote (409). Queda en el registro.
+ */
+async function eliminarAlumnes(ctx: Ctx, b: Cuerpo) {
+  const ids = b.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > MAX_ELIMINAR_ALUMNOS || ids.some(x => typeof x !== 'string' || !x || x.length > 80)) throw invalid('«ids» non valids.');
+  if (b.confirmar !== true) throw invalid('Cau confirmar era eliminacion.');
+  const c = await abrir(ctx);
+  const r = eliminarAlumnos(c.s, yo(ctx), ids as string[], ctx.instante);
+  if (!r.ok) throw regla(r.mensaje);
+  const db = ctx.db;
+  const st: D1PreparedStatement[] = [];
+  for (const a of r.eliminados) {
+    const id = a.id;
+    st.push(
+      // Primero la marca: si ya no está de baja, el trigger para todo el lote aquí mismo.
+      db.prepare(`UPDATE alumnes SET esborrant = 1 WHERE id = ?`).bind(id),
+      db.prepare(`DELETE FROM notes WHERE participacio_id IN (SELECT id FROM participacions WHERE alumne_id = ?)`).bind(id),
+      db.prepare(`DELETE FROM participacions WHERE alumne_id = ?`).bind(id),
+      db.prepare(`DELETE FROM eleccions WHERE alumne_id = ?`).bind(id),
+      db.prepare(`DELETE FROM versions_text WHERE alumne_id = ?`).bind(id),
+      db.prepare(`DELETE FROM informes WHERE alumne_id = ?`).bind(id),
+      db.prepare(`DELETE FROM ajustos WHERE alumne_id = ?`).bind(id),
+      db.prepare(`DELETE FROM sessions_alumne WHERE alumne_id = ?`).bind(id),
+      db.prepare(`DELETE FROM matricules WHERE alumne_id = ?`).bind(id),
+      db.prepare(`DELETE FROM alumnes WHERE id = ?`).bind(id),
+    );
+  }
+  const u = ctx.usuario!;
+  const nuevas = r.estado.registro.slice(0, r.estado.registro.length - c.s.registro.length).reverse();
+  for (const [i, x] of nuevas.entries()) st.push(anotacion(db, quien(u), x.accion, x.detalle, ['alumne', r.eliminados[i]?.id ?? null]));
+  await db.batch(st);
+  return json({ ok: true, eliminats: r.eliminados.length });
 }
 
 /**
@@ -282,6 +321,7 @@ export const RUTAS_GESTIO: Ruta[] = [
   { m: 'POST', p: '/api/direccio/alumnes', a: 'direccio', f: alumne, max: 1_000 },
   { m: 'POST', p: '/api/direccio/alumnes/importar', a: 'direccio', f: importar, max: 200_000 },
   { m: 'POST', p: '/api/direccio/alumnes/:id/actiu', a: 'direccio', f: actiuAlumne, max: 200 },
+  { m: 'POST', p: '/api/direccio/alumnes/eliminar', a: 'direccio', f: eliminarAlumnes, max: 6_000 },
   { m: 'POST', p: '/api/direccio/classes/:id/tutor', a: 'direccio', f: tutor, max: 300 },
   { m: 'POST', p: '/api/direccio/escenaris', a: 'direccio', f: escenari, max: 3_000 },
   { m: 'POST', p: '/api/direccio/escenaris/:id/responsables', a: 'direccio', f: responsables, max: 500 },

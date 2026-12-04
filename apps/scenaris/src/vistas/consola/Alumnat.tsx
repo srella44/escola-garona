@@ -1,6 +1,6 @@
 import { pl } from '@garona/reglas-escenarios';
 import { useEffect, useMemo, useState } from 'react';
-import { FileSpreadsheet, FileUp, RefreshCw, Undo2, UserMinus, UserPlus, Users } from 'lucide-react';
+import { FileSpreadsheet, FileUp, RefreshCw, Trash2, Undo2, UserMinus, UserPlus, Users } from 'lucide-react';
 import {
   anyoNacimiento, CAMPOS_IMPORTACION, clase as claseDe, entradasConMapeo, guardarAlumno, MAX_FILAS_IMPORTACION, pareceCabecera, partesNombre, parsearCsv,
   resumenPrevia, resumenUsuarios, sugerirMapeo, sugerirUsuario, textoCelda, usuariosOcupados,
@@ -28,6 +28,7 @@ export function VistaConsolaAlumnat() {
   const [vista, setVista] = useState<'actius' | 'baixes'>('actius');
   const [hoja, setHoja] = useState<{ alumno: Alumno | null } | null>(null);
   const [importar, setImportar] = useState(false);
+  const [eliminar, setEliminar] = useState<Alumno[] | null>(null);
   const bajas = estado.bajas ?? [];
   const base = vista === 'actius' ? estado.alumnos : bajas;
   const lista = base.filter(a => (claseF === 'toti' || a.claseId === claseF) && (!q.trim() || norm(`${a.nombre} ${a.usuario ?? ''}`).includes(norm(q.trim()))));
@@ -46,7 +47,12 @@ export function VistaConsolaAlumnat() {
         <Segmentado etiqueta="Alumnat actiu o de baixa" valor={vista} onCambio={setVista} className="min-w-44"
           opciones={[{ v: 'actius', t: 'Actius' }, { v: 'baixes', t: <>Baixes{bajas.length ? <span className="text-xs">({bajas.length})</span> : null}</> }]} />
       </div>
-      <p className="px-1 text-xs font-bold text-suau" aria-live="polite">{lista.length} {lista.length === 1 ? 'alumne' : 'alumnes'}</p>
+      <div className="flex min-h-11 items-center justify-between gap-2 px-1">
+        <p className="text-xs font-bold text-suau" aria-live="polite">{lista.length} {lista.length === 1 ? 'alumne' : 'alumnes'}</p>
+        {vista === 'baixes' && lista.length > 1 && (
+          <Boton variante="secundario" className="text-error" onClick={() => setEliminar(lista)}><Trash2 size={16} /> Eliminar es {lista.length}…</Boton>
+        )}
+      </div>
       {!lista.length ? <Vacio>{vista === 'baixes' ? 'Cap d’alumne de baixa.' : 'Cap d’alumne damb aguest filtre.'}</Vacio> : (
         <ul className="divide-y-2 divide-linha overflow-hidden rounded-3xl border-2 border-linha bg-superficie" aria-label="Alumnat">
           {lista.map(a => (
@@ -63,14 +69,15 @@ export function VistaConsolaAlumnat() {
           ))}
         </ul>
       )}
-      {hoja && <HojaAlumno alumno={hoja.alumno} baja={vista === 'baixes'} cerrar={() => setHoja(null)} />}
+      {hoja && <HojaAlumno alumno={hoja.alumno} baja={vista === 'baixes'} cerrar={() => setHoja(null)} eliminar={a => { setHoja(null); setEliminar([a]); }} />}
+      {eliminar && <ConfirmarEliminar alumnos={eliminar} cerrar={() => setEliminar(null)} />}
       {importar && <HojaImportar cerrar={() => setImportar(false)} />}
     </div>
   );
 }
 
 /** Alta o cambio de un alumno (hoja inferior). */
-function HojaAlumno({ alumno, baja, cerrar }: { alumno: Alumno | null; baja: boolean; cerrar: () => void }) {
+function HojaAlumno({ alumno, baja, cerrar, eliminar }: { alumno: Alumno | null; baja: boolean; cerrar: () => void; eliminar: (a: Alumno) => void }) {
   const { estado, yo, ejecutar, avisar } = useDatos();
   const partes = alumno ? partesNombre(alumno) : { nombrePila: '', apellidos: '' };
   const [d, setD] = useState({ ...partes, claseId: alumno?.claseId ?? estado.clases.find(c => c.nivel === '4au')?.id ?? estado.clases[0]?.id ?? '', usuario: alumno?.usuario ?? '' });
@@ -127,6 +134,58 @@ function HojaAlumno({ alumno, baja, cerrar }: { alumno: Alumno | null; baja: boo
             </Boton>
           ) : <span />}
           <Boton type="submit" variante="accio" disabled={enviando || !d.nombrePila.trim() || !usuario.trim()}>{alumno ? 'Sauvar' : 'Crear alumne'}</Boton>
+        </div>
+        {alumno && baja && (
+          <div className="mt-2 border-t-2 border-linha pt-3">
+            <Boton variante="secundario" className="w-full text-error" onClick={() => eliminar(alumno)}><Trash2 size={16} /> Eliminar definitivament…</Boton>
+            <p className="mt-1 text-xs text-suau">Eliminar er alumne e totes es sues donades. Non se pòt desfèr.</p>
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * Eliminar DEFINITIVAMENTE alumnos de baja con todos sus datos. Confirmación fuerte: explica qué se borra y pide
+ * escribir el nombre del alumno (o «ELIMINAR» si son varios) antes de activar el botón. El servidor lo repite todo.
+ */
+function ConfirmarEliminar({ alumnos, cerrar }: { alumnos: Alumno[]; cerrar: () => void }) {
+  const { estado, ejecutar, avisar } = useDatos();
+  const [escrito, setEscrito] = useState('');
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const uno = alumnos.length === 1 ? alumnos[0] : null;
+  const clave = uno ? uno.nombre : 'ELIMINAR';
+  const coincide = norm(escrito.trim()).replace(/\s+/g, ' ') === norm(clave).replace(/\s+/g, ' ');
+  const confirmar = async () => {
+    if (!coincide) return;
+    setEnviando(true);
+    const r = await ejecutar({ t: 'eliminarAlumnos', ids: alumnos.map(a => a.id) }, { silencio: true });
+    setEnviando(false);
+    if (!r.ok) return setError(r.mensaje);
+    avisar('ok', uno ? `${uno.nombre} eliminat definitivament.` : `${alumnos.length} alumnes eliminadi definitivament.`);
+    cerrar();
+  };
+  return (
+    <Modal titulo={uno ? `Eliminar definitivament ${uno.nombre}?` : `Eliminar definitivament ${alumnos.length} alumnes?`} onCerrar={cerrar}>
+      <form className="space-y-3 text-sm" onSubmit={e => { e.preventDefault(); void confirmar(); }}>
+        <p className="rounded-2xl bg-error-suau p-3 font-bold text-error">
+          {uno ? 'S’eliminarà er alumne' : 'S’eliminaràn aguesti alumnes'} e <strong>totes es sues donades</strong>: eleccions, avaloracions damb es nòtes,
+          tèxtes, informes, ajustaments e matricules. <strong>Non se pòt desfèr.</strong>
+        </p>
+        {!uno && (
+          <ul className="max-h-40 list-disc overflow-y-auto pl-5 font-semibold">
+            {alumnos.map(a => <li key={a.id}>{a.nombre} <span className="text-suau">· {claseDe(estado, a.claseId)?.nombre ?? '—'}</span></li>)}
+          </ul>
+        )}
+        <p className="text-xs text-suau">Se vòs conservar es sues donades, deisha-lo de baixa. En registre quedarà qu’as eliminat {uno ? 'er alumne' : 'es alumnes'}.</p>
+        <Campo etiqueta={uno ? 'Entà confirmar, escriu eth nòm der alumne' : 'Entà confirmar, escriu ELIMINAR'} placeholder={clave} value={escrito}
+          autoComplete="off" spellCheck={false} onChange={e => { setEscrito(e.target.value); setError(''); }} />
+        {error && <p role="alert" className="rounded-2xl bg-error-suau p-3 text-sm font-bold text-error">{error}</p>}
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+          <Boton variante="secundario" onClick={cerrar}>Anullar</Boton>
+          <Boton type="submit" variante="peligro" disabled={!coincide || enviando}><Trash2 size={16} /> {enviando ? 'Eliminant…' : 'Eliminar definitivament'}</Boton>
         </div>
       </form>
     </Modal>

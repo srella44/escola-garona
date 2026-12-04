@@ -53,6 +53,7 @@ const ERRORES_BD: [RegExp, number, string, string][] = [
   [/trimestre barrat/, 409, 'barrat', 'Eth trimèstre ei barrat.'],
   [/avaloracio barrada/, 409, 'barrat', 'Avaloracion acabada: sonque era direccion la pòt tornar a dubrir.'],
   [/avaloracio damb donades/, 409, 'conflicte', 'Avaloracion protegida: ja a donades.'],
+  [/alumne: sonque se pòt eliminar/, 409, 'conflicte', 'Aguest alumne ja non ei de baixa: non s’a eliminat arren. Torna a cargar.'],
   [/sonque se pòt apondre|non s'esborren/, 409, 'conflicte', 'Aguesta dada non se pòt modificar ne esborrar.'],
   [/alumnes\.usuari/, 409, 'conflicte', 'Aguest usatgèr ja l’a un aute alumne (tanben de baixa o d’un aute cors).'],
   [/docents\.usuari/, 409, 'conflicte', 'Aguest usatgèr ja existís.'],

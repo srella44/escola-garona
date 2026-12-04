@@ -39,6 +39,7 @@ type AccionBase =
   /* Consola de la dirección */
   | { t: 'alumno'; id: string | null; datos: DatosAlumnoRegla }
   | { t: 'bajaAlumno'; id: string; activo: boolean }
+  | { t: 'eliminarAlumnos'; ids: string[] }
   | { t: 'tutor'; claseId: string; docenteId: string | null }
   | { t: 'responsables'; escenarioId: string; etapa: Etapa; docentes: string[] | null; abiertas: boolean }
   | { t: 'escenario'; id: string | null; datos: DatosEscenario; abiertas: boolean }

@@ -1,7 +1,7 @@
 import {
   ajustar, alternarAbsencia, alternarTurnoAlumnado, barrarTorn, cerrarParticipacion, cerrarTrimestre, crearTurno, fijarEstadoTurno, fijarModoMedia,
   guardarTexto, marcarNoRealizado, ponerNotas, reabrirInforme, reabrirParticipacion, reabrirTorn, registrarEleccion, revisarInforme, suprimirEleccion,
-  acabarSustitucion, crearSustitucion, alternarBajaAlumno, asignarResponsables, asignarTutor, fijarFormaCaratula, guardarAlumno, guardarEscenario,
+  acabarSustitucion, crearSustitucion, alternarBajaAlumno, eliminarAlumnos, asignarResponsables, asignarTutor, fijarFormaCaratula, guardarAlumno, guardarEscenario,
   type Docente, type EstadoEscenaris,
 } from '@garona/reglas-escenarios';
 import type { Accion, ResultadoAccion } from './tipos';
@@ -47,6 +47,10 @@ export function aplicar(s: EstadoEscenaris, a: Accion, yoBase: Docente, instante
       return r.ok ? { ok: true, estado: r.estado, extra: { id: r.alumno.id } } : r;
     }
     case 'bajaAlumno': return alternarBajaAlumno(s, yo, a.id, a.activo, instante);
+    case 'eliminarAlumnos': {
+      const r = eliminarAlumnos(s, yo, a.ids, instante);
+      return r.ok ? { ok: true, estado: r.estado, extra: { eliminats: r.eliminados.length } } : r;
+    }
     case 'tutor': return asignarTutor(s, yo, a.claseId, a.docenteId, instante);
     case 'responsables': {
       const r = asignarResponsables(s, yo, a.escenarioId, a.etapa, a.docentes, instante, { abiertas: a.abiertas });

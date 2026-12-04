@@ -720,6 +720,33 @@ async function main() {
       if (!s.alumnos.some(a => a.usuario === 'g.fontan.demo' && a.claseId === 'c-5a') || !s.alumnos.some(a => a.nombre === 'Pau Tuca Sola')) throw new Error('importación');
       if (s.alumnos.some(a => a.nombre.startsWith('Ona Sèrra'))) throw new Error('la fila errónea se ha importado');
     });
+    await paso('consola · baixa → «Eliminar definitivament» con el nombre escrito: fuera él y todo lo suyo', async () => {
+      // Hoja del alumno (activo): sin «Eliminar»; se da de baja.
+      await d.getByRole('list', { name: 'Alumnat' }).getByRole('button', { name: /Pau Tuca Sola/ }).click();
+      let h = d.getByRole('dialog', { name: 'Pau Tuca Sola' });
+      if (await h.getByRole('button', { name: /Eliminar definitivament/ }).count()) throw new Error('«Eliminar» en un alumno activo');
+      await h.getByRole('button', { name: /Dar de baixa/ }).click();
+      await aviso(d, /Pau Tuca Sola de baixa/);
+      await d.getByRole('group', { name: 'Alumnat actiu o de baixa' }).getByRole('button', { name: /Baixes/ }).click();
+      await d.getByRole('list', { name: 'Alumnat' }).getByRole('button', { name: /Pau Tuca Sola/ }).click();
+      h = d.getByRole('dialog', { name: 'Pau Tuca Sola' });
+      await h.getByRole('button', { name: /Eliminar definitivament/ }).click();
+      const c = d.getByRole('dialog', { name: 'Eliminar definitivament Pau Tuca Sola?' });
+      await c.getByText(/Non se pòt desfèr/).waitFor();
+      const boton = c.getByRole('button', { name: 'Eliminar definitivament' });
+      if (await boton.isEnabled()) throw new Error('botón activo sin escribir el nombre');
+      await c.getByLabel(/escriu eth nòm der alumne/).fill('Pau Tuca');
+      if (await boton.isEnabled()) throw new Error('botón activo con el nombre incompleto');
+      await c.getByLabel(/escriu eth nòm der alumne/).fill('pau tuca sola');
+      await dir.captura('consola-eliminar-alumne');
+      await boton.click();
+      await aviso(d, /Pau Tuca Sola eliminat definitivament/);
+      const s = await estado(d);
+      if ([...s.alumnos, ...(s.bajas || [])].some(a => a.nombre === 'Pau Tuca Sola')) throw new Error('el alumno sigue');
+      if (!s.registro.some(r => r.accion === 'Alumne eliminat' && r.detalle.startsWith('Pau Tuca Sola'))) throw new Error('registro');
+      await d.getByRole('group', { name: 'Alumnat actiu o de baixa' }).getByRole('button', { name: /Actius/ }).click();
+      sinErrores(dir, 'dirección');
+    });
     await paso('consola · tutor de una clase', async () => {
       await seccion('Tutories');
       await d.getByLabel('Tutor de 5au B').selectOption({ label: 'Mèstre Dàrius' });
