@@ -1,4 +1,4 @@
-import { MAX_DOCUMENTO, type EstadoAee, type FilaImportacion, type FilaPrevista } from '@garona/reglas-aee';
+import { MAX_DOCUMENTO, type EstadoAee, type FilaImportacion, type FilaPrevista, type ObjetivoPrecio, type PlanNuevoPrecio } from '@garona/reglas-aee';
 import { CODIGO_VERSION } from '@garona/actualizacion';
 import { actualizador } from '../version';
 import { ErrorFuente, type Accion, type EfecteNoLectius, type Fuente, type Instantanea, type MetaDocumento, type Pantalla, type Perfil, type ResultadoAccion } from './tipos';
@@ -156,12 +156,14 @@ function peticion(a: Accion): [string, Datos] {
     case 'tarifasTemporada': return ['/api/admin/temporada/tarifes', {
       config: a.config, tarifes: a.cambios.map(c => ({ activitatId: c.actividadId, frequencia: c.frecuencia, import: c.importe })),
     }];
+    case 'nuevoPrecio': return ['/api/admin/temporada/pretz-nau', { objectius: objetivosApi(a.objetivos) }];
     case 'eliminarMonitor': return [`/api/admin/monitors/${enc(a.id)}/eliminar`, {}];
     case 'duplicarActividad': return [`/api/admin/activitats/${enc(a.id)}/duplicar`, { nom: a.nombre }];
     case 'entidad': return ['/api/admin/entitat', { nom: a.datos.nombre, nif: a.datos.nif, adreca: a.datos.direccion ?? '' }];
   }
 }
 
+const objetivosApi = (os: ObjetivoPrecio[]) => os.map(o => (o.tipo === 'tarifa' ? { tipus: o.tipo, activitatId: o.actividadId, frequencia: o.frecuencia } : { tipus: o.tipo }));
 const filasApi = (fs: FilaImportacion[]) => fs.map(f => ({ nom: f.nombre, classe: f.clase, nivell: f.nivel, activitat: f.actividad }));
 
 /** Descarga directa (la cookie va sola: misma web) de una ruta GET que devuelve un fichero. */
@@ -239,6 +241,7 @@ export function crearFuenteApi(): Fuente {
     },
     async ibanCopiado(id) { await pedir('POST', `/api/admin/monitors/${enc(id)}/iban/copiat`, {}); },
     ibanesMes: async (mes, monitorIds) => (await pedir<{ ibanes: Record<string, string> }>('POST', '/api/admin/liquidacions/ibans', { mes, ...(monitorIds ? { monitors: monitorIds } : {}) })).ibanes,
+    preverNuevoPrecio: async objetivos => (await pedir<{ plans: PlanNuevoPrecio[] }>('POST', '/api/admin/temporada/pretz-nau/previsualitzar', { objectius: objetivosApi(objetivos) })).plans,
     preverImportacion: async (filas, inscribirDesde) =>
       (await pedir<{ files: FilaPrevista[] }>('POST', '/api/admin/importacio/previsualitzar', { files: filasApi(filas), inscriureDes: inscribirDesde })).files,
   };

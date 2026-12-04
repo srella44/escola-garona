@@ -26,3 +26,4 @@ export * from './importacion';
 export * from './documentos';
 export * from './exportaciones';
 export * from './temporadas';
+export * from './nuevoPrecio';

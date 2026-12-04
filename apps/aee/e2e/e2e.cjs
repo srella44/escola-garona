@@ -26,7 +26,7 @@
  *  - dos navegadores con la misma lista: el segundo recibe el aviso de conflicto (409) y nada se pisa;
  *  - funciones nuevas: editar ficha e inscripción (previsión), documentos de pago (resumen, con IBAN,
  *    hoja; PDF), «Copiar IBAN», importar un .xlsx FICTICIO, informe y CSV de asistencia y «Nau cors»;
- *  - funciones finales («finals»): PWA, «Revisat», «Deishar saldat», tarifas y pack, eliminar monitor,
+ *  - funciones finales («finals»): PWA, «Revisat», «Deishar saldat», tarifas y pack (y «Aplicar eth prètz nau»), eliminar monitor,
  *    descripción y «Duplicar», identidad de la AEE, resúmenes anuales, descartar temporada, calendario a
  *    1280 px y el perfil; y «Familhes» de la temporada anterior tras activar la nueva.
  * En cada pantalla: sin errores en la consola ni de la página y sin desbordamiento horizontal.
@@ -783,6 +783,16 @@ async function finals(browser, ancho) {
     await captura('tarifes');
     await d.getByRole('button', { name: /^Sauvar/ }).click();
     await aviso(page, /Tarifes sauvades/);
+    // Prètz cambiat: se ofrece llevarlo a las inscripciones existentes, con previsión; aplicar = un lote.
+    const a = page.getByRole('dialog', { name: 'Aplicar eth prètz nau as inscripcions existentes' });
+    await a.getByTestId('previsio-pretz').waitFor();
+    await captura('pretz-nau-previsio');
+    const aplicar = a.getByRole('button', { name: /^Aplicar \(/ });
+    if (await aplicar.count()) {
+      await aplicar.click();
+      await aviso(page, /Prètz nau aplicat/);
+    } else await a.getByRole('button', { name: 'Ara non' }).click();
+    await a.waitFor({ state: 'detached' });
   });
   await paso(`${ancho} finals · eliminar un monitor sense istoria; damb istoria, sonque desactivar`, async () => {
     await mas(/^Monitors/);

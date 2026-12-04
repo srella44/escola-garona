@@ -1,6 +1,6 @@
 import type {
   Ahora, CambioNoLectivo, CambioTarifa, ConfigTemporada, EntidadAee, DatosActividad, DatosAlumno, DatosEdicionInscripcion, DatosInscripcion, DatosMonitor, DatosNuevaTemporada,
-  EstadoAee, EstadoAsistencia, EstadoLiq, FilaImportacion, FilaPrevista, Metodo, PlanTemporada, Rol,
+  EstadoAee, EstadoAsistencia, EstadoLiq, FilaImportacion, FilaPrevista, Metodo, ObjetivoPrecio, PlanNuevoPrecio, PlanTemporada, Rol,
 } from '@garona/reglas-aee';
 
 /*
@@ -100,6 +100,8 @@ export type Accion =
   | { t: 'nauCorsDescartar'; id: string }
   | { t: 'saldar'; id: string; saldat: boolean; motivo: string }
   | { t: 'tarifasTemporada'; config: ConfigTemporada; cambios: CambioTarifa[] }
+  /** «Aplicar eth prètz nau as inscripcions existentes». */
+  | { t: 'nuevoPrecio'; objetivos: ObjetivoPrecio[] }
   | { t: 'eliminarMonitor'; id: string }
   | { t: 'duplicarActividad'; id: string; nombre: string }
   | { t: 'entidad'; datos: EntidadAee };
@@ -164,6 +166,8 @@ export interface Fuente {
   ibanesMes(mes: string, monitorIds?: string[]): Promise<Record<string, string>>;
   /** Vista previa de una importación (duplicados con la base, errores) sin guardar. */
   preverImportacion(filas: FilaImportacion[], inscribirDesde: string | null): Promise<FilaPrevista[]>;
+  /** Qué cargos cambiarían (y cuáles quedan fuera) al aplicar los precios vigentes a lo ya inscrito, sin guardar. */
+  preverNuevoPrecio(objetivos: ObjetivoPrecio[]): Promise<PlanNuevoPrecio[]>;
   /** Solo la demo. */
   reiniciar?: () => void;
   /** Solo la demo: datos de acceso ficticios y hora fija que enseña la pantalla de entrada. */

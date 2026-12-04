@@ -8,7 +8,7 @@ import {
   activarTemporadaPreparada, copiarIban, csvActividades, csvAsistencia, csvLiquidaciones, csvMonitores, csvRegistro, csvSesiones, editarAlumno,
   editarInscripcion, importarAlumnos, mesesEntre, planTemporadaInicial, preverImportacion, resumenPlanTemporada, revelarIbanesMes, validarNuevaTemporada,
   validarPlanTemporada, monitoresConImporte, saldarConcepto, guardarTarifasTemporada, eliminarMonitor, duplicarActividad, descartarTemporadaPreparada,
-  guardarEntidad, ENTIDAD_AEE_DEFECTO, cifrasInscripcion,
+  guardarEntidad, ENTIDAD_AEE_DEFECTO, cifrasInscripcion, aplicarNuevoPrecio, preverNuevoPrecio,
   type Actor, type EntidadAee, type EstadoAee, type Monitor, type PlanTemporada, type Resultado, type Temporada,
 } from '@garona/reglas-aee';
 import { AHORA_DEMO, CODIGO_DEMO, PIN_DEMO, estadoInicial } from '@garona/reglas-aee/semilla';
@@ -242,6 +242,10 @@ export function crearFuenteDemo(): Fuente {
       }
       case 'saldar': return aplicar(saldarConcepto(s, a.id, a.saldat, a.motivo, adm()));
       case 'tarifasTemporada': return aplicar(guardarTarifasTemporada(s, a.config, a.cambios, adm()));
+      case 'nuevoPrecio': {
+        const r = aplicarNuevoPrecio(s, a.objetivos, adm());
+        return aplicar(r, r.ok ? { crubaments: r.planes?.reduce((x, p) => x + p.cargos.length, 0) ?? 0 } : {});
+      }
       case 'eliminarMonitor': return aplicar(eliminarMonitor(s, a.id, adm()));
       case 'duplicarActividad': {
         const r = duplicarActividad(s, a.id, a.nombre, adm(), AHORA_DEMO.fecha);
@@ -347,6 +351,12 @@ export function crearFuenteDemo(): Fuente {
       const lista = ids ?? monitoresConImporte(estado, mes);
       aplicar(revelarIbanesMes(estado, mes, lista, actor(true)));
       return Object.fromEntries(lista.map(id => [id, monitor(estado, id)?.iban ?? '']).filter(([, v]) => v));
+    },
+    async preverNuevoPrecio(objetivos) {
+      adminDemo();
+      const r = preverNuevoPrecio(estado, objetivos);
+      if (!r.ok) throw regla(r.mensaje);
+      return r.planes;
     },
     async preverImportacion(filas, inscribirDesde) { adminDemo(); return preverImportacion(estado, filas, { inscribirDesde }); },
     reiniciar() { guardar(estadoInicial()); },

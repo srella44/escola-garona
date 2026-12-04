@@ -1,14 +1,14 @@
 import {
   anadirNoLectivo, asignarMonitor, cambiarHorario, csvCrubaments, eliminarSubstitucionTemporal, finalizarAsignacion, generarSesiones, guardarActividad,
   guardarConfigTemporada, guardarSubstitucionTemporal, guardarTarifa, guardarTarifasTemporada, duplicarActividad, informeMes, MAX_DESCRIPCION, type CambioTarifa, maxF, mesDe, mesesEntre, minF, resumenCobros, revisarTarifas, sumarDias,
-  type ConfigTemporada, type DatosActividad, type EstadoAee, type Franja, type TipoTarifa,
+  aplicarNuevoPrecio, preverNuevoPrecio, type ObjetivoPrecio, type ConfigTemporada, type DatosActividad, type EstadoAee, type Franja, type TipoTarifa,
 } from '@garona/reglas-aee';
 import { Carga, filas } from '../carga';
 import { ejecutar, nombres, quien, type Ruta } from '../comun';
 import { generarPendientes, inicioUso } from '../generacion';
 import { instantanea } from '../instantanea';
 import { anotacion } from '../guardar';
-import { entero, enteroONulo, fecha, invalid, json, mes as validarMes, noTrobat, RE_FECHA, texto, uno, type Cuerpo } from '../http';
+import { entero, enteroONulo, fecha, invalid, json, regla, mes as validarMes, noTrobat, RE_FECHA, texto, uno, type Cuerpo } from '../http';
 import { finDeMes } from '../tiempo';
 import { informeAsistenciaRuta } from './admin-exportar';
 import { actorDe, type Ctx } from '../tipos';
@@ -218,6 +218,62 @@ async function tarifasLote(ctx: Ctx, b: Cuerpo) {
   return json({ ok: true, aviso: r.aviso ?? null });
 }
 
+/* ---------- «Aplicar eth prètz nau as inscripcions existentes» ---------- */
+
+function objetivos(b: Cuerpo): ObjetivoPrecio[] {
+  const v = b.objectius;
+  if (!Array.isArray(v) || !v.length || v.length > 400) throw invalid('«objectius» non valids.');
+  return v.map(x => {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) throw invalid('«objectius» non valids.');
+    const o = x as Cuerpo;
+    const tipo = uno(o, 'tipus', ['tarifa', 'pack', 'quota'] as const);
+    if (tipo !== 'tarifa') return { tipo };
+    return { tipo, actividadId: texto(o, 'activitatId', { max: 100 }), frecuencia: uno(o, 'frequencia', ['Mensuau', 'Annau'] as const) };
+  });
+}
+
+/** Estado con las tarifas y lo que esos precios pueden cambiar (inscripciones, cargos, pagos y socios). */
+async function cargaNuevoPrecio(ctx: Ctx, os: ObjetivoPrecio[]) {
+  const c = await Carga.abrir(ctx);
+  await c.tarifas();
+  const acts = os.flatMap(o => (o.tipo === 'tarifa' ? [o.actividadId] : []));
+  await c.paraNuevoPrecio([...new Set(acts)], { pack: os.some(o => o.tipo === 'pack'), cuota: os.some(o => o.tipo === 'quota') });
+  return c;
+}
+
+/** POST /api/admin/temporada/pretz-nau/previsualitzar {objectius}: qué cargos cambiarían y cuáles quedan fuera (sin guardar). */
+async function preverPrecio(ctx: Ctx, b: Cuerpo) {
+  const os = objetivos(b);
+  const c = await cargaNuevoPrecio(ctx, os);
+  const r = preverNuevoPrecio(c.estado(), os);
+  if (!r.ok) throw regla(r.mensaje);
+  return json({ plans: r.planes });
+}
+
+/**
+ * POST /api/admin/temporada/pretz-nau {objectius}: aplica el precio nuevo en UN lote (cargos, inscripciones,
+ * socios y registro). Idempotente: lo que ya tiene el precio nuevo no se toca. Guardas al principio del
+ * lote: si entre la lectura y la escritura un cargo recibe un pago, se exime, se salda, se anula o se
+ * adapta a mano, el lote entero se anula (409) y no cambia nada.
+ */
+async function aplicarPrecio(ctx: Ctx, b: Cuerpo) {
+  const os = objetivos(b);
+  const c = await cargaNuevoPrecio(ctx, os);
+  const previa = preverNuevoPrecio(c.estado(), os);
+  if (!previa.ok) throw regla(previa.mensaje);
+  const ids = [...new Set(previa.planes.flatMap(p => p.cargos.map(x => x.conceptoId)))];
+  const guardas: D1PreparedStatement[] = [];
+  for (let i = 0; i < ids.length; i += 90) {
+    const t = ids.slice(i, i + 90);
+    guardas.push(ctx.db.prepare(`SELECT json(CASE WHEN EXISTS (SELECT 1 FROM conceptes k WHERE k.id IN (${t.map(() => '?').join(',')})
+      AND (k.anullat = 1 OR k.exempt = 1 OR k.saldat = 1 OR k.import <> k.original
+        OR EXISTS (SELECT 1 FROM cobraments p WHERE p.concepte_id = k.id AND p.anullat = 0))) THEN 'conflicte' ELSE '1' END)`).bind(...t));
+  }
+  const u = ctx.usuario!;
+  const { r } = await ejecutar(c, s => aplicarNuevoPrecio(s, os, actorDe(u, true)), { actor: quien(u), entidad: ['temporada', c.temporada.id], guardas });
+  return json({ ok: true, aviso: r.aviso ?? null, crubaments: ids.length });
+}
+
 async function tarifa(ctx: Ctx, b: Cuerpo) {
   const actividadId = texto(b, 'activitatId', { max: 100 });
   const frecuencia = uno(b, 'frequencia', ['Mensuau', 'Annau'] as const);
@@ -284,6 +340,8 @@ export const RUTAS_CONFIG: Ruta[] = [
   { m: 'POST', p: '/api/admin/temporada/config', a: 'admin', f: guardarConfig },
   { m: 'POST', p: '/api/admin/tarifes', a: 'admin', f: tarifa },
   { m: 'POST', p: '/api/admin/temporada/tarifes', a: 'admin', f: tarifasLote },
+  { m: 'POST', p: '/api/admin/temporada/pretz-nau/previsualitzar', a: 'admin', f: preverPrecio },
+  { m: 'POST', p: '/api/admin/temporada/pretz-nau', a: 'admin', f: aplicarPrecio },
   { m: 'POST', p: '/api/admin/activitats/:id/duplicar', a: 'admin', f: duplicar },
   { m: 'GET', p: '/api/admin/informes', a: 'admin', f: informes },
   { m: 'GET', p: '/api/admin/assistencia', a: 'admin', f: informeAsistenciaRuta },

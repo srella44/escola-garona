@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
 import {
   FRANJA_TXT, PACK_ID, aCentimos, alumno, centimosATexto, conflictosPack, euros, frecuenciasDisponibles, minF,
-  nombreActividad, normalizar, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, type ConfigTemporada, type EstadoAee,
-  type Frecuencia,
+  nombreActividad, normalizar, objetivosTemporada, planCargos, revisarTarifas, saldoConcepto, sumarDias, tarifaDe, MOTIVO_EXCLUSION_TXT,
+  type ConfigTemporada, type EstadoAee, type Frecuencia, type MotivoExclusion, type ObjetivoPrecio, type PlanNuevoPrecio,
 } from '@garona/reglas-aee';
+import { fuente } from '../fuente';
 import { ConPantalla, idPeticion, useDatos } from '../datos';
 import { Boton, Buscador, Campo, Etiqueta, Fila, Modal, Seccion, Segmentado, Selector, Vacio } from '../ui';
 
@@ -145,6 +146,8 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
   const [incluye, setIncluye] = useState<string[]>(c.packIncluye);
   const [t, setT] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(false);
+  /** Precios que llevar a lo ya inscrito (después de sauvar, los que han cambiado; o todos, a petición). */
+  const [aplicar, setAplicar] = useState<ObjetivoPrecio[] | null>(null);
   const activas = estado.actividades.filter(a => a.estado === 'Activa');
   const paraPack = estado.actividades.filter(a => a.estado !== 'Arxivada');
   const valor = (id: string, fr: 'Mensuau' | 'Annau') => t[`${id}|${fr}`] ?? centimosATexto(tarifaDe(estado, id, fr));
@@ -172,13 +175,25 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
     setEnviando(true);
     const r = await hacer({ t: 'tarifasTemporada', config, cambios });
     setEnviando(false);
-    if (r) cerrar();
+    if (!r) return;
+    // Precios que han cambiado: se ofrece llevarlos a las inscripciones existentes (con previsión).
+    const objetivos: ObjetivoPrecio[] = [
+      ...cambios.filter(x => x.importe !== null).map(x => ({ tipo: 'tarifa' as const, actividadId: x.actividadId, frecuencia: x.frecuencia })),
+      ...(config.precioPack !== c.precioPack ? [{ tipo: 'pack' as const }] : []),
+      ...(config.cuotaSocio !== c.cuotaSocio ? [{ tipo: 'quota' as const }] : []),
+    ];
+    if (objetivos.length) setAplicar(objetivos);
+    else cerrar();
   };
+  if (aplicar) return <AplicarPrecio objetivos={aplicar} cerrar={cerrar} />;
   const alternar = (id: string) => setIncluye(xs => (xs.includes(id) ? xs.filter(x => x !== id) : [...xs, id]));
   return (
     <Modal titulo={`Tarifes · ${estado.temporada.nombre}`} onCerrar={cerrar} completo
       pie={<Boton disabled={!n || enviando} onClick={() => void guardar()}>{enviando ? 'Sauvant…' : n ? `Sauvar (${n} cambi${n === 1 ? '' : 's'})` : 'Sense cambis'}</Boton>}>
-      <p className="mb-3 text-sm text-suau">Es prètzi formen part dera configuracion dera temporada. Cambiar-les non recalcule es inscripcions ja hètes.</p>
+      <p className="mb-1 text-sm text-suau">Es prètzi formen part dera configuracion dera temporada. Es inscripcions ja hètes guarden eth sòn prètz enquia que les i apliques eth nau.</p>
+      <button type="button" className="mb-3 min-h-11 rounded-xl px-1 text-left text-sm font-semibold text-bosc hover:underline" onClick={() => setAplicar(objetivosTemporada(estado))}>
+        Aplicar es prètzi actuaus as inscripcions existentes…
+      </button>
       <div className="grid grid-cols-2 gap-2">
         <Campo etiqueta="Quòta de sòci (€)" inputMode="decimal" value={f.cuota} onChange={e => setF({ ...f, cuota: e.target.value })} />
         <Campo etiqueta="Per cors esperat (€)" inputMode="decimal" value={f.anual} onChange={e => setF({ ...f, anual: e.target.value })} />
@@ -222,6 +237,84 @@ export function ConfigTarifas({ cerrar }: { cerrar: () => void }) {
         ))}
       </ul>
       {invalido && n > 0 && <p role="alert" className="mt-2 text-sm font-semibold text-error">{invalido}</p>}
+    </Modal>
+  );
+}
+
+const TONO_EXCLUSION: Record<MotivoExclusion, 'avis' | 'neutro' | 'info' | 'ok'> = { parciau: 'avis', adaptat: 'info', pagat: 'ok', saldat: 'neutro', exempt: 'neutro' };
+const conSigno = (c: number) => (c > 0 ? `+${euros(c)}` : euros(c));
+const plural = (n: number, un: string, mes: string) => `${n} ${n === 1 ? un : mes}`;
+
+/**
+ * «Aplicar eth prètz nau as inscripcions existentes»: previsión (la calcula la regla, en el servidor o
+ * en la demo) de cuántas inscripciones y cargos cambian, la diferencia total y qué queda fuera y por
+ * qué (pagos, saldado, exento, tarifa adaptada a mano), para arreglarlo uno a uno. «Aplicar» guarda
+ * todo en un solo lote; repetirlo no cambia nada.
+ */
+export function AplicarPrecio({ objetivos, cerrar }: { objetivos: ObjetivoPrecio[]; cerrar: () => void }) {
+  const { hacer, fallo } = useDatos();
+  const [planes, setPlanes] = useState<PlanNuevoPrecio[] | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    fuente.preverNuevoPrecio(objetivos).then(p => { if (vivo) setPlanes(p); }).catch(e => { if (vivo) { fallo(e); cerrar(); } });
+    return () => { vivo = false; };
+  }, []); // La previsión se pide una vez, al abrir la hoja.
+  const visibles = (planes ?? []).filter(p => p.cargos.length || p.excluidos.length);
+  const cargos = visibles.reduce((t, p) => t + p.cargos.length, 0);
+  const inscripciones = visibles.reduce((t, p) => t + p.inscripciones, 0);
+  const diferencia = visibles.reduce((t, p) => t + p.diferencia, 0);
+  const excluidos = visibles.reduce((t, p) => t + p.excluidos.length, 0);
+  const aplicarYa = async () => {
+    setEnviando(true);
+    const r = await hacer({ t: 'nuevoPrecio', objetivos });
+    setEnviando(false);
+    if (r) cerrar();
+  };
+  return (
+    <Modal titulo="Aplicar eth prètz nau as inscripcions existentes" onCerrar={cerrar} completo
+      pie={<>
+        <Boton variante="secundario" onClick={cerrar}>Ara non</Boton>
+        <Boton disabled={!cargos || enviando} onClick={() => void aplicarYa()}>{enviando ? 'Sauvant…' : cargos ? `Aplicar (${plural(cargos, 'crubament', 'crubaments')})` : 'Arren entà aplicar'}</Boton>
+      </>}>
+      {!planes ? <p className="py-10 text-center text-sm text-suau" aria-live="polite">Calculant…</p> : (
+        <div className="space-y-4" data-testid="previsio-pretz">
+          <p className="text-sm text-suau">Sonque cambien es crubaments ath prètz estandard que non an pagaments e non son saldats, exempts ne adaptats a man. Es auti se listen jos coma exclusi entà que les revises un per un.</p>
+          <div className="grid grid-cols-3 gap-2 text-center" aria-label="Resum">
+            <div className="rounded-xl bg-fons px-2 py-2.5"><b className="block text-xl">{inscripciones}</b><span className="text-xs text-suau">inscripcions</span></div>
+            <div className="rounded-xl bg-fons px-2 py-2.5"><b className="block text-xl">{cargos}</b><span className="text-xs text-suau">crubaments</span></div>
+            <div className="rounded-xl bg-bosc-suau px-2 py-2.5 text-bosc"><b className="block text-xl">{conSigno(diferencia)}</b><span className="text-xs">diferéncia</span></div>
+          </div>
+          {!visibles.length && <p className="rounded-xl bg-fons px-3 py-3 text-sm">Totes es inscripcions existentes ja an eth prètz actuau.</p>}
+          {visibles.map(p => (
+            <section key={JSON.stringify(p.objetivo)} className="rounded-2xl border border-linha">
+              <header className="flex items-baseline gap-2 border-b border-linha px-3 py-2.5">
+                <h3 className="min-w-0 flex-1 text-sm font-bold">{p.nombre}</h3>
+                <span className="text-sm font-bold">{euros(p.precio)}</span>
+              </header>
+              <p className="px-3 py-2 text-sm">
+                {p.cargos.length
+                  ? <>{plural(p.inscripciones, 'inscripcion', 'inscripcions')} · {plural(p.cargos.length, 'crubament', 'crubaments')} · <b>{conSigno(p.diferencia)}</b></>
+                  : <span className="text-suau">Cap crubament entà cambiar.</span>}
+              </p>
+              {p.excluidos.length > 0 && (
+                <details className="border-t border-linha" open={p.excluidos.length <= 6}>
+                  <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-avis">{plural(p.excluidos.length, 'exclús', 'exclusi')} (revisa-les un per un)</summary>
+                  <ul className="divide-y divide-linha border-t border-linha">
+                    {p.excluidos.map(x => (
+                      <li key={x.conceptoId} className="flex items-center gap-2 px-3 py-2 text-sm">
+                        <span className="min-w-0 flex-1"><b className="block truncate">{x.alumno}</b><span className="block truncate text-xs text-suau">{x.etiqueta} · {euros(x.importe)}{x.pagado ? ` · pagat ${euros(x.pagado)}` : ''}</span></span>
+                        <Etiqueta tono={TONO_EXCLUSION[x.motivo]}>{MOTIVO_EXCLUSION_TXT[x.motivo]}</Etiqueta>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+          ))}
+          {excluidos > 0 && <p className="text-xs text-suau">Es exclusi se pòden cambiar dera ficha der alumne (Familhes).</p>}
+        </div>
+      )}
     </Modal>
   );
 }

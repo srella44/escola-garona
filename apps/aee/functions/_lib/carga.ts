@@ -315,6 +315,27 @@ export class Carga {
     if (cb.length) await this.conceptosIds(cb.map(c => c.conceptoId));
     return cb;
   }
+  /**
+   * Lo que necesita «Aplicar eth prètz nau»: inscripciones activas de esas actividades (y las de
+   * pack, si se pide) con sus cargos y pagos; con `cuota`, los socios de la temporada y sus cuotas.
+   */
+  async paraNuevoPrecio(actividadIds: string[], op: { pack: boolean; cuota: boolean }) {
+    const t = this.temporada.id;
+    const rs = [
+      ...(actividadIds.length ? await filasEn(this.db, `SELECT * FROM inscripcions WHERE temporada_id = ? AND estat = 'Actiu' AND activitat_id IN (?#)`, actividadIds, t) : []),
+      ...(op.pack ? await filas(this.db, `SELECT * FROM inscripcions WHERE temporada_id = ? AND estat = 'Actiu' AND pack = 1`, t) : []),
+    ];
+    const ins = rs.map(aInscripcion);
+    this.poner('inscripciones', ins);
+    const ids = (await filasEn(this.db, `SELECT id FROM conceptes WHERE inscripcio_id IN (?#)`, ins.map(i => i.id))).map(x => String(x.id));
+    if (op.cuota) {
+      this.poner('socios', (await filas(this.db, `SELECT * FROM socis WHERE temporada_id = ? AND soci = 1`, t)).map(aSocio));
+      ids.push(...(await filas(this.db, `SELECT id FROM conceptes WHERE temporada_id = ? AND tipus = 'quota'`, t)).map(x => String(x.id)));
+    }
+    if (ids.length) await this.conceptosIds(ids);
+    await this.alumnosIds(ins.map(i => i.alumnoId));
+    return this;
+  }
   async inscripcionId(id: string) {
     const r = await fila(this.db, `SELECT * FROM inscripcions WHERE id = ? AND estat <> 'Anullada'`, id);
     if (!r) return null;
