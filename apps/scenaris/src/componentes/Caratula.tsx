@@ -4,8 +4,8 @@ import { IconoEsc, varEsc } from './Escenario';
 
 /*
  * Carátula de un escenario (ADR 0011): el cartel que sube la dirección o, sin cartel, una ilustración generada
- * con el color y el icono del escenario. Tres formas, siempre sin recortar el cartel: se ve entero
- * (`object-fit: contain`) dentro de la forma, con una copia desenfocada del propio cartel de fondo.
+ * con el color y el icono del escenario. Tres formas; el cartel llena la forma (`object-fit: cover`,
+ * centrado): se adapta a la silueta en lugar de verse como un rectángulo dentro de ella.
  * - «adhesiu» (por defecto): pegatina troquelada de silueta orgánica, borde blanco grueso, sombra suave, un poco girada.
  * - «polaroid»: foto con marco blanco, inclinada, con un trozo de cinta y el nombre abajo.
  * - «arc»: ventana en arco de medio punto.
@@ -30,12 +30,9 @@ export function Caratula({ e, forma = 'adhesiu', mida = 'md', className = '', in
       className={`caratula car-${forma} car-${mida} ${inclinada ? 'car-inclinada' : ''} ${className}`}>
       <span className="car-marco">
         <span className="car-ventana">
-          {url ? (
-            <>
-              <img className="car-fons-img" src={url} alt="" aria-hidden loading="lazy" decoding="async" />
-              <img className="car-img" src={url} alt={`Caratula de ${e.nombre}`} loading="lazy" decoding="async" />
-            </>
-          ) : <Ilustracion e={e} />}
+          {url
+            ? <img className="car-img" src={url} alt={`Caratula de ${e.nombre}`} loading="lazy" decoding="async" />
+            : <Ilustracion e={e} />}
         </span>
       </span>
       {forma === 'polaroid' && peu && mida !== 'xs' && <span className="car-peu" aria-hidden>{e.nombre}</span>}

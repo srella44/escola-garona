@@ -42,8 +42,8 @@ poner el cartel de cada escenario (los pósteres de la escuela) como carátula, 
   `private, max-age=31536000, immutable` con la versión en la URL, 304 con `If-None-Match`, CSP `sandbox`.
   La CSP de la app no cambia (`img-src 'self'`; en la demo, `blob:`).
 - **Componente `Caratula`** con `forma` «adhesiu» (pegatina orgánica, por defecto), «polaroid» (cinta) y «arc»
-  (ventana en arco): el cartel siempre entero (`contain`) dentro de la forma, con su copia desenfocada de fondo;
-  sin cartel, ilustración SVG generada con el color y el icono. La forma es de todo el centro
+  (ventana en arco): el cartel llena la forma (`cover`, centrado) y toma su silueta (actualizado en dic. 2026:
+  antes se veía entero con `contain`, como un rectángulo dentro de la forma, y quedaba peor); sin cartel, ilustración SVG generada con el color y el icono. La forma es de todo el centro
   (`configuracio.forma_caratula`). Se usa en la ficha del escenario, el catálogo, «Scenari», las tarjetas de
   elección y como protagonista de las tarjetas de la web del alumnado.
 
