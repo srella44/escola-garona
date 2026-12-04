@@ -32,7 +32,7 @@ repositorio lleva el id de la D1 de producción (no es secreto) y ningún secret
   Entran con «Prumèr accès» (usuario + código + PIN nuevo). Si caduca: hace falta la ruta de arranque (ver abajo).
 - **Pendiente:** CNAME en GoDaddy `scenaris` → `scenaris-escolagarona.pages.dev` (el dominio `scenaris.escolagarona.com`
   ya está añadido en Pages, esperando el CNAME). El alumnado (fichero con usuarios escolares), el profesorado, tutorías,
-  responsables y carátulas los pone la administración desde la consola. Borrar el proyecto `scenaris-demo` cuando ya no
+  responsables y carátulas los pone la administración desde la consola. El proyecto `scenaris-demo` se borró el 2026-12-04 (ya no
   haga falta.
 
 ## Piezas
@@ -115,5 +115,5 @@ la dirección abra un turno).
 - Service worker: solo la carcasa; nunca `/api/`.
 
 ## Demo pública (2026-12-01)
-- Proyecto de Pages **`scenaris-demo`** conectado a GitHub (misma rama de producción): raíz del repositorio, build `npm ci && npm run build:demo -w @garona/scenaris`, salida `apps/scenaris/dist-demo`, `NODE_VERSION=22`, previsualizaciones desactivadas. Sin Functions ni D1: solo la demo de un HTML con datos ficticios en memoria. Se actualiza sola con cada `push`.
-- Dirección: `https://scenaris-demo.pages.dev` (para enseñarla a la dirección). Borrar el proyecto cuando esté la app real.
+- ~~Proyecto de Pages **`scenaris-demo`** conectado a GitHub (misma rama de producción): raíz del repositorio, build `npm ci && npm run build:demo -w @garona/scenaris`, salida `apps/scenaris/dist-demo`, `NODE_VERSION=22`, previsualizaciones desactivadas. Sin Functions ni D1: solo la demo de un HTML con datos ficticios en memoria. Se actualiza sola con cada `push`.~~ **Borrado el 2026-12-04.**
+- ~~Dirección: `https://scenaris-demo.pages.dev` (para enseñarla a la dirección). Borrar el proyecto cuando esté la app real.~~
