@@ -164,7 +164,7 @@ export class Carga {
   }
 
   /**
-   * Tras cada lectura: fuera todo lo del alumnado de baja (salvo sus plazas, que la base cuenta en el cupo).
+   * Tras cada lectura: fuera todo lo del alumnado de baja (también sus plazas: la base, desde 0009, solo cuenta el activo).
    * La misma regla que aplica la demo (`soloAlumnadoActivo`): recuentos y listas salen de las mismas filas.
    */
   private activos() {

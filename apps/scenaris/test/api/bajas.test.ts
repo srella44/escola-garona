@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abierta, agrupar, esResponsable, type EstadoEscenaris } from '@garona/reglas-escenarios';
+import { abierta, agrupar, esResponsable, ocupadas, plazasCurso, type EstadoEscenaris } from '@garona/reglas-escenarios';
 import { montar } from './ayuda';
 
 /*
@@ -11,7 +11,7 @@ const BAJAS = ['a-c-4a-4', 'a-c-4b-3'];
 type Ids = { alumnoId: string }[];
 
 describe('alumnado de baja: fuera de todo lo pendiente', () => {
-  it('el estado (dirección y profesorado) no lleva nada suyo; recuentos = listas; sus plazas siguen contando', async () => {
+  it('el estado (dirección y profesorado) no lleva nada suyo; recuentos = listas; la baja libera su plaza (como la base)', async () => {
     const m = await montar();
     const admin = await m.entrar('d-admin');
     const abiertas = m.sql(`SELECT count(*) AS n FROM participacions WHERE alumne_id IN (?, ?) AND estat IN ('Pendent', 'En cors')`, ...BAJAS)[0].n;
@@ -38,15 +38,22 @@ describe('alumnado de baja: fuera de todo lo pendiente', () => {
     }
     const s: EstadoEscenaris = (await m.pedir('GET', '/api/estat', undefined, { cookie: admin })).datos.estado;
     expect(s.bajas?.map(a => a.id).sort()).toEqual([...BAJAS].sort());
-    // Sus elecciones siguen ocupando plaza (la base las cuenta en el cupo): la pantalla también.
-    const conEscenario = Number(m.sql(`SELECT count(*) AS n FROM eleccions WHERE alumne_id IN (?, ?) AND escenari_id IS NOT NULL
-      AND trimestre_id IN (SELECT id FROM trimestres WHERE curs_id = ?)`, ...BAJAS, s.curso.id)[0].n);
-    expect(s.plazasBajas?.length).toBe(conEscenario);
+    // La baja libera su plaza al momento (ADR 0017): la pantalla cuenta lo mismo que los triggers de cupo
+    // (solo alumnado activo), y las elecciones siguen en la base.
+    const suyas = m.sql(`SELECT classe_id, escenari_id, trimestre_id, torn FROM eleccions WHERE alumne_id IN (?, ?) AND escenari_id IS NOT NULL
+      AND trimestre_id IN (SELECT id FROM trimestres WHERE curs_id = ?)`, ...BAJAS, s.curso.id) as { classe_id: string; escenari_id: string; trimestre_id: string; torn: number }[];
+    expect(suyas.length).toBeGreaterThan(0);
+    expect(plazasCurso(s).some(p => BAJAS.includes(p.alumnoId))).toBe(false);
+    for (const x of suyas) {
+      const enBase = Number(m.sql(`SELECT count(*) AS n FROM eleccions WHERE classe_id = ? AND escenari_id = ? AND trimestre_id = ? AND torn = ?
+        AND alumne_id IN (SELECT id FROM alumnes WHERE actiu = 1)`, x.classe_id, x.escenari_id, x.trimestre_id, x.torn)[0].n);
+      expect(ocupadas(s, x.classe_id, x.escenari_id, x.trimestre_id, Number(x.torn))).toBe(enBase);
+    }
     // Nada se ha borrado: al volver de la baja, todo vuelve.
     for (const id of BAJAS) await m.pedir('POST', `/api/direccio/alumnes/${id}/actiu`, { actiu: true }, { cookie: admin });
     const vuelta: EstadoEscenaris = (await m.pedir('GET', '/api/estat', undefined, { cookie: admin })).datos.estado;
     expect(vuelta.participaciones.filter(p => BAJAS.includes(p.alumnoId)).length).toBe(Number(m.sql(`SELECT count(*) AS n FROM participacions WHERE alumne_id IN (?, ?)`, ...BAJAS)[0].n));
-    expect(vuelta.plazasBajas).toBeUndefined();
+    expect(plazasCurso(vuelta).filter(p => BAJAS.includes(p.alumnoId) && p.origen === 'eleccion').length).toBe(suyas.length);
   });
 
   it('a una elección por enlazar de un alumno de baja no se le crea evaluación (y al volver, sí)', async () => {

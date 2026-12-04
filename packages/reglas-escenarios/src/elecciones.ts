@@ -1,6 +1,7 @@
 import {
   alumno, anotar, claseDe, nombreCorto, disponibleEnEtapa, esAdministracion, esDireccion, escenario, esTutorDe, fallo, firma, nombreAlumno, puedeAsignar, responsablesDe, rubricaPara, trimCorto, trimestre,
 } from './base';
+import { idsActivos } from './activos';
 import { esResponsable } from './efectivo';
 import { CUPO, ocupacion, yaRealizado, type Plaza } from './plazas';
 import { eligeElAlumno, etapaDe, type Etapa } from './etapas';
@@ -29,20 +30,19 @@ export const participacionDe = (s: EstadoEscenaris, alumnoId: string, trimestreI
 export const turnoDe = (s: EstadoEscenaris, trimestreId: string, numero: number) =>
   s.turnos.find(t => t.trimestreId === trimestreId && t.numero === numero);
 
-/** Plazas del curso: elecciones con escenario y evaluaciones (se cuentan por alumno distinto). */
+/** Plazas del curso: elecciones con escenario y evaluaciones del alumnado activo (se cuentan por alumno distinto). */
 export function plazasCurso(s: EstadoEscenaris): Plaza[] {
-  const deEleccion = s.elecciones.filter(e => e.escenarioId && e.estado !== 'ABSENT').map(e => ({
+  // Solo el alumnado activo (ADR 0017): también sobre un estado «crudo» que aún lleve filas de bajas (la demo).
+  const vivos = idsActivos(s);
+  const deEleccion = s.elecciones.filter(e => e.escenarioId && e.estado !== 'ABSENT' && vivos.has(e.alumnoId)).map(e => ({
     alumnoId: e.alumnoId, escenarioId: e.escenarioId!, trimestreId: e.trimestreId, turno: e.turno, claseId: e.claseId, origen: 'eleccion' as const,
   }));
-  const deEvaluacion = s.participaciones.map(p => ({
+  const deEvaluacion = s.participaciones.filter(p => vivos.has(p.alumnoId)).map(p => ({
     alumnoId: p.alumnoId, escenarioId: p.escenarioId, trimestreId: p.trimestreId, turno: p.turno,
     claseId: s.elecciones.find(e => e.id === p.eleccionId)?.claseId ?? alumno(s, p.alumnoId)?.claseId ?? null, origen: 'evaluacion' as const,
   }));
-  // Elecciones de alumnado de baja: siguen ocupando su plaza (la base las cuenta en el cupo).
-  const deBajas = (s.plazasBajas ?? []).map(p => ({
-    alumnoId: p.alumnoId, escenarioId: p.escenarioId, trimestreId: p.trimestreId, turno: p.turno, claseId: p.claseId, origen: 'eleccion' as const,
-  }));
-  return [...deEleccion, ...deEvaluacion, ...deBajas];
+  // La elección de un alumno de baja no ocupa plaza, como en la base (migración 0009).
+  return [...deEleccion, ...deEvaluacion];
 }
 
 /** Todo lo que el alumno ha elegido o hecho, en este curso y en los anteriores. */

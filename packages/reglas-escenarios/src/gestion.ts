@@ -156,7 +156,6 @@ export function eliminarAlumnos(s: EstadoEscenaris, yo: Docente, ids: readonly s
     ...s, bajas: bajas.filter(x => !fuera.has(x.id)),
     elecciones: de(s.elecciones), historico: de(s.historico), participaciones: de(s.participaciones),
     documentos: de(s.documentos), versiones: de(s.versiones), ajustes: de(s.ajustes),
-    ...(s.plazasBajas ? { plazasBajas: de(s.plazasBajas) } : {}),
   };
   for (const a of eliminados) {
     st = anotar(st, yo.nombre, 'Alumne eliminat', `${a.nombre} · ${clase(s, a.claseId)?.nombre ?? '—'} · definitivament, damb totes es sues donades`, instante);

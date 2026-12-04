@@ -109,6 +109,32 @@ describe('esquema D1 «escola»', () => {
     run(`UPDATE eleccions SET estat = 'Enlaçada' WHERE id = 'el-4a-1-t1-1'`);
   });
 
+  it('cupo: la elección de un alumno de baja no ocupa plaza; al volver de alta cuenta otra vez (0009, ADR 0017)', () => {
+    const { elegir, run } = base();
+    for (const a of ['4a-1', '4a-2', '4a-3']) elegir(a);
+    expect(() => elegir('4a-4')).toThrow(/cupo: COMPLET/);
+    // Baja de 4a-1: su plaza queda libre al momento; su elección se conserva.
+    run(`UPDATE alumnes SET actiu = 0 WHERE id = '4a-1'`);
+    elegir('4a-4');
+    // Vuelve de alta: nada falla (no se toca su elección) y la clase queda a 4 de 3.
+    run(`UPDATE alumnes SET actiu = 1 WHERE id = '4a-1'`);
+    expect(() => elegir('4a-5')).toThrow(/cupo: COMPLET/);
+    expect(() => elegir('4a-5', 'e1', 'quarta')).toThrow(/cupo: QUARTA/);
+    // Esa clase por encima de 3 cuenta como «4.ª del nivel» para 4au B…
+    for (const a of ['4b-1', '4b-2', '4b-3']) elegir(a);
+    expect(() => elegir('4b-4', 'e1', 'quarta')).toThrow(/cupo: QUARTA/);
+    // …pero no si quien la pasa de 3 está de baja.
+    run(`UPDATE alumnes SET actiu = 0 WHERE id = '4a-2'`);
+    elegir('4b-4', 'e1', 'quarta');
+    // Cambiar de escenario hacia uno lleno solo de bajas: entra.
+    for (const a of ['4a-6', '4a-7', '4a-8']) elegir(a, 'e2');
+    run(`UPDATE alumnes SET actiu = 0 WHERE id IN ('4a-6', '4a-7')`);
+    run(`UPDATE eleccions SET escenari_id = 'e2' WHERE id = 'el-4a-3-t1-1'`);
+    // Dirección: sigue pudiendo pasar del cupo con motivo.
+    run(`UPDATE alumnes SET actiu = 1 WHERE id = '4a-2'`);
+    elegir('4a-5', 'e1', 'direccio', 'Excepcion ficticia');
+  });
+
   it('ABSENT sin escenario y nunca del alumno; el alumno no usa plazas excepcionales', () => {
     const { run } = base();
     const ins = (estat, escenari, origen, placa = 'normal') => run(

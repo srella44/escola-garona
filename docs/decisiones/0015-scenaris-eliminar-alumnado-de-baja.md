@@ -21,7 +21,7 @@ del todo a un alumno de baja (altas por error, alumnos que se han ido). La base 
   de un alumno marcado. Si alguien lo da de alta entre la lectura y el lote, falla todo (409).
 - **Registro:** una entrada «Alumne eliminat» por alumno (nombre, clase), con `entitat = 'alumne'` y su id. El
   registro es de solo añadir: las entradas anteriores con su nombre se quedan (es el historial de auditoría).
-- Sus plazas ocupadas (ver `soloAlumnadoActivo`) se liberan al eliminarlo.
+- Sus plazas ocupadas (ver `soloAlumnadoActivo`) se liberan al eliminarlo. **Cambiado por el ADR 0017:** ya se liberan al darle de baja.
 
 ## Consecuencias
 - Aplicar `migrations/escola/0008_eliminar_alumnes.sql` **antes** de desplegar el código que la usa.

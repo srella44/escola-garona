@@ -97,12 +97,6 @@ export interface Eleccion {
 /** Escenario hecho en un curso anterior (para «JA REALIZAT»). */
 export interface Historico { alumnoId: string; escenarioId: string; curso: string }
 
-/**
- * Plaza que ocupa la elección de un alumno de baja: la base la cuenta en el cupo (ver `soloAlumnadoActivo`).
- * No es tarea ni sale en ninguna lista (el alumno no está en `alumnos`), solo en el recuento de plazas.
- */
-export interface PlazaBaja { eleccionId: string; alumnoId: string; claseId: string; escenarioId: string; trimestreId: string; turno: number }
-
 export interface Indicador {
   id: string; codigo: string; texto: string; bloque: string; bloqueTitulo: string; area: string; areaTitulo: string;
   /** Descriptor de cada nivel (1..4), si la rúbrica los tiene: la pantalla de evaluar los enseña al mantener una nota. */
@@ -201,8 +195,6 @@ export interface EstadoEscenaris {
   alumnos: Alumno[];
   /** Alumnado dado de baja (matriculado en el curso, inactivo). Solo lo carga la dirección. */
   bajas?: Alumno[];
-  /** Plazas que siguen ocupando elecciones de alumnado de baja (ver `soloAlumnadoActivo`). */
-  plazasBajas?: PlazaBaja[];
   docentes: Docente[];
   escenarios: Escenario[];
   rubricas: Rubrica[];
