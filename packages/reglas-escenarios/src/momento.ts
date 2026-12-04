@@ -1,5 +1,5 @@
-import { alumnosDeClase, clasesTutor, esDireccion, trimestre } from './base';
-import { esResponsable } from './efectivo';
+import { alumnosDeClase, clasesTutor, esDireccion, indicadoresDe, trimestre } from './base';
+import { esResponsable, sustituidosPor } from './efectivo';
 import { eleccionDe } from './elecciones';
 import { abierta, agrupar, ordenTrabajo, type Grupo } from './evaluacion';
 import type { Docente, EstadoEscenaris, Participacion, TurnoEleccion } from './tipos';
@@ -34,6 +34,20 @@ export function clasesParaElecciones(s: EstadoEscenaris, yo: Docente) {
   return s.clases.filter(c => tut.has(c.id) || (esDireccion(yo) && s.alumnos.some(a => a.claseId === c.id)));
 }
 
+/**
+ * «Es mèns scenaris»: SOLO los escenarios de los que el docente es responsable (en alguna etapa) o de los que
+ * lo es alguien a quien sustituye; también los de sus evaluaciones (por si se asignaron a mano). Igual para
+ * todos los roles: la vista de todo el centro es «Scenari» y «Seguiment».
+ */
+export function escenariosDe(s: EstadoEscenaris, yo: Pick<Docente, 'id'>) {
+  const yoYSustituidos = new Set([yo.id, ...sustituidosPor(s, yo.id)]);
+  const deEvaluaciones = new Set(s.participaciones.filter(p => p.responsables.includes(yo.id) || esResponsable(s, yo.id, p)).map(p => p.escenarioId));
+  return s.escenarios.filter(e => deEvaluaciones.has(e.id) || Object.values(e.responsables).some(ids => ids?.some(id => yoYSustituidos.has(id))));
+}
+
+/** Evaluaciones de «Es mèns scenaris»: las suyas (como titular o como sustituto). */
+export const esEvaluacionMia = (s: EstadoEscenaris, yo: Pick<Docente, 'id'>, p: Participacion) => p.responsables.includes(yo.id) || esResponsable(s, yo.id, p);
+
 /** Alumnos de la clase sin elección (ni ABSENT) en un turno. */
 export const sinEscenario = (s: EstadoEscenaris, claseId: string, t: TurnoEleccion) =>
   alumnosDeClase(s, claseId).filter(a => !eleccionDe(s, a.id, t.trimestreId, t.numero));
@@ -48,6 +62,30 @@ function turnoConHuecos(s: EstadoEscenaris, yo: Docente, turnos: TurnoEleccion[]
   return null;
 }
 
+/**
+ * ¿Se puede evaluar ya? Abierta (Pendent o En cors), en un trimestre no barrado y con algo que rellenar:
+ * la rúbrica con indicadores o, en el trimestre del texto compartido, el texto.
+ */
+export function evaluable(s: EstadoEscenaris, p: Participacion): boolean {
+  const tri = trimestre(s, p.trimestreId);
+  if (!abierta(p) || !tri || tri.cerrado) return false;
+  return tri.modo === 'escrita' || indicadoresDe(s, p).length > 0;
+}
+
+/** Turnos ABIERTOS (y de trimestres no barrados) con alumnos de mis clases sin escenario: las tareas de elección. */
+export function tareasEleccion(s: EstadoEscenaris, yo: Docente) {
+  const out: { claseId: string; turno: TurnoEleccion; sinEscenario: number }[] = [];
+  const abiertos = s.turnos.filter(t => t.abierto && !trimestre(s, t.trimestreId)?.cerrado)
+    .sort((a, b) => a.trimestreId.localeCompare(b.trimestreId) || a.numero - b.numero);
+  for (const c of clasesDeEleccion(s, yo)) {
+    for (const t of abiertos) {
+      const n = sinEscenario(s, c.id, t).length;
+      if (n) out.push({ claseId: c.id, turno: t, sinEscenario: n });
+    }
+  }
+  return out;
+}
+
 export function momentoDocente(s: EstadoEscenaris, yo: Docente): Momento {
   const vivos = s.turnos.filter(t => !trimestre(s, t.trimestreId)?.cerrado)
     .sort((a, b) => a.trimestreId.localeCompare(b.trimestreId) || a.numero - b.numero);
@@ -55,15 +93,16 @@ export function momentoDocente(s: EstadoEscenaris, yo: Docente): Momento {
   if (abiertoAlumnado) return abiertoAlumnado;
 
   const mias = s.participaciones.filter(p => esResponsable(s, yo.id, p));
-  const siguiente = mias.filter(abierta).sort(ordenTrabajo(s))[0];
+  const siguiente = mias.filter(p => evaluable(s, p)).sort(ordenTrabajo(s))[0];
   if (siguiente) {
     if (trimestre(s, siguiente.trimestreId)?.modo === 'escrita') {
       const del = mias.filter(p => p.trimestreId === siguiente.trimestreId && p.estado !== 'ABSENT');
-      return { tipo: 'texto', trimestreId: siguiente.trimestreId, siguiente, pendientes: del.filter(abierta).length, total: del.length };
+      return { tipo: 'texto', trimestreId: siguiente.trimestreId, siguiente, pendientes: del.filter(p => evaluable(s, p)).length, total: del.length };
     }
     const grupo = agrupar(s, mias).find(g => g.parts.includes(siguiente))!;
     const validas = grupo.parts.filter(p => p.estado !== 'ABSENT');
-    return { tipo: 'avaluar', grupo, siguiente, pendientes: validas.filter(abierta).length, total: validas.length };
+    return { tipo: 'avaluar', grupo, siguiente, pendientes: validas.filter(p => evaluable(s, p)).length, total: validas.length };
   }
-  return turnoConHuecos(s, yo, vivos) ?? { tipo: 'aldia' };
+  // Los turnos cerrados no son tarea: con ellos nadie (salvo la dirección) puede registrar.
+  return { tipo: 'aldia' };
 }

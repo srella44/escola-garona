@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import {
   Bell, BookOpen, School, ChartColumn, ChevronDown, ClipboardCheck, ClipboardList, FileText, GraduationCap, House, LayoutGrid,
-  ListChecks, Menu, Plus, Settings2, Shield, Star, UserRound, Users, X,
+  Menu, Plus, Settings2, Shield, Star, UserRound, Users, X,
 } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
 import { Perfil } from './Perfil';
 import { Modal } from '../ui';
-import { clasesTutor, esDireccion, puedeAsignar, avisosDe, type Docente, type RolDocente } from '@garona/reglas-escenarios';
+import { clasesTutor, esDireccion, puedeAsignar, type Docente, type RolDocente } from '@garona/reglas-escenarios';
+import { tareasDocente } from './Tareas';
 import { useDatos } from '../datos';
 import { SECCIONES } from '../vistas/consola/Consola';
 
@@ -50,11 +51,31 @@ export function FranjaDemo({ persona, personas, alPersona, alumnat, alAlumnat }:
   );
 }
 
+/** Avisos ya vistos (por docente; solo en este navegador). */
+const CLAU_VISTS = (id: string) => `scenaris-avisos-vists-${id}`;
+function leerVistos(id: string): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(CLAU_VISTS(id)) ?? '[]') as string[]); } catch { return new Set(); }
+}
+function guardarVistos(id: string, ks: string[]) {
+  try { localStorage.setItem(CLAU_VISTS(id), JSON.stringify(ks.slice(-200))); } catch { /* sin almacenamiento: se vuelven a contar */ }
+}
+
 export function BarraSuperior() {
   const { estado, yo, pendientes } = useDatos();
   const { ir, ruta, salir } = useSesion();
   const [verAvisos, setVerAvisos] = useState(false);
-  const avisos = avisosDe(estado, yo);
+  // La campana: las mismas tareas que «Per hèr» (y la de «Ara»), cada una con su pantalla.
+  const avisos = tareasDocente(estado, yo);
+  const [vistos, setVistos] = useState(() => leerVistos(yo.id));
+  const nuevos = avisos.filter(a => !vistos.has(a.k));
+  const [nuevosAlAbrir, setNuevosAlAbrir] = useState<Set<string>>(new Set());
+  const abrirAvisos = () => {
+    setNuevosAlAbrir(new Set(nuevos.map(a => a.k)));
+    const todos = [...new Set([...vistos, ...avisos.map(a => a.k)])];
+    guardarVistos(yo.id, todos);
+    setVistos(new Set(todos));
+    setVerAvisos(true);
+  };
   const asignar = puedeAsignar(estado, yo);
   const [perfil, setPerfil] = useState(false);
   return (
@@ -67,13 +88,13 @@ export function BarraSuperior() {
             {asignar && (
               <button type="button" aria-label="Assignar scenaris" title="Assignar scenaris"
                 onClick={() => ruta.v !== 'eleccions' && ir({ v: 'eleccions' })}
-                className="grid size-11 place-items-center rounded-2xl text-tinta hover:bg-tinta/5"><Plus size={22} /></button>
+                className={`grid size-11 place-items-center rounded-2xl text-tinta hover:bg-tinta/5 ${ruta.v === 'eleccions' ? 'bg-sorelh' : ''}`}><Plus size={22} /></button>
             )}
-            <button type="button" aria-label={`Avisos (${avisos.length})`} onClick={() => setVerAvisos(true)}
+            <button type="button" aria-label={`Avisos (${nuevos.length} naui de ${avisos.length})`} onClick={abrirAvisos}
               className="relative grid size-11 place-items-center rounded-2xl text-tinta hover:bg-tinta/5">
               <Bell size={21} />
-              {avisos.length > 0 && (
-                <span className="absolute top-1 right-1 grid min-w-5 place-items-center rounded-full bg-error-viu px-1 text-[11px] font-extrabold text-white">{avisos.length}</span>
+              {nuevos.length > 0 && (
+                <span className="absolute top-1 right-1 grid min-w-5 place-items-center rounded-full bg-error-viu px-1 text-[11px] font-extrabold text-white" data-testid="avisos-naui">{nuevos.length}</span>
               )}
             </button>
             <button type="button" aria-label={`Eth mèn perfil · ${yo.nombre}`} onClick={() => setPerfil(true)}
@@ -86,18 +107,18 @@ export function BarraSuperior() {
       {perfil && <Perfil onCerrar={() => setPerfil(false)} salir={salir} />}
       {verAvisos && (
         <Modal titulo="Avisos" onCerrar={() => setVerAvisos(false)}>
-          {!avisos.length && <p className="text-sm text-suau">Non i a avisos naui.</p>}
-          <ul className="space-y-2">
+          {!avisos.length && <p className="text-sm text-suau">Arren entà ara: non i a avisos.</p>}
+          <ul className="space-y-2" aria-label="Lista d’avisos">
             {avisos.map(a => (
-              <li key={a.id}>
-                <button type="button" onClick={() => {
-                  setVerAvisos(false);
-                  ir(a.tipo === 'informe'
-                    ? { v: 'informe', alumnoId: a.alumnoId, trimestreId: a.trimestreId }
-                    : { v: 'ficha', alumnoId: a.alumnoId, lista: [a.alumnoId], trimestreId: a.trimestreId, partId: a.partId });
-                }} className="w-full rounded-2xl border-2 border-linha px-3 py-2.5 text-left hover:bg-fons">
-                  <p className="text-sm font-bold">{a.titulo}</p>
-                  <p className="text-xs text-suau">{a.detalle}</p>
+              <li key={a.k}>
+                <button type="button" onClick={() => { setVerAvisos(false); ir(a.r); }}
+                  className="flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 border-linha px-3 py-2 text-left hover:bg-fons">
+                  {a.icono}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-extrabold">{a.t}</span>
+                    <span className="block truncate text-xs text-suau">{a.d}</span>
+                  </span>
+                  {nuevosAlAbrir.has(a.k) && <span className="shrink-0 rounded-full bg-error-viu px-2 py-0.5 text-[11px] font-black text-white">NAU</span>}
                 </button>
               </li>
             ))}
@@ -182,7 +203,7 @@ export function NavInferior() {
 export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
   const { estado, yo } = useDatos();
   const { ruta, raiz } = useSesion();
-  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({ classes: true, seguiment: true, admin: true });
+  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({ avaloracion: true, classes: true, seguiment: true, admin: true });
   // Tutor aunque la clase aún no tenga alumnado (también la dirección y la administración).
   const esTutor = clasesTutor(estado, yo).length > 0;
   const go = (r: Ruta) => { raiz(r); alNavegar?.(); };
@@ -213,14 +234,15 @@ export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
     <nav className="flex flex-1 flex-col overflow-y-auto px-3 pb-4" aria-label="Menú principal">
       <div className="space-y-0.5">
         <Item e={e('Inici', House, { v: 'inici' })} />
-        <Item e={e('Avalorar', ClipboardCheck, { v: 'avalorar' }, x => x.v === 'avalorar' || x.v === 'indicador')} />
+        <Item e={e('Classes', School, { v: 'alumnat' }, x => x.v === 'alumnat' || x.v === 'clase' || x.v === 'estadisticas')} />
+        <Grupo id="avaloracion" t="Avaloracion" icono={ClipboardCheck}>
+          <Item sub e={e('Avalorar', ClipboardCheck, { v: 'avalorar' }, x => x.v === 'avalorar' || x.v === 'indicador' || x.v === 'ficha')} />
+          <Item sub e={e('Informes', FileText, { v: 'informes' }, x => x.v === 'informes' || x.v === 'informe')} />
+        </Grupo>
         <Grupo id="classes" t="Es mies classes" icono={Users}>
-          <Item sub e={e('Classes', School, { v: 'alumnat' }, x => x.v === 'alumnat' || x.v === 'clase')} />
           {esTutor && <Item sub e={e('Tutoria', GraduationCap, { v: 'tutoria' })} />}
           <Item sub e={e('Es mèns scenaris', BookOpen, { v: 'mesScenaris' })} />
-          {puedeAsignar(estado, yo) && <Item sub e={e('Assignar scenaris', ListChecks, { v: 'eleccions' })} />}
         </Grupo>
-        <Item e={e('Informes', FileText, { v: 'informes' }, x => x.v === 'informes' || x.v === 'informe')} />
         <Item e={e('Scenari', LayoutGrid, { v: 'scenaris' })} />
         <Grupo id="seguiment" t="Seguiment" icono={ClipboardList}>
           <Item sub e={e('Eth mèn seguiment', ClipboardCheck, { v: 'seguiment', general: false }, x => x.v === 'seguiment' && !x.general)} />

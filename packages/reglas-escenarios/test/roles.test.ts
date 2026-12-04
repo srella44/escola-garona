@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alternarTurnoAlumnado, asignarResponsables, asignarTutor, cerrarTrimestre, clasesParaElecciones, crearSustitucion, crearTurno, esDireccion,
   fijarEnlace, fijarFormaCaratula, fijarModoMedia, guardarAlumno, importarDocentes, ponerNotas, previaImportacionDocentes, puedeAsignar, puedeEvaluar,
-  pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, suprimirEleccion, MENSAJE_TORN_BARRAT, puedeRegistrarEnTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
+  pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, escenariosDe, tareasEleccion, momentoDocente, evaluable, suprimirEleccion, MENSAJE_TORN_BARRAT, puedeRegistrarEnTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
 } from '../src';
 import { INSTANTE_DEMO, estadoInicial } from '../src/semilla';
 
@@ -143,5 +143,39 @@ describe('elecciones del profesorado solo con el turno abierto (la dirección, s
     expect(puedeRegistrarEnTurno({ rol }, { abierto: false })).toBe(true);
     expect(registrarEleccion(conTurno(false), pet, como(rol), T).ok).toBe(true);
     expect(marcarNoRealizado(conTurno(false), como(rol), pet.alumnoId, 't3', 1, T).ok).toBe(true);
+  });
+});
+
+describe('«Es mèns scenaris», tareas y turnos cerrados', () => {
+  it('«Es mèns scenaris»: solo los suyos, también para la dirección y la administración', () => {
+    const mios = (id: string) => escenariosDe(s0, { id }).map(e => e.id).sort();
+    const esperado = (id: string) => s0.escenarios.filter(e => Object.values(e.responsables).flat().includes(id)
+      || s0.participaciones.some(p => p.escenarioId === e.id && p.responsables.includes(id))).map(e => e.id).sort();
+    for (const id of ['d-admin', 'd-t4a', 'd-m2']) expect(mios(id)).toEqual(esperado(id));
+    expect(escenariosDe(s0, { id: 'nadie' })).toEqual([]);
+  });
+
+  it('tareas de elección solo de turnos abiertos; «Ara» no propone turnos cerrados', () => {
+    const tutor: Docente = { id: 'd-t4a', nombre: 'Mèstra Aura', rol: 'mestre' };
+    const cerrados = { ...s0, turnos: s0.turnos.map(t => ({ ...t, abierto: false })) };
+    expect(tareasEleccion(cerrados, tutor)).toEqual([]);
+    expect(momentoDocente(cerrados, tutor).tipo).not.toBe('eleccions');
+    const t3 = s0.turnos.find(t => t.trimestreId === 't3' && t.numero === 1)!;
+    const uno = { ...cerrados, turnos: cerrados.turnos.map(t => (t.id === t3.id ? { ...t, abierto: true } : t)) };
+    expect(tareasEleccion(uno, tutor).map(x => x.turno.id)).toEqual([t3.id]);
+  });
+
+  it('evaluable: abierta, trimestre no barrado y con rúbrica o texto', () => {
+    const p = s0.participaciones.find(x => x.estado === 'En cors' && x.rubricaId)!;
+    expect(evaluable(s0, p)).toBe(true);
+    expect(evaluable({ ...s0, trimestres: s0.trimestres.map(t => (t.id === p.trimestreId ? { ...t, cerrado: true } : t)) }, p)).toBe(false);
+    expect(evaluable(s0, { ...p, estado: 'Acabada' })).toBe(false);
+  });
+});
+
+describe('evaluable · trimestre del texto compartido', () => {
+  it('en el trimestre «escrita» no hace falta rúbrica', () => {
+    const p = s0.participaciones.find(x => x.trimestreId === 't2' && x.estado === 'Pendent')!;
+    expect(evaluable(s0, p)).toBe(true);
   });
 });

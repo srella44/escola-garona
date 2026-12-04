@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BookOpen, LayoutGrid, Link2Off } from 'lucide-react';
 import { ListaGrupos, abierta, agrupar, nombresResponsables } from '../componentes/comun';
 import { Boton, Cabecera, Chips, LeyendaPuntos, Segmentado, Vacio } from '../ui';
-import { esDireccion, contarEstados, nombreAlumno, pendientesDeEnlace, type Escenario, type GrupoPendiente } from '@garona/reglas-escenarios';
+import { esDireccion, contarEstados, escenariosDe, esEvaluacionMia, nombreAlumno, pendientesDeEnlace, type Escenario, type GrupoPendiente, type Participacion } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import { useDatos } from '../datos';
 import { Caratula } from '../componentes/Caratula';
@@ -18,11 +18,13 @@ const todosResponsables = (e: Escenario) => [...new Set(Object.values(e.responsa
 
 export function VistaScenaris({ mios = false }: { mios?: boolean }) {
   const { estado, yo } = useDatos();
-  const lista = mios && !esDireccion(yo) ? estado.escenarios.filter(e => todosResponsables(e).includes(yo.id)) : estado.escenarios;
-  const [tri, setTri] = useState(() => estado.trimestres.find(t => estado.participaciones.some(p => p.trimestreId === t.id && abierta(p)
-    && lista.some(e => e.id === p.escenarioId)))?.id ?? estado.trimestres[0]?.id ?? '');
+  // «Es mèns scenaris»: solo los suyos, para todos los roles (también dirección y administración).
+  const lista = mios ? escenariosDe(estado, yo) : estado.escenarios;
+  const entra = (p: Participacion) => lista.some(e => e.id === p.escenarioId) && (!mios || esEvaluacionMia(estado, yo, p));
+  const [tri, setTri] = useState(() => estado.trimestres.find(t => estado.participaciones.some(p => p.trimestreId === t.id && abierta(p) && entra(p)))?.id
+    ?? estado.trimestres[0]?.id ?? '');
   const [soloPend, setSoloPend] = useState<'toti' | 'pend'>('toti');
-  const deTri = estado.participaciones.filter(p => p.trimestreId === tri && lista.some(e => e.id === p.escenarioId));
+  const deTri = estado.participaciones.filter(p => p.trimestreId === tri && entra(p));
 
   return (
     <div className="space-y-3">
@@ -31,7 +33,7 @@ export function VistaScenaris({ mios = false }: { mios?: boolean }) {
       {!lista.length ? <Vacio>Non ès responsable de cap de scenari. Es responsables se configuren per scenari e etapa.</Vacio> : (
         <>
           <Segmentado etiqueta="Trimèstre" valor={tri} onCambio={setTri} opciones={estado.trimestres.map(t => {
-            const c = contarEstados(estado.participaciones.filter(p => p.trimestreId === t.id && lista.some(e => e.id === p.escenarioId)));
+            const c = contarEstados(estado.participaciones.filter(p => p.trimestreId === t.id && entra(p)));
             return { v: t.id, t: <span className="leading-tight">{t.nombre.replace(' trimèstre', ' trim.')}{c.Pendent + c['En cors'] ? <span className="ml-1 rounded-full bg-avis-suau px-1.5 text-xs text-avis">{c.Pendent + c['En cors']}</span> : null}</span> };
           })} />
           <Chips valor={soloPend} onCambio={setSoloPend} opciones={[
@@ -44,7 +46,7 @@ export function VistaScenaris({ mios = false }: { mios?: boolean }) {
             if (!grupos.length && !esperando.length && soloPend === 'pend') return null;
             const detalle = [e.espacio, nombresResponsables(estado, todosResponsables(e))].filter(x => x && x.trim()).join(' · ');
             return (
-              <section key={e.id}>
+              <section key={e.id} aria-label={e.nombre}>
                 <h2 className="mb-1.5 flex flex-wrap items-baseline gap-x-2 px-1">
                   <span className="inline-flex items-center gap-2.5 font-black"><Caratula e={e} forma={estado.config.formaCaratula} mida="xs" inclinada={false} className="w-10" /> {e.nombre}</span>
                   {detalle && <span className="text-xs text-suau">{detalle}</span>}
