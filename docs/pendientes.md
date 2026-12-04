@@ -149,7 +149,7 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 
 ## Scenaris · alumnado de baja (2026-12-04)
 - **Decidido por el usuario (2026-12-04, ADR 0017):** la baja libera la plaza al momento (reglas y triggers de cupo, migración `0009`). Si el alumno vuelve de alta, conserva su elección aunque la clase quede por encima del cupo («4/3 · excepcion»).
-- [ ] **Desplegar la plaza libre con la baja:** aplicar `migrations/escola/0009_baixa_libera_placa.sql` en remoto (`cd apps/scenaris && npx wrangler d1 migrations apply escola --remote`) ANTES de publicar el código (ADR 0017).
+- [x] **Desplegar la plaza libre con la baja** (hecho 2026-12-04: 0009 aplicada en remoto y publicado): aplicar `migrations/escola/0009_baixa_libera_placa.sql` en remoto (`cd apps/scenaris && npx wrangler d1 migrations apply escola --remote`) ANTES de publicar el código (ADR 0017).
 - **Decidido por el usuario (2026-12-04):** los informes y evaluaciones de un alumno de baja no se ven en ninguna pantalla mientras está de baja (se conservan en la base y vuelven al darle de alta otra vez).
 - [x] **Desplegar la eliminación de alumnos** (hecho 2026-12-04: 0008 aplicada en remoto y publicado): aplicar `migrations/escola/0008_eliminar_alumnes.sql` en remoto (`cd apps/scenaris && npx wrangler d1 migrations apply escola --remote`) ANTES de publicar el código que la usa (ADR 0015).
 - Confirmar: el registro conserva las entradas antiguas con el nombre del alumno eliminado (es de solo añadir); «Eliminar» no toca a alumnos de baja de cursos anteriores que no están en el curso actual.
