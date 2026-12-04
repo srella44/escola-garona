@@ -9,7 +9,9 @@
     "./navegador": "./src/navegador.ts",
     "./servidor": "./src/servidor.ts",
     "./react": "./src/react.tsx",
-    "./vite": "./src/vite.ts"
+    "./vite": "./src/vite.ts",
+    "./instalar": "./src/instalar.ts",
+    "./instalar-react": "./src/instalar-react.tsx"
   },
   "peerDependencies": {
     "react": ">=19"

@@ -137,6 +137,25 @@ describe('navegador', () => {
     expect(mundo.temporizadores.some(t => t.ms === 5 * 60_000)).toBe(true);
   });
 
+  it('página recuperada de la caché atrás/adelante (pageshow, iPhone) o vuelta de la conexión → se mira', async () => {
+    const { a, mundo, lanzar, espera } = montar();
+    a.iniciar();
+    await espera();
+    mundo.desplegada = 'v2';
+    mundo.reloj += 6000;
+    lanzar('pageshow');
+    await espera();
+    expect(a.estado()).toMatchObject({ fase: 'nova', desplegada: 'v2' });
+    const otro = montar();
+    otro.a.iniciar();
+    await otro.espera();
+    otro.mundo.desplegada = 'v3';
+    otro.mundo.reloj += 6000;
+    otro.lanzar('online');
+    await otro.espera();
+    expect(otro.a.estado()).toMatchObject({ fase: 'nova', desplegada: 'v3' });
+  });
+
   it('nueva versión al volver a la app → pantalla; «Actualizar ara» → SW, cachés y recarga', async () => {
     const { a, mundo, lanzar, espera } = montar();
     const parar = a.iniciar();

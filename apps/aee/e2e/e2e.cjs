@@ -848,7 +848,8 @@ async function finals(browser, ancho) {
     await page.getByRole('button', { name: /^Eth mèn perfil · / }).filter({ visible: true }).first().click();
     const d = page.getByRole('dialog', { name: 'Eth mèn perfil' });
     await d.getByRole('button', { name: /Installar ena pantalha/ }).click();
-    await d.getByText('Afegir a la pantalla d’inici', { exact: true }).first().waitFor();
+    await d.getByTestId('instalar-pasos-ios').getByText(/Ahíger ara pantalha d’inici/).first().waitFor();
+    await d.getByTestId('instalar-pasos-android').getByText(/Instalar aplicación/).first().waitFor();
     await captura('perfil-installar');
     await page.getByRole('button', { name: 'Barrar', exact: true }).click();
   });

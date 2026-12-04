@@ -1,7 +1,8 @@
 /*
  * Lado navegador: vigila si hay otra versión desplegada y la aplica.
  *
- * - `/version.json` al arrancar, al volver a la app (focus, visibilitychange, online) y cada 5 minutos.
+ * - `/version.json` al arrancar, al volver a la app (focus, visibilitychange, online, pageshow: la página
+ *   recuperada de la caché de atrás/adelante de Safari) y cada 5 minutos.
  * - La API también avisa (409 VERSION): `avisarServidor(versio)`.
  * - «Actualizar ara»: el service worker en espera pasa a activo (mensaje `saltar-espera`), se borran
  *   las cachés de la carcasa y se recarga. La carcasa va «red primero», así que la recarga trae la nueva.
@@ -187,12 +188,14 @@ export function crearActualizador(op: OpcionesActualizador): Actualizador {
       const alVer = () => { if (!documento || documento.visibilityState !== 'hidden') quizas(); };
       ventana?.addEventListener('focus', quizas);
       ventana?.addEventListener('online', quizas);
+      ventana?.addEventListener('pageshow', quizas);
       documento?.addEventListener('visibilitychange', alVer);
       const id = t.cada(quizas, op.intervaloMs ?? INTERVALO_MS);
       void a.comprobar();
       return () => {
         ventana?.removeEventListener('focus', quizas);
         ventana?.removeEventListener('online', quizas);
+        ventana?.removeEventListener('pageshow', quizas);
         documento?.removeEventListener('visibilitychange', alVer);
         t.parar(id);
         if (reintento !== null) { t.quitar(reintento); reintento = null; }

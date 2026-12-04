@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ChevronDown, Download, KeyRound, LogOut, Share, Smartphone } from 'lucide-react';
-import { alCambiarInstalacion, instalada, instalar, plataforma, puedeInstalar } from '../pwa';
+import { useState } from 'react';
+import { ChevronDown, Download, KeyRound, LogOut, Smartphone } from 'lucide-react';
+import { PasosInstalar, useInstalar } from '@garona/actualizacion/instalar-react';
+import { instalador } from '../pwa';
 import { pinDebil } from '@garona/reglas-aee';
 import { useApp } from '../datos';
 import { fuente } from '../fuente';
@@ -62,20 +63,20 @@ export function HojaPerfil({ perfil, rol, curso, cerrar, salir }: { perfil: Perf
 }
 
 /**
- * «Installar ena pantalha d’inici»: la app como un icono más del teléfono (PWA). En Android/Chrome,
- * con el aviso del navegador, un botón; si no, los pasos de iPhone y de Android. Ya instalada, no sale.
+ * «Installar ena pantalha d’inici»: la app como un icono más del teléfono (PWA, ADR 0014). En Android/Chrome,
+ * con el aviso del navegador, un botón; si no, los pasos de iPhone/iPad y de Android (los mismos que la hoja
+ * que sale al abrir la app, `@garona/actualizacion/instalar-react`). Ya instalada, no sale.
  */
 function Instalar() {
-  const [, setN] = useState(0);
+  const e = useInstalar(instalador);
   const [abierto, setAbierto] = useState(false);
-  useEffect(() => alCambiarInstalacion(() => setN(n => n + 1)), []);
-  if (instalada()) return null;
-  const pl = plataforma();
+  if (e.instalada) return null;
+  const colores = { superficie: 'var(--color-superficie)', tinta: 'var(--color-tinta)', suau: 'var(--color-suau)', linha: 'var(--color-linha)', suave: 'var(--color-fons)' };
   const ios = (
-    <li key="ios"><b>iPhone (Safari):</b> toca <Share size={14} aria-label="Compartir" className="inline align-[-2px]" /> <b>Compartir</b> → <b>Afegir a la pantalla d’inici</b> → <b>Afegir</b>.</li>
+    <div key="ios"><p className="mb-2 font-bold">iPhone e iPad (Safari)</p><PasosInstalar plataforma="ios" aparato={e.aparato} safari={e.plataforma !== 'ios' || e.safari} colores={colores} /></div>
   );
   const android = (
-    <li key="android"><b>Android (Chrome):</b> menú <b>⋮</b> → <b>Instal·lar aplicació</b> (o <b>Afegir a la pantalla d’inici</b>).</li>
+    <div key="android"><p className="mb-2 font-bold">Android (Chrome)</p><PasosInstalar plataforma="android" colores={colores} /></div>
   );
   return (
     <section aria-label="Installar ena pantalha d’inici" className="mt-4 rounded-2xl border border-linha p-3" data-testid="instalar-app">
@@ -85,10 +86,10 @@ function Instalar() {
         <ChevronDown size={16} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`} />
       </button>
       {abierto && (
-        <div className="mt-1 space-y-2 text-sm">
+        <div className="mt-1 space-y-3 text-sm">
           <p className="text-suau">Era app se daurís coma ua app mès, a pantalha complèta e damb era icòna dera AEE.</p>
-          {puedeInstalar() && <Boton className="w-full" onClick={() => void instalar()}><Download size={16} aria-hidden /> Installar</Boton>}
-          <ul className="list-disc space-y-1.5 pl-5">{pl === 'android' ? [android, ios] : [ios, android]}</ul>
+          {e.puedeInstalar && <Boton className="w-full" onClick={() => void instalador.instalar()}><Download size={16} aria-hidden /> Installar</Boton>}
+          {e.plataforma === 'android' ? [android, ios] : [ios, android]}
         </div>
       )}
     </section>

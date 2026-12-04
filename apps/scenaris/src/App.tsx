@@ -31,7 +31,9 @@ import { VistaConsolaEscenari, VistaConsolaScenaris } from './vistas/consola/Sce
 import { esDireccion } from '@garona/reglas-escenarios';
 import { trimestreDe } from './componentes/comun';
 import { PantallaActualizacion } from '@garona/actualizacion/react';
+import { AvisoInstalar } from '@garona/actualizacion/instalar-react';
 import { actualizador } from './version';
+import { instalador } from './pwa';
 import { Logo } from './componentes/Marco';
 import { Boton, Cargando } from './ui';
 
@@ -48,7 +50,17 @@ export default function App() {
       alPersona={id => { demo.setPersona(id); setPersona(id); }} />
   );
   if (alumnat) return <>{franja}<WebAlumnat tornar={demo ? () => setAlumnat(false) : undefined} /><Actualizacion /></>;
-  return <>{franja}<Profesorado key={persona} verAlumnat={() => (demo ? setAlumnat(true) : location.assign('/alumnat'))} /></>;
+  // La hoja de instalar, solo en la web del profesorado (nunca en /alumnat: aparatos compartidos).
+  return <>{franja}<Profesorado key={persona} verAlumnat={() => (demo ? setAlumnat(true) : location.assign('/alumnat'))} /><Instalar /></>;
+}
+
+/** «Pati de colors» (ADR 0010) para la hoja «Ahíger era app ara pantalha d’inici» (ADR 0014). */
+const COLORES_INSTALAR = {
+  superficie: 'var(--color-superficie)', tinta: 'var(--color-tinta)', suau: 'var(--color-suau)', linha: 'var(--color-linha)',
+  suave: 'var(--color-sorelh-suau)', accion: 'var(--color-irange)', textoAccion: 'var(--color-irange-tinta)',
+};
+function Instalar() {
+  return <AvisoInstalar instalador={instalador} actualizador={actualizador} marca={<Logo />} colores={COLORES_INSTALAR} radio={28} />;
 }
 
 /** Colores de Scenaris («Pati de colors», ADR 0010) para la pantalla «Ia ua version naua». */

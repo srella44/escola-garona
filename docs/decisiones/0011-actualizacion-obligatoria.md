@@ -1,6 +1,6 @@
 # 0011 · Actualización obligatoria de las apps
 
-Fecha: 2026-12-01 · Estado: hecho en la AEE; Scenaris y Bibliotèques, pendientes de integrar
+Fecha: 2026-12-01 · Estado: hecho en la AEE y en Scenaris (profesorado y web del alumnado); Bibliotèques, pendiente (aún sin versión conectada)
 
 ## Contexto
 Con las apps en producción se seguirá publicando. Una PWA instalada o una pestaña abierta durante días puede seguir ejecutando la versión vieja: reglas, validaciones y formatos de petición antiguos. El usuario quiere que monitores y profesorado estén **obligados** a pasar a la versión nueva.
@@ -10,7 +10,7 @@ Paquete común **`packages/actualizacion`** (`@garona/actualizacion`), con tests
 - `index.ts` (puro): id de build, comparación, espera entre reintentos, registro anti-bucle y textos en aranés.
 - `vite.ts`: plugin que da a cada build un **id único** (`AAAA.MM.DD-HHMMSS[-commit]`, UTC; commit de `CF_PAGES_COMMIT_SHA`), lo define en el cliente (`__BUILD_ID__`) y escribe **`version.json`** (`{"versio": id}`) junto a la página. La demo no lo escribe.
 - `servidor.ts`: la API lee la versión desplegada de **su propio `/version.json` por el enlace `ASSETS` de Pages** (estáticos y funciones de un despliegue van juntos), una vez por instancia; sin ficheros generados en el código ni variables que mantener. Si la petición trae `X-Version` y no coincide → **409 `{error: 'VERSION', missatge, versio}`** antes de nada (también al entrar y en las lecturas): un cliente viejo nunca escribe con lógica vieja. Sin cabecera (descargas con enlace, scripts) o sin `version.json` (desarrollo, pruebas) no se comprueba.
-- `navegador.ts`: el cliente manda `X-Version` en cada llamada y mira `/version.json` (sin caché) al arrancar, al volver a la app (`focus`, `visibilitychange`, `online`; como mucho cada 5 s) y cada 5 minutos. Cualquier versión distinta (también una vuelta atrás) obliga a actualizar.
+- `navegador.ts`: el cliente manda `X-Version` en cada llamada y mira `/version.json` (sin caché) al arrancar, al volver a la app (`focus`, `visibilitychange`, `online`, `pageshow` —página recuperada de la caché atrás/adelante de Safari—; como mucho cada 5 s) y cada 5 minutos. Cualquier versión distinta (también una vuelta atrás) obliga a actualizar.
 - `react.tsx`: **pantalla completa que no se puede cerrar**, «Ia ua version naua» / «Entà seguir, cau actualizar era aplicacion.» / «Es cambis son sauvadi.» y un solo botón, «Actualizar ara». Estilos en línea por CSSOM (sin `<style>`: la CSP no lo deja) con los colores de cada app.
 
 «Actualizar ara»: mensaje `saltar-espera` al service worker en espera, `update()`, borrar las cachés de la carcasa de la app y recargar. La página va «red primero», así que la recarga trae la nueva.

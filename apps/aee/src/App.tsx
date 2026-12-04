@@ -25,7 +25,9 @@ import { VistaRegistro } from './vistas/VistaRegistro';
 import { VistaCalendario } from './vistas/VistaCalendario';
 import { VistaNuevoCurso } from './vistas/VistaNuevoCurso';
 import { PantallaActualizacion } from '@garona/actualizacion/react';
+import { AvisoInstalar } from '@garona/actualizacion/instalar-react';
 import { actualizador } from './version';
+import { instalador } from './pwa';
 
 export type Vista = 'ara' | 'mes' | 'inici' | 'familhes' | 'sessions' | 'pagaments' | 'mas'
   | 'monitors' | 'activitats' | 'substitucions' | 'informes' | 'assistencia' | 'registre' | 'calendari' | 'nauCors';
@@ -51,8 +53,17 @@ export function useNav() {
 }
 
 export default function App() {
-  return <DatosProvider><Marco /><Actualizacion /></DatosProvider>;
+  return <DatosProvider><Marco /><AvisoInstalar instalador={instalador} actualizador={actualizador} marca={<Marca alto={40} />} colores={COLORES_INSTALAR} radio={24} /><Actualizacion /></DatosProvider>;
 }
+
+/**
+ * Hoja «Ahíger era app ara pantalha d’inici» (ADR 0014): al abrir la app en un teléfono o una tableta sin
+ * instalarla (no en la demo). Verde de la AEE para la acción; por debajo de «Ia ua version naua».
+ */
+const COLORES_INSTALAR = {
+  superficie: 'var(--color-superficie)', tinta: 'var(--color-tinta)', suau: 'var(--color-suau)', linha: 'var(--color-linha)',
+  suave: 'var(--color-bosc-suau)', accion: 'var(--color-bosc)', textoAccion: '#ffffff',
+};
 
 /** Colores de la AEE para la pantalla «Ia ua version naua» (variables del tema de index.css). */
 const COLORES_ACTUALIZACION = {
