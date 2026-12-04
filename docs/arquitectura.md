@@ -8,7 +8,7 @@ Propuesta para reconstruir fuera de Zite las 4 aplicaciones del centro. Las espe
 |---|---|---|---|
 | 1 | **Scenaris · Avaloracion** | Profesorado, tutores, dirección | Usuario + contraseña |
 | 2 | **Scenaris · Eleccion** | Alumnado de 4au a 6au | Código individual aleatorio, con límite de intentos |
-| 3 | **Bibliotèques** (4au B + Generau) | Comunidad escolar, quioscos, equipo de biblioteca | Catálogo público; quiosco con token de dispositivo y carnet; consola con contraseña |
+| 3 | ~~**Bibliotèques**~~ (descartada el 2026-12-04, sigue en Zite; ADR 0021) (4au B + Generau) | Comunidad escolar, quioscos, equipo de biblioteca | Catálogo público; quiosco con token de dispositivo y carnet; consola con contraseña |
 | 4 | **AEE** | Administración de la AEE y monitores | Usuario + contraseña o PIN largo, con códigos de activación de un solo uso |
 
 Las apps 1 y 2 van conectadas: comparten base de datos y **un único módulo de reglas** (cupos, no repetición, enlace con la evaluación). La app 2 es una interfaz pública muy pequeña sobre la misma API.
@@ -31,7 +31,6 @@ Las apps 1 y 2 van conectadas: comparten base de datos y **un único módulo de 
 apps/
   scenaris/        app 1 (profesorado + consola)
   eleccion/        app 2 (alumnado)
-  biblioteca/      app 3 (catálogo, quioscos, consola)
   aee/             app 4
 packages/
   regles-scenaris/ cupos, no repetición, enlace elección → evaluación (con tests)
@@ -42,7 +41,7 @@ migrations/
   escola/          base de datos del centro (apps 1, 2 y 3)
   aee/             base de datos de la AEE (app 4)
 docs/
-  especificacions/ scenaris.md, biblioteca.md, aee.md
+  especificacions/ scenaris.md, aee.md
   decisiones/      ADR
 ```
 
@@ -65,7 +64,7 @@ docs/
 
 1. Base común: repositorio, `auth`, `ui`, `i18n`, base de datos `escola` (alumnado, clases, cursos, profesorado).
 2. **Scenaris** (apps 1 y 2): es la más importante y compleja. Primero el módulo de reglas con tests, luego elección, evaluación, informes y consola.
-3. **Biblioteca.**
+3. ~~**Biblioteca.**~~ Descartada (ADR 0021).
 4. **AEE.**
 
 ## 7. Decisiones abiertas

@@ -12,14 +12,14 @@
 - Monitores de la AEE: PIN largo o contraseña.
 
 ## Seguridad en las apps de Zite mientras se migra
-- Biblioteca: quioscos públicos y carnets secuenciales; limitar el acceso a las URL de quiosco.
+- Biblioteca (sigue en Zite; ADR 0021): quioscos públicos y carnets secuenciales; limitar el acceso a las URL de quiosco.
 - AEE: que todos los monitores tengan PIN; borrar cuentas sin uso.
 
 ## Construcción (orden decidido por el usuario, 2026-11-29)
 Una app cada vez y **hasta producción** (demo aprobada → versión real → migración desde Zite → en marcha) antes de empezar la siguiente:
 1. **AEE**
 2. **Scenaris** (con la web del alumnado)
-3. **Bibliotèques**
+3. ~~**Bibliotèques**~~: descartada el 2026-12-04; se usa la de Zite (ADR 0021).
 
 ## Aranés
 - Validar los textos de interfaz nuevos que no vengan de las apps actuales. Ejemplos de las demos: «Resta presents», «Correccion de pagament», «Tornar a dubrir», «Plaça», «pendenta d'aprovar», «Recordadi en aguest dispositiu», «Còdi d'activacion», «Desbrembar», «Companh que l'a hèta», «Session anteriora», «Compde bancari», «Familhes», «Quiòsc autorizat», «Tornar a circulacion».
@@ -31,7 +31,7 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 - Scenaris: preguntar a la dirección si la web del alumnado se queda en `scenaris.escolagarona.com/alumnat` (una sola web, como está) o lleva una dirección propia y corta (p. ej. `triar.escolagarona.com`, otro CNAME hacia la misma app). Al usuario le da igual.
 
 ## Identidad
-- Colores y logos definitivos de cada biblioteca (`apps/biblioteca/src/temas.ts`) y de la AEE. Las demos usan escudos genéricos: los logos actuales contienen el nombre de una persona.
+- Colores y logos definitivos de la AEE. Las demos usan escudos genéricos: los logos actuales contienen el nombre de una persona.
 - AEE PWA (2026-11-30): iconos generados del logo PNG de 369 px (a 512 se ve algo suave); con un logo vectorial o mayor, volver a ejecutar `apps/aee/scripts/iconos-pwa.py`.
 - AEE (2026-11-30): elegida la paleta «Web de l'AEE» y el menú con botón central; logo real sin nombres en `apps/aee/public/logo-aee.png`. Pendiente: aprobar el paso 1 (4 pantallas) y extender el pulido al resto; en móvil «Mès» de la administración pasa a la cabecera (la barra inferior deja sitio al botón central); el selector de temporada es solo un rótulo («Curs 2026/27», calculado por la fecha) porque la app no cambia de temporada; Lato va en el paquete (`@fontsource/lato`, desde el 2026-11-30; antes Google Fonts); icono PWA: hecho el 2026-11-30 (manifiesto e iconos).
 - AEE (2026-11-30, paso 2): textos aranenses nuevos por validar: «Per hèr», «Respondre N alumne(s) a pròva», «Revisar N pagament(s)», «N configuracion(s) per acabar», «Pujar eth calendari escolar», «Entà marcar es dies non lectius dera temporada», «Tot en orde ✓», «Pròxima classa: … / cap enes pròplèus dies», «N listes pendentes des mies classes», «Veir totes es familhes damb deute», «Liquidacions des monitors, mes a mes», «Aué tanben». «Mès» de la administración vuelve a la barra inferior (sustituye a la nota anterior).
@@ -74,7 +74,6 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 - AEE, estilo nuevo (2026-11-30): «Bon dia, …», «Classa d’ara», «Lista d’aué per passar», «Pròxima classa», «Classa d’aué», «N inscrits», «Aguest mes · …», «Veir es mies classes», «Cap classa programada enes pròplèus dies.», «Çò mès urgent», «Revisar ara», «Crubar a ua familha», «N substitucions per validar», «1 alumne a pròva espère resposta» / «N alumnes a pròva esperen resposta», «N classes extra per aprovar», «Listes d’aué sense passar: N», «Familhes damb deute: N», «Deute», «Tot crubat», «Tot pagat», «per revisar o pagar», «Veir-les», «Tria eth tòn usuari», «recordadi en aguest dispositiu», «Accès entàs monitors e era administracion», «Extraescolars · Val d’Aran», «Cambiar d’usuari», «Entrant…», «N pendents de marcar», «Toti presents», «sense sauvar», «Arrés en aguest filtre.», «Veir toti», «Alumne a pròva», «Administracion e monitor», «Desvolopat per Prètzhèt Digitau».
 - AEE, «Calendari escolar» y arranque (2026-11-29): «Calendari escolar», «Calendari dera escòla», «Pujar eth calendari escolar», «Daurir», «En tocar un dia», «Interval», «Toca eth prumèr e eth darrèr dia…», «arrossega (o majuscules + clic)», «data(s) trobada(s) en PDF: suggeriments», «Marcat», «Es vacances marcades sonque damb colors non se pòden léger de forma fiabla», «cambi(s) sense sauvar», «Revisar e sauvar», «session(s) s’anullaràn», «tornaràn a èster programades», «non se tòquen: mes ja barrat o modificades a man», «Dia non lectiu tirat», «Versions anteriores», «Eth fichèr ei massa gran», «Arrencada: còdi d’accès», «Clau d’arrencada incorrècta.», «Calendari reconeishut», «Marcar es N proposats», «Marcar tanben es passadi», «Dubtosi (ataronjat…)», «Utilizar-les coma inici e fin dera temporada», «Dates dera temporada», «Data d’inici d’usatge dera app», «Era plantilla deth calendari dera escòla non s’a reconeishut».
 - Scenaris: «Auei», «Mès», «Hèt», «Sauvar e barrar», «Qui a escrit qué», «Demoren N places», «Enregistrar N pendents», «Consòla».
-- Bibliotèques: «Escaneja eth tòn carnet o un libre», «Prestat!», «Tornat!», «Desfer», «Aguest libre ja ei tòn», «Quin exemplar as ena man?», «Disponible ara», «Taulell de prèstec», «Ja ei plaçat», «Vençudi per reclamar», «Fuelha A4», nombres de los meses.
 - AEE: «Eth mèn mes», «Ath dia», «Desfèr», «Començar damb toti presents», «Barrar N», «Per resòlver», «Classa d'ara».
 - AEE, API (fase 3): «Cau tornar a entrar.», «Non as permís entà hèr aquerò.», «Peticion non permetuda.», «Quauquarrés a cambiat mentre i trabalhaves: torna a cargar.», «Era lista a cambiat dempús que l'ues dubèrt: torna-la a cargar.», «Aguesta session non ei tua.», «Non i a cap temporada activa.», «IBAN non valid (ES + 22 chifres damb dígits de contròl corrèctes).», «Compde blocat», «Sortida», «Sessions generades», «Observacions sauvades», «Exportacion CSV», «Temporada creada/activada», «Aguesta substitucion ja s'a utilizat en sessions barrades o modificades a man: non se pòt eliminar.», «Ua liquidacion naua sonque pòt començar en Borrador o Enviada.».
 - AEE, fase 4: «Eth mèn perfil», «Cambiar eth PIN», «Cambiar eth mèn PIN», «PIN actuau», «Eth PIN actuau non ei corrècte.», «Eth PIN nau a d’èster diferent der actuau.», «PIN cambiat. Es autes sessions obèrtes s’an barrat.», «Sauvant…», «Cargant…», «Comprovant…», «Tornar a ensajar», «S’an tornat a cargar es donades.», «Aguesta session a cambiat dempús que la dubrisses: torna a cargar.», «Aguesta liquidacion a cambiat…», «Sense connexion damb eth servidor.», «Anteriors / Seguents», «Mès entrades», «Cap alumne trobat.», «Session non trobada.», «Hèt.».

@@ -8,7 +8,7 @@ Reconstrucción, fuera de Zite, de las 4 aplicaciones de la Escòla Garona (Val 
 
 1. **Scenaris · Avaloracion**: profesorado. Evaluación del alumnado en los escenarios, informes, consola.
 2. **Scenaris · Eleccion**: alumnado de 4au a 6au. Elección de escenario por turno; se entra con el usuario del correo escolar (decisión 0004).
-3. **Bibliotèques**: Bibliotèca de 4au y Bibliotèca generau. Catálogo, quioscos de préstamo, consola.
+3. ~~**Bibliotèques**~~: descartada el 2026-12-04; se sigue usando la app de Zite (ADR 0021).
 4. **AEE**: extraescolares de la asociación de familias. Monitores, inscripciones, cobros, liquidaciones.
 
 Las apps 1 y 2 están conectadas: comparten base de datos y el paquete `packages/reglas-escenarios`.
