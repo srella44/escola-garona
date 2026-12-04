@@ -105,6 +105,14 @@ async function entrar(page, usuari, pin = PIN) {
   await page.getByRole('button', { name: 'Continuar' }).click();
   for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
 }
+/** El logo de l'Escòla Garona de esa zona se ha cargado de verdad (naturalWidth > 0), con su texto alternativo. */
+async function logoCargado(zona, cual) {
+  const img = zona.getByRole('img', { name: 'Escòla Garona' }).first();
+  await img.waitFor();
+  await img.evaluate(el => el.complete || new Promise(ok => { el.onload = ok; el.onerror = ok; }));
+  const ancho = await img.evaluate(el => el.naturalWidth);
+  if (!(ancho > 0)) throw new Error(`logo de l'Escòla Garona sin cargar en ${cual}`);
+}
 /** La pantalla de inicio (tarjeta «Ara»). */
 const inici = page => page.getByRole('region', { name: 'Ara' }).waitFor();
 async function salir(page) {
@@ -215,9 +223,11 @@ async function main() {
     let s0;
     await paso('tutor · entrar con usuario y PIN; «Inici» con la tarjeta «Ara»', async () => {
       await t.goto(BASE);
+      await logoCargado(t.locator('body'), 'el acceso');
       await tutor.captura('acces');
       await entrar(t, 'aura.demo');
       await inici(t);
+      await logoCargado(t.locator('header').first(), 'la barra superior');
       await t.getByText(/^Revisar \d+ informes$/).waitFor();
       await tutor.captura('inici');
       await tutor.captura('inici-completa', true);
@@ -333,6 +343,7 @@ async function main() {
     await paso('alumnado · web cerrada por defecto', async () => {
       await w.goto(`${BASE}/alumnat`);
       await w.getByRole('heading', { name: 'Era web ei barrada' }).waitFor();
+      await logoCargado(w.locator('header').first(), 'la web del alumnado');
       await web.captura('barrada');
     });
     await paso('dirección · abre la web del alumnado para un turno', async () => {

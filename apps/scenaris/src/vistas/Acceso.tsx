@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Delete, KeyRound, ShieldCheck, X } from 'lucide-react';
-import { Logo } from '../componentes/Marco';
+import { Logo, LogoEscola } from '../componentes/Marco';
 import { Creditos } from '../componentes/Creditos';
 import { normalizarUsuario } from '@garona/acceso';
 import { fuente } from '../fuente';
@@ -113,7 +113,8 @@ export function Acceso({ entrar }: { entrar: (p: Perfil) => void }) {
     <div className="flex flex-1 flex-col items-center justify-center px-4 py-8">
       <div className="w-full max-w-sm space-y-5 rounded-[2rem] border-2 border-linha bg-superficie p-6 text-tinta shadow-[0_24px_50px_-30px_rgb(38_48_74/0.5)]">
         <div className="flex flex-col items-center gap-2 text-center">
-          <Logo />
+          <LogoEscola className="mb-1 h-20" />
+          <Logo escola={false} />
           <p className="text-sm font-semibold text-suau">Avaloracion des scenaris · accès entath professorat</p>
         </div>
         {paso === 'usuari' && (

@@ -13,18 +13,42 @@ import { useDatos } from '../datos';
 import { fuente } from '../fuente';
 import { mensajeError } from '../fuente/tipos';
 import { SECCIONES } from '../vistas/consola/Consola';
+import logoEscola from '../../public/logo-escola-garona.webp';
 
 export const ROL: Record<RolDocente, string> = { admin: 'Administracion', direccio: 'Direccion', mestre: 'Mèstre' };
 
-/** Logo: estrella sobre amarillo, un poco girada (propuesta D). */
-export function Logo({ subtitulo = 'Escòla Garona' }: { subtitulo?: string }) {
+/**
+ * Logo de l'Escòla Garona (montañas y río dibujados a mano; WebP 519×200 con transparencia, el doble de lo
+ * que se ve). Se importa (no `/logo-…` a pelo): en la app va a /assets con hash (la carcasa del service
+ * worker) y en la demo de un solo fichero queda dentro del HTML.
+ * `decorativo`: el nombre de la escuela ya está escrito al lado (alt vacío y oculto a los lectores).
+ */
+export function LogoEscola({ className = '', decorativo = false }: { className?: string; decorativo?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <span className="inclinat-e grid size-10 place-items-center rounded-[14px] bg-sorelh text-tinta shadow-[0_6px_14px_-8px_rgb(38_48_74/0.6)]"><Star size={22} strokeWidth={2.4} /></span>
+    <img src={logoEscola} width={519} height={200} alt={decorativo ? '' : 'Escòla Garona'} aria-hidden={decorativo || undefined}
+      draggable={false} data-testid="logo-escola" className={`w-auto max-w-none shrink-0 select-none ${className}`} />
+  );
+}
+
+/**
+ * Logo: estrella sobre amarillo, un poco girada (propuesta D), y «Scenaris». Debajo, `subtitulo` en texto
+ * (la web del alumnado); sin él, al lado, el logo de l'Escòla Garona (sustituye al texto «Escòla Garona»),
+ * salvo con `escola={false}` (donde el logo grande ya está en la pantalla).
+ */
+export function Logo({ subtitulo, escola = true }: { subtitulo?: string; escola?: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <span className="inclinat-e grid size-10 shrink-0 place-items-center rounded-[14px] bg-sorelh text-tinta shadow-[0_6px_14px_-8px_rgb(38_48_74/0.6)]"><Star size={22} strokeWidth={2.4} /></span>
       <span className="leading-tight">
         <span className="block text-base font-black text-tinta">Scenaris</span>
-        <span className="block text-xs font-semibold text-suau">{subtitulo}</span>
+        {subtitulo && <span className="block text-xs font-semibold text-suau">{subtitulo}</span>}
       </span>
+      {!subtitulo && escola && (
+        <>
+          <span className="h-8 w-0.5 shrink-0 rounded-full bg-linha" aria-hidden />
+          <LogoEscola className="h-8 sm:h-9" />
+        </>
+      )}
     </span>
   );
 }

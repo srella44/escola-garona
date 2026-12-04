@@ -229,3 +229,9 @@ Regla pura con tests (`packages/reglas-aee/test/final.test.ts`), servidor que va
 
 ## Scenaris · turno acabado a simple vista (2026-12-04)
 - En «Eleccions», la pestaña de un turno **Acabat** es verde (fondo verde suave y borde verde; seleccionada, verde lleno) con su marca ✓, igual de reconocible que el punto naranja de «Dubèrt» o el candado discontinuo de «Pròxim». e2e: la pestaña acabada lleva el verde.
+
+## Scenaris · logo de l'Escòla Garona (2026-12-04)
+- **Fichero:** `apps/scenaris/public/logo-escola-garona.webp` (519×200, márgenes recortados, fondo transparente, ~22 KB; el doble de lo que se ve). Se importa desde el código (componente `LogoEscola` en `Marco.tsx`): en la app sale en `/assets` con hash (lo guarda la carcasa del service worker; CSP `img-src 'self'`) y en la demo de un solo fichero va dentro del HTML.
+- **Profesorado:** barra superior (móvil y escritorio) y cajón «Mès»: estrella + «Scenaris» + el logo, que sustituye al texto «Escòla Garona» (`alt="Escòla Garona"`). En el acceso, el logo grande encima de «Scenaris».
+- **Web del alumnado (`/alumnat`):** el logo en la cabecera de todas las pantallas (web cerrada, «Benvengudi!», «Bon dia, …!»), más grande en la tableta. En la demo, el botón «Professorat» de la cabecera es solo una flecha en el móvil.
+- e2e: el logo carga (`naturalWidth > 0`) en el acceso, en la barra superior y en `/alumnat`.

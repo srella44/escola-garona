@@ -3,7 +3,7 @@ import { ArrowLeft, Check, KeyRound, Moon, X } from 'lucide-react';
 import { type EscenarioPublico, type VistaAlumno as DatosVista } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { ErrorFuente, mensajeError } from '../fuente/tipos';
-import { Logo } from '../componentes/Marco';
+import { Logo, LogoEscola } from '../componentes/Marco';
 import { Creditos } from '../componentes/Creditos';
 import { IconoEsc, varEsc } from '../componentes/Escenario';
 import { Caratula } from '../componentes/Caratula';
@@ -52,9 +52,12 @@ export function WebAlumnat({ tornar }: { tornar?: () => void }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4">
+      <header className="mx-auto flex min-h-16 w-full max-w-4xl items-center justify-between gap-2 px-4 py-1 sm:min-h-20">
         <Logo subtitulo="Era mia aventura" />
-        {tornar && <Boton variante="secundario" onClick={tornar}>Professorat</Boton>}
+        <span className="flex items-center gap-2">
+          <LogoEscola className="h-12 sm:h-16" />
+          {tornar && <Boton variante="secundario" className="px-3 sm:px-4" onClick={tornar} aria-label="Professorat"><ArrowLeft size={16} aria-hidden /><span className="hidden sm:inline">Professorat</span></Boton>}
+        </span>
       </header>
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-2 pb-8">
         {aviso && <p role="alert" className="mb-3 rounded-3xl bg-error-suau p-3 text-sm font-bold text-error">{aviso}</p>}
