@@ -38,7 +38,7 @@ export function BotonGrande({ icono: Icono, children, className = '', ...p }: Bu
 }
 
 export function Tarjeta({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-linha bg-superficie p-4 ${className}`}>{children}</div>;
+  return <div className={`rounded-3xl border border-linha bg-superficie p-4 ${className}`}>{children}</div>;
 }
 
 /** Rótulo pequeño en mayúsculas con icono (cabecera de tarjeta, como «PRÒXIM PARTIT»). */
@@ -70,13 +70,33 @@ export function ChipFosc({ children, tono = 'neutro' }: { children: ReactNode; t
   return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${t}`}>{children}</span>;
 }
 
-/** Saludo de inicio («Bon dia, …») con la fecha debajo. */
+/** Saludo de inicio («Bon dia, …!») con una línea en versalitas debajo (como el inicio de Scenaris). */
 export function Saludo({ titulo, sub }: { titulo: string; sub?: ReactNode }) {
   return (
     <div className="min-w-0 px-1">
-      <h1 className="text-2xl font-bold tracking-tight">{titulo}</h1>
-      {sub && <p className="text-sm text-suau">{sub}</p>}
+      <h1 className="text-[1.6rem] font-black leading-tight">{titulo}</h1>
+      {sub && <p className="mt-0.5 text-xs font-extrabold uppercase tracking-wider text-suau">{sub}</p>}
     </div>
+  );
+}
+
+/**
+ * Cifra del inicio en una tarjeta redonda con su icono de color (`color`): toda la tarjeta lleva a su
+ * pantalla. `tono` colorea la cifra cuando pide atención.
+ */
+export function Tesela({ icono: Icono, color, titulo, valor, nota, onClick, tono }:
+  { icono: LucideIcon; color: string; titulo: string; valor: ReactNode; nota?: ReactNode; onClick: () => void; tono?: 'avis' | 'ok' }) {
+  return (
+    <button type="button" onClick={onClick} style={{ ['--g' as string]: color }}
+      className="vora-g flex min-w-0 flex-col rounded-3xl border-2 border-linha bg-superficie p-3.5 text-left transition sm:p-4">
+      <span className="flex w-full items-center justify-between gap-2">
+        <span className="fons-g grid size-10 shrink-0 place-items-center rounded-2xl" aria-hidden><Icono size={20} /></span>
+        <ChevronRight size={17} aria-hidden className="shrink-0 text-suau" />
+      </span>
+      <b className={`mt-3 block truncate text-[1.6rem] font-black leading-none tracking-tight ${tono === 'avis' ? 'text-avis' : tono === 'ok' ? 'text-ok' : ''}`}>{valor}</b>
+      <span className="mt-1.5 block text-sm font-bold leading-snug">{titulo}</span>
+      {nota && <span className="mt-0.5 block text-xs leading-snug text-suau">{nota}</span>}
+    </button>
   );
 }
 
@@ -92,7 +112,7 @@ export function Estadistica({ icono: Icono, titulo, valor, nota, pie, tono, onCl
       {pie && <span className={`mt-auto block pt-3 text-xs font-semibold ${c}`}>{pie}</span>}
     </>
   );
-  const cls = 'flex min-w-0 flex-col rounded-2xl border border-linha bg-superficie p-3.5 text-left sm:p-5';
+  const cls = 'flex min-w-0 flex-col rounded-3xl border border-linha bg-superficie p-3.5 text-left sm:p-5';
   return onClick
     ? <button type="button" onClick={onClick} className={`${cls} transition hover:border-tinta/30`}>{dentro}</button>
     : <div className={cls}>{dentro}</div>;
@@ -224,7 +244,7 @@ export function Cabecera({ titulo, sub, accion, volver }: { titulo: ReactNode; s
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold leading-tight tracking-tight">{titulo}</h1>
+          <h1 className="text-2xl font-black leading-tight">{titulo}</h1>
           {sub && <p className="mt-0.5 text-sm text-suau">{sub}</p>}
         </div>
         {accion && <div className="flex shrink-0 items-center gap-2">{accion}</div>}
@@ -306,7 +326,7 @@ export function ChipHora({ hora, tenue = false }: { hora: string; tenue?: boolea
 /** Cifras en una tarjeta (2 o 4 por fila), separadas por líneas: sin baldosas sueltas. */
 export function Cifras({ items }: { items: { t: string; v: ReactNode; tono?: 'ok' | 'avis' | 'error' }[] }) {
   return (
-    <dl className={`grid overflow-hidden rounded-2xl border border-linha bg-linha gap-px ${items.length >= 4 ? 'grid-cols-2 sm:grid-cols-4' : items.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+    <dl className={`grid overflow-hidden rounded-3xl border border-linha bg-linha gap-px ${items.length >= 4 ? 'grid-cols-2 sm:grid-cols-4' : items.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
       {items.map(x => (
         <div key={x.t} className="bg-superficie px-4 py-3">
           <dt className="text-xs font-semibold text-suau">{x.t}</dt>
@@ -319,7 +339,7 @@ export function Cifras({ items }: { items: { t: string; v: ReactNode; tono?: 'ok
 
 /** Lista blanca con divisiones (el contenedor de las filas). */
 export function Lista({ children, etiqueta, testid }: { children: ReactNode; etiqueta?: string; testid?: string }) {
-  return <ul aria-label={etiqueta} data-testid={testid} className="divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-superficie">{children}</ul>;
+  return <ul aria-label={etiqueta} data-testid={testid} className="divide-y divide-linha overflow-hidden rounded-3xl border border-linha bg-superficie">{children}</ul>;
 }
 
 /**
@@ -330,10 +350,10 @@ export function Seccion({ titulo, n, accion, children, id, sinTarjeta = false }:
   return (
     <section aria-labelledby={id} className="space-y-1">
       <header className="flex min-h-10 items-center gap-2 px-1">
-        <h2 id={id} className="rotul-seccio min-w-0 flex-1 scroll-mt-24">{titulo}{n !== undefined && <span className="ml-1.5 rounded-full bg-bosc px-2 py-0.5 text-[11px] font-bold tracking-normal text-white">{n}</span>}</h2>
+        <h2 id={id} className="min-w-0 flex-1 scroll-mt-24 text-[17px] font-black">{titulo}{n !== undefined && <span className="ml-1.5 rounded-full bg-bosc px-2 py-0.5 text-[11px] font-bold tracking-normal text-white">{n}</span>}</h2>
         {accion}
       </header>
-      {sinTarjeta ? children : <div className="overflow-hidden rounded-2xl border border-linha bg-superficie">{children}</div>}
+      {sinTarjeta ? children : <div className="overflow-hidden rounded-3xl border border-linha bg-superficie">{children}</div>}
     </section>
   );
 }

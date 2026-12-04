@@ -17,7 +17,7 @@ function dias(xs: EntradaRegistro[]): [string, EntradaRegistro[]][] {
 /**
  * Registro de cambios: solo se añade, no se puede «reiniciar» ni ocultar (auditoría inmutable).
  * En la API, de 50 en 50 y filtrado en el servidor. Agrupado por día; cada entrada con su hora.
- * («Reiniciar era demo» está una sola vez, en «Mès».)
+ * («Reiniciar era demo» está una sola vez, en la Consòla.)
  */
 export function VistaRegistro() {
   const { fallo, generacion } = useApp();

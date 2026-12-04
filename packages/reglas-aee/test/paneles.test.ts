@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  agendaMonitor, anularCobros, avanzarLiquidaciones, cobrarConceptos, conceptosPendientes, deudaVencida, familiasConDeuda,
+  agendaMonitor, anularCobros, cifrasInscripcion, avanzarLiquidaciones, cobrarConceptos, conceptosPendientes, deudaVencida, familiasConDeuda,
   guardarLista, liquidacionesPorHacer, marcarSesion, mesMonitor, pagoSesion, plantilla, resumenLiquidacion, saldoConcepto, tareasAdmin,
   validarSubstituciones, type Actor, type EstadoAee, type Resultado,
 } from '../src/index';
@@ -123,5 +123,19 @@ describe('acciones en bloque respetan las reglas individuales', () => {
     expect(r.saltadas?.map(x => x.monitorId)).toContain('m-pau');
     expect(resumenLiquidacion(r.estado, 'm-aina', '2026-11').estado).toBe('Revisada');
     expect(resumenLiquidacion(r.estado, 'm-pau', '2026-11').estado).toBe('Enviada');
+  });
+});
+
+describe('cifras del inicio de la administración', () => {
+  it('alumnado e inscripciones vigentes hoy (sin bajas, otras temporadas ni fuera de fechas)', () => {
+    const s = estadoInicial();
+    const c = cifrasInscripcion(s, AHORA_DEMO.fecha);
+    expect(c.inscripcions).toBeGreaterThan(0);
+    expect(c.alumnes).toBeGreaterThan(0);
+    expect(c.alumnes).toBeLessThanOrEqual(c.inscripcions);
+    const base = s.inscripciones.find(i => i.estado === 'Actiu' && i.temporadaId === s.temporada.id && i.inicio <= AHORA_DEMO.fecha && i.fin >= AHORA_DEMO.fecha)!;
+    const otra = { ...s, inscripciones: [...s.inscripciones, { ...base, id: 'x1', alumnoId: 'a-nou' }, { ...base, id: 'x2', alumnoId: 'a-baixa', estado: 'Baixa' as const },
+      { ...base, id: 'x3', alumnoId: 'a-vielha', temporadaId: 't-vielha' }, { ...base, id: 'x4', alumnoId: 'a-futur', inicio: '2099-01-01' }] };
+    expect(cifrasInscripcion(otra, AHORA_DEMO.fecha)).toEqual({ alumnes: c.alumnes + 1, inscripcions: c.inscripcions + 1 });
   });
 });

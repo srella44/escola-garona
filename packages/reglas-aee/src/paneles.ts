@@ -200,3 +200,14 @@ export function avanzarLiquidaciones(
     aviso: `${hechas} liquidacion(s) → ${destino}.${saltadas.length ? ` Sautades: ${saltadas.map(x => nombre(x.monitorId)).join(', ')}.` : ''}`,
   };
 }
+
+/* ---------- Cifras del inicio de la administración ---------- */
+
+/**
+ * Alumnado inscrito hoy en la temporada activa: inscripciones vigentes (estado «Actiu», inicio ≤ fecha ≤ fin) y
+ * alumnos distintos con alguna. El servidor hace la misma cuenta con una consulta COUNT (sin cargar la tabla).
+ */
+export function cifrasInscripcion(s: Pick<EstadoAee, 'inscripciones' | 'temporada'>, fecha: string): { alumnes: number; inscripcions: number } {
+  const vigentes = s.inscripciones.filter(i => i.temporadaId === s.temporada.id && i.estado === 'Actiu' && i.inicio <= fecha && i.fin >= fecha);
+  return { alumnes: new Set(vigentes.map(i => i.alumnoId)).size, inscripcions: vigentes.length };
+}

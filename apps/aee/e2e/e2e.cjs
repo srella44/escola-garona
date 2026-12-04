@@ -124,8 +124,48 @@ async function salir(page) {
   await page.getByRole('dialog', { name: 'Eth mèn perfil' }).getByRole('button', { name: 'Barrar session' }).click();
   await page.getByRole('button', { name: 'Continuar' }).waitFor();
 }
+/** Pantallas de gestión: dentro de la Consòla (la entrada «Consòla» del menú y, allí, su tarjeta). */
+const DE_CONSOLA = ['Familhes', 'Sessions', 'Activitats', 'Monitors', 'Pagaments', 'Informes'];
 async function irA(page, ancho, seccion) {
-  await page.getByRole('navigation', { name: 'Seccions' }).getByRole('button', { name: seccion, exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Seccions' });
+  if (DE_CONSOLA.includes(seccion)) {
+    await nav.getByRole('button', { name: 'Consòla', exact: true }).click();
+    await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
+    await page.getByRole('main').getByRole('button', { name: new RegExp(`^${seccion}`) }).first().click();
+    return;
+  }
+  await nav.getByRole('button', { name: seccion, exact: true }).click();
+}
+
+/**
+ * Menú (ADR 0015): lo de cada monitor arriba y la Consòla separada, solo para la administración; en el móvil,
+ * «Consòla» en la barra y «Mès» abre el menú completo. Ninguna pantalla de gestión queda fuera de la Consòla.
+ */
+async function comprobarMenu(page, ancho, { admin, imparte }) {
+  const nav = page.getByRole('navigation', { name: 'Seccions' });
+  const consola = await nav.getByRole('button', { name: 'Consòla', exact: true }).count();
+  if (consola !== (admin ? 1 : 0)) throw new Error(`entrada «Consòla»: ${consola} (admin=${admin})`);
+  if (!admin && await page.getByText('Consòla').count()) throw new Error('un monitor ve la Consòla');
+  if (await nav.getByRole('button', { name: 'Es mies classes', exact: true }).count() !== (imparte ? 1 : 0)) throw new Error('«Es mies classes» en el menú');
+  if (!admin) return;
+  if (ancho < 1024) {
+    await nav.getByRole('button', { name: 'Mès', exact: true }).click();
+    const menu = page.getByRole('dialog', { name: 'Menú' });
+    await menu.getByTestId('menu-consola').waitFor();
+    await menu.getByRole('button', { name: 'Barrar eth menú' }).click();
+  } else {
+    await page.getByTestId('menu-consola').waitFor();
+  }
+  await nav.getByRole('button', { name: 'Consòla', exact: true }).click();
+  await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
+  const entradas = await page.getByRole('main').locator('li > button').count();
+  if (entradas !== 13) throw new Error(`Consòla: ${entradas} secciones`);
+  // Una sección de la Consòla lleva la fila de accesos («‹ Consòla» y las demás).
+  await page.getByRole('main').getByRole('button', { name: /^Activitats/ }).click();
+  await page.getByRole('navigation', { name: 'Consòla' }).getByRole('button', { name: /Consòla/ }).click();
+  await page.getByRole('heading', { level: 1, name: 'Consòla' }).waitFor();
+  await nav.getByRole('button', { name: 'Inici', exact: true }).click();
+  await page.getByRole('heading', { name: /^Bon dia, / }).waitFor();
 }
 
 /** El naranja es SOLO para la acción del día (botón central / lateral, `data-accion-dia`): ningún otro botón visible. */
@@ -174,6 +214,7 @@ async function monitor(browser, ancho) {
     // La tarjeta del mes solo informa: «Es mies classes» está una sola vez (en la navegación).
     if (await page.getByRole('main').getByRole('button', { name: /mies classes/ }).count()) throw new Error('«Es mies classes» repetido en el inicio');
     await captura('ara');
+    await comprobarMenu(page, ancho, { admin: false, imparte: true });
   });
   await paso(`${ancho} monitor · pasar lista y sauvar`, async () => {
     await page.getByRole('main').getByRole('button', { name: /Passar/ }).first().click();
@@ -289,9 +330,12 @@ async function administracion(browser, ancho) {
     const tipos = filas.map(f => f.split('\n')[0].replace(/\d+([,.]\d+)?/g, '#'));
     if (new Set(tipos).size !== tipos.length) throw new Error(`tareas repetidas: ${tipos.join(' | ')}`);
     if (!filas.some(f => /^Validar \d+ substitucion/.test(f))) throw new Error(`sin «Validar»: ${tipos.join(' | ')}`);
-    await page.getByRole('main').getByRole('button', { name: /sessions · .*€.*Informes/ }).waitFor();
+    // Las cifras de la AEE en teselas (cada una lleva a su pantalla).
+    await page.getByTestId('cifres').getByRole('button', { name: /Alumnes inscrits/ }).waitFor();
+    await page.getByTestId('cifres').getByRole('button', { name: /Classes de .*€ monitors · Informes/ }).waitFor();
     await soloUnNaranja(page);
     await captura('inici');
+    await comprobarMenu(page, ancho, { admin: true, imparte: false });
   });
   await paso(`${ancho} admin · validar sustituciones en bloque`, async () => {
     const sec = await tarea(page, /^Validar \d+ substitucions?/, 'Substitucions per validar');
@@ -337,7 +381,7 @@ async function administracion(browser, ancho) {
   });
   await paso(`${ancho} admin · pasos de la liquidación del mes`, async () => {
     // «Pagaments» va dentro de «Mès».
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('main').getByRole('button', { name: /^Pagaments/ }).click();
     await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
     await captura('pagaments');
@@ -366,7 +410,7 @@ async function administracion(browser, ancho) {
     console.log(`    (${hechos} paso(s) de liquidación)`);
   });
   await paso(`${ancho} admin · ver un IBAN y verlo en el registro`, async () => {
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('button', { name: /Monitors/ }).first().click();
     // Fila de una línea: se despliega y «Veir ficha» abre la hoja (IBAN, código, eliminar).
     await page.getByRole('button', { name: /Aina Portet/ }).click();
@@ -377,7 +421,7 @@ async function administracion(browser, ancho) {
     if (!/^ES\d{2}( \d{4}){5}$/.test(iban.trim())) throw new Error(`IBAN: ${iban}`);
     await captura('iban');
     await page.getByRole('button', { name: 'Barrar', exact: true }).click();
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('button', { name: /Registre de cambis/ }).click();
     await page.getByPlaceholder(/Filtrar/).fill('IBAN');
     await page.getByTestId('registre').getByText('IBAN consultat').first().waitFor();
@@ -414,20 +458,20 @@ async function administracion(browser, ancho) {
     await soloUnNaranja(page);
     await captura('sessions');
     for (const [t, re, titulo] of [['Activitats', /Activitats/, /^Activitats$/], ['Substitucions', /Substitucions temporaus/, /^Substitucions$/], ['Assistencia', /Assisténcia/, /^Assisténcia$/], ['Informes', /Informes/, /^Informes$/], ['Monitors', /^Monitors/, /^Monitors$/], ['Pagaments', /^Pagaments/, /^Pagaments$/]]) {
-      await irA(page, ancho, 'Mès');
+      await irA(page, ancho, 'Consòla');
       await page.getByRole('main').getByRole('button', { name: re }).first().click();
       await page.getByRole('heading', { level: 1, name: titulo }).waitFor();
       await sinError(t);
       await soloUnNaranja(page);
     }
     await captura('informes');
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('button', { name: /Tarifes dera temporada/ }).click();
     await page.getByRole('dialog', { name: /Tarifes/ }).waitFor();
     await page.getByRole('button', { name: 'Barrar', exact: true }).click();
   });
   await paso(`${ancho} admin · calendari escolar: pujar, interpretacion automatica, correccions, previsio e sauvar`, async () => {
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('main').getByRole('button', { name: /Calendari escolar/ }).click();
     await page.getByRole('heading', { name: 'Calendari escolar' }).waitFor();
     await soloUnNaranja(page);
@@ -508,6 +552,7 @@ async function adminMonitor(browser, ancho) {
     await entrar(page, 'pau.arjo', PIN);
     await page.getByRole('heading', { name: /Bon dia, Pau/ }).waitFor();
     await captura('inici');
+    await comprobarMenu(page, ancho, { admin: true, imparte: true });
     const main = page.getByRole('main');
     // «Passar lista» grande: botón central de la barra (móvil) o de la lateral (escritorio), nunca dentro del inicio.
     const central = ancho < 1024
@@ -672,7 +717,7 @@ async function finals(browser, ancho) {
   const w = await abrir(browser, ancho, 'finals');
   const { page, captura } = w;
   const main = () => page.getByRole('main');
-  const mas = async re => { await irA(page, ancho, 'Mès'); await main().getByRole('button', { name: re }).first().click(); };
+  const mas = async re => { await irA(page, ancho, 'Consòla'); await main().getByRole('button', { name: re }).first().click(); };
   await paso(`${ancho} finals · PWA: manifiesto e iconos`, async () => {
     const m = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
     if (m.short_name !== 'AEE' || m.name !== 'AEE Escòla Garona' || m.display !== 'standalone' || m.start_url !== '/' || m.theme_color !== '#18654c') throw new Error(`manifest: ${JSON.stringify(m)}`);
@@ -910,7 +955,7 @@ async function funcions(browser, ancho) {
     await captura('fiche-istoria');
   });
   await paso(`${ancho} funcions · documents de pagament, IBAN e «Copiar IBAN»`, async () => {
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('main').getByRole('button', { name: /^Pagaments/ }).click();
     await page.getByRole('region', { name: 'Resum deth mes' }).waitFor();
     await page.getByRole('button', { name: 'Mes anterior' }).click();
@@ -943,7 +988,7 @@ async function funcions(browser, ancho) {
     await doc.getByText('Detalh des sessions').waitFor();
     await captura('fuelha');
     await page.getByRole('button', { name: 'Tornar' }).click();
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('button', { name: /Registre de cambis/ }).click();
     await page.getByPlaceholder(/Filtrar/).fill('IBAN');
     await page.getByTestId('registre').getByText('IBAN copiat').first().waitFor();
@@ -980,7 +1025,7 @@ async function funcions(browser, ancho) {
     await aviso(page, /Importat: 2 alumne/);
   });
   await paso(`${ancho} funcions · informe d’assisténcia e CSV`, async () => {
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('main').getByRole('button', { name: /^Assisténcia/ }).click();
     await page.getByRole('heading', { level: 1, name: 'Assisténcia' }).waitFor();
     await page.getByLabel('Des de').selectOption({ index: 0 });
@@ -991,7 +1036,7 @@ async function funcions(browser, ancho) {
     if (!csv.startsWith('﻿Data;Dia;Activitat;') || csv.split('\r\n').length < 5) throw new Error(`CSV: ${csv.slice(0, 60)}`);
   });
   await paso(`${ancho} funcions · «Nau cors»: preparar, prètzi, activitats, calendari e activar`, async () => {
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('main').getByRole('button', { name: /^Nau cors/ }).click();
     await page.getByRole('heading', { level: 1, name: 'Nau cors' }).waitFor();
     await soloUnNaranja(page);
@@ -1016,7 +1061,7 @@ async function funcions(browser, ancho) {
     await page.getByRole('button', { name: 'Revisar e sauvar' }).click();
     await page.getByRole('dialog', { name: 'Sauvar dies non lectius' }).getByRole('button', { name: 'Confirmar' }).click();
     await aviso(page, /apondut|non lectiu/);
-    await irA(page, ancho, 'Mès');
+    await irA(page, ancho, 'Consòla');
     await page.getByRole('main').getByRole('button', { name: /^Nau cors/ }).click();
     await page.getByText(/1 dia\(s\) non lectiu\(s\)/).waitFor();
     await page.getByText(/1 passaràn a inactives/).waitFor();

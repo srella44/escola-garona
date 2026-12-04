@@ -1,4 +1,5 @@
-import { agendaMonitor, mesMonitor, plantilla, tareasAdmin, type EstadoAee } from '@garona/reglas-aee';
+import { agendaMonitor, cifrasInscripcion, mesMonitor, plantilla, tareasAdmin, type EstadoAee } from '@garona/reglas-aee';
+import { estadoInicial } from '@garona/reglas-aee/semilla';
 import { describe, expect, it } from 'vitest';
 import { montar } from './ayuda';
 
@@ -47,6 +48,9 @@ describe('instantáneas de pantalla', () => {
     expect(tareas.substituciones.map(x => x.id)).toEqual(r.datos.substituciones.map((x: { id: string }) => x.id));
     expect(tareas.familias.length).toBe(r.datos.familias.length);
     expect(tareas.liquidaciones.map(x => x.mes)).toEqual(r.datos.liquidaciones.map((x: { mes: string }) => x.mes));
+    // Cifras del inicio: la cuenta COUNT del servidor = la regla sobre la semilla completa.
+    expect(r.datos.cifras).toEqual(cifrasInscripcion(estadoInicial(), r.datos.ahora.fecha));
+    expect(r.datos.cifras.inscripcions).toBeGreaterThan(0);
   });
 
   it('monitores: estado de acceso sin hashes ni códigos', async () => {

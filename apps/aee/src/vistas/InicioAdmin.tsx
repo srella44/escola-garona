@@ -1,25 +1,51 @@
 import { useState, type ReactNode } from 'react';
 import {
-  CalendarRange, Check, ChevronDown, ChevronRight, ClipboardList, HandCoins, Settings2, UserPlus, UserRoundCog, Wallet, X, CalendarPlus, type LucideIcon,
+  CalendarDays, CalendarRange, Check, ChevronDown, ChevronRight, CircleCheckBig, ClipboardList, HandCoins, PiggyBank, Settings2, Shield, UserPlus,
+  UserRoundCog, Users, Wallet, X, CalendarPlus, type LucideIcon,
 } from 'lucide-react';
-import { ConPantalla, useDatos } from '../datos';
+import { ConPantalla, useDatos, useLectura } from '../datos';
 import {
   MESES, euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, resumenesMes, tareasAdmin,
 } from '@garona/reglas-aee';
 import { useNav } from '../App';
-import { Avatar, Boton, Etiqueta, Saludo, TXT_LIQ } from '../ui';
-import { MiClaseAdmin } from './Ara';
+import { Avatar, Boton, Etiqueta, Tesela, TXT_LIQ } from '../ui';
+import { BloqueMonitor, RotuloBloque, SaludoInicio, tieneClaseHoy } from './Ara';
 import { ChipFecha } from './comun';
 import { HojaCrubar } from './VistaFamilias';
+import { COLOR_CONSOLA } from '../menu';
 
 /**
- * Inicio de la administración: «Per hèr», una fila por tipo de tarea (cada una UNA vez, con su
- * cifra). Tocar la fila abre su lista con las acciones rápidas (validar, aprobar, cobrar…) o lleva
- * a su pantalla. Debajo, una sola línea con las cifras del mes (a «Informes»). Nada se repite.
- * Quien además da clases ve primero su clase de hoy (si la tiene) y, otros días, la próxima.
+ * Inicio de la administración, en dos columnas en la tableta apaisada y el escritorio (una en el móvil):
+ * «Per hèr» (una fila por tipo de tarea, cada una UNA vez; tocarla abre su lista con las acciones rápidas o
+ * lleva a su pantalla) y las cifras de la AEE en teselas (alumnado inscrito, por cobrar, cobrado y clases del
+ * mes), bajo el rótulo «Consòla». Quien además da clases tiene el bloque «Es mies classes» (su tarjeta «Ara»):
+ * primero los días con clase; los otros días, después de «Per hèr».
  */
 export function InicioAdmin() {
-  return <ConPantalla p={{ p: 'inici' }}><InicioAdminIn /></ConPantalla>;
+  const { imparte, yo } = useNav();
+  // Lo del monitor se lee aparte (pantalla «ara»); si no llega, el inicio sigue con lo de la administración.
+  const ara = useLectura(imparte ? { p: 'ara' } : null);
+  const conClase = !!ara.d && tieneClaseHoy(ara.d.estado, yo.id, ara.d.ahora);
+  const monitor = imparte && ara.d && (
+    <ConPantalla p={{ p: 'ara' }} compacto>
+      <div className="space-y-4">
+        <RotuloBloque icono={CalendarDays} color="#18654c">Es mies classes</RotuloBloque>
+        <BloqueMonitor compacto />
+      </div>
+    </ConPantalla>
+  );
+  return (
+    <ConPantalla p={{ p: 'inici' }}>
+      <div className="space-y-5">
+        <SaludoInicio />
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          {monitor && conClase && <div>{monitor}</div>}
+          <InicioAdminIn conMonitor={!!monitor} />
+          {monitor && !conClase && <div>{monitor}</div>}
+        </div>
+      </div>
+    </ConPantalla>
+  );
 }
 
 interface Tarea {
@@ -60,7 +86,7 @@ function mesesEnLinea(ms: string[]): string {
   return `${nombres.slice(0, -1).join(', ')} e ${nombres.at(-1)} ${ms[0].slice(0, 4)}`;
 }
 
-function InicioAdminIn() {
+function InicioAdminIn({ conMonitor }: { conMonitor: boolean }) {
   const { estado, ahora, hacer, extra } = useDatos();
   const { ir, imparte, abrirLista, yo } = useNav();
   const t = tareasAdmin(estado, ahora);
@@ -268,63 +294,82 @@ function InicioAdminIn() {
   const vistas = totes ? lista : lista.slice(0, VISIBLES);
   const sesiones = rs.reduce((n, r) => n + r.sesiones, 0);
 
-  return (
-    <div className="mx-auto max-w-2xl space-y-3">
-      <Saludo titulo={`Bon dia, ${yo.nombre.split(' ')[0]}`} sub={`${fechaTxt(ahora.fecha)} · ${ahora.hora}`} />
+  const crubado = estado.cobros.filter(c => !c.anulado && c.fecha.startsWith(mes)).reduce((n, c) => n + c.importe, 0);
+  const cifras = extra.cifras as { alumnes: number; inscripcions: number } | undefined;
+  const nombreMes = MESES[Number(mes.slice(5, 7)) - 1];
 
-      {/* Quien también da clases: los días con clase, su clase va primero. */}
-      {imparte && <ConPantalla p={{ p: 'ara' }} compacto><MiClaseAdmin cuando="clase" /></ConPantalla>}
-
-      <section aria-labelledby="per-her" className="space-y-1">
-        <h2 id="per-her" className="rotul-seccio flex min-h-10 items-center px-1">Per hèr</h2>
-        <ul className="divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-superficie" data-testid="per-her">
-          {vistas.map(x => {
-            const abierto = abierta === x.id;
-            return (
-              <li key={x.id}>
-                <button type="button" onClick={() => (x.panel ? setAbierta(abierto ? null : x.id) : x.ir?.())}
-                  aria-expanded={x.panel ? abierto : undefined} aria-controls={x.panel ? `tarea-${x.id}` : undefined}
-                  className={`flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-fons ${abierto ? 'bg-fons' : ''}`}>
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-bosc-suau text-bosc"><x.icono size={19} aria-hidden /></span>
-                  <span className="min-w-0 flex-1">
-                    <b className="block text-[15px] leading-snug">{x.titulo}</b>
-                    {x.detalle && <span className="mt-0.5 block truncate text-xs leading-snug text-suau">{x.detalle}</span>}
-                  </span>
-                  {x.panel
-                    ? <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`} />
-                    : <ChevronRight size={18} aria-hidden className="shrink-0 text-suau" />}
-                </button>
-                {abierto && x.panel && (
-                  <div id={`tarea-${x.id}`} role="region" aria-label={x.etiqueta} className="border-t border-linha bg-fons/50">{x.panel}</div>
-                )}
-              </li>
-            );
-          })}
-          {lista.length > VISIBLES && (
-            <li>
-              <button type="button" onClick={() => setTotes(!totes)} aria-expanded={totes}
-                className="flex min-h-12 w-full items-center justify-center gap-1 text-sm font-semibold text-bosc hover:bg-fons">
-                {totes ? 'Veir mens' : `Veir totes (${lista.length})`}
-                <ChevronDown size={16} aria-hidden className={`transition-transform motion-reduce:transition-none ${totes ? 'rotate-180' : ''}`} />
+  const perHer = (
+    <section aria-labelledby="per-her" className="space-y-2">
+      <h2 id="per-her" className="flex min-h-8 items-center px-1 text-lg font-black">Per hèr</h2>
+      <ul className="space-y-2" data-testid="per-her">
+        {vistas.map(x => {
+          const abierto = abierta === x.id;
+          return (
+            <li key={x.id} className="overflow-hidden rounded-3xl border-2 border-linha bg-superficie">
+              <button type="button" onClick={() => (x.panel ? setAbierta(abierto ? null : x.id) : x.ir?.())}
+                aria-expanded={x.panel ? abierto : undefined} aria-controls={x.panel ? `tarea-${x.id}` : undefined}
+                className={`flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-fons ${abierto ? 'bg-fons' : ''}`}>
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-bosc-suau text-bosc"><x.icono size={19} aria-hidden /></span>
+                <span className="min-w-0 flex-1">
+                  <b className="block text-[15px] font-extrabold leading-snug">{x.titulo}</b>
+                  {x.detalle && <span className="mt-0.5 block truncate text-xs leading-snug text-suau">{x.detalle}</span>}
+                </span>
+                {x.panel
+                  ? <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`} />
+                  : <ChevronRight size={18} aria-hidden className="shrink-0 text-suau" />}
               </button>
+              {abierto && x.panel && (
+                <div id={`tarea-${x.id}`} role="region" aria-label={x.etiqueta} className="border-t border-linha bg-fons/50">{x.panel}</div>
+              )}
             </li>
-          )}
-          {!lista.length && (
-            <li className="flex min-h-14 items-center px-4 py-3 font-bold text-ok">Tot en orde ✓</li>
-          )}
-        </ul>
-      </section>
+          );
+        })}
+        {lista.length > VISIBLES && (
+          <li>
+            <button type="button" onClick={() => setTotes(!totes)} aria-expanded={totes}
+              className="flex min-h-11 w-full items-center justify-center gap-1 rounded-2xl text-sm font-extrabold text-bosc hover:bg-bosc-suau">
+              {totes ? 'Veir mens' : `Veir totes (${lista.length})`}
+              <ChevronDown size={16} aria-hidden className={`transition-transform motion-reduce:transition-none ${totes ? 'rotate-180' : ''}`} />
+            </button>
+          </li>
+        )}
+        {!lista.length && (
+          <li className="flex min-h-14 items-center gap-2 rounded-3xl border-2 border-dashed border-linha px-4 py-3 font-bold text-ok">
+            <CircleCheckBig size={19} aria-hidden /> Tot en orde ✓
+          </li>
+        )}
+      </ul>
+    </section>
+  );
 
-      {/* Quien también da clases, los días sin clase: la próxima, en una línea. */}
-      {imparte && <ConPantalla p={{ p: 'ara' }} compacto><MiClaseAdmin cuando="sin-clase" /></ConPantalla>}
-
-      {/* Las cifras del mes en una sola línea (el detalle, en «Informes»). */}
-      <button type="button" onClick={() => ir('informes')} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-linha bg-superficie px-4 py-2.5 text-left text-sm hover:bg-fons">
-        <span className="min-w-0 flex-1"><b className="capitalize">{MESES[Number(mes.slice(5, 7)) - 1]}</b><span className="text-suau"> · {pl(sesiones, 'session', 'sessions')} · {euros(rs.reduce((n, r) => n + r.total, 0))}</span></span>
-        <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-bosc">Informes <ChevronRight size={15} aria-hidden /></span>
-      </button>
-
-      {crubar && <HojaCrubar alumnoId={crubar} cerrar={() => setCrubar(null)} />}
+  // Cifras de la AEE: cada tesela lleva a su pantalla de la Consòla.
+  const teselas = (
+    <div className="grid grid-cols-2 gap-3" data-testid="cifres">
+      {cifras && <Tesela icono={Users} color="#18654c" titulo="Alumnes inscrits" valor={cifras.alumnes} nota={pl(cifras.inscripcions, 'inscripcion', 'inscripcions')} onClick={() => ir('familhes')} />}
+      <Tesela icono={HandCoins} color="#9a5a00" titulo="Per crubar" valor={euros(deuda)} tono={deuda ? 'avis' : 'ok'}
+        nota={deuda ? pl(t.familias.length, 'familha', 'familhes') : 'Cap familha damb deute'} onClick={() => ir('familhes', { filtro: 'deute' })} />
+      <Tesela icono={PiggyBank} color="#0f7c86" titulo={`Crubat en ${nombreMes}`} valor={euros(crubado)} nota="Crubaments deth mes" onClick={() => ir('informes')} />
+      <Tesela icono={CalendarDays} color="#2f5fb3" titulo={`Classes de ${nombreMes}`} valor={sesiones}
+        nota={`${euros(rs.reduce((n, r) => n + r.total, 0))} monitors · Informes`} onClick={() => ir('informes')} />
     </div>
+  );
+
+  const hoja = crubar && <HojaCrubar alumnoId={crubar} cerrar={() => setCrubar(null)} />;
+  if (conMonitor) {
+    return (
+      <div className="space-y-4">
+        <RotuloBloque icono={Shield} color={COLOR_CONSOLA}>Consòla</RotuloBloque>
+        {perHer}
+        {teselas}
+        {hoja}
+      </div>
+    );
+  }
+  // Solo administración: «Per hèr» en la columna ancha y las cifras al lado.
+  return (
+    <>
+      <div>{perHer}</div>
+      <div className="space-y-4">{teselas}{hoja}</div>
+    </>
   );
 }

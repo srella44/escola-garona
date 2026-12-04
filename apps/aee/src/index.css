@@ -115,3 +115,35 @@ body:has(.doc-impresion) #root { display: none; }
   .firma, .firma.firmant { opacity: 1; transform: none; animation: none; }
   .passa-lista, .passa-lista.present { transition: none; animation: none; }
 }
+
+/*
+ * Estructura hermana de Scenaris (menú, barra inferior, tarjeta «Ara»), con la paleta de la AEE.
+ * `--g`: color del grupo del menú o de la Consòla; `--act`: color de la actividad (util.ts · colorActividad).
+ */
+.inclinat-e { transform: rotate(-5deg); }
+.inclinat-d { transform: rotate(5deg); }
+.menu-g-icono { color: var(--g); }
+.menu-g-cap { color: color-mix(in srgb, var(--g) 55%, var(--color-tinta)); }
+.menu-g-cap:hover, .menu-g-cap-activo { background: color-mix(in srgb, var(--g) 8%, #fff); }
+.menu-g-items { border-left: 3px solid color-mix(in srgb, var(--g) 35%, #fff); }
+.menu-sub:hover { background: color-mix(in srgb, var(--g) 7%, #fff); }
+.menu-sub-activo { background: color-mix(in srgb, var(--g) 16%, #fff); color: var(--color-tinta); box-shadow: inset 4px 0 0 var(--g); }
+.tinta-g { color: var(--g); }
+.fons-g { background: color-mix(in srgb, var(--g) 12%, #fff); color: var(--g); }
+.vora-g:hover { border-color: color-mix(in srgb, var(--g) 40%, #fff); }
+/* Barra inferior: esquinas redondas arriba y el botón de la acción del día un poco girado (como Scenaris). */
+.nav-baix { border-radius: 28px 28px 0 0; box-shadow: 0 -6px 22px rgb(23 36 31 / 0.09); }
+.nav-fab { transform: rotate(-8deg); box-shadow: 0 0 0 5px #fff, 0 10px 20px -6px rgb(201 78 31 / 0.55); }
+.nav-fab > svg { transform: rotate(8deg); }
+/* Tarjeta «Ara» del inicio: fondo suave del color de la actividad y barra de progreso rayada. */
+.ara { background: color-mix(in srgb, var(--act, var(--color-bosc)) 10%, #fff); border: 2px solid color-mix(in srgb, var(--act, var(--color-bosc)) 26%, #fff); }
+.ara-eyebrow { color: color-mix(in srgb, var(--act, var(--color-bosc)) 80%, #000); }
+.ara-icono { background: var(--act, var(--color-bosc)); color: #fff; box-shadow: 0 8px 16px -6px var(--act, var(--color-bosc)); }
+.ara-barra { background: color-mix(in srgb, var(--act, var(--color-bosc)) 22%, #fff); }
+.ara-barra > span { background: repeating-linear-gradient(-45deg, var(--act, var(--color-bosc)) 0 8px, color-mix(in srgb, var(--act, var(--color-bosc)) 78%, #fff) 8px 16px); }
+.punt-act { background: var(--act, var(--color-bosc)); }
+.puja { animation: puja .22s ease-out; }
+@keyframes puja { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .puja { animation: none; } .nav-fab, .nav-fab > svg, .inclinat-e, .inclinat-d { transform: none; } }
+/* Rótulo de un bloque del menú lateral. */
+.rotul-menu { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-suau); }

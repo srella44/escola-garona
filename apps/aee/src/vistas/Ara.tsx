@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import { CalendarClock, CalendarDays, ChevronRight, Clock, Users, Wallet } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronRight, Clock, House, Sun, Users, Wallet } from 'lucide-react';
 import {
   DIAS, MESES, diaSemana, euros, fechaTxt, horasTxt, mesDe, nombreActividad, nombreMonitor, plantilla, agendaMonitor, mesMonitor,
   type Sesion, type FaseClase,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
 import { useNav } from '../App';
-import { ChipFosc, Estadistica, Etiqueta, Rotulo, Saludo, Seccion, TarjetaFosca, type Tono } from '../ui';
+import { Etiqueta, Saludo, Seccion, Tesela, type Tono } from '../ui';
+import { colorActividad, varCss } from '../util';
 import { AvisoIban, ChipFecha } from './comun';
 
 const FASE: Record<FaseClase, { t: (s: Sesion) => string; tono: Tono }> = {
@@ -18,51 +19,63 @@ const FASE: Record<FaseClase, { t: (s: Sesion) => string; tono: Tono }> = {
 const ROTULO: Record<FaseClase, string> = {
   'en-curso': 'Classa d’ara', 'lista-pendiente': 'Lista d’aué per passar', 'mas-tarde': 'Pròxima classa', hecha: 'Classa d’aué',
 };
-const CHIP: Record<FaseClase, 'ok' | 'avis' | 'neutro'> = { 'en-curso': 'ok', 'lista-pendiente': 'avis', 'mas-tarde': 'neutro', hecha: 'neutro' };
 
 /** «Dimars 24/11» */
 const diaYFecha = (f: string) => `${DIAS[diaSemana(f)]} ${Number(f.slice(8, 10))}/${Number(f.slice(5, 7))}`;
+const nombreCorto = (n: string) => n.split(' ')[0];
+
+/** Saludo del inicio: «Bon dia, Aina!» y, en versalitas, AEE · fecha · hora. */
+export function SaludoInicio() {
+  const { yo } = useNav();
+  const { ahora } = useDatos();
+  return <Saludo titulo={`Bon dia, ${nombreCorto(yo.nombre)}!`} sub={<><span className="text-bosc">AEE</span> · {fechaTxt(ahora.fecha)} · {ahora.hora}</>} />;
+}
+
+/** Rótulo de un bloque del inicio («Es mies classes», «Consòla»), con el color de su zona del menú. */
+export function RotuloBloque({ icono: Icono, color, children }: { icono: typeof House; color: string; children: ReactNode }) {
+  return (
+    <h2 className="tinta-g flex min-h-8 items-center gap-2 px-1 text-[13px] font-black uppercase tracking-wider" style={varCss('--g', color)}>
+      <Icono size={16} aria-hidden />{children}
+    </h2>
+  );
+}
 
 /**
- * «Ara»: inicio del monitor. Responde a «¿qué tengo ahora?» sin elegir actividad:
- * la clase en curso (o la siguiente) en la tarjeta oscura (toda ella abre su lista; «Passar lista»
- * grande ya está en el botón central de la barra o en la lateral), las listas
- * que quedan por pasar y las próximas clases. El resumen del mes, al lado, a un toque.
+ * Inicio del monitor (pantalla «ara»): responde a «¿qué tengo ahora?». En una columna (móvil) o dos (tableta
+ * apaisada y escritorio): la clase de ahora en la tarjeta «Ara» del color de la actividad (o un vacío amable si
+ * hoy no hay clase), lo que queda por pasar, y al lado el mes y las próximas clases. «Passar lista» es el botón
+ * grande de la barra (no se repite aquí).
  */
 export function Ara() {
   return <ConPantalla p={{ p: 'ara' }}><AraIn /></ConPantalla>;
 }
 
 function AraIn() {
-  const { yo } = useNav();
-  const { ahora } = useDatos();
   return (
-    <div className="mx-auto max-w-4xl space-y-3">
-      <Saludo titulo={`Bon dia, ${yo.nombre.split(' ')[0]}`} sub={`${fechaTxt(ahora.fecha)} · ${ahora.hora}`} />
+    <div className="space-y-5">
+      <SaludoInicio />
       <AvisoIban />
-      <BloqueAra lateral={<ResumenMesCorto />} />
-      <Proximas />
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div className="space-y-4"><BloqueMonitor /></div>
+        <div className="space-y-4"><ResumenMes /><Proximas /></div>
+      </div>
     </div>
   );
 }
 
 /**
- * La clase de ahora (tarjeta oscura) + resto de hoy + listas atrasadas. También se usa en el
- * inicio de quien es administrador y monitor (`compacto`). `lateral` va junto a la tarjeta oscura.
+ * Lo del día del monitor: tarjeta «Ara» (o «Aué non as classes»), el resto de hoy y las listas atrasadas.
+ * También en el inicio de quien es administrador y monitor (con `compacto`, menos filas).
  */
-export function BloqueAra({ compacto = false, lateral }: { compacto?: boolean; lateral?: ReactNode }) {
+export function BloqueMonitor({ compacto = false }: { compacto?: boolean }) {
   const { yo, abrirLista } = useNav();
   const { estado, ahora } = useDatos();
   const a = agendaMonitor(estado, yo.id, ahora);
   const resto = a.hoy.filter(x => x.ses.id !== a.foco?.ses.id);
   const max = compacto ? 3 : 6;
-
-  const hero = a.foco
-    ? <Foco ses={a.foco.ses} fase={a.foco.fase} />
-    : <SinClase />;
   return (
     <>
-      {lateral ? <div className="grid gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">{hero}{lateral}</div> : hero}
+      {a.foco ? <TarjetaAra ses={a.foco.ses} fase={a.foco.fase} /> : <SinClase />}
       {resto.length > 0 && (
         <Seccion titulo="Aué tanben" n={resto.length}>
           <ul className="divide-y divide-linha">
@@ -89,97 +102,96 @@ export function BloqueAra({ compacto = false, lateral }: { compacto?: boolean; l
   );
 }
 
+/** ¿Tiene hoy alguna clase? (para ordenar el inicio de quien es administrador y monitor). */
+export function tieneClaseHoy(estado: Parameters<typeof agendaMonitor>[0], monitorId: string, ahora: Parameters<typeof agendaMonitor>[2]) {
+  return !!agendaMonitor(estado, monitorId, ahora).foco;
+}
+
 /**
- * Inicio de quien es administrador y monitor (dentro de la pantalla «ara»). Con `cuando="clase"`
- * (días con clase): su clase de hoy como tarjeta verde informativa, sin botón («Passar lista» es
- * el botón central). Con `cuando="sin-clase"`: una línea con la próxima clase. En los dos, si le
- * quedan listas de días anteriores, una línea que lleva a «Es mies classes d’aué».
+ * Tarjeta «Ara» (como la de Scenaris): fondo suave del color de la actividad, su inicial en una pastilla girada,
+ * la hora, el grupo y, cuando la lista ya está abierta, la barra de lo marcado. Solo informa: la lista se pasa
+ * con el botón «Passar lista» de la barra.
  */
-export function MiClaseAdmin({ cuando }: { cuando: 'clase' | 'sin-clase' }) {
-  const { yo, ir } = useNav();
-  const { estado, ahora } = useDatos();
-  const a = agendaMonitor(estado, yo.id, ahora);
-  if (!!a.foco !== (cuando === 'clase')) return null;
-  const resto = a.hoy.filter(x => x.ses.id !== a.foco?.ses.id);
-  const p = a.proximas[0];
-  const n = a.listasPendientes.length;
-  return (
-    <div className="space-y-2">
-      {a.foco
-        ? <Foco ses={a.foco.ses} fase={a.foco.fase}
-            pie={resto.length > 0 && <>Aué tanben: {resto.map(x => `${nombreActividad(estado, x.ses.actividadId)} ${x.ses.inicio}`).join(' · ')}</>} />
-        : (
-          <p className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-linha bg-superficie px-4 py-2.5 text-sm" data-testid="proxima-classa">
-            <CalendarClock size={17} className="shrink-0 text-bosc" aria-hidden />
-            <span className="min-w-0"><span className="text-suau">Pròxima classa: </span>
-              {p ? <b>{nombreActividad(estado, p.actividadId)} · {diaYFecha(p.fecha)} · {p.inicio}</b> : <b>cap enes pròplèus dies</b>}</span>
-          </p>
-        )}
-      {n > 0 && (
-        <button type="button" onClick={() => ir('ara')} className="flex min-h-12 w-full items-center gap-2.5 rounded-2xl border border-linha bg-superficie px-4 py-2.5 text-left text-sm hover:bg-fons">
-          <span className="min-w-0 flex-1"><b>{n === 1 ? '1 lista pendenta' : `${n} listes pendentes`}</b><span className="text-suau"> des mies classes</span></span>
-          <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** Sin clase hoy: la tarjeta oscura dice cuándo es la próxima (y que «Passar lista» saldrá ese día). */
-function SinClase() {
-  const { yo } = useNav();
-  const { estado, ahora } = useDatos();
-  const siguiente = agendaMonitor(estado, yo.id, ahora).proximas[0];
-  return (
-    <TarjetaFosca etiqueta="Pròxima classa" className="flex flex-col">
-      <Rotulo claro icono={CalendarClock}>Pròxima classa</Rotulo>
-      {siguiente ? <>
-        <h3 className="mt-2 text-xl font-bold leading-tight">{nombreActividad(estado, siguiente.actividadId)}</h3>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/85">
-          <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} aria-hidden />{diaYFecha(siguiente.fecha)}</span>
-          <span className="inline-flex items-center gap-1.5"><Clock size={14} aria-hidden />{siguiente.inicio}–{siguiente.fin}</span>
-        </p>
-      </> : <p className="mt-2 text-lg font-bold">Cap classa programada enes pròplèus dies.</p>}
-      <p className="mt-4 rounded-xl bg-white/10 px-3 py-2.5 text-sm text-white/85">Aué non as classes. «Passar lista» apareisherà aciu eth dia dera classa.</p>
-    </TarjetaFosca>
-  );
-}
-
-function Foco({ ses, fase, pie }: { ses: Sesion; fase: FaseClase; pie?: ReactNode }) {
+function TarjetaAra({ ses, fase }: { ses: Sesion; fase: FaseClase }) {
   const { estado, ahora } = useDatos();
   const act = estado.actividades.find(x => x.id === ses.actividadId);
   const filas = plantilla(estado, ses);
   const aProva = filas.filter(f => f.prueba).length;
+  const marcados = filas.filter(f => f.estado !== 'Pendent').length;
   const presentes = filas.filter(f => f.estado === 'PRESENT').length;
-  const abierta = fase !== 'mas-tarde';
   const nombre = nombreActividad(estado, ses.actividadId);
   return (
-    // Solo informativa: «Passar lista» está en el botón central de abajo (sin duplicar la acción).
-    <TarjetaFosca etiqueta="Classa d’ara" className="flex flex-col">
+    <section className="ara rounded-[1.75rem] p-4 sm:p-5" style={varCss('--act', colorActividad(ses.actividadId))} aria-label="Classa d’ara">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Rotulo claro icono={CalendarClock}>{ROTULO[fase]}</Rotulo>
-        <ChipFosc tono={CHIP[fase]}>
-          {fase === 'en-curso' && <span className="relative flex size-2" aria-hidden><span className="absolute inline-flex size-full animate-ping rounded-full bg-bosc opacity-70 motion-reduce:animate-none" /><span className="relative inline-flex size-2 rounded-full bg-bosc" /></span>}
-          {FASE[fase].t(ses)}
-        </ChipFosc>
+        <p className="ara-eyebrow flex items-center gap-2 text-[11.5px] font-black uppercase tracking-[0.1em]">
+          <span className="relative flex size-2" aria-hidden>
+            {fase === 'en-curso' && <span className="punt-act absolute inline-flex size-full animate-ping rounded-full opacity-70 motion-reduce:animate-none" />}
+            <span className="punt-act relative inline-flex size-2 rounded-full" />
+          </span>
+          {ROTULO[fase]}
+        </p>
+        <Etiqueta tono={FASE[fase].tono}>{FASE[fase].t(ses)}</Etiqueta>
       </div>
-      <div className="mt-1 flex items-center gap-3">
-        <h3 className="min-w-0 flex-1 truncate text-xl font-bold leading-tight tracking-tight">{nombre}</h3>
+      <div className="mt-3 flex items-center gap-3.5">
+        <span className="ara-icono inclinat-d grid size-14 shrink-0 place-items-center rounded-[22px] text-2xl font-black" aria-hidden>{nombre.charAt(0)}</span>
+        <div className="min-w-0">
+          <h3 className="text-[1.35rem] font-black leading-tight">{nombre}</h3>
+          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm font-semibold text-suau">
+            <span className="inline-flex items-center gap-1"><CalendarDays size={14} aria-hidden />{ses.fecha === ahora.fecha ? 'Aué' : diaYFecha(ses.fecha)}</span>
+            <span className="inline-flex items-center gap-1"><Clock size={14} aria-hidden />{ses.inicio}–{ses.fin}</span>
+            {act && <span className="inline-flex items-center gap-1"><Users size={14} aria-hidden />{act.grupo}</span>}
+          </p>
+        </div>
       </div>
-      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-white/85">
-        <span className="inline-flex items-center gap-1"><CalendarDays size={13} aria-hidden />{ses.fecha === ahora.fecha ? 'Aué' : diaYFecha(ses.fecha)}</span>
-        <span className="inline-flex items-center gap-1"><Clock size={13} aria-hidden />{ses.inicio}–{ses.fin}</span>
-        {act && <span className="inline-flex items-center gap-1"><Users size={13} aria-hidden />{act.grupo}</span>}
+      <p className="mt-3 flex flex-wrap gap-1.5">
+        <Etiqueta>{filas.length - aProva} inscrits</Etiqueta>
+        {aProva > 0 && <Etiqueta tono="lila">{aProva} a pròva</Etiqueta>}
+        {ses.substitucion && <Etiqueta tono="lila">Substituïsses a {nombreMonitor(estado, ses.titularId)}</Etiqueta>}
       </p>
-      <p className="mt-2 flex flex-wrap gap-1.5">
-        <ChipFosc>{filas.length - aProva} inscrits</ChipFosc>
-        {aProva > 0 && <ChipFosc tono="lila">{aProva} a pròva</ChipFosc>}
-        {ses.substitucion && <ChipFosc tono="lila">Substituïsses a {nombreMonitor(estado, ses.titularId)}</ChipFosc>}
-        {fase === 'hecha' && <ChipFosc tono="ok">{presentes} de {filas.length} presents</ChipFosc>}
-      </p>
-      {!abierta && <p className="mt-2 rounded-xl bg-white/10 px-3 py-2 text-[13px] text-white/85">Era lista se dubrís a {ses.inicio}.</p>}
-      {pie && <p className="mt-2 text-[13px] text-white/85">{pie}</p>}
-    </TarjetaFosca>
+      {fase === 'mas-tarde'
+        ? <p className="mt-3 rounded-2xl bg-white/70 px-3 py-2.5 text-sm font-semibold text-suau">Era lista se dubrís a {ses.inicio}.</p>
+        : filas.length > 0 && (
+          <div className="mt-3.5">
+            <div className="mb-1.5 flex justify-between gap-2 text-sm">
+              <span><b className="font-black">{marcados} de {filas.length}</b> marcats</span>
+              {fase === 'hecha' && <span className="font-semibold text-suau">{presentes} presents</span>}
+            </div>
+            <div className="ara-barra h-3 overflow-hidden rounded-full" role="progressbar" aria-label="Lista marcada" aria-valuemin={0} aria-valuemax={filas.length} aria-valuenow={marcados}>
+              <span className="block h-full rounded-full" style={{ width: `${Math.max(marcados ? 4 : 0, (marcados / filas.length) * 100)}%` }} />
+            </div>
+          </div>
+        )}
+    </section>
+  );
+}
+
+/** Hoy sin clase: un vacío amable con la próxima clase (con su color) o que no hay ninguna estos días. */
+function SinClase() {
+  const { yo } = useNav();
+  const { estado, ahora } = useDatos();
+  const p = agendaMonitor(estado, yo.id, ahora).proximas[0];
+  return (
+    <section className="ara rounded-[1.75rem] p-4 sm:p-5" data-testid="proxima-classa" aria-label="Pròxima classa">
+      <div className="flex items-center gap-3.5">
+        <span className="ara-icono inclinat-d grid size-14 shrink-0 place-items-center rounded-[22px]" aria-hidden><Sun size={28} /></span>
+        <div className="min-w-0">
+          <h3 className="text-[1.35rem] font-black leading-tight">Aué non as classes</h3>
+          <p className="mt-0.5 text-sm font-semibold text-suau">«Passar lista» apareisherà eth dia dera classa.</p>
+        </div>
+      </div>
+      <div className="mt-3.5 flex min-h-14 items-center gap-3 rounded-2xl bg-white/80 px-3 py-2">
+        <CalendarClock size={20} className="shrink-0 text-bosc" aria-hidden />
+        {p ? (
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block text-xs font-bold uppercase tracking-wide text-suau">Pròxima classa</span>
+            <span className="flex items-center gap-1.5 font-bold">
+              <span className="punt-act size-2.5 shrink-0 rounded-full" style={varCss('--act', colorActividad(p.actividadId))} aria-hidden />
+              <span className="truncate">{nombreActividad(estado, p.actividadId)} · {diaYFecha(p.fecha)} · {p.inicio}</span>
+            </span>
+          </span>
+        ) : <span className="text-sm font-bold">Cap classa programada enes pròplèus dies.</span>}
+      </div>
+    </section>
   );
 }
 
@@ -191,7 +203,10 @@ export function FilaClase({ ses, detalle, tono, accion, onClick, fecha = false }
         ? <ChipFecha fecha={ses.fecha} hoy={ses.fecha === ahora.fecha} />
         : <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-fons text-sm font-bold ring-1 ring-linha">{ses.inicio}</span>}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[15px]">{nombreActividad(estado, ses.actividadId)}</b>
+        <b className="flex items-center gap-1.5 text-[15px]">
+          <span className="punt-act size-2 shrink-0 rounded-full" style={varCss('--act', colorActividad(ses.actividadId))} aria-hidden />
+          <span className="truncate">{nombreActividad(estado, ses.actividadId)}</span>
+        </b>
         <span className="mt-0.5 block truncate text-xs text-suau">{tono ? <Etiqueta tono={tono}>{detalle}</Etiqueta> : detalle}</span>
       </span>
       {accion
@@ -201,20 +216,22 @@ export function FilaClase({ ses, detalle, tono, accion, onClick, fecha = false }
   );
 }
 
-/** Tarjeta del mes (como «Plantilha» en Mister): solo informa; «Es mies classes» ya está en la barra. */
-function ResumenMesCorto() {
-  const { yo } = useNav();
+/** El mes del monitor en una tarjeta: lo que lleva ganado (y lo que espera validación); lleva a su mes. */
+function ResumenMes() {
+  const { yo, ir } = useNav();
   const { estado, ahora } = useDatos();
   const mes = mesDe(ahora.fecha);
   const { r, estimadoEspera } = mesMonitor(estado, yo.id, mes);
   return (
-    <Estadistica icono={Wallet} titulo={`Aguest mes · ${MESES[Number(mes.slice(5, 7)) - 1]}`} valor={euros(r.total)}
-      nota={`${r.sesiones} sessions · ${horasTxt(r.minutos)}`}
-      pie={estimadoEspera ? `+${euros(estimadoEspera)} per validar` : undefined} tono="avis" />
+    <div className="grid grid-cols-2 gap-3">
+      <Tesela icono={Wallet} color="#9a5a00" titulo={`Aguest mes · ${MESES[Number(mes.slice(5, 7)) - 1]}`} valor={euros(r.total)}
+        nota={estimadoEspera ? `+${euros(estimadoEspera)} per validar` : 'Totes validades'} onClick={() => ir('mes')} />
+      <Tesela icono={Clock} color="#2f5fb3" titulo="Classes deth mes" valor={r.sesiones} nota={horasTxt(r.minutos)} onClick={() => ir('mes')} />
+    </div>
   );
 }
 
-/** Próximas clases: lista corta (fecha, actividad y hora), sin tarjetas cortadas por el borde. */
+/** Próximas clases: lista corta con la fecha y el color de la actividad. */
 function Proximas() {
   const { yo } = useNav();
   const { estado, ahora } = useDatos();
@@ -228,10 +245,13 @@ function Proximas() {
           <li key={p.clave} className="flex min-h-14 items-center gap-3 px-3 py-2">
             <ChipFecha fecha={p.fecha} />
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] leading-tight">{nombreActividad(estado, p.actividadId)}</b>
+              <b className="flex items-center gap-1.5 text-[15px] leading-tight">
+                <span className="punt-act size-2 shrink-0 rounded-full" style={varCss('--act', colorActividad(p.actividadId))} aria-hidden />
+                <span className="truncate">{nombreActividad(estado, p.actividadId)}</span>
+              </b>
               <span className="mt-0.5 block text-xs text-suau">{DIAS[diaSemana(p.fecha)]} · {p.inicio}–{p.fin}</span>
             </span>
-            {p.substitucion && <Etiqueta tono="lila">Substituïsses a {nombreMonitor(estado, p.titularId).split(' ')[0]}</Etiqueta>}
+            {p.substitucion && <Etiqueta tono="lila">Substituïsses a {nombreCorto(nombreMonitor(estado, p.titularId))}</Etiqueta>}
           </li>
         ))}
       </ul>

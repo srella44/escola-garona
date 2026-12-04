@@ -49,8 +49,12 @@ async function inici(ctx: Ctx) {
   const alumno = (id: string) => s.alumnos.find(a => a.id === id);
   // Cambio de curso: la temporada activa aún no tiene el calendario de la escuela.
   const calendariPendent = !(await fila(ctx.db, `SELECT 1 AS x FROM documents WHERE temporada_id = ? AND tipus = 'calendari' AND actual = 1`, c.temporada.id));
+  // Cifras del inicio (alumnado inscrito hoy): la misma cuenta que `cifrasInscripcion`, con COUNT y sin cargar la tabla.
+  const n = await fila(ctx.db, `SELECT COUNT(*) AS inscripcions, COUNT(DISTINCT alumne_id) AS alumnes FROM inscripcions
+     WHERE temporada_id = ? AND estat = 'Actiu' AND inici <= ? AND fi >= ?`, c.temporada.id, hoy, hoy);
   return json({
     calendariPendent,
+    cifras: { alumnes: Number(n?.alumnes ?? 0), inscripcions: Number(n?.inscripcions ?? 0) },
     substituciones: t.substituciones, extras: t.extras, listasHoy: t.listasHoy, configuracion: t.configuracion, liquidaciones: t.liquidaciones,
     pruebas: t.pruebas.map(p => ({ ...p, alumno: alumno(p.alumnoId)?.nombre ?? '—' })),
     pruebasRevisadas: t.pruebasRevisadas.map(p => ({ ...p, alumno: alumno(p.alumnoId)?.nombre ?? '—' })),

@@ -8,7 +8,7 @@ import {
   activarTemporadaPreparada, copiarIban, csvActividades, csvAsistencia, csvLiquidaciones, csvMonitores, csvRegistro, csvSesiones, editarAlumno,
   editarInscripcion, importarAlumnos, mesesEntre, planTemporadaInicial, preverImportacion, resumenPlanTemporada, revelarIbanesMes, validarNuevaTemporada,
   validarPlanTemporada, monitoresConImporte, saldarConcepto, guardarTarifasTemporada, eliminarMonitor, duplicarActividad, descartarTemporadaPreparada,
-  guardarEntidad, ENTIDAD_AEE_DEFECTO,
+  guardarEntidad, ENTIDAD_AEE_DEFECTO, cifrasInscripcion,
   type Actor, type EntidadAee, type EstadoAee, type Monitor, type PlanTemporada, type Resultado, type Temporada,
 } from '@garona/reglas-aee';
 import { AHORA_DEMO, CODIGO_DEMO, PIN_DEMO, estadoInicial } from '@garona/reglas-aee/semilla';
@@ -78,7 +78,7 @@ export function crearFuenteDemo(): Fuente {
     const sel = temporadasDemo().find(x => p?.p === 'calendari' && x.id === p.temporadaId) ?? temporadasDemo().find(x => x.estado === 'Activa')!;
     const t = sel;
     const docs = documentos.filter(d => d.temporadaId === t.id).reverse();
-    if (p?.p === 'inici') return { calendariPendent: !docs.some(d => d.actual) };
+    if (p?.p === 'inici') return { calendariPendent: !docs.some(d => d.actual), cifras: cifrasInscripcion(estado, AHORA_DEMO.fecha) };
     if (p?.p !== 'calendari') return {};
     return {
       inicioUso, temporadaSel: sel, temporadas: temporadasDemo(),
