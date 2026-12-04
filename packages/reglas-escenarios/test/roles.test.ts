@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alternarTurnoAlumnado, asignarResponsables, asignarTutor, cerrarTrimestre, clasesParaElecciones, crearSustitucion, crearTurno, esDireccion,
   fijarEnlace, fijarFormaCaratula, fijarModoMedia, guardarAlumno, importarDocentes, ponerNotas, previaImportacionDocentes, puedeAsignar, puedeEvaluar,
-  pendientesDeEnlace, reabrirParticipacion, registrarEleccion, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
+  pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, suprimirEleccion, MENSAJE_TORN_BARRAT, puedeRegistrarEnTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
 } from '../src';
 import { INSTANTE_DEMO, estadoInicial } from '../src/semilla';
 
@@ -119,5 +119,29 @@ describe('«Es mèns scenaris»: elecciones sin evaluación y enlace al dar resp
     expect(pendientesDeEnlace(s, 'e-cuina', 't3')).toMatchObject([{ turno: 1, alumnoIds: [a.id], causa: 'enlace' }]);
     const r = asignarResponsables(s, como('admin'), 'e-cuina', 'Cicle superior', ['d-m2'], T);
     expect(r.ok && r.enlazadas).toBe(0);
+  });
+});
+
+describe('elecciones del profesorado solo con el turno abierto (la dirección, siempre)', () => {
+  const tutor: Docente = { id: 'd-t4a', nombre: 'Mèstra Aura', rol: 'mestre' };
+  const conTurno = (abierto: boolean) => ({ ...s0, turnos: s0.turnos.map(t => (t.trimestreId === 't3' && t.numero === 1 ? { ...t, abierto } : t)) });
+  const { esc, alumnos } = cinco(s0);
+  const pet = { alumnoId: alumnos[0].id, escenarioId: esc, trimestreId: 't3', turno: 1 };
+
+  it('el tutor: cerrado → «Eth torn ei barrat…»; abierto → sí', () => {
+    expect(registrarEleccion(conTurno(false), pet, tutor, T)).toMatchObject({ ok: false, mensaje: MENSAJE_TORN_BARRAT });
+    expect(MENSAJE_TORN_BARRAT).toBe('Eth torn ei barrat: era direccion l’a de daurir.');
+    expect(registrarEleccion(conTurno(true), pet, tutor, T).ok).toBe(true);
+    expect(marcarNoRealizado(conTurno(false), tutor, pet.alumnoId, 't3', 1, T)).toMatchObject({ ok: false, mensaje: MENSAJE_TORN_BARRAT });
+    const conEleccion = registrarEleccion(conTurno(true), pet, tutor, T);
+    if (!conEleccion.ok) throw new Error(conEleccion.mensaje);
+    const cerrado = { ...conEleccion.estado, turnos: conTurno(false).turnos };
+    expect(suprimirEleccion(cerrado, tutor, pet.alumnoId, 't3', 1, T)).toMatchObject({ ok: false, mensaje: MENSAJE_TORN_BARRAT });
+  });
+
+  it.each(['direccio', 'admin'] as const)('%s: también con el turno cerrado', rol => {
+    expect(puedeRegistrarEnTurno({ rol }, { abierto: false })).toBe(true);
+    expect(registrarEleccion(conTurno(false), pet, como(rol), T).ok).toBe(true);
+    expect(marcarNoRealizado(conTurno(false), como(rol), pet.alumnoId, 't3', 1, T).ok).toBe(true);
   });
 });

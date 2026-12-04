@@ -139,7 +139,7 @@ async function eleccionesT3(page, clase) {
   await page.getByRole('group', { name: 'Torn' }).getByRole('button', { name: /Torn 1/ }).click();
 }
 /** Abre la hoja de un alumno (lista del móvil) y toca un escenario. */
-async function elegirEn(page, alumno, escenario) {
+async function elegirEn(page, alumno, escenario, excepcion = false) {
   const hoja = page.getByRole('dialog', { name: /Torn 1 · 3au trimèstre/ });
   await hoja.waitFor({ state: 'detached' });
   try {
@@ -152,9 +152,14 @@ async function elegirEn(page, alumno, escenario) {
   } catch {
     throw new Error(`hoja de ${alumno}: ${await hoja.textContent().catch(() => 'sense fuelha')}`);
   }
-  await hoja.getByRole('button', { name: new RegExp(escenario) }).click();
+  // Las tarjetas de la web del alumnado; sin plaza, solo con «Plaça excepcionau (4a)» / «Excepcion».
+  if (excepcion) await hoja.getByRole('button', { name: /^(Plaça excepcionau \(4a\)|Excepcion)$/ }).click();
+  await hoja.getByRole('button', { name: new RegExp(`^${escenario}`) }).click();
+  await hoja.getByRole('region', { name: 'Confirmar era eleccion' }).waitFor();
   return hoja;
 }
+/** «2 · Confirmar» en la hoja. */
+const confirmar = hoja => hoja.getByRole('region', { name: 'Confirmar era eleccion' }).getByRole('button', { name: 'Confirmar' }).click();
 /** Espera a que la fila del alumno muestre un texto (el escenario guardado o la marca de excepción). */
 const filaCon = (page, alumno, texto) => page.getByRole('main').locator('li > button', { hasText: alumno }).first().getByText(texto, { exact: true }).waitFor();
 /** Cierra la hoja abierta y espera a que desaparezca. */
@@ -189,44 +194,67 @@ async function main() {
 
     const esc = s0.escenarios.find(e => candidatos(s0, 'c-4a', e.id).length >= 5);
     const [a1, a2, a3, a4, a5] = candidatos(s0, 'c-4a', esc.id);
-    await paso('elecciones · cupo 3/3 → COMPLÈT → 4.ª del tutor → la 5.ª solo la dirección', async () => {
+    const dir = await abrir(browser, 'direccio', { permitidos: [/status of 4\d\d/] });
+    ctxs.push(dir);
+    const d = dir.page;
+    const tornT3 = s0.turnos.find(x => x.trimestreId === 't3' && x.numero === 1);
+    await paso('elecciones · con el turno cerrado el tutor solo consulta («Eth torn ei barrat…»)', async () => {
+      await entrar(d, 'direccio.demo');
+      await inici(d);
+      if (tornT3.abierto && !(await post(d, `/api/direccio/torns/${tornT3.id}/alumnat`, { obert: false })).ok()) throw new Error('cerrar');
+      await t.reload();
+      await inici(t);
+      await eleccionesT3(t);
+      await t.getByTestId('torn-barrat').getByText('Eth torn ei barrat: era direccion l’a de daurir.').waitFor();
+      if (!(await t.getByRole('main').locator('li > button', { hasText: a1.nombre }).first().isDisabled())) throw new Error('fila activa con el turno cerrado');
+      await tutor.captura('eleccions-torn-barrat');
+      const r = await post(t, '/api/eleccions', { alumneId: a1.id, trimestreId: 't3', torn: 1, escenariId: esc.id });
+      if (r.status() !== 422) throw new Error(`API con turno cerrado: ${r.status()}`);
+      // La dirección sí puede (supuesto por confirmar), y abre el turno.
+      if (!(await post(d, `/api/direccio/torns/${tornT3.id}/alumnat`, { obert: true })).ok()) throw new Error('abrir');
+    });
+    await paso('elecciones · alumno → tarjetas de la web → confirmar; 3/3 → 4.ª del tutor → la 5.ª solo la dirección', async () => {
+      await t.reload();
+      await inici(t);
       await eleccionesT3(t);
       await tutor.captura('eleccions');
-      for (const a of [a1, a2, a3]) {
-        await elegirEn(t, a.nombre, esc.nombre);
+      for (const [i, a] of [a1, a2, a3].entries()) {
+        const h = await elegirEn(t, a.nombre, esc.nombre);
+        if (i === 0) { await tutor.captura('eleccions-confirmar'); await t.setViewportSize({ width: 1280, height: 800 }); await tutor.captura('eleccions-confirmar-ample'); await t.setViewportSize({ width: 390, height: 844 }); }
+        await confirmar(h);
         await filaCon(t, a.nombre, esc.nombre);
         await cerrarHoja(t);
       }
-      const hoja = await elegirEn(t, a4.nombre, esc.nombre);
-      await hoja.getByText(/ja a 3\/3 alumnes/).waitFor();
+      const hoja = await elegirEn(t, a4.nombre, esc.nombre, true);
+      await hoja.getByText(/Plaça excepcionau \(4a\): sonque ua classa/).waitFor();
       await tutor.captura('eleccions-4a-placa');
-      await hoja.getByRole('button', { name: 'Autorizar 4a plaça' }).click();
+      await confirmar(hoja);
       await aviso(t, /4a plaça autorizada/);
       await filaCon(t, a4.nombre, '4a');
       await cerrarHoja(t);
-      const h5 = await elegirEn(t, a5.nombre, esc.nombre);
+      const h5 = await elegirEn(t, a5.nombre, esc.nombre, true);
       await h5.getByText(/Sonque era direccion pòt autorizar-ne mès/).waitFor();
       await cerrarHoja(t);
     });
 
-    const dir = await abrir(browser, 'direccio', { permitidos: [/status of 4\d\d/] });
-    ctxs.push(dir);
-    const d = dir.page;
     await paso('elecciones · la dirección autoriza la 5.ª con motivo («5/3»)', async () => {
-      await entrar(d, 'direccio.demo');
-      await inici(d);
       await eleccionesT3(d, '4au A');
-      const hoja = await elegirEn(d, a5.nombre, esc.nombre);
+      const hoja = await elegirEn(d, a5.nombre, esc.nombre, true);
       await hoja.getByLabel('Motiu dera excepcion').fill('Projècte de grop (prova ficticia)');
-      await hoja.getByRole('button', { name: 'Autorizar', exact: true }).click();
+      await confirmar(hoja);
       await aviso(d, /Plaça excepcionau enregistrada/);
       await filaCon(d, a5.nombre, 'exc.');
       await cerrarHoja(d);
-      await d.getByRole('region', { name: /^Places de 4au A/ }).locator('li', { hasText: esc.nombre }).getByText('COMPLÈT · 5/3').waitFor();
+      await d.getByTestId('vista-taula').locator('summary').click();
+      await d.getByTestId('vista-taula').locator('tr', { hasText: esc.nombre }).getByText('5/3').first().waitFor();
       await dir.captura('eleccions-5a-placa', true);
       const s = await estado(d);
       const e5 = s.elecciones.find(e => e.alumnoId === a5.id && e.trimestreId === 't3');
       if (!e5 || e5.plaza !== 'administracion' || !e5.motivo) throw new Error('5.ª sin motivo');
+      // La web del alumnado vuelve a estar cerrada para el paso siguiente.
+      if (!(await post(d, `/api/direccio/torns/${tornT3.id}/alumnat`, { obert: false })).ok()) throw new Error('cerrar');
+      await d.reload();
+      await inici(d);
     });
 
     // ---------------------------------------------------------------- Web del alumnado

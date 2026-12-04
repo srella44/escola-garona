@@ -72,6 +72,7 @@ describe('bajas temporales · API', () => {
 
   it('tutoría: el sustituto registra elecciones de la clase; la titular de baja no; la fecha prevista la acaba sola', async () => {
     const m = await montar();
+    m.sql(`UPDATE torns SET obert_alumnat = 1`);
     const admin = await m.entrar('d-admin');
     const aura = await m.entrar('d-t4a');
     const elna = await m.entrar('d-m2');

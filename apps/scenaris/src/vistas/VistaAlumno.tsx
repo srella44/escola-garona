@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Check, KeyRound, Moon, X } from 'lucide-react';
-import { CUPO, type EscenarioPublico, type VistaAlumno as DatosVista } from '@garona/reglas-escenarios';
+import { type EscenarioPublico, type VistaAlumno as DatosVista } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { ErrorFuente, mensajeError } from '../fuente/tipos';
 import { Logo } from '../componentes/Marco';
 import { Creditos } from '../componentes/Creditos';
-import { IconoEsc, Plazas, varEsc } from '../componentes/Escenario';
+import { IconoEsc, varEsc } from '../componentes/Escenario';
 import { Caratula } from '../componentes/Caratula';
 import { Boton } from '../ui';
+import { TarjetaAventura } from '../componentes/TarjetaAventura';
 
 /*
  * Web del alumnado de 4au a 6au (9–12 años; ADR 0004): solo existe mientras la dirección tiene un turno abierto.
@@ -202,18 +203,9 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
                 const marcado = sel?.escenarioId === e.escenarioId;
                 const off = e.realizado || e.lleno;
                 return (
-                  <button key={e.escenarioId} type="button" aria-pressed={marcado} disabled={off} style={varEsc(e)}
-                    aria-label={`${e.nombre}${e.realizado ? ', ja realizat' : e.lleno ? ', complèt' : ''}`}
-                    onClick={() => setSeleccion(marcado ? null : { turnoId: t.id, esc: e })}
-                    className={`cromo relative flex flex-col overflow-hidden rounded-[1.75rem] border-2 border-linha bg-superficie text-left disabled:cursor-not-allowed ${marcado ? 'cromo-sel' : ''} ${off ? 'opacity-60 grayscale-[.7]' : ''}`}>
-                    {marcado && <span className="absolute top-2 right-2 z-10 grid size-8 place-items-center rounded-full bg-irange text-white shadow"><Check size={18} strokeWidth={3} /></span>}
-                    <span className="esc-fons block px-3.5 pt-3.5 pb-1"><Caratula e={car(e)} forma={v.forma} peu={false} /></span>
-                    <span className="flex flex-1 flex-col gap-1 p-3">
-                      <span className="nom-esc text-[17px] leading-tight font-black">{e.nombre}</span>
-                      <span className="line-clamp-3 text-[13px] leading-snug font-semibold text-suau">{e.descripcion}</span>
-                      <span className="mt-auto pt-1.5"><Plazas n={e.ocupadas} cupo={CUPO} realizado={e.realizado} /></span>
-                    </span>
-                  </button>
+                  <TarjetaAventura key={e.escenarioId} e={{ ...car(e), descripcion: e.descripcion }} forma={v.forma} ocupadas={e.ocupadas}
+                    realizado={e.realizado} lleno={e.lleno} marcado={marcado} disabled={off}
+                    onClick={() => setSeleccion(marcado ? null : { turnoId: t.id, esc: e })} />
                 );
               })}
             </div>

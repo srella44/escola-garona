@@ -136,7 +136,7 @@ describe('bajas temporales · permisos efectivos (lo que comprueba el servidor)'
     expect(s3.participaciones.find(x => x.id === p.id)).toMatchObject({ autorId: 'd-t4a', sustituyeA: null });
   });
   it('tutoría: elecciones, abséncia, ajustes e informes pasan al sustituto', () => {
-    const s = conBaja();
+    const s = { ...conBaja(), turnos: conBaja().turnos.map(t => ({ ...t, abierto: true })) };
     expect(puedeAsignar(s, aura, 'c-4a')).toBe(false);
     expect(puedeAsignar(s, elna, 'c-4a')).toBe(true);
     const t = s.turnos.find(x => x.trimestreId === 't3')!;

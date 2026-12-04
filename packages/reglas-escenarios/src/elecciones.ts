@@ -68,6 +68,14 @@ export const MENSAJES: Record<ErrorEleccion, string> = {
   MOTIVO_OBLIGATORIO: 'Cau indicar eth motiu dera excepcion.',
   ELECCION_CONFIRMADA: 'Ja as confirmat un scenari entad aguest torn.',
 };
+/** El profesorado (no la dirección) solo registra o cambia elecciones con el turno abierto. */
+export const MENSAJE_TORN_BARRAT = 'Eth torn ei barrat: era direccion l’a de daurir.';
+/**
+ * ¿Puede este docente registrar o cambiar elecciones en el turno? El alumnado y el profesorado, solo con el
+ * turno abierto (el interruptor «Web der alumnat»); la dirección y la administración, siempre (supuesto por
+ * confirmar: para corregir y para los casos excepcionales).
+ */
+export const puedeRegistrarEnTurno = (actor: Pick<Docente, 'rol'>, turno: Pick<TurnoEleccion, 'abierto'>) => turno.abierto || esDireccion(actor);
 export const MENSAJE_EVALUACION_EMPEZADA = 'Aguesta avaloracion ja s’a començat. Non se pòt cambiar eth scenari sense pèrder eth trabalh deth mèstre.';
 
 export interface PeticionRegistro {
@@ -97,6 +105,8 @@ export function registrarEleccion(s: EstadoEscenaris, p: PeticionRegistro, actor
     if (p.plazaExcepcional) return fallo(MENSAJES.COMPLET);
   } else if (!puedeAsignar(s, actor, cl.id)) {
     return fallo('Sonque eth tutor dera classa o era direccion pòden enregistrar eleccions.');
+  } else if (!puedeRegistrarEnTurno(actor, turno)) {
+    return fallo(MENSAJE_TORN_BARRAT);
   }
 
   const previa = eleccionDe(s, a.id, p.trimestreId, p.turno);
@@ -140,17 +150,19 @@ export function registrarEleccion(s: EstadoEscenaris, p: PeticionRegistro, actor
 /** El paquete de turnos trabaja con su propio tipo (fechas incluidas); aquí la apertura la decide la dirección. */
 const turnoComoRegla = (t: TurnoEleccion) => ({ abierto: t.abierto, forzarApertura: true, apertura: null, cierre: null, niveles: t.niveles, escenarios: t.escenarios });
 
-function comprobarDocente(s: EstadoEscenaris, actor: Docente, alumnoId: string, trimestreId: string) {
+function comprobarDocente(s: EstadoEscenaris, actor: Docente, alumnoId: string, trimestreId: string, turno: number) {
   const cl = claseDe(s, alumnoId);
   if (!cl) return 'Alumne non trobat.';
   if (!puedeAsignar(s, actor, cl.id)) return 'Sonque eth tutor dera classa o era direccion pòden cambiar eleccions.';
   if (trimestre(s, trimestreId)?.cerrado) return 'Eth trimèstre ei barrat.';
+  const t = turnoDe(s, trimestreId, turno);
+  if (t && !puedeRegistrarEnTurno(actor, t)) return MENSAJE_TORN_BARRAT;
   return null;
 }
 
 /** Turno no realizado («ABSENT»): alumno incorporado a mitad de curso. Solo tutor o dirección. */
 export function marcarNoRealizado(s: EstadoEscenaris, actor: Docente, alumnoId: string, trimestreId: string, turno: number, instante: string): Resultado {
-  const error = comprobarDocente(s, actor, alumnoId, trimestreId);
+  const error = comprobarDocente(s, actor, alumnoId, trimestreId, turno);
   if (error) return fallo(error);
   if (!turnoDe(s, trimestreId, turno)) return fallo('Torn non trobat.');
   const part = participacionDe(s, alumnoId, trimestreId, turno);
@@ -173,7 +185,7 @@ export function marcarNoRealizado(s: EstadoEscenaris, actor: Docente, alumnoId: 
 
 /** Suprime la elección de un turno (o desmarca «ABSENT»). Una evaluación con datos queda protegida. */
 export function suprimirEleccion(s: EstadoEscenaris, actor: Docente, alumnoId: string, trimestreId: string, turno: number, instante: string): Resultado {
-  const error = comprobarDocente(s, actor, alumnoId, trimestreId);
+  const error = comprobarDocente(s, actor, alumnoId, trimestreId, turno);
   if (error) return fallo(error);
   const el = eleccionDe(s, alumnoId, trimestreId, turno);
   if (!el) return fallo('Aguest torn non a cap d’eleccion.');

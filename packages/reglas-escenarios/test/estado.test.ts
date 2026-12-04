@@ -11,6 +11,7 @@ import { ALUMNOS, HISTORICO, INDICADORES, INSTANTE_DEMO, estadoInicial } from '.
 
 const T = INSTANTE_DEMO;
 const s0 = estadoInicial();
+const conTurnosAbiertos = (s: EstadoEscenaris): EstadoEscenaris => ({ ...s, turnos: s.turnos.map(t => ({ ...t, abierto: true })) });
 const yo = (id: string) => s0.docentes.find(d => d.id === id)!;
 const admin = yo('d-admin');
 const ok = <X extends object>(r: Resultado<X>): EstadoEscenaris & {} => {
@@ -65,6 +66,8 @@ describe('semilla ficticia respeta las reglas', () => {
 });
 
 describe('registrar elecciones', () => {
+  // El profesorado solo registra con el turno abierto: aquí, todos abiertos (el cierre se prueba en roles.test.ts).
+  const s0 = conTurnosAbiertos(estadoInicial());
   const tutor4a = yo('d-t4a');
   const tutor4b = yo('d-t4b');
   /** Alumnos de 4au A sin elección en el torn 3 del 1.er trimestre. */
@@ -144,6 +147,7 @@ describe('registrar elecciones', () => {
   });
 
   it('el alumno: solo con el turno abierto por la dirección, nunca plazas excepcionales ni corregir', () => {
+    const s0 = estadoInicial();
     const a = libres(s0)[0];
     const alumno = { id: a.id, nombre: a.nombre, rol: 'alumne' as const };
     const esc = nuevoPara(s0, a.id, ['e-teatre']);

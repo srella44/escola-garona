@@ -112,6 +112,7 @@ describe('estado visible por rol', () => {
 describe('elecciones: cupo, 4.ª, 5.ª y carreras', () => {
   it('3 → COMPLÈT → 4.ª del tutor → 5.ª solo dirección con motivo; nadie repite; otra clase no', async () => {
     const m = await montar();
+    m.sql(`UPDATE torns SET obert_alumnat = 1`); // el profesorado solo registra con el turno abierto
     const tutor = await m.entrar('d-t4a');
     const admin = await m.entrar('d-admin');
     const s = await estado(m, admin);
@@ -139,6 +140,7 @@ describe('elecciones: cupo, 4.ª, 5.ª y carreras', () => {
 
   it('carrera: otra elección entra entre la lectura y la escritura → 409, nunca 4/3', async () => {
     const m = await montar();
+    m.sql(`UPDATE torns SET obert_alumnat = 1`); // el profesorado solo registra con el turno abierto
     const tutor = await m.entrar('d-t4a');
     const s = await estado(m, tutor);
     const esc = s.escenarios.find(e => candidatos(s, 'c-4a', e.id).length >= 4)!.id;
@@ -158,6 +160,7 @@ describe('elecciones: cupo, 4.ª, 5.ª y carreras', () => {
 
   it('ABSENT, suprimir y evaluación protegida', async () => {
     const m = await montar();
+    m.sql(`UPDATE torns SET obert_alumnat = 1`); // el profesorado solo registra con el turno abierto
     const tutor = await m.entrar('d-t4a');
     const a = 'a-c-4a-1';
     expect((await m.pedir('POST', '/api/eleccions/absent', { alumneId: a, trimestreId: 't3', torn: 1 }, { cookie: tutor })).estado).toBe(200);
