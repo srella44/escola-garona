@@ -71,7 +71,7 @@ async function revocarClau(ctx: Ctx) {
   return json({ ok: true });
 }
 
-const claveInvalida = () => new ErrorApi(401, 'clau_invalida', 'Era clau d’enllaç non ei valida o s’a revocat.', { 'WWW-Authenticate': 'Bearer' });
+const claveInvalida = () => new ErrorApi(401, 'clau_invalida', 'Era clau d’enllaç non ei vàlida o s’a revocat.', { 'WWW-Authenticate': 'Bearer' });
 
 /** GET /api/enllac/tutoria (Bearer): la exportación de la tutoría efectiva. */
 async function exportar(ctx: Ctx) {

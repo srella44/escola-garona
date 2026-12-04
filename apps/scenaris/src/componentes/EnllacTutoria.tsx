@@ -54,7 +54,7 @@ export function EnllacTutoria() {
         <p className="text-suau">Era clau d’enllaç entà Tutoria dèishe que Tutoria liege, sonque entà liéger, es scenaris, es nòtes dera rubrica e es informes dera tua tutoria d’aguest cors.</p>
         {nova && (
           <div role="status" className="grid gap-2 rounded-xl border-2 border-blau/40 bg-superficie p-3">
-            <p className="font-semibold">Còpia-la ara e pega-la en Tutoria (Ajustes › Enllaç damb Scenaris). Non se tornarà a veir.</p>
+            <p className="font-semibold">Còpia-la ara e empega-la en Tutoria (Ajustes › Enllaç damb Scenaris). Non se tornarà a veir.</p>
             <code className="break-all rounded-lg bg-fons p-2 font-mono text-xs" aria-label="Clau d’enllaç">{nova}</code>
             <Boton variante="secundario" onClick={() => void copiar()}><Copy size={16} /> Copiar era clau</Boton>
           </div>
@@ -75,7 +75,7 @@ export function EnllacTutoria() {
         </div>
         {pregunta === 'naua' && (
           <Confirmar titulo="Clau naua" textoOk="Crear ua clau naua" onOk={() => void crear()} onCerrar={() => setPregunta(null)}>
-            Era clau d’ara deishará de foncionar e caderà pegar era naua en Tutoria.
+            Era clau d’ara deishará de foncionar e caderà empegar era naua en Tutoria.
           </Confirmar>
         )}
         {pregunta === 'revocar' && (
