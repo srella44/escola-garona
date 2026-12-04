@@ -250,7 +250,8 @@ async function main() {
     });
     let triat;
     await paso('alumnado · entra con su usuario escolar y elige (una sola vez)', async () => {
-      await w.getByRole('button', { name: 'Tornar a mirar' }).click();
+      // Sin recargar: la web cerrada vuelve a mirar sola y se abre (bug G).
+      await w.getByLabel('Er usatgèr').waitFor({ timeout: 40_000 });
       await w.getByLabel('Er usatgèr').fill('no.existeix2017');
       await w.getByRole('button', { name: 'Entrar' }).click();
       await w.getByText('Er usatgèr non ei corrècte').waitFor();
@@ -856,6 +857,38 @@ async function main() {
       await dir.captura('mens-scenaris-enlacat');
       if (!(await post(d, '/api/direccio/enlac', { actiu: false })).ok()) throw new Error('enlace off');
       sinErrores(dir, 'direccio');
+    });
+    await paso('web del alumnado · turno nuevo sin filtros abierto → el alumno entra y ve los escenarios', async () => {
+      let s = await estado(d);
+      for (const t of s.turnos.filter(x => x.abierto)) {
+        if (!(await post(d, `/api/direccio/torns/${t.id}/alumnat`, { obert: false })).ok()) throw new Error('cerrar');
+      }
+      const r = await post(d, '/api/direccio/torns', { trimestreId: 't3' });
+      if (!r.ok()) throw new Error(`torn ${r.status()}`);
+      const torn = (await r.json()).torn;
+      if (torn.niveles.length || torn.escenarios.length) throw new Error('turno con filtros');
+      const g = await abrir(browser, 'alumnat-g', { permitidos: [/status of 4\d\d/] });
+      ctxs.push(g);
+      await g.page.goto(`${BASE}/alumnat`);
+      await g.page.getByRole('heading', { name: 'Era web ei barrada' }).waitFor();
+      await d.goto(BASE);
+      await inici(d);
+      await menuMes(d, 'Web der alumnat');
+      await d.getByRole('switch', { name: `3au trimèstre · ${torn.nombre}: web der alumnat` }).click();
+      await aviso(d, /Web der alumnat dubèrta/);
+      // La página del alumno, abierta antes, se abre sola (sin recargar).
+      await g.page.getByLabel('Er usatgèr').waitFor({ timeout: 40_000 });
+      s = await estado(d);
+      const al = s.alumnos.find(a => ['4au', '5au', '6au'].includes(s.clases.find(c => c.id === a.claseId)?.nivel) && a.usuario && a.claseId !== 'c-4b');
+      await g.page.getByLabel('Er usatgèr').fill(al.usuario);
+      await g.page.getByRole('button', { name: 'Entrar' }).click();
+      await g.page.getByRole('heading', { name: /Bon dia/ }).waitFor();
+      const tarjetas = g.page.getByRole('main').locator('button[aria-pressed]');
+      await tarjetas.first().waitFor();
+      if ((await tarjetas.count()) < 3) throw new Error('sin escenarios');
+      await g.captura('torn-nau-sense-filtres');
+      if (!(await post(d, `/api/direccio/torns/${torn.id}/alumnat`, { obert: false })).ok()) throw new Error('cerrar');
+      sinErrores(g, 'alumnat-g');
     });
     await paso('classes · cada grupo enseña cuántos alumnos tiene', async () => {
       await d.goto(BASE);

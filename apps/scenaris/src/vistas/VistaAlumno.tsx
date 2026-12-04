@@ -16,6 +16,9 @@ import { Boton } from '../ui';
  * «2 Confirmar» (hoja abajo) y «3 Fèt!» (hoja de celebración «Ja as triat!» con confeti solo CSS).
  * Las tarjetas no disponibles se ven apagadas («COMPLÈT», «JA REALIZAT») y no se pueden tocar.
  */
+/** Cada cuánto vuelve a mirar la web cerrada si se ha abierto un turno. */
+export const MIRAR_CADA_MS = 15_000;
+
 type Fase = { f: 'cargando' } | { f: 'barrada' } | { f: 'entrada' } | { f: 'tablero'; v: DatosVista };
 
 export function WebAlumnat({ tornar }: { tornar?: () => void }) {
@@ -34,6 +37,16 @@ export function WebAlumnat({ tornar }: { tornar?: () => void }) {
     }
   }, []);
   useEffect(() => { void cargar(); }, [cargar]);
+  // Web cerrada (o sin turno para el alumno): se vuelve a mirar sola cada 15 s y al volver a la pestaña,
+  // para que se abra en cuanto la dirección abra un turno, sin tener que recargar la página.
+  const esperando = fase.f === 'barrada' || (fase.f === 'tablero' && !fase.v.torns.length);
+  useEffect(() => {
+    if (!esperando) return;
+    const mirar = () => { if (document.visibilityState === 'visible') void cargar(); };
+    document.addEventListener('visibilitychange', mirar);
+    const t = window.setInterval(mirar, MIRAR_CADA_MS);
+    return () => { document.removeEventListener('visibilitychange', mirar); window.clearInterval(t); };
+  }, [esperando, cargar]);
   const salir = async () => { await fuente.salirAlumno().catch(() => undefined); setFase({ f: 'entrada' }); void cargar(); };
 
   return (

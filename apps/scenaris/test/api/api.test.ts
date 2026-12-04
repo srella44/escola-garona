@@ -292,3 +292,29 @@ describe('evaluación y textos', () => {
     expect(m.sql(`SELECT count(*) AS n FROM registre WHERE accio = 'Trimèstre barrat'`)[0].n).toBe(1);
   });
 });
+
+describe('web del alumnado · turno nuevo sin filtros (regresión)', () => {
+  it('un turno abierto con «nivèus: toti» y «catalòg complèt» abre la web y el alumno ve los escenarios', async () => {
+    const m = await montar();
+    const admin = await m.entrar('d-admin');
+    // Como en producción: todos los turnos cerrados; uno nuevo, sin niveles ni escenarios elegidos.
+    m.sql(`UPDATE torns SET obert_alumnat = 0`);
+    const nou = await m.pedir('POST', '/api/direccio/torns', { trimestreId: 't3' }, { cookie: admin });
+    expect(nou.estado).toBe(200);
+    const id = nou.datos.torn.id as string;
+    expect(m.sql(`SELECT nivells, escenaris, obert_alumnat FROM torns WHERE id = ?`, id)[0]).toEqual({ nivells: '[]', escenaris: '[]', obert_alumnat: 0 });
+    expect((await m.pedir('GET', '/api/alumnat/web')).datos.obert).toBe(false);
+    expect((await m.pedir('POST', `/api/direccio/torns/${id}/alumnat`, { obert: true }, { cookie: admin })).estado).toBe(200);
+    // El estado que ve la dirección y la web del alumnado dicen lo mismo.
+    const est = (await m.pedir('GET', '/api/estat', undefined, { cookie: admin })).datos.estado;
+    expect(est.turnos.find((t: { id: string }) => t.id === id).abierto).toBe(true);
+    expect((await m.pedir('GET', '/api/alumnat/web')).datos.obert).toBe(true);
+    const ent = await m.pedir('POST', '/api/alumnat/entrar', { usuari: 'a.serra2017' });
+    expect(ent.estado).toBe(200);
+    const jo = await m.pedir('GET', '/api/alumnat/jo', undefined, { alumne: cookieDe(ent, '__Host-scenaris-alumne') });
+    expect(jo.datos.obert).toBe(true);
+    const torn = jo.datos.torns.find((t: { id: string }) => t.id === id);
+    expect(torn).toBeTruthy();
+    expect(torn.opcions.length).toBeGreaterThan(3);
+  });
+});
