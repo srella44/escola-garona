@@ -83,7 +83,7 @@ describe('elección sin responsables → «enlaç pendent» → al asignarlos se
     expect((await m.pedir('POST', '/api/direccio/escenaris/e-cuina/responsables', { etapa: 'Cicle superior', docents: [] }, { cookie: admin })).estado).toBe(200);
     const a = String(m.sql(`SELECT m.alumne_id FROM matricules m WHERE m.classe_id = 'c-4a' AND m.alumne_id NOT IN (SELECT alumne_id FROM eleccions WHERE escenari_id = 'e-cuina'
       OR (trimestre_id = 't3' AND torn = 1)) LIMIT 1`)[0].alumne_id);
-    const el = await m.pedir('POST', '/api/eleccions', { alumneId: a, trimestreId: 't3', torn: 1, escenariId: 'e-cuina' }, { cookie: admin });
+    const el = await m.pedir('POST', '/api/eleccions', { alumneId: a, trimestreId: 't3', torn: 1, escenariId: 'e-cuina', excepcio: true, motiuExcepcio: 'Prova' }, { cookie: admin });
     expect(el.estado, JSON.stringify(el.datos)).toBe(200);
     expect(m.sql(`SELECT estat FROM eleccions WHERE alumne_id = ? AND trimestre_id = 't3' AND torn = 1`, a)[0].estat).toBe('Enregistrada');
     expect(m.sql(`SELECT count(*) AS n FROM participacions WHERE alumne_id = ? AND trimestre_id = 't3' AND torn = 1`, a)[0].n).toBe(0);
@@ -104,7 +104,7 @@ describe('elección sin responsables → «enlaç pendent» → al asignarlos se
 });
 
 describe('elecciones del profesorado solo con el turno abierto', () => {
-  it('tutor: 422 «Eth torn ei barrat…» con el turno cerrado; con él abierto, sí; la dirección, siempre', async () => {
+  it('tutor: 422 «Eth torn ei barrat…» con el turno cerrado; con él abierto, sí; la dirección, solo con «excepcio» y motivo', async () => {
     const m = await montar();
     m.sql(`UPDATE torns SET obert_alumnat = 0`);
     const libres = m.sql(`SELECT a.id FROM alumnes a JOIN matricules m ON m.alumne_id = a.id WHERE m.classe_id = 'c-4a'
@@ -113,11 +113,65 @@ describe('elecciones del profesorado solo con el turno abierto', () => {
     const hechos = (id: string) => new Set([...est.elecciones, ...est.historico].filter((x: { alumnoId: string }) => x.alumnoId === id).map((x: { escenarioId: string }) => x.escenarioId));
     const escPara = (id: string) => est.escenarios.find((e: { id: string; activo: boolean; responsables: Record<string, unknown> }) => e.activo && e.responsables['Cicle superior'] && !hechos(id).has(e.id)).id;
     const tutor = await m.entrar('d-t4a');
-    const pide = (cookie: string, alumneId: string) => m.pedir('POST', '/api/eleccions', { alumneId, trimestreId: 't3', torn: 1, escenariId: escPara(alumneId) }, { cookie });
+    const pide = (cookie: string, alumneId: string, motiuExcepcio?: string, excepcio = !!motiuExcepcio) => m.pedir('POST', '/api/eleccions', { alumneId, trimestreId: 't3', torn: 1, escenariId: escPara(alumneId), excepcio, motiuExcepcio }, { cookie });
     const r = await pide(tutor, libres[0]);
     expect([r.estado, r.datos.missatge]).toEqual([422, 'Eth torn ei barrat: era administracion l’a de daurir.']);
-    expect((await pide(await m.entrar('d-admin'), libres[0])).estado).toBe(200);
-    m.sql(`UPDATE torns SET obert_alumnat = 1 WHERE trimestre_id = 't3' AND numero = 1`);
+    expect((await pide(tutor, libres[0], 'Jo')).estado).toBe(422);
+    const admin = await m.entrar('d-admin');
+    const sinMotivo = await pide(admin, libres[0]);
+    expect([sinMotivo.estado, sinMotivo.datos.missatge]).toEqual([422, 'Torn non dubèrt: era direccion i pòt actuar sonque coma excepcion confirmada, damb un motiu.']);
+    // «excepcio» sin motivo en un turno no abierto: tampoco.
+    expect((await pide(admin, libres[0], undefined, true)).estado).toBe(422);
+    expect((await pide(admin, libres[0], 'Error dera tutora')).estado).toBe(200);
+    expect(m.sql(`SELECT detall FROM registre WHERE accio = 'Excepcion de direccion'`)[0].detall).toContain('Excepcion confirmada (fòra dera tutoria, torn pròxim) · Motiu: Error dera tutora');
+    m.sql(`UPDATE torns SET obert_alumnat = 1, estat = 'Dubèrt' WHERE trimestre_id = 't3' AND numero = 1`);
     expect((await pide(tutor, libres[1])).estado).toBe(200);
+  });
+});
+
+describe('estado de los turnos: /api/direccio/torns/:id/estat', () => {
+  it('solo la administración; guarda «estat» y deja «obert_alumnat» coherente', async () => {
+    const m = await montar();
+    const id = String(m.sql(`SELECT id FROM torns WHERE trimestre_id = 't3' AND numero = 1`)[0].id);
+    const dir = await m.pedir('POST', `/api/direccio/torns/${id}/estat`, { estat: 'Acabat' }, { cookie: await m.entrar('d-t4b') });
+    expect(dir.estado).toBe(403);
+    const admin = await m.entrar('d-admin');
+    expect((await m.pedir('POST', `/api/direccio/torns/${id}/estat`, { estat: 'Nada' }, { cookie: admin })).estado).toBe(400);
+    for (const [estat, obert] of [['Dubèrt', 1], ['Acabat', 0], ['Pròxim', 0]] as const) {
+      expect((await m.pedir('POST', `/api/direccio/torns/${id}/estat`, { estat }, { cookie: admin })).estado).toBe(200);
+      expect(m.sql(`SELECT estat, obert_alumnat FROM torns WHERE id = ?`, id)[0]).toEqual({ estat, obert_alumnat: obert });
+    }
+    const est = (await m.pedir('GET', '/api/estat', undefined, { cookie: admin })).datos.estado;
+    expect(est.turnos.find((t: { id: string }) => t.id === id)).toMatchObject({ abierto: false, estado: 'Pròxim' });
+  });
+});
+
+describe('/api/estat recortado a los ciclos del docente («Distribucion Scenaris»)', () => {
+  it('un docente solo de Cicle superior no recibe alumnado, elecciones ni responsables de otros ciclos; la dirección, todo', async () => {
+    const m = await montar();
+    const admin = await m.entrar('d-admin');
+    // Darius (d-m1) deja de ser responsable en Infantila y Cicle iniciau.
+    for (const esc of ['e-labo', 'e-robot']) for (const etapa of ['Infantila', 'Cicle iniciau']) {
+      expect((await m.pedir('POST', `/api/direccio/escenaris/${esc}/responsables`, { etapa, docents: ['d-m2'] }, { cookie: admin })).estado).toBe(200);
+    }
+    // Un alumno nuevo en una clase de Infantila.
+    const a = 'a-infantila-prova';
+    const i3 = String(m.sql(`SELECT id FROM classes WHERE nivell = 'I3' LIMIT 1`)[0].id);
+    const curs = String(m.sql(`SELECT curs_id FROM matricules LIMIT 1`)[0].curs_id);
+    m.sql(`INSERT INTO alumnes (id, nom) VALUES (?, 'Petit Prova')`, a);
+    m.sql(`INSERT INTO matricules (alumne_id, curs_id, classe_id) VALUES (?, ?, ?)`, a, curs, i3);
+    const de = async (id: string) => (await m.pedir('GET', '/api/estat', undefined, { cookie: await m.entrar(id) })).datos.estado;
+    const darius = await de('d-m1');
+    expect(darius.alumnos.some((x: { id: string }) => x.id === a)).toBe(false);
+    expect(darius.elecciones.some((x: { alumnoId: string }) => x.alumnoId === a)).toBe(false);
+    expect(darius.historico.some((x: { alumnoId: string }) => x.alumnoId === a)).toBe(false);
+    expect(darius.escenarios.every((e: { responsables: Record<string, unknown> }) => Object.keys(e.responsables).every(k => k === 'Cicle superior'))).toBe(true);
+    expect(darius.alumnosPorClase[i3]).toBeUndefined();
+    expect(darius.alumnos.length).toBeGreaterThan(0);
+    const elna = await de('d-m2');
+    expect(elna.alumnos.some((x: { id: string }) => x.id === a)).toBe(true);
+    const dir = await de('d-admin');
+    expect(dir.alumnos.some((x: { id: string }) => x.id === a)).toBe(true);
+    expect(dir.alumnosPorClase[i3]).toBe(1);
   });
 });

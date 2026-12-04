@@ -1,5 +1,5 @@
 import {
-  alternarTurnoAlumnado, anotar, cerrarTrimestre, crearTurno, enlazarPendientes, fijarModoMedia,
+  alternarTurnoAlumnado, anotar, ESTADOS_TURNO, fijarEstadoTurno, cerrarTrimestre, crearTurno, enlazarPendientes, fijarModoMedia,
 } from '@garona/reglas-escenarios';
 import { Carga } from '../carga';
 import { quien, type Ruta } from '../comun';
@@ -19,6 +19,14 @@ async function webAlumnat(ctx: Ctx, b: Cuerpo) {
   const obert = booleano(b, 'obert');
   const c = await Carga.abrir(ctx);
   await ejecutar(ctx, c.s, alternarTurnoAlumnado(c.s, yo(ctx), ctx.params.id, obert, ctx.instante), quien(ctx.usuario!));
+  return json({ ok: true });
+}
+
+/** POST /api/direccio/torns/:id/estat {estat: «Pròxim» | «Dubèrt» | «Acabat»} (solo la administración) */
+async function estatTorn(ctx: Ctx, b: Cuerpo) {
+  const estat = uno(b, 'estat', ESTADOS_TURNO);
+  const c = await Carga.abrir(ctx);
+  await ejecutar(ctx, c.s, fijarEstadoTurno(c.s, yo(ctx), ctx.params.id, estat, ctx.instante), quien(ctx.usuario!));
   return json({ ok: true });
 }
 
@@ -74,6 +82,7 @@ async function trimestreBarrat(ctx: Ctx, b: Cuerpo) {
 
 export const RUTAS_DIRECCIO: Ruta[] = [
   { m: 'POST', p: '/api/direccio/torns/:id/alumnat', a: 'admin', f: webAlumnat, max: 200 },
+  { m: 'POST', p: '/api/direccio/torns/:id/estat', a: 'admin', f: estatTorn, max: 200 },
   { m: 'POST', p: '/api/direccio/torns', a: 'direccio', f: nouTorn, max: 500 },
   { m: 'POST', p: '/api/direccio/mitjana', a: 'direccio', f: mitjana, max: 200 },
   { m: 'POST', p: '/api/direccio/trimestres/:id', a: 'direccio', f: trimestreBarrat, max: 200 },

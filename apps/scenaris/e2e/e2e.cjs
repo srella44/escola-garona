@@ -126,7 +126,7 @@ function candidatos(s, claseId, escenarioId) {
   const hecho = new Set([...s.elecciones, ...s.historico].filter(e => e.escenarioId === escenarioId).map(e => e.alumnoId));
   return s.alumnos.filter(a => a.claseId === claseId && !hecho.has(a.id));
 }
-const SECCIONS_CONSOLA = ['Alumnat', 'Professorat', 'Tutories', 'Scenaris', 'Web der alumnat', 'Trimèstres', 'Progrès', 'Configuracion'];
+const SECCIONS_CONSOLA = ['Alumnat', 'Professorat', 'Tutories', 'Scenaris', 'Torns', 'Trimèstres', 'Progrès', 'Configuracion'];
 /** Abre los grupos cerrados del menú (cerrados por defecto). */
 async function abrirGrupos(nav) {
   for (let i = 0; i < 8 && await nav.locator('button[aria-expanded="false"]').count(); i++) await nav.locator('button[aria-expanded="false"]').first().click();
@@ -152,8 +152,21 @@ async function eleccionesT3(page, clase) {
   await page.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: '3au trim.' }).click();
   await page.getByRole('group', { name: 'Torn' }).getByRole('button', { name: /Torn 1/ }).click();
 }
+/** Diálogo «Confirmar era excepcion» de la dirección: motivo (si lo pide) y «Contunhar». */
+async function confirmarPoder(page, motivo = '') {
+  const dlg = page.getByRole('dialog', { name: 'Confirmar era excepcion' });
+  await dlg.waitFor();
+  if (motivo) await dlg.getByRole('textbox').fill(motivo);
+  await dlg.getByRole('button', { name: 'Contunhar' }).click();
+  await dlg.waitFor({ state: 'detached' });
+}
+/** Estado de un turno por la API de la administración (Pròxim · Dubèrt · Acabat). */
+async function estatTorn(page, id, estat) {
+  const r = await post(page, `/api/direccio/torns/${id}/estat`, { estat });
+  if (!r.ok()) throw new Error(`estat ${estat}: ${r.status()}`);
+}
 /** Abre la hoja de un alumno (lista del móvil) y toca un escenario. */
-async function elegirEn(page, alumno, escenario, excepcion = false) {
+async function elegirEn(page, alumno, escenario, excepcion = false, poder = null) {
   const hoja = page.getByRole('dialog', { name: /Torn 1 · 3au trimèstre/ });
   await hoja.waitFor({ state: 'detached' });
   try {
@@ -161,6 +174,8 @@ async function elegirEn(page, alumno, escenario, excepcion = false) {
   } catch (e) {
     throw new Error(`fila de ${alumno}: ${String(e.message).split('\n').filter(l => /intercept|waiting|retrying/.test(l)).slice(0, 4).join(' / ')}`);
   }
+  // Dirección: lo que un tutor no podría (otra clase, turno no abierto) pide confirmar la excepción.
+  if (poder !== null) await confirmarPoder(page, poder);
   try {
     await hoja.getByText(alumno, { exact: true }).waitFor({ timeout: 8000 });
   } catch {
@@ -216,20 +231,48 @@ async function main() {
     ctxs.push(dir);
     const d = dir.page;
     const tornT3 = s0.turnos.find(x => x.trimestreId === 't3' && x.numero === 1);
-    await paso('elecciones · con el turno cerrado el tutor solo consulta («Eth torn ei barrat…»)', async () => {
+    await paso('elecciones · turno «Pròxim»: candado y no se elige; «Acabat»: solo consulta (sin asignar)', async () => {
       await entrar(d, 'direccio.demo');
       await inici(d);
-      if (tornT3.abierto && !(await post(d, `/api/direccio/torns/${tornT3.id}/alumnat`, { obert: false })).ok()) throw new Error('cerrar');
+      await estatTorn(d, tornT3.id, 'Pròxim');
+      await t.reload();
+      await inici(t);
+      await t.locator('header').getByRole('button', { name: 'Assignar scenaris' }).click();
+      await t.getByRole('heading', { name: 'Eleccions' }).waitFor();
+      await t.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: '3au trim.' }).click();
+      const proxim = t.getByRole('group', { name: 'Torn' }).getByRole('button', { name: /Torn 1 · Pròxim/ });
+      if (!(await proxim.isDisabled())) throw new Error('turno «Pròxim» seleccionable para el tutor');
+      await t.getByTestId('sense-torns').waitFor();
+      await tutor.captura('eleccions-torn-proxim');
+      await estatTorn(d, tornT3.id, 'Acabat');
       await t.reload();
       await inici(t);
       await eleccionesT3(t);
-      await t.getByTestId('torn-barrat').getByText('Eth torn ei barrat: era administracion l’a de daurir.').waitFor();
-      if (!(await t.getByRole('main').locator('li > button', { hasText: a1.nombre }).first().isDisabled())) throw new Error('fila activa con el turno cerrado');
-      await tutor.captura('eleccions-torn-barrat');
-      const r = await post(t, '/api/eleccions', { alumneId: a1.id, trimestreId: 't3', torn: 1, escenariId: esc.id });
-      if (r.status() !== 422) throw new Error(`API con turno cerrado: ${r.status()}`);
-      // La dirección sí puede (supuesto por confirmar), y abre el turno.
-      if (!(await post(d, `/api/direccio/torns/${tornT3.id}/alumnat`, { obert: true })).ok()) throw new Error('abrir');
+      await t.getByTestId('torn-barrat').getByText('Torn acabat: sonque se pòt consultar.').waitFor();
+      if (!(await t.getByRole('main').locator('li > button', { hasText: a1.nombre }).first().isDisabled())) throw new Error('fila activa con el turno acabado');
+      if (await t.getByRole('button', { name: /^Enregistrar/ }).count()) throw new Error('«Enregistrar N pendents» en un turno acabado');
+      await t.getByRole('main').locator('li > button', { hasText: a1.nombre }).first().getByText('Sense scenari').waitFor();
+      await tutor.captura('eleccions-torn-acabat');
+      await t.setViewportSize({ width: 1280, height: 800 });
+      await tutor.captura('eleccions-torn-acabat-ample');
+      await t.setViewportSize({ width: 390, height: 844 });
+      const r = await post(t, '/api/eleccions', { alumneId: a1.id, trimestreId: 't3', torn: 1, escenariId: esc.id, excepcio: true, motiuExcepcio: 'Jo' });
+      if (r.status() !== 422) throw new Error(`API con turno acabado: ${r.status()}`);
+      // La dirección ve lo mismo; al tocar un alumno, confirma la excepción con motivo.
+      await eleccionesT3(d, '4au A');
+      await d.getByTestId('torn-barrat').waitFor();
+      if (await d.getByRole('button', { name: /^Enregistrar/ }).count()) throw new Error('la dirección ve otra pantalla');
+      await d.getByRole('main').locator('li > button', { hasText: a1.nombre }).first().click();
+      const dlg = d.getByRole('dialog', { name: 'Confirmar era excepcion' });
+      await dlg.getByText(/Aguest torn ei acabat\. Coma administracion, pòs corregir-lo\. Vòs contunhar\?/).waitFor();
+      if (!(await dlg.getByRole('button', { name: 'Contunhar' }).isDisabled())) throw new Error('sin motivo obligatorio');
+      await dlg.getByRole('textbox').fill('Correccion de prova');
+      await dir.captura('eleccions-confirmar-excepcion');
+      await d.setViewportSize({ width: 1280, height: 800 });
+      await dir.captura('eleccions-confirmar-excepcion-ample');
+      await d.setViewportSize({ width: 390, height: 844 });
+      await dlg.getByRole('button', { name: 'Anullar' }).click();
+      await estatTorn(d, tornT3.id, 'Dubèrt');
     });
     await paso('elecciones · alumno → tarjetas de la web → confirmar; 3/3 → 4.ª del tutor → la 5.ª solo la dirección', async () => {
       await t.reload();
@@ -256,21 +299,23 @@ async function main() {
     });
 
     await paso('elecciones · la dirección autoriza la 5.ª con motivo («5/3»)', async () => {
+      await d.reload();
+      await inici(d);
       await eleccionesT3(d, '4au A');
-      const hoja = await elegirEn(d, a5.nombre, esc.nombre, true);
+      // 4au A no es su tutoría: confirma la excepción (sin motivo: el turno está «Dubèrt»).
+      const hoja = await elegirEn(d, a5.nombre, esc.nombre, true, '');
       await hoja.getByLabel('Motiu dera excepcion').fill('Projècte de grop (prova ficticia)');
       await confirmar(hoja);
       await aviso(d, /Plaça excepcionau enregistrada/);
       await filaCon(d, a5.nombre, 'exc.');
       await cerrarHoja(d);
-      await d.getByTestId('vista-taula').locator('summary').click();
-      await d.getByTestId('vista-taula').locator('tr', { hasText: esc.nombre }).getByText('5/3').first().waitFor();
+      await d.getByTestId('excepcion-activa').waitFor();
       await dir.captura('eleccions-5a-placa', true);
       const s = await estado(d);
       const e5 = s.elecciones.find(e => e.alumnoId === a5.id && e.trimestreId === 't3');
       if (!e5 || e5.plaza !== 'administracion' || !e5.motivo) throw new Error('5.ª sin motivo');
       // La web del alumnado vuelve a estar cerrada para el paso siguiente.
-      if (!(await post(d, `/api/direccio/torns/${tornT3.id}/alumnat`, { obert: false })).ok()) throw new Error('cerrar');
+      await estatTorn(d, tornT3.id, 'Pròxim');
       await d.reload();
       await inici(d);
     });
@@ -287,10 +332,10 @@ async function main() {
       await web.captura('barrada');
     });
     await paso('dirección · abre la web del alumnado para un turno', async () => {
-      await menuMes(d, 'Web der alumnat');
-      await d.getByRole('heading', { name: 'Web der alumnat', exact: true }).waitFor();
-      await d.getByRole('switch', { name: '3au trimèstre · Torn 1: web der alumnat' }).click();
-      await aviso(d, /Web der alumnat dubèrta/);
+      await menuMes(d, 'Torns');
+      await d.getByRole('heading', { name: 'Torns', exact: true }).waitFor();
+      await d.getByRole('group', { name: '3au trimèstre · Torn 1: estat' }).getByRole('button', { name: 'Dubèrt' }).click();
+      await aviso(d, /Torn dubèrt/);
       await d.getByTestId('estat-web').getByText('Web der alumnat dubèrta').waitFor();
       await dir.captura('consola-scenaris');
     });
@@ -330,8 +375,8 @@ async function main() {
       sinErrores(b, 'tutor-b');
     });
     await paso('dirección · cierra la web: el alumno ya no ve nada', async () => {
-      await d.getByRole('switch', { name: '3au trimèstre · Torn 1: web der alumnat' }).click();
-      await aviso(d, /Web der alumnat barrada/);
+      await d.getByRole('group', { name: '3au trimèstre · Torn 1: estat' }).getByRole('button', { name: 'Pròxim' }).click();
+      await aviso(d, /Torn pròxim/);
       await w.reload();
       await w.getByRole('heading', { name: 'Era web ei barrada' }).waitFor();
     });
@@ -639,9 +684,9 @@ async function main() {
       if (!/^[0-9a-f]{32}$/.test(v || '')) throw new Error('sin versión de carátula');
       // Abre un turno y entra el alumno nuevo: la tarjeta de Òrt lleva el cartel.
       await d.getByRole('main').getByRole('button', { name: 'Scenaris', exact: true }).click();
-      await menuMes(d, 'Web der alumnat');
-      await d.getByRole('switch', { name: '3au trimèstre · Torn 1: web der alumnat' }).click();
-      await aviso(d, /Web der alumnat dubèrta/);
+      await menuMes(d, 'Torns');
+      await d.getByRole('group', { name: '3au trimèstre · Torn 1: estat' }).getByRole('button', { name: 'Dubèrt' }).click();
+      await aviso(d, /Torn dubèrt/);
       const a = await abrir(browser, 'alumne-nau');
       ctxs.push(a);
       await a.page.goto(`${BASE}/alumnat`);
@@ -656,8 +701,8 @@ async function main() {
       if (src !== `/api/caratules/${s.escenarios.find(e => e.nombre === 'Òrt').id}?v=${v}`) throw new Error(`src ${src}`);
       await a.captura('tarja-caratula');
       sinErrores(a, 'alumne-nau');
-      await d.getByRole('switch', { name: '3au trimèstre · Torn 1: web der alumnat' }).click();
-      await aviso(d, /Web der alumnat barrada/);
+      await d.getByRole('group', { name: '3au trimèstre · Torn 1: estat' }).getByRole('button', { name: 'Pròxim' }).click();
+      await aviso(d, /Torn pròxim/);
     });
 
     // ---------------------------------------------------------------- Importación del profesorado y código en el PIN
@@ -869,11 +914,12 @@ async function main() {
       if (!(await post(d, '/api/direccio/escenaris/e-cuina/responsables', { etapa: 'Cicle superior', docents: [] })).ok()) throw new Error('sin responsables');
       let s = await estado(d);
       const a = candidatos(s, 'c-4b', 'e-cuina').find(x => !s.elecciones.some(e => e.alumnoId === x.id && e.trimestreId === 't3' && e.turno === 1));
-      const r = await post(d, '/api/eleccions', { alumneId: a.id, trimestreId: 't3', torn: 1, escenariId: 'e-cuina' });
+      const r = await post(d, '/api/eleccions', { alumneId: a.id, trimestreId: 't3', torn: 1, escenariId: 'e-cuina', excepcio: true, motiuExcepcio: 'Prova e2e' });
       if (!r.ok()) throw new Error(`elección ${r.status()} ${await r.text()}`);
       await d.goto(BASE);
       await inici(d);
       await menuMes(d, 'Distribucion Scenaris');
+      await d.getByRole('tab', { name: 'Cicle superior' }).click();
       await d.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^3au trim/ }).click();
       const esp = d.getByRole('list', { name: 'Codina: alumnat sense avaloracion' });
       await esp.getByText('Sense responsable: assigna-li-ne en Consòla › Scenaris.').waitFor();
@@ -895,6 +941,7 @@ async function main() {
       await d.goto(BASE);
       await inici(d);
       await menuMes(d, 'Distribucion Scenaris');
+      await d.getByRole('tab', { name: 'Cicle superior' }).click();
       await d.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^3au trim/ }).click();
       await d.getByRole('heading', { name: /Codina/ }).first().waitFor();
       if (await d.getByRole('list', { name: 'Codina: alumnat sense avaloracion' }).count()) throw new Error('sigue pendiente');
@@ -912,7 +959,7 @@ async function main() {
       let s = await estado(d);
       const cs = candidatos(s, 'c-4a', 'e-cuina').find(x => !s.elecciones.some(e => e.alumnoId === x.id && e.trimestreId === 't3' && e.turno === torn.numero));
       for (const id of [ci, cs.id]) {
-        const r = await post(d, '/api/eleccions', { alumneId: id, trimestreId: 't3', torn: torn.numero, escenariId: 'e-cuina' });
+        const r = await post(d, '/api/eleccions', { alumneId: id, trimestreId: 't3', torn: torn.numero, escenariId: 'e-cuina', excepcio: true, motiuExcepcio: 'Prova e2e' });
         if (!r.ok()) throw new Error(`elección ${r.status()} ${await r.text()}`);
       }
       s = await estado(d);
@@ -926,10 +973,16 @@ async function main() {
       await inici(u);
       await menuMes(u, 'Es mèns scenaris');
       await u.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^3au trim/ }).click();
-      const codina = u.getByRole('region', { name: 'Codina' });
-      const bCs = codina.getByRole('group', { name: 'Codina · Cicle superior' });
-      const bCi = codina.getByRole('group', { name: 'Codina · Cicle iniciau' });
-      await bCs.getByTestId('chip-etapa').first().waitFor();
+      // Ciclo arriba (orden de escuela) y, dentro, el escenario una sola vez con sus turnos (sin repetir nombre ni ciclo).
+      const secCi = u.getByRole('main').getByRole('region', { name: 'Cicle iniciau', exact: true });
+      const secCs = u.getByRole('main').getByRole('region', { name: 'Cicle superior', exact: true });
+      const bCs = secCs.getByRole('group', { name: 'Codina · Cicle superior' });
+      const bCi = secCi.getByRole('group', { name: 'Codina · Cicle iniciau' });
+      await bCs.getByRole('button', { name: /^Torn \d/ }).first().waitFor();
+      const orden = await u.getByRole('main').locator('section[aria-label]').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label')));
+      if (orden.indexOf('Cicle iniciau') > orden.indexOf('Cicle superior')) throw new Error(`orden de ciclos ${orden}`);
+      if (await bCs.getByTestId('chip-etapa').count()) throw new Error('chip de ciclo repetido en las tarjetas');
+      if ((await bCs.getByText('Codina', { exact: false }).count()) > 1) throw new Error('nombre del escenario repetido');
       await bCi.getByText('Ona Etapa').waitFor();
       await bCi.getByText(/Non i a rubrica/).waitFor();
       if (await bCs.getByText('Ona Etapa').count()) throw new Error('2au mezclado con Cicle superior');
@@ -952,7 +1005,7 @@ async function main() {
       await d.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Mès' }).click();
       const navD = d.getByRole('navigation', { name: 'Menú principal' });
       await navD.getByRole('button', { name: 'Distribucion Scenaris', exact: true }).waitFor();
-      if (await navD.getByRole('button', { name: 'Web der alumnat', exact: true }).count()) throw new Error('secciones de la consòla en el menú');
+      if (await navD.getByRole('button', { name: 'Torns', exact: true }).count()) throw new Error('secciones de la consòla en el menú');
       await dir.captura('menu-mes-grops');
       await navD.getByRole('button', { name: 'Consòla', exact: true }).click();
       await d.getByRole('list', { name: 'Seccions dera consòla' }).waitFor();
@@ -973,9 +1026,9 @@ async function main() {
       await g.page.getByRole('heading', { name: 'Era web ei barrada' }).waitFor();
       await d.goto(BASE);
       await inici(d);
-      await menuMes(d, 'Web der alumnat');
-      await d.getByRole('switch', { name: `3au trimèstre · ${torn.nombre}: web der alumnat` }).click();
-      await aviso(d, /Web der alumnat dubèrta/);
+      await menuMes(d, 'Torns');
+      await d.getByRole('group', { name: `3au trimèstre · ${torn.nombre}: estat` }).getByRole('button', { name: 'Dubèrt' }).click();
+      await aviso(d, /Torn dubèrt/);
       // La página del alumno, abierta antes, se abre sola (sin recargar).
       await g.page.getByLabel('Er usatgèr').waitFor({ timeout: 40_000 });
       s = await estado(d);
@@ -1002,8 +1055,9 @@ async function main() {
       const ajenos = st.escenarios.filter(e => !mios.includes(e));
       await menuMes(t, 'Es mèns scenaris');
       await t.getByRole('heading', { name: 'Es mèns scenaris' }).waitFor();
-      for (const e of mios) await t.getByRole('main').getByRole('region', { name: e.nombre, exact: true }).waitFor();
-      for (const e of ajenos) if (await t.getByRole('main').getByRole('region', { name: e.nombre, exact: true }).count()) throw new Error(`ajeno: ${e.nombre}`);
+      // Cada escenario mío sale (con alumnos, como grupo del ciclo; sin alumnos, en la línea «Sense alumnes»); los ajenos, no.
+      for (const e of mios) await t.getByRole('main').getByText(e.nombre, { exact: false }).first().waitFor();
+      for (const e of ajenos) if (await t.getByRole('main').getByRole('group', { name: new RegExp(`^${e.nombre} · `) }).count() || await t.getByTestId('sense-alumnes').filter({ hasText: e.nombre }).count()) throw new Error(`ajeno: ${e.nombre}`);
       // La dirección: tampoco ve los de otros en «Es mèns scenaris».
       await d.goto(BASE);
       await inici(d);
@@ -1011,7 +1065,7 @@ async function main() {
       await d.getByRole('heading', { name: 'Es mèns scenaris' }).waitFor();
       const sd = await estado(d);
       const ajenosDir = sd.escenarios.filter(e => !Object.values(e.responsables).flat().includes('d-admin') && !sd.participaciones.some(p => p.escenarioId === e.id && p.responsables.includes('d-admin')));
-      for (const e of ajenosDir) if (await d.getByRole('main').getByRole('region', { name: e.nombre, exact: true }).count()) throw new Error(`dirección ve ajeno: ${e.nombre}`);
+      for (const e of ajenosDir) if (await d.getByRole('main').getByRole('group', { name: new RegExp(`^${e.nombre} · `) }).count() || await d.getByTestId('sense-alumnes').filter({ hasText: e.nombre }).count()) throw new Error(`dirección ve ajeno: ${e.nombre}`);
       // Turnos cerrados: ninguna tarea de elección en «Ara», «Per hèr» ni en la campana.
       await t.goto(BASE);
       await inici(t);
@@ -1158,6 +1212,69 @@ async function main() {
       sinErrores(dir, 'direccio');
     });
 
+    await paso('Distribucion Scenaris · pestañas por ciclo: el docente solo ve los suyos (también en la API); la dirección, todos', async () => {
+      // Dàrius (d-m1) deja Infantila y Cicle iniciau: solo le queda Cicle superior (Laboratòri, Robòtica y la tutoría de 5au B).
+      for (const esc of ['e-labo', 'e-robot']) for (const etapa of ['Infantila', 'Cicle iniciau']) {
+        if (!(await post(d, `/api/direccio/escenaris/${esc}/responsables`, { etapa, docents: ['d-m2'] })).ok()) throw new Error('responsables');
+      }
+      await m.setViewportSize({ width: 390, height: 844 });
+      await d.setViewportSize({ width: 390, height: 844 });
+      await m.goto(BASE);
+      await inici(m);
+      const sm = await estado(m);
+      const deOtro = sm.alumnos.filter(a => !['4au', '5au', '6au'].includes(sm.clases.find(c => c.id === a.claseId)?.nivel));
+      if (deOtro.length) throw new Error(`alumnado de otros ciclos enviado: ${deOtro.length}`);
+      if (sm.escenarios.some(e => Object.keys(e.responsables).some(k => k !== 'Cicle superior'))) throw new Error('responsables de otros ciclos enviados');
+      await menuMes(m, 'Distribucion Scenaris');
+      const tabs = m.getByRole('tablist', { name: 'Cicles' }).getByRole('tab');
+      const nombres = await tabs.allTextContents();
+      if (nombres.join() !== 'Cicle superior') throw new Error(`pestañas del docente: ${nombres}`);
+      if ((await m.getByRole('tab', { name: 'Cicle superior' }).getAttribute('aria-selected')) !== 'true') throw new Error('pestaña por defecto');
+      await m.getByRole('main').getByRole('region', { name: 'Cicle superior', exact: true }).waitFor();
+      await dar.captura('distribucion-cicle-docent');
+      await m.setViewportSize({ width: 1280, height: 900 });
+      await dar.captura('distribucion-cicle-docent-ample');
+      // «Es mèns scenaris» y «Avalorar» por ciclo (capturas a 390 y 1280).
+      await m.setViewportSize({ width: 390, height: 844 });
+      await menuMes(m, 'Es mèns scenaris');
+      await m.getByRole('main').locator('section[aria-label]').first().waitFor();
+      await dar.captura('mens-scenaris-cicles');
+      await m.setViewportSize({ width: 1280, height: 900 });
+      await dar.captura('mens-scenaris-cicles-ample');
+      await m.setViewportSize({ width: 390, height: 844 });
+      await m.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Avalorar' }).click();
+      await m.getByRole('main').locator('section.ciclo').first().waitFor();
+      await dar.captura('avalorar-cicles');
+      await m.setViewportSize({ width: 1280, height: 900 });
+      await dar.captura('avalorar-cicles-ample');
+      await m.setViewportSize({ width: 390, height: 844 });
+      sinErrores(dar, 'darius');
+      // La dirección: las tres pestañas en orden de escuela, con su color; la elegida se recuerda en el dispositivo.
+      await d.goto(BASE);
+      await inici(d);
+      await menuMes(d, 'Distribucion Scenaris');
+      const td = await d.getByRole('tablist', { name: 'Cicles' }).getByRole('tab').allTextContents();
+      if (td.join() !== 'Infantila,Cicle iniciau,Cicle superior') throw new Error(`pestañas de la dirección: ${td}`);
+      await d.getByRole('tab', { name: 'Cicle iniciau' }).click();
+      await d.reload();
+      await inici(d);
+      await menuMes(d, 'Distribucion Scenaris');
+      if ((await d.getByRole('tab', { name: 'Cicle iniciau' }).getAttribute('aria-selected')) !== 'true') throw new Error('pestaña no recordada');
+      await d.getByRole('tab', { name: 'Cicle superior' }).click();
+      await d.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^3au trim/ }).click();
+      await dir.captura('distribucion-cicles-direccio');
+      await d.setViewportSize({ width: 1280, height: 900 });
+      await dir.captura('distribucion-cicles-direccio-ample');
+      await d.setViewportSize({ width: 390, height: 844 });
+      // Consòla › Torns: los tres estados por turno (solo la administración).
+      await menuMes(d, 'Torns');
+      await d.getByRole('group', { name: '3au trimèstre · Torn 1: estat' }).waitFor();
+      await dir.captura('consola-torns');
+      await d.setViewportSize({ width: 1280, height: 900 });
+      await dir.captura('consola-torns-ample');
+      await d.setViewportSize({ width: 390, height: 844 });
+      sinErrores(dir, 'direccio');
+    });
     await paso('actualizacion · version.json sin caché y 409 VERSION para una app vieja (también al entrar)', async () => {
       const v = await fetch(`${BASE}/version.json`);
       if (!/no-cache/.test(v.headers.get('cache-control') || '')) throw new Error(`version.json: Cache-Control ${v.headers.get('cache-control')}`);

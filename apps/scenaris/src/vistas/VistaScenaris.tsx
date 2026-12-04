@@ -3,28 +3,43 @@ import { BookOpen, LayoutGrid, Link2Off } from 'lucide-react';
 import { ListaGrupos, abierta, agrupar, nombresResponsables } from '../componentes/comun';
 import { Boton, Cabecera, Chips, LeyendaPuntos, Segmentado, Vacio } from '../ui';
 import {
-  ETAPAS, esDireccion, contarEstados, escenariosDe, esEvaluacionMia, nombreAlumno, pendientesDeEnlace, responsablesDe, sustituidosPor,
-  type Escenario, type Etapa, type GrupoPendiente, type Participacion,
+  ETAPAS, ciclosDe, disponibleEnEtapa, esDireccion, contarEstados, escenariosDe, esEvaluacionMia, etapaDeParticipacion, nombreAlumno, pendientesDeEnlace, pl,
+  responsablesDe, sustituidosPor, type Escenario, type Etapa, type GrupoPendiente, type Participacion,
 } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import { useDatos } from '../datos';
 import { Caratula } from '../componentes/Caratula';
-import { ChipEtapa, COLOR_ETAPA } from '../componentes/Escenario';
+import { COLOR_ETAPA } from '../componentes/Escenario';
 
 /*
- * «Es mèns scenaris» (los que imparto) o «Distribucion Scenaris» (catálogo completo), con un bloque por etapa.
+ * «Es mèns scenaris» (los que imparto) o «Distribucion Scenaris» (catálogo completo). Arriba el CICLO (Infantila,
+ * Cicle iniciau, Cicle superior, en orden de escuela), dentro cada escenario una sola vez (responsables solo si no soy
+ * solo yo) y sus turnos (Torn N · clases · puntos · botón), sin repetir nombre ni ciclo. Los escenarios sin alumnado
+ * ese trimestre van en una línea discreta al final del ciclo.
  * En Zite: un acordeón por escenario, dentro pestañas de trimestre y una lista por turno
  * (con «Sense alumnes assignadi» repetido). Aquí: trimestre arriba una sola vez y, por
  * escenario, una fila por turno con un punto por alumno y botón directo a evaluar.
  */
-/** Responsables del escenario en todas las etapas. */
-const todosResponsables = (e: Escenario) => [...new Set(Object.values(e.responsables).flat())];
+
+/** Pestaña de ciclo de «Distribucion Scenaris» recordada en este dispositivo. */
+const CLAU_CICLE = 'scenaris.distribucion.cicle';
+const cicloGuardado = (): string | null => { try { return localStorage.getItem(CLAU_CICLE); } catch { return null; } };
+const guardarCiclo = (v: Etapa) => { try { localStorage.setItem(CLAU_CICLE, v); } catch { /* sin almacenamiento: no se recuerda */ } };
 
 export function VistaScenaris({ mios = false }: { mios?: boolean }) {
   const { estado, yo } = useDatos();
+  // «Distribucion Scenaris»: una pestaña por ciclo, solo los ciclos del docente (la dirección, todos).
+  const ciclos = ciclosDe(estado, yo);
+  const [cicloSel, setCicloSel] = useState<Etapa | null>(() => {
+    const g = cicloGuardado();
+    return ciclos.find(c => c === g) ?? ciclos[0] ?? null;
+  });
+  const ciclo = ciclos.find(c => c === cicloSel) ?? ciclos[0] ?? null;
+  const etapasVista: readonly Etapa[] = mios ? ETAPAS : ciclo ? [ciclo] : [];
   // «Es mèns scenaris»: solo los suyos, para todos los roles (también dirección y administración).
   const lista = mios ? escenariosDe(estado, yo) : estado.escenarios;
-  const entra = (p: Participacion) => lista.some(e => e.id === p.escenarioId) && (!mios || esEvaluacionMia(estado, yo, p));
+  const entra = (p: Participacion) => lista.some(e => e.id === p.escenarioId) && (!mios || esEvaluacionMia(estado, yo, p))
+    && (mios || etapasVista.includes(etapaDeParticipacion(estado, p) as Etapa));
   const [tri, setTri] = useState(() => estado.trimestres.find(t => estado.participaciones.some(p => p.trimestreId === t.id && abierta(p) && entra(p)))?.id
     ?? estado.trimestres[0]?.id ?? '');
   const [soloPend, setSoloPend] = useState<'toti' | 'pend'>('toti');
@@ -35,9 +50,25 @@ export function VistaScenaris({ mios = false }: { mios?: boolean }) {
   return (
     <div className="space-y-3">
       <Cabecera titulo={mios ? 'Es mèns scenaris' : 'Distribucion Scenaris'} icono={mios ? <BookOpen /> : <LayoutGrid />}
-        subtitulo={mios ? 'Es scenaris qu’impartisses: un grop per torn e etapa.' : 'Toti es scenaris, damb es sòns grops per torn e etapa.'} />
-      {!lista.length ? <Vacio>Non ès responsable de cap de scenari. Es responsables se configuren per scenari e etapa.</Vacio> : (
+        subtitulo={mios ? 'Es scenaris qu’impartisses, per cicle e torn.' : 'Toti es scenaris, per cicle e torn.'} />
+      {!mios && !ciclos.length ? (
+        <Vacio><span data-testid="sense-cicles">Encara non ès assignat a cap de cicle. Quan sigues responsable d’un scenari o tutor d’ua classa, veiràs aciu era sua distribucion.</span></Vacio>
+      ) : !lista.length ? <Vacio>Non ès responsable de cap de scenari. Es responsables se configuren per scenari e etapa.</Vacio> : (
         <>
+          {!mios && ciclo && (
+            <div role="tablist" aria-label="Cicles" className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+              {ciclos.map(c => {
+                const act = c === ciclo;
+                return (
+                  <button key={c} type="button" role="tab" aria-selected={act} onClick={() => { setCicloSel(c); guardarCiclo(c); }}
+                    style={{ ['--g' as string]: COLOR_ETAPA[c] }}
+                    className={`flex min-h-11 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 px-3 text-sm font-extrabold transition ${act ? 'border-[var(--g)] bg-[var(--g)] text-white' : 'border-linha bg-superficie hover:bg-fons'}`}>
+                    <span className={`size-2.5 shrink-0 rounded-full ${act ? 'bg-white' : 'bg-[var(--g)]'}`} aria-hidden />{c}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <Segmentado etiqueta="Trimèstre" valor={tri} onCambio={setTri} opciones={estado.trimestres.map(t => {
             const c = contarEstados(estado.participaciones.filter(p => p.trimestreId === t.id && entra(p)));
             return { v: t.id, t: <span className="leading-tight">{t.nombre.replace(' trimèstre', ' trim.')}{c.Pendent + c['En cors'] ? <span className="ml-1 rounded-full bg-avis-suau px-1.5 text-xs text-avis">{c.Pendent + c['En cors']}</span> : null}</span> };
@@ -45,37 +76,53 @@ export function VistaScenaris({ mios = false }: { mios?: boolean }) {
           <Chips valor={soloPend} onCambio={setSoloPend} opciones={[
             { v: 'toti', t: 'Toti es grops' }, { v: 'pend', t: 'Damb pendents', n: agrupar(estado, deTri).filter(g => g.parts.some(abierta)).length },
           ]} />
-          {lista.map(e => {
-            const grupos = agrupar(estado, deTri.filter(p => p.escenarioId === e.id)).filter(g => soloPend === 'toti' || g.parts.some(abierta));
-            // Alumnado elegido que aún no tiene evaluación: nunca desaparece. En «Es mèns scenaris», el de MIS etapas
-            // (aunque la ficha aún no exista); el que espera responsable en otra etapa se arregla en la Consòla.
-            const esperando = pendientesDeEnlace(estado, e.id, tri).filter(g => !mios || (g.etapa !== null && soyResp(e, g.etapa)));
-            if (!grupos.length && !esperando.length && soloPend === 'pend') return null;
-            const detalle = [e.espacio, nombresResponsables(estado, todosResponsables(e))].filter(x => x && x.trim()).join(' · ');
-            // Un bloque por etapa: alumnado de etapas distintas (otra rúbrica) nunca bajo la misma cabecera.
-            const etapas = ETAPAS.filter(et => grupos.some(g => g.etapa === et) || esperando.some(g => g.etapa === et));
+          {etapasVista.map(et => {
+            // Ciclo arriba: dentro, los escenarios (de los que soy responsable en ese ciclo, o todos los disponibles en
+            // «Distribucion») con sus turnos. Nunca se mezclan ciclos bajo un escenario.
+            const enEtapa = lista.filter(e => (mios ? soyResp(e, et) : disponibleEnEtapa(e, et)) || deTri.some(p => p.escenarioId === e.id && etapaDeParticipacion(estado, p) === et));
+            if (!enEtapa.length) return null;
+            const filas = enEtapa.map(e => {
+              const grupos = agrupar(estado, deTri.filter(p => p.escenarioId === e.id)).filter(g => g.etapa === et && (soloPend === 'toti' || g.parts.some(abierta)));
+              const esperando = pendientesDeEnlace(estado, e.id, tri).filter(g => g.etapa === et && (!mios || soyResp(e, et)));
+              return { e, grupos, esperando };
+            });
+            const conAlumnos = filas.filter(f => f.grupos.length || f.esperando.length);
+            const sin = soloPend === 'toti' ? filas.filter(f => !f.grupos.length && !f.esperando.length && !deTri.some(p => p.escenarioId === f.e.id && etapaDeParticipacion(estado, p) === et)) : [];
+            if (!conAlumnos.length && !sin.length) return null;
+            const nAlumnos = conAlumnos.reduce((n, f) => n + f.grupos.reduce((m, g) => m + g.parts.length, 0) + f.esperando.reduce((m, g) => m + g.alumnoIds.length, 0), 0);
+            const color = COLOR_ETAPA[et];
             return (
-              <section key={e.id} aria-label={e.nombre}>
-                <h2 className="mb-1.5 flex flex-wrap items-baseline gap-x-2 px-1">
-                  <span className="inline-flex items-center gap-2.5 font-black"><Caratula e={e} forma={estado.config.formaCaratula} mida="xs" inclinada={false} className="w-10" /> {e.nombre}</span>
-                  {detalle && <span className="text-xs text-suau">{detalle}</span>}
+              <section key={et} aria-label={et} className="ciclo rounded-[1.75rem] p-2.5 sm:p-3" style={{ ['--g' as string]: color }}>
+                <h2 className="mb-2 flex items-center gap-2 px-1">
+                  <span className="size-3 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+                  <span className="text-lg font-black" style={{ color: `color-mix(in srgb, ${color} 70%, var(--color-tinta))` }}>{et}</span>
+                  <span className="ml-auto rounded-full bg-superficie px-2 py-0.5 text-xs font-bold text-suau">{pl(nAlumnos, 'alumne', 'alumnes')}</span>
                 </h2>
-                {!mios && <p className="mb-1.5 px-1 text-xs text-suau">{e.descripcion}</p>}
-                {!etapas.length && <ListaGrupos grupos={[]} yo={yo} conTrimestre={false} vacio="Sense alumnes en aguest trimèstre." />}
-                {etapas.map(et => {
-                  const gs = grupos.filter(g => g.etapa === et);
-                  const es = esperando.filter(g => g.etapa === et);
-                  const resp = nombresResponsables(estado, responsablesDe(e, et));
-                  return (
-                    <div key={et} className="mb-2.5 rounded-3xl border-l-4 pl-2" style={{ borderColor: COLOR_ETAPA[et] }} aria-label={`${e.nombre} · ${et}`} role="group">
-                      <p className="mb-1 flex flex-wrap items-center gap-2 px-1 text-xs font-semibold text-suau">
-                        <ChipEtapa etapa={et} />{resp && <span>{resp}</span>}
-                      </p>
-                      {es.length > 0 && <Esperando e={e} grupos={es} />}
-                      {gs.length > 0 && <ListaGrupos grupos={gs} yo={yo} conTrimestre={false} vacio="" />}
-                    </div>
-                  );
-                })}
+                <div className="space-y-3">
+                  {conAlumnos.map(({ e, grupos, esperando }) => {
+                    const resp = responsablesDe(e, et);
+                    const soloYo = resp.length > 0 && resp.every(id => yoYSustituidos.includes(id));
+                    const detalle = soloYo ? '' : resp.length ? nombresResponsables(estado, resp) : 'Sense responsable';
+                    return (
+                      <div key={e.id} role="group" aria-label={`${e.nombre} · ${et}`}>
+                        <h3 className="mb-1.5 flex min-w-0 items-center gap-2.5 px-1">
+                          <Caratula e={e} forma={estado.config.formaCaratula} mida="xs" inclinada={false} className="w-9 shrink-0" />
+                          <span className="min-w-0">
+                            <span className="block truncate font-black">{e.nombre}</span>
+                            {detalle && <span className="block truncate text-xs font-semibold text-suau">{detalle}</span>}
+                          </span>
+                        </h3>
+                        {esperando.length > 0 && <Esperando e={e} grupos={esperando} />}
+                        {grupos.length > 0 && <ListaGrupos grupos={grupos} yo={yo} conTrimestre={false} compacto vacio="" />}
+                      </div>
+                    );
+                  })}
+                </div>
+                {sin.length > 0 && (
+                  <p className="mt-2 px-1 text-xs font-semibold text-suau" data-testid="sense-alumnes">
+                    Sense alumnes{conAlumnos.length ? '' : ' en aguest trimèstre'}: {sin.map(f => f.e.nombre).join(', ')}
+                  </p>
+                )}
               </section>
             );
           })}

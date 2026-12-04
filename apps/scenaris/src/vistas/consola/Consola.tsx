@@ -36,8 +36,8 @@ export const SECCIONES: Seccion[] = [
       return `${s.escenarios.filter(e => e.activo).length} actius · caratules e responsables${sin ? ` · ${sin} sense responsable` : ''}`;
     },
     aviso: s => s.escenarios.some(e => e.activo && Object.values(e.responsables).some(l => !l?.length)) },
-  { r: { v: 'cWeb' }, t: 'Web der alumnat', icono: Radio, color: '#2b59c3', fondo: '#e6edff',
-    resumen: s => { const a = s.turnos.filter(t => t.abierto); return a.length ? `Dubèrta · ${a.map(t => t.nombre).join(', ')}` : 'Barrada · torns e enlaç'; } },
+  { r: { v: 'cWeb' }, t: 'Torns', icono: Radio, color: '#2b59c3', fondo: '#e6edff',
+    resumen: s => { const a = s.turnos.filter(t => t.abierto); return a.length ? `Web der alumnat dubèrta · ${a.map(t => t.nombre).join(', ')}` : 'Pròxim, dubèrt o acabat · web der alumnat barrada'; } },
   { r: { v: 'cTrimestres' }, t: 'Trimèstres', icono: CalendarRange, color: '#7d5bb0', fondo: '#f2edf9',
     resumen: s => `${s.trimestres.filter(t => t.cerrado).length}/${s.trimestres.length} barradi · rubriques` },
   { r: { v: 'resum' }, t: 'Progrès', icono: ChartColumn, color: '#21a366', fondo: '#e2f5ea',

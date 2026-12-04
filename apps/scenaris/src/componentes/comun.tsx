@@ -132,8 +132,8 @@ export function rutaEvaluar(s: EstadoEscenaris, p: Participacion, lista?: string
  * Una fila por grupo: escenario, turno, un punto por alumno y botón para evaluar
  * el siguiente pendiente. Al tocar la fila se despliegan los alumnos.
  */
-export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false, abiertoInicial = false }:
-  { g: Grupo; yo: Docente; conTrimestre?: boolean; conResponsables?: boolean; abiertoInicial?: boolean }) {
+export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false, abiertoInicial = false, compacto = false }:
+  { g: Grupo; yo: Docente; conTrimestre?: boolean; conResponsables?: boolean; abiertoInicial?: boolean; compacto?: boolean }) {
   const { estado } = useDatos();
   const { ir } = useSesion();
   const [abiertoG, setAbierto] = useState(abiertoInicial);
@@ -147,9 +147,12 @@ export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false,
       <div className="flex items-center gap-2 pr-2">
         <button type="button" onClick={() => setAbierto(!abiertoG)} aria-expanded={abiertoG}
           className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left hover:bg-fons/60">
-          <PastillaEsc e={e} />
+          {!compacto && <PastillaEsc e={e} />}
           <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-extrabold">{e.nombre} <span className="font-semibold text-suau">· Torn {g.turno}</span></span><ChipEtapa etapa={g.etapa} /></span>
+            {compacto
+              // Bajo la cabecera del ciclo y del escenario: solo lo nuevo (turno, clases, puntos).
+              ? <span className="block truncate font-extrabold">Torn {g.turno}</span>
+              : <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-extrabold">{e.nombre} <span className="font-semibold text-suau">· Torn {g.turno}</span></span><ChipEtapa etapa={g.etapa} /></span>}
             <span className="block truncate text-xs text-suau">
               {conTrimestre ? `${trimCorto(estado, g.trimestreId)} · ` : ''}{clases}{conResponsables ? ` · ${nombresResponsables(estado, g.parts[0].responsables)}` : ''}
             </span>
@@ -187,12 +190,12 @@ export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false,
 }
 
 /** Lista de grupos en una tarjeta, con estado vacío discreto. */
-export function ListaGrupos({ grupos, yo, vacio, conTrimestre, conResponsables }:
-  { grupos: Grupo[]; yo: Docente; vacio: string; conTrimestre?: boolean; conResponsables?: boolean }) {
+export function ListaGrupos({ grupos, yo, vacio, conTrimestre, conResponsables, compacto }:
+  { grupos: Grupo[]; yo: Docente; vacio: string; conTrimestre?: boolean; conResponsables?: boolean; compacto?: boolean }) {
   if (!grupos.length) return <p className="rounded-3xl border-2 border-dashed border-linha px-4 py-3 text-sm text-suau">{vacio}</p>;
   return (
     <ul className="divide-y-2 divide-linha overflow-hidden rounded-3xl border-2 border-linha">
-      {grupos.map(g => <FilaGrupo key={g.clave} g={g} yo={yo} conTrimestre={conTrimestre} conResponsables={conResponsables} />)}
+      {grupos.map(g => <FilaGrupo key={g.clave} g={g} yo={yo} conTrimestre={conTrimestre} conResponsables={conResponsables} compacto={compacto} />)}
     </ul>
   );
 }

@@ -1,5 +1,5 @@
 import {
-  ajustar, alternarAbsencia, alternarTurnoAlumnado, barrarTorn, cerrarParticipacion, cerrarTrimestre, crearTurno, fijarModoMedia,
+  ajustar, alternarAbsencia, alternarTurnoAlumnado, barrarTorn, cerrarParticipacion, cerrarTrimestre, crearTurno, fijarEstadoTurno, fijarModoMedia,
   guardarTexto, marcarNoRealizado, ponerNotas, reabrirInforme, reabrirParticipacion, reabrirTorn, registrarEleccion, revisarInforme, suprimirEleccion,
   acabarSustitucion, crearSustitucion, alternarBajaAlumno, asignarResponsables, asignarTutor, fijarFormaCaratula, guardarAlumno, guardarEscenario,
   type Docente, type EstadoEscenaris,
@@ -13,9 +13,9 @@ import type { Accion, ResultadoAccion } from './tipos';
  */
 export function aplicar(s: EstadoEscenaris, a: Accion, yo: Docente, instante: string, idNuevo = () => `nou-${Date.now()}`): ResultadoAccion {
   switch (a.t) {
-    case 'elegir': return registrarEleccion(s, { alumnoId: a.alumnoId, escenarioId: a.escenarioId, trimestreId: a.trimestreId, turno: a.turno, plazaExcepcional: a.excepcional, motivo: a.motivo }, yo, instante);
-    case 'absent': return marcarNoRealizado(s, yo, a.alumnoId, a.trimestreId, a.turno, instante);
-    case 'suprimir': return suprimirEleccion(s, yo, a.alumnoId, a.trimestreId, a.turno, instante);
+    case 'elegir': return registrarEleccion(s, { alumnoId: a.alumnoId, escenarioId: a.escenarioId, trimestreId: a.trimestreId, turno: a.turno, plazaExcepcional: a.excepcional, motivo: a.motivo, excepcion: a.excepcion }, yo, instante);
+    case 'absent': return marcarNoRealizado(s, yo, a.alumnoId, a.trimestreId, a.turno, instante, a.excepcion);
+    case 'suprimir': return suprimirEleccion(s, yo, a.alumnoId, a.trimestreId, a.turno, instante, a.excepcion);
     case 'notas': return ponerNotas(s, yo, a.partId, a.cambios);
     case 'barrar': return cerrarParticipacion(s, yo, a.partId, instante);
     case 'absencia': {
@@ -36,6 +36,7 @@ export function aplicar(s: EstadoEscenaris, a: Accion, yo: Docente, instante: st
     case 'reabrirInforme': return reabrirInforme(s, yo, a.alumnoId, a.trimestreId, instante);
     case 'ajuste': return ajustar(s, yo, a.alumnoId, a.trimestreId, a.objetivo, a.valor, a.motivo, instante);
     case 'webTurno': return alternarTurnoAlumnado(s, yo, a.turnoId, a.abierto, instante);
+    case 'estadoTurno': return fijarEstadoTurno(s, yo, a.turnoId, a.estado, instante);
     case 'nuevoTurno': return crearTurno(s, yo, a.trimestreId, idNuevo(), instante);
     case 'modoMedia': return fijarModoMedia(s, yo, a.modo, instante);
     case 'trimestre': return cerrarTrimestre(s, yo, a.trimestreId, a.cerrado, instante);

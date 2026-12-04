@@ -1,6 +1,7 @@
 import { Link2, Radio } from 'lucide-react';
-import { esAdministracion, escenario, motivoPendiente, nombreAlumno, trimestre } from '@garona/reglas-escenarios';
-import { Boton, Etiqueta, Interruptor, Tarjeta, Vacio } from '../ui';
+import { ESTADOS_TURNO, esAdministracion, escenario, estadoTurno, motivoPendiente, nombreAlumno, trimestre, type EstadoTurno } from '@garona/reglas-escenarios';
+import { EstatTorn } from '../componentes/EstatTorn';
+import { Boton, Etiqueta, Segmentado, Tarjeta, Vacio } from '../ui';
 import { CabeceraConsola } from './consola/Consola';
 import { useDatos } from '../datos';
 
@@ -20,7 +21,7 @@ export function VistaDireccion() {
 
   return (
     <div className="space-y-4">
-      <CabeceraConsola titulo="Web der alumnat" icono={<Radio />} subtitulo={admin ? 'Torns d’eleccion de 4au a 6au: dobrir e barrar era web der alumnat.' : 'Torns d’eleccion de 4au a 6au. Sonque era administracion dobrís o barra era web der alumnat.'} />
+      <CabeceraConsola titulo="Torns" icono={<Radio />} subtitulo={admin ? 'Cada torn: Pròxim (encara non se trie), Dubèrt (web der alumnat e tutors) o Acabat (sonque consultar).' : 'Cada torn: Pròxim, Dubèrt o Acabat. Sonque era administracion cambie er estat.'} />
       <div className={`flex items-center gap-3 rounded-2xl p-3 text-sm ring-1 ${abiertos.length ? 'bg-ok-suau text-ok ring-ok/20' : 'bg-superficie text-suau ring-linha'}`} data-testid="estat-web">
         <Radio size={18} className="shrink-0" />
         <span className="flex-1">{abiertos.length
@@ -40,20 +41,22 @@ export function VistaDireccion() {
                 </div>
                 {!turnos.length && <Vacio>Sense torns en aguest trimèstre.</Vacio>}
                 <ul className="space-y-2">
-                  {turnos.map(t => (
-                    <li key={t.id} className="flex items-center justify-between gap-3 rounded-xl bg-fons px-3 py-2">
-                      <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-2 font-semibold">{t.nombre} {t.abierto && <Etiqueta tono="ok">Dubèrt entar alumnat</Etiqueta>}</p>
-                        <p className="text-xs text-suau">Nivèus: {t.niveles.join(', ') || 'toti'} · Scenaris: {t.escenarios.length || 'catalòg complèt'}</p>
-                      </div>
-                      {admin ? (
-                        <Interruptor activo={t.abierto} disabled={tri.cerrado} etiqueta={`${tri.nombre} · ${t.nombre}: web der alumnat`}
-                          onCambio={() => void ejecutar({ t: 'webTurno', turnoId: t.id, abierto: !t.abierto }).then(r => {
-                            if (r.ok) avisar('ok', t.abierto ? 'Web der alumnat barrada entad aguest torn.' : 'Web der alumnat dubèrta entad aguest torn.');
-                          })} />
-                      ) : <Etiqueta tono={t.abierto ? 'ok' : 'neutro'}>{t.abierto ? 'Torn dubèrt' : 'Torn barrat'}</Etiqueta>}
-                    </li>
-                  ))}
+                  {turnos.map(t => {
+                    const et = estadoTurno(t);
+                    return (
+                      <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-fons px-3 py-2">
+                        <div className="min-w-0">
+                          <p className="flex flex-wrap items-center gap-2 font-semibold">{t.nombre} <EstatTorn estado={et} /></p>
+                          <p className="text-xs text-suau">Nivèus: {t.niveles.join(', ') || 'toti'} · Scenaris: {t.escenarios.length || 'catalòg complèt'}</p>
+                        </div>
+                        {admin && (
+                          <Segmentado etiqueta={`${tri.nombre} · ${t.nombre}: estat`} valor={et} onCambio={(v: EstadoTurno) => void ejecutar({ t: 'estadoTurno', turnoId: t.id, estado: v }).then(r => {
+                            if (r.ok) avisar('ok', v === 'Dubèrt' ? 'Torn dubèrt: era web der alumnat lo mòstre e es tutors i pòden assignar.' : v === 'Acabat' ? 'Torn acabat: se pòt consultar, non assignar.' : 'Torn pròxim: encara non se trie.');
+                          })} opciones={ESTADOS_TURNO.map(v => ({ v, t: v, disabled: v === 'Dubèrt' && tri.cerrado }))} />
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             );

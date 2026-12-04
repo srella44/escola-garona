@@ -97,13 +97,13 @@ export const TRIMESTRES: Trimestre[] = [
   { id: 't3', nombre: '3au trimèstre', numero: 3, cerrado: false, modo: 'rubrica' },
 ];
 
-/** Hoy el alumnado dice su elección en voz alta y la registra el tutor: ningún turno abierto al alumnado. */
+/** Ningún turno abierto al alumnado: los de trimestres pasados, «Acabat»; el del 3.er trimestre, «Pròxim» (lo abre la administración). */
 export const TURNOS: TurnoEleccion[] = [
-  { id: 'r-1', trimestreId: 't1', numero: 1, nombre: 'Torn 1', abierto: false, niveles: ['4au', '5au'], escenarios: [] },
-  { id: 'r-2', trimestreId: 't1', numero: 2, nombre: 'Torn 2', abierto: false, niveles: ['4au', '5au'], escenarios: [] },
-  { id: 'r-3', trimestreId: 't1', numero: 3, nombre: 'Torn 3', abierto: false, niveles: ['4au', '5au'], escenarios: [] },
-  { id: 'r-4', trimestreId: 't2', numero: 1, nombre: 'Torn 1', abierto: false, niveles: ['4au', '5au'], escenarios: [] },
-  { id: 'r-5', trimestreId: 't2', numero: 2, nombre: 'Torn 2', abierto: false, niveles: ['4au', '5au'], escenarios: [] },
+  { id: 'r-1', trimestreId: 't1', numero: 1, nombre: 'Torn 1', abierto: false, estado: 'Acabat', niveles: ['4au', '5au'], escenarios: [] },
+  { id: 'r-2', trimestreId: 't1', numero: 2, nombre: 'Torn 2', abierto: false, estado: 'Acabat', niveles: ['4au', '5au'], escenarios: [] },
+  { id: 'r-3', trimestreId: 't1', numero: 3, nombre: 'Torn 3', abierto: false, estado: 'Acabat', niveles: ['4au', '5au'], escenarios: [] },
+  { id: 'r-4', trimestreId: 't2', numero: 1, nombre: 'Torn 1', abierto: false, estado: 'Acabat', niveles: ['4au', '5au'], escenarios: [] },
+  { id: 'r-5', trimestreId: 't2', numero: 2, nombre: 'Torn 2', abierto: false, estado: 'Acabat', niveles: ['4au', '5au'], escenarios: [] },
   { id: 'r-6', trimestreId: 't3', numero: 1, nombre: 'Torn 1', abierto: false, niveles: ['4au', '5au'], escenarios: [] },
 ];
 

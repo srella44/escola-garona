@@ -38,7 +38,7 @@ export async function sqlSemilla(pebre: string, s: EstadoEscenaris = estadoInici
     })));
   }
   for (const t of s.turnos) {
-    out.push(ins('torns', { id: t.id, trimestre_id: t.trimestreId, numero: t.numero, nom: t.nombre, obert_alumnat: t.abierto ? 1 : 0, nivells: JSON.stringify(t.niveles), escenaris: JSON.stringify(t.escenarios) }));
+    out.push(ins('torns', { id: t.id, trimestre_id: t.trimestreId, numero: t.numero, nom: t.nombre, obert_alumnat: t.abierto ? 1 : 0, estat: t.abierto ? 'Dubèrt' : t.estado === 'Acabat' ? 'Acabat' : 'Pròxim', nivells: JSON.stringify(t.niveles), escenaris: JSON.stringify(t.escenarios) }));
   }
   // Curso anterior: una clase por clase actual y cada escenario del histórico en su propio turno (cupo).
   const viejas = new Map<string, string>();

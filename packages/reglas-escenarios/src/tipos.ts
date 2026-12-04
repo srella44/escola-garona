@@ -47,10 +47,18 @@ export interface Escenario {
 export type ModoTrimestre = 'rubrica' | 'escrita';
 export interface Trimestre { id: string; nombre: string; numero: 1 | 2 | 3; cerrado: boolean; modo: ModoTrimestre }
 
+export type EstadoTurno = 'Pròxim' | 'Dubèrt' | 'Acabat';
+export const ESTADOS_TURNO: readonly EstadoTurno[] = ['Pròxim', 'Dubèrt', 'Acabat'];
+
 export interface TurnoEleccion {
   id: string; trimestreId: string; numero: number; nombre: string;
-  /** Web del alumnado abierta para este turno (solo la dirección la abre). */
+  /** Web del alumnado abierta para este turno (= estado «Dubèrt»; solo la administración la abre). */
   abierto: boolean;
+  /**
+   * Estado del turno: «Pròxim» (aún no abierto: no se elige), «Dubèrt» (se elige: alumnado y tutores) o «Acabat»
+   * (pasado: se consulta, no se asigna). Sin él, se deduce de `abierto` (datos antiguos). Ver `estadoTurno`.
+   */
+  estado?: EstadoTurno;
   /** Vacío = todos los niveles. */
   niveles: Nivel[];
   /** Vacío = todo el catálogo activo de la etapa. */

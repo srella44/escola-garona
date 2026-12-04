@@ -34,6 +34,16 @@ camino que la AEE (ADR 0005 y 0008). Datos de menores: notas, textos cualitativo
   *Excepción 2026-12-04 (confirmado por el usuario):* abrir y cerrar la web del alumnado es SOLO de `admin`
   (`esAdministracion`; ruta `POST /api/direccio/torns/:id/alumnat` con acceso `admin`), y solo desde Consòla › Web der
   alumnat. Dirección y administración SÍ registran elecciones con el turno cerrado (el profesorado no).
+  *Ronda 3 (2026-12-04, CONFIRMADO por el usuario):* el turno tiene estado explícito `torns.estat` «Pròxim» ·
+  «Dubèrt» · «Acabat» (migración 0006, compatible: `obert_alumnat` = «Dubèrt» sigue mandando al leer), que solo la
+  administración cambia en Consòla › Torns (`POST /api/direccio/torns/:id/estat`). Profesorado y alumnado escriben
+  elecciones solo en «Dubèrt». La dirección y la administración ven las mismas pantallas que el profesorado y,
+  cuando hacen algo que un docente no podría (otra clase, turno no «Dubèrt», 5.ª plaza), la interfaz pide
+  confirmarlo (motivo obligatorio en un turno no abierto y en la 5.ª plaza); la petición lleva `excepcio: true`
+  (+ `motiuExcepcio`), sin ella el servidor responde 422, y queda en el registro. Sustituye a «siempre» de arriba.
+  *Ciclos (ronda 3, CONFIRMADO):* `GET /api/estat` recorta el estado de cada docente a sus ciclos (`ciclosDe`:
+  responsable de un escenario activo del ciclo o sustituto de quien lo es, tutor de una clase del ciclo, o
+  responsable de una evaluación de un alumno del ciclo; `recortarACiclos`). La dirección y la administración, todo.
   *Enlace elección → evaluación (2026-12-04):* siempre activo, sin interruptor; `GET /api/estat` repara en silencio
   las elecciones «Enregistrada» que ya se pueden enlazar (`repararEnlaces`).
 - **Alumnado (ADR 0004):** solo usuario escolar, y **solo mientras la dirección tiene un turno abierto** (si no, la
@@ -41,8 +51,8 @@ camino que la AEE (ADR 0005 y 0008). Datos de menores: notas, textos cualitativo
   24 h), límites por IP, cookie aparte `__Host-scenaris-alumne` (`SameSite=Strict`, 30 min), datos mínimos
   (`vistaAlumno` del paquete), elección con hora en el registro y marca «alumne» para el tutor.
 - **Estado filtrado por rol** (`GET /api/estat`): dirección, todo el curso (con usuarios escolares y registro);
-  profesorado, su tutoría y el alumnado de sus escenarios (sin usuarios escolares). Las elecciones del curso las
-  ven todos (cupos).
+  profesorado, su tutoría y el alumnado de sus escenarios (sin usuarios escolares), y solo de sus ciclos. Las
+  elecciones del curso de sus ciclos (cupos: por clase y nivel, siempre dentro de un ciclo).
 - **Media de bloque y área:** configurable (`configuracio.mode_mitjana`); por defecto «media de las medias de cada
   indicador», hasta que decida la dirección.
 

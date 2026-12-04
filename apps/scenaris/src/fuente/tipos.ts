@@ -1,5 +1,5 @@
 import type {
-  DatosAlumno as DatosAlumnoRegla, DatosEscenario, Docente, EntradaDocente, EntradaImportacion, EstadoEscenaris, Etapa, FilaPreviaDocente, FilaPrevista, FormaCaratula, ModoMedia, Nota,
+  EstadoTurno, Excepcion, DatosAlumno as DatosAlumnoRegla, DatosEscenario, Docente, EntradaDocente, EntradaImportacion, EstadoEscenaris, Etapa, FilaPreviaDocente, FilaPrevista, FormaCaratula, ModoMedia, Nota,
   RolDocente, VistaAlumno,
 } from '@garona/reglas-escenarios';
 
@@ -15,9 +15,9 @@ import type {
 export interface Perfil { id: string; nombre: string; usuario: string; rol: RolDocente }
 
 export type Accion =
-  | { t: 'elegir'; alumnoId: string; trimestreId: string; turno: number; escenarioId: string; excepcional?: boolean; motivo?: string }
-  | { t: 'absent'; alumnoId: string; trimestreId: string; turno: number }
-  | { t: 'suprimir'; alumnoId: string; trimestreId: string; turno: number }
+  | { t: 'elegir'; alumnoId: string; trimestreId: string; turno: number; escenarioId: string; excepcional?: boolean; motivo?: string; excepcion?: Excepcion }
+  | { t: 'absent'; alumnoId: string; trimestreId: string; turno: number; excepcion?: Excepcion }
+  | { t: 'suprimir'; alumnoId: string; trimestreId: string; turno: number; excepcion?: Excepcion }
   | { t: 'notas'; partId: string; cambios: Record<string, Nota | null> }
   | { t: 'barrar'; partId: string }
   | { t: 'absencia'; partId: string }
@@ -29,6 +29,7 @@ export type Accion =
   | { t: 'reabrirInforme'; alumnoId: string; trimestreId: string }
   | { t: 'ajuste'; alumnoId: string; trimestreId: string; objetivo: string; valor: number; motivo: string }
   | { t: 'webTurno'; turnoId: string; abierto: boolean }
+  | { t: 'estadoTurno'; turnoId: string; estado: EstadoTurno }
   | { t: 'nuevoTurno'; trimestreId: string }
   | { t: 'modoMedia'; modo: ModoMedia }
   | { t: 'trimestre'; trimestreId: string; cerrado: boolean }

@@ -1,4 +1,4 @@
-import { clasesTutor, esDireccion, sustituidosPor, type Registro } from '@garona/reglas-escenarios';
+import { ciclosDe, clasesTutor, esDireccion, etapaDe, recortarACiclos, sustituidosPor, type Etapa, type Registro } from '@garona/reglas-escenarios';
 import { perfil } from '../acceso';
 import { repararEnlaces } from './direccio';
 import { Carga } from '../carga';
@@ -16,6 +16,9 @@ import { docenteDe, type Ctx } from '../tipos';
  * - resto del profesorado: solo el alumnado de su tutoría y el que pasa por sus escenarios (sus
  *   evaluaciones con notas, textos e informes); sin usuarios escolares ni registro. Con una baja temporal
  *   vigente (ADR 0013), el sustituto ve también lo del titular, y el titular sigue viendo lo suyo (consulta).
+ *   Y todo recortado a SUS CICLOS (`ciclosDe`: responsable de un escenario del ciclo, o sustituto de quien lo es,
+ *   o tutor de una clase del ciclo): alumnado, elecciones, evaluaciones, textos y responsables de otros ciclos
+ *   no se envían.
  */
 async function estat(ctx: Ctx) {
   const u = ctx.usuario!;
@@ -24,6 +27,7 @@ async function estat(ctx: Ctx) {
   const c = await Carga.abrir(ctx, { usuarios: dir, bajas: dir });
   const curso = c.s.curso.id;
   const enCurso = `(SELECT id FROM trimestres WHERE curs_id = ?)`;
+  let ciclos: readonly Etapa[] = [];
   await c.elecciones(`t.curs_id = ?`, curso);
   await c.elecciones(`t.curs_id <> ? AND e.escenari_id IS NOT NULL AND e.alumne_id IN (SELECT alumne_id FROM matricules WHERE curs_id = ?)`, curso, curso);
   if (dir) {
@@ -37,8 +41,11 @@ async function estat(ctx: Ctx) {
       SELECT m.alumne_id FROM matricules m JOIN classes cl ON cl.id = m.classe_id WHERE m.curs_id = ? AND cl.tutor_id IN (${lista})
       UNION SELECT p2.alumne_id FROM participacions p2, json_each(p2.responsables) j WHERE j.value IN (${lista}) AND p2.trimestre_id IN ${enCurso})`,
     curso, curso, ...ids, ...ids, curso);
+    ciclos = ciclosDe(c.s, docenteDe(u));
     const tutor = new Set([...clasesTutor(c.s, u), ...c.s.clases.filter(x => x.tutorId === u.id)].map(x => x.id));
-    const visibles = new Set([...c.s.participaciones.map(p => p.alumnoId), ...c.s.alumnos.filter(a => tutor.has(a.claseId)).map(a => a.id)]);
+    const enCiclo = new Set(c.s.clases.filter(x => ciclos.includes(etapaDe(x.nivel))).map(x => x.id));
+    const visibles = new Set([...c.s.participaciones.map(p => p.alumnoId), ...c.s.alumnos.filter(a => tutor.has(a.claseId)).map(a => a.id)]
+      .filter(id => enCiclo.has(c.s.alumnos.find(a => a.id === id)?.claseId ?? '')));
     await c.textos([...visibles]);
   }
   const registro: Registro[] = dir
@@ -46,10 +53,12 @@ async function estat(ctx: Ctx) {
       .map(r => ({ at: String(r.at), quien: String(r.actor_nom), accion: String(r.accio), detalle: String(r.detall) }))
     : [];
   // Cuántos alumnos tiene cada clase (solo números: también para quien no ve a esos alumnos).
+  const deCiclo = (claseId: string) => dir || ciclos.includes(etapaDe(c.s.clases.find(x => x.id === claseId)?.nivel ?? 'I3'))
+    && c.s.clases.some(x => x.id === claseId);
   const alumnosPorClase = Object.fromEntries((await filas(ctx.db, `SELECT m.classe_id, count(*) AS n FROM matricules m JOIN alumnes a ON a.id = m.alumne_id
-    WHERE m.curs_id = ? AND a.actiu = 1 GROUP BY m.classe_id`, curso)).map(r => [String(r.classe_id), Number(r.n)]));
+    WHERE m.curs_id = ? AND a.actiu = 1 GROUP BY m.classe_id`, curso)).filter(r => deCiclo(String(r.classe_id))).map(r => [String(r.classe_id), Number(r.n)]));
   const avisosDescartados = (await filas(ctx.db, `SELECT clau FROM avisos_descartats WHERE docent_id = ?`, u.id)).map(r => String(r.clau));
-  return json({ usuari: perfil(u.id, u.nombre, u.usuario, u.rol), estado: { ...c.s, registro, alumnosPorClase, avisosDescartados }, ara: ctx.instante, docente: docenteDe(u) });
+  return json({ usuari: perfil(u.id, u.nombre, u.usuario, u.rol), estado: { ...(dir ? c.s : recortarACiclos(c.s, ciclos)), registro, alumnosPorClase, avisosDescartados }, ara: ctx.instante, docente: docenteDe(u) });
 }
 
 /**

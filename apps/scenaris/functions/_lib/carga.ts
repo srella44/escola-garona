@@ -139,6 +139,7 @@ export class Carga {
     }));
     const turnos: TurnoEleccion[] = res(tor).map(r => ({
       id: String(r.id), trimestreId: String(r.trimestre_id), numero: Number(r.numero), nombre: String(r.nom), abierto: Number(r.obert_alumnat) === 1,
+      estado: Number(r.obert_alumnat) === 1 ? 'Dubèrt' : r.estat === 'Acabat' ? 'Acabat' : 'Pròxim',
       niveles: lista(r.nivells).filter((n): n is Nivel => (NIVELES as readonly string[]).includes(n)), escenarios: lista(r.escenaris),
     }));
     const conf = Object.fromEntries(res(cfg).map(r => [String(r.clau), String(r.valor)]));

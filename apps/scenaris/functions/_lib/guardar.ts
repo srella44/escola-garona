@@ -1,4 +1,4 @@
-import { ETAPAS, type Alumno, type Eleccion, type EstadoEscenaris, type Participacion } from '@garona/reglas-escenarios';
+import { ETAPAS, estadoTurno, type Alumno, type Eleccion, type EstadoEscenaris, type Participacion } from '@garona/reglas-escenarios';
 import { PLAZA_BD, notaABd } from './carga';
 import { anotacion } from './db';
 import { conflicte, regla } from './http';
@@ -48,12 +48,12 @@ export function sentenciasCambios(ctx: Ctx, antes: EstadoEscenaris, despues: Est
   out.push(...sentenciasCentro(ctx, antes, despues, actor));
   const turnos = diff(antes, despues, s => s.turnos, x => x.id);
   for (const x of turnos.nuevos) {
-    out.push(db.prepare(`INSERT INTO torns (id, trimestre_id, numero, nom, obert_alumnat, nivells, escenaris) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .bind(x.id, x.trimestreId, x.numero, x.nombre, x.abierto ? 1 : 0, JSON.stringify(x.niveles), JSON.stringify(x.escenarios)));
+    out.push(db.prepare(`INSERT INTO torns (id, trimestre_id, numero, nom, obert_alumnat, estat, nivells, escenaris) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(x.id, x.trimestreId, x.numero, x.nombre, x.abierto ? 1 : 0, estadoTurno(x), JSON.stringify(x.niveles), JSON.stringify(x.escenarios)));
   }
   for (const [, x] of turnos.cambiados) {
-    out.push(db.prepare(`UPDATE torns SET nom = ?, obert_alumnat = ?, nivells = ?, escenaris = ? WHERE id = ?`)
-      .bind(x.nombre, x.abierto ? 1 : 0, JSON.stringify(x.niveles), JSON.stringify(x.escenarios), x.id));
+    out.push(db.prepare(`UPDATE torns SET nom = ?, obert_alumnat = ?, estat = ?, nivells = ?, escenaris = ? WHERE id = ?`)
+      .bind(x.nombre, x.abierto ? 1 : 0, estadoTurno(x), JSON.stringify(x.niveles), JSON.stringify(x.escenarios), x.id));
   }
   if (turnos.borrados.length) throw regla('Es torns non s’esborren.');
 

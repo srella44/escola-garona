@@ -120,7 +120,8 @@ export function cerrarTrimestre(s: EstadoEscenaris, yo: Docente, trimestreId: st
     estado: anotar({
       ...s,
       trimestres: s.trimestres.map(t => (t.id === trimestreId ? { ...t, cerrado: cerrar } : t)),
-      turnos: cerrar ? s.turnos.map(t => (t.trimestreId === trimestreId ? { ...t, abierto: false } : t)) : s.turnos,
+      // Barrar el trimestre da sus turnos por «Acabat» (se consultan; ya no se elige en ellos).
+      turnos: cerrar ? s.turnos.map(t => (t.trimestreId === trimestreId ? { ...t, abierto: false, estado: 'Acabat' as const } : t)) : s.turnos,
     }, yo.nombre, cerrar ? 'Trimèstre barrat' : 'Trimèstre tornat a dubrir', tri.nombre, instante),
   };
 }

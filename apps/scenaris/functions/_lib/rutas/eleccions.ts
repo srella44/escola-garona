@@ -22,6 +22,11 @@ export function guardaSinDatos(ctx: Ctx, alumnoId: string, trimestreId: string, 
 const peticion = (b: Cuerpo) => ({
   alumnoId: texto(b, 'alumneId', { max: 80 }), trimestreId: texto(b, 'trimestreId', { max: 80 }), turno: entero(b, 'torn', { min: 1, max: 50 }),
 });
+/**
+ * Dirección y administración: excepción confirmada en la interfaz («excepcio: true»), con su motivo cuando la regla
+ * lo pide («motiuExcepcio»: turno no abierto). Sin ella, lo que un docente no podría hacer se rechaza.
+ */
+const excepcio = (b: Cuerpo) => (booleano(b, 'excepcio', false) ? { motivo: texto(b, 'motiuExcepcio', { max: 500, opcional: true }) || undefined } : undefined);
 
 async function cargar(ctx: Ctx, p: ReturnType<typeof peticion>) {
   const c = await Carga.abrir(ctx);
@@ -30,7 +35,7 @@ async function cargar(ctx: Ctx, p: ReturnType<typeof peticion>) {
   return { c, guardas: part ? [guardaSinDatos(ctx, p.alumnoId, p.trimestreId, p.turno)] : [] };
 }
 
-/** POST /api/eleccions {alumneId, trimestreId, torn, escenariId, excepcional?, motiu?} */
+/** POST /api/eleccions {alumneId, trimestreId, torn, escenariId, excepcional?, motiu?, excepcio?, motiuExcepcio?} */
 async function elegir(ctx: Ctx, b: Cuerpo) {
   const p = peticion(b);
   const escenarioId = texto(b, 'escenariId', { max: 80 });
@@ -38,25 +43,25 @@ async function elegir(ctx: Ctx, b: Cuerpo) {
   const motivo = texto(b, 'motiu', { max: 500, opcional: true });
   const { c, guardas } = await cargar(ctx, p);
   const u = ctx.usuario!;
-  const r = await ejecutar(ctx, c.s, registrarEleccion(c.s, { ...p, escenarioId, plazaExcepcional, motivo }, docenteDe(u), ctx.instante), quien(u), guardas);
+  const r = await ejecutar(ctx, c.s, registrarEleccion(c.s, { ...p, escenarioId, plazaExcepcional, motivo, excepcion: excepcio(b) }, docenteDe(u), ctx.instante), quien(u), guardas);
   return json({ ok: true, tipo: r.tipo });
 }
 
-/** POST /api/eleccions/absent {alumneId, trimestreId, torn}: turno no realizado. */
+/** POST /api/eleccions/absent {alumneId, trimestreId, torn, excepcio?, motiuExcepcio?}: turno no realizado. */
 async function absent(ctx: Ctx, b: Cuerpo) {
   const p = peticion(b);
   const { c, guardas } = await cargar(ctx, p);
   const u = ctx.usuario!;
-  await ejecutar(ctx, c.s, marcarNoRealizado(c.s, docenteDe(u), p.alumnoId, p.trimestreId, p.turno, ctx.instante), quien(u), guardas);
+  await ejecutar(ctx, c.s, marcarNoRealizado(c.s, docenteDe(u), p.alumnoId, p.trimestreId, p.turno, ctx.instante, excepcio(b)), quien(u), guardas);
   return json({ ok: true });
 }
 
-/** POST /api/eleccions/suprimir {alumneId, trimestreId, torn} */
+/** POST /api/eleccions/suprimir {alumneId, trimestreId, torn, excepcio?, motiuExcepcio?} */
 async function suprimir(ctx: Ctx, b: Cuerpo) {
   const p = peticion(b);
   const { c, guardas } = await cargar(ctx, p);
   const u = ctx.usuario!;
-  await ejecutar(ctx, c.s, suprimirEleccion(c.s, docenteDe(u), p.alumnoId, p.trimestreId, p.turno, ctx.instante), quien(u), guardas);
+  await ejecutar(ctx, c.s, suprimirEleccion(c.s, docenteDe(u), p.alumnoId, p.trimestreId, p.turno, ctx.instante, excepcio(b)), quien(u), guardas);
   return json({ ok: true });
 }
 

@@ -1,4 +1,4 @@
-import type { Docente, EstadoEscenaris, FilaPreviaDocente, FilaPrevista, RolDocente } from '@garona/reglas-escenarios';
+import type { Docente, EstadoEscenaris, Excepcion, FilaPreviaDocente, FilaPrevista, RolDocente } from '@garona/reglas-escenarios';
 import { CODIGO_VERSION } from '@garona/actualizacion';
 import { actualizador } from '../version';
 import { ErrorFuente, type Accion, type CuentaDocente, type DatosAlumno, type DocenteCreado, type Fuente, type Perfil, type ResultadoAccion } from './tipos';
@@ -46,10 +46,12 @@ async function aBase64(b: Blob): Promise<string> {
 function peticion(a: Accion): [string, Datos] {
   const av = (id: string, que: string) => `/api/avaloracions/${enc(id)}/${que}`;
   const torn = (x: { alumnoId: string; trimestreId: string; turno: number }) => ({ alumneId: x.alumnoId, trimestreId: x.trimestreId, torn: x.turno });
+  /** Excepción confirmada de la dirección: explícita en la petición (y su motivo, si lo hay). */
+  const exc = (e?: Excepcion) => (e ? { excepcio: true, ...(e.motivo ? { motiuExcepcio: e.motivo } : {}) } : {});
   switch (a.t) {
-    case 'elegir': return ['/api/eleccions', { ...torn(a), escenariId: a.escenarioId, excepcional: !!a.excepcional, motiu: a.motivo ?? '' }];
-    case 'absent': return ['/api/eleccions/absent', torn(a)];
-    case 'suprimir': return ['/api/eleccions/suprimir', torn(a)];
+    case 'elegir': return ['/api/eleccions', { ...torn(a), escenariId: a.escenarioId, excepcional: !!a.excepcional, motiu: a.motivo ?? '', ...exc(a.excepcion) }];
+    case 'absent': return ['/api/eleccions/absent', { ...torn(a), ...exc(a.excepcion) }];
+    case 'suprimir': return ['/api/eleccions/suprimir', { ...torn(a), ...exc(a.excepcion) }];
     case 'notas': return [av(a.partId, 'notes'), { canvis: a.cambios }];
     case 'barrar': return [av(a.partId, 'barrar'), {}];
     case 'absencia': return [av(a.partId, 'absencia'), {}];
@@ -61,6 +63,7 @@ function peticion(a: Accion): [string, Datos] {
     case 'reabrirInforme': return ['/api/informes/reobrir', { alumneId: a.alumnoId, trimestreId: a.trimestreId }];
     case 'ajuste': return ['/api/informes/ajust', { alumneId: a.alumnoId, trimestreId: a.trimestreId, objectiu: a.objetivo, valor: a.valor, motiu: a.motivo }];
     case 'webTurno': return [`/api/direccio/torns/${enc(a.turnoId)}/alumnat`, { obert: a.abierto }];
+    case 'estadoTurno': return [`/api/direccio/torns/${enc(a.turnoId)}/estat`, { estat: a.estado }];
     case 'nuevoTurno': return ['/api/direccio/torns', { trimestreId: a.trimestreId }];
     case 'modoMedia': return ['/api/direccio/mitjana', { mode: a.modo }];
     case 'trimestre': return [`/api/direccio/trimestres/${enc(a.trimestreId)}`, { barrat: a.cerrado }];

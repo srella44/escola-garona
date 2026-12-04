@@ -73,7 +73,7 @@ describe('registrar elecciones', () => {
   /** Alumnos de 4au A sin elección en el torn 3 del 1.er trimestre. */
   const libres = (s: EstadoEscenaris, claseId = 'c-4a') => s.alumnos.filter(a => a.claseId === claseId && !eleccionDe(s, a.id, 't1', 3));
   const elegir = (s: EstadoEscenaris, alumnoId: string, escenarioId: string, actor: Docente | { id: string; nombre: string; rol: 'alumne' }, extra = {}) =>
-    registrarEleccion(s, { alumnoId, escenarioId, trimestreId: 't1', turno: 3, ...extra }, actor, T);
+    registrarEleccion(s, { alumnoId, escenarioId, trimestreId: 't1', turno: 3, ...(actor === admin ? { excepcion: {} } : {}), ...extra }, actor, T);
   /** Escenario aún no hecho por el alumno. */
   const nuevoPara = (s: EstadoEscenaris, alumnoId: string, excluir: string[] = []) =>
     s.escenarios.find(e => !excluir.includes(e.id) && !historial(s).some(p => p.alumnoId === alumnoId && p.escenarioId === e.id))!.id;
@@ -91,7 +91,7 @@ describe('registrar elecciones', () => {
     const a = 'a-c-4a-1';
     const hecho = eleccionDe(s0, a, 't1', 1)!.escenarioId!;
     for (const actor of [tutor4a, admin]) {
-      const r = registrarEleccion(s0, { alumnoId: a, escenarioId: hecho, trimestreId: 't1', turno: 3, plazaExcepcional: true, motivo: 'x' }, actor, T);
+      const r = registrarEleccion(s0, { alumnoId: a, escenarioId: hecho, trimestreId: 't1', turno: 3, plazaExcepcional: true, motivo: 'x', excepcion: {} }, actor, T);
       expect(r).toMatchObject({ ok: false });
       if (!r.ok) expect(r.mensaje).toMatch(/JA REALIZAT/);
     }
@@ -99,7 +99,7 @@ describe('registrar elecciones', () => {
 
   /** 3.er trimestre, torn 1 (vacío): elige un escenario que al menos `n` alumnos de cada clase de 4au aún no han hecho. */
   const t3 = (s: EstadoEscenaris, alumnoId: string, escenarioId: string, actor: Docente, extra = {}) =>
-    registrarEleccion(s, { alumnoId, escenarioId, trimestreId: 't3', turno: 1, ...extra }, actor, T);
+    registrarEleccion(s, { alumnoId, escenarioId, trimestreId: 't3', turno: 1, ...(actor === admin ? { excepcion: {} } : {}), ...extra }, actor, T);
   const candidatos = (s: EstadoEscenaris, claseId: string, escenarioId: string) =>
     s.alumnos.filter(a => a.claseId === claseId && !historial(s).some(p => p.alumnoId === a.id && p.escenarioId === escenarioId));
   const escenarioCon = (s: EstadoEscenaris, n: number) =>
@@ -423,11 +423,15 @@ describe('texto compartido del 2.º trimestre', () => {
 });
 
 describe('pantallas: grupos, orden de trabajo y avisos', () => {
-  it('agrupa por trimestre, escenario y turno sin perder evaluaciones', () => {
+  it('agrupa por trimestre, ciclo, escenario y turno sin perder evaluaciones (ciclos nunca intercalados)', () => {
     const grupos = agrupar(s0, s0.participaciones);
     expect(grupos.reduce((n, g) => n + g.parts.length, 0)).toBe(s0.participaciones.length);
-    const claves = grupos.map(g => `${g.trimestreId}|${g.turno}`);
-    expect(claves).toEqual([...claves].sort());
+    const etapa = (e: string | null) => ['Infantila', 'Cicle iniciau', 'Cicle superior'].indexOf(e ?? '');
+    const claves = grupos.map(g => `${g.trimestreId}|${etapa(g.etapa)}|${g.escenarioId}|${g.turno}`);
+    const nombre = (id: string) => s0.escenarios.find(e => e.id === id)!.nombre;
+    const ordenadas = [...grupos].sort((a, b) => a.trimestreId.localeCompare(b.trimestreId) || etapa(a.etapa) - etapa(b.etapa)
+      || nombre(a.escenarioId).localeCompare(nombre(b.escenarioId)) || a.turno - b.turno).map(g => `${g.trimestreId}|${etapa(g.etapa)}|${g.escenarioId}|${g.turno}`);
+    expect(claves).toEqual(ordenadas);
   });
   it('lo empezado antes que lo pendiente; lo acabado al final', () => {
     const orden = [...s0.participaciones].sort(ordenTrabajo(s0)).map(p => p.estado);

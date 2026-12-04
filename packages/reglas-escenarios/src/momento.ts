@@ -1,7 +1,8 @@
 import { alumnosDeClase, clasesTutor, esDireccion, indicadoresDe, trimestre } from './base';
 import { esResponsable, sustituidosPor } from './efectivo';
 import { eleccionDe } from './elecciones';
-import { abierta, agrupar, ordenTrabajo, type Grupo } from './evaluacion';
+import { abierta, agrupar, etapaDeParticipacion, ordenTrabajo, type Grupo } from './evaluacion';
+import { ETAPAS, etapaDe, type Etapa } from './etapas';
 import type { Docente, EstadoEscenaris, Participacion, TurnoEleccion } from './tipos';
 
 /*
@@ -105,4 +106,46 @@ export function momentoDocente(s: EstadoEscenaris, yo: Docente): Momento {
   }
   // Los turnos cerrados no son tarea: con ellos nadie (salvo la dirección) puede registrar.
   return { tipo: 'aldia' };
+}
+
+/**
+ * Ciclos (etapas) a los que está asignado un docente (SUPUESTO por confirmar): es responsable de algún escenario
+ * activo en ese ciclo, o lo es alguien a quien hoy sustituye; es tutor de una clase del ciclo (efectivo o titular);
+ * o figura como responsable en una evaluación de un alumno del ciclo. La dirección y la administración: todos.
+ * En el orden de la escuela.
+ */
+export function ciclosDe(s: EstadoEscenaris, yo: Docente): Etapa[] {
+  if (esDireccion(yo)) return [...ETAPAS];
+  const ids = new Set([yo.id, ...sustituidosPor(s, yo.id)]);
+  const set = new Set<Etapa>();
+  for (const e of s.escenarios) {
+    if (!e.activo) continue;
+    for (const et of ETAPAS) if (e.responsables[et]?.some(id => ids.has(id))) set.add(et);
+  }
+  for (const c of s.clases) if (c.tutorId === yo.id || clasesTutor(s, yo).includes(c)) set.add(etapaDe(c.nivel));
+  for (const p of s.participaciones) {
+    if (!p.responsables.some(id => ids.has(id))) continue;
+    const et = etapaDeParticipacion(s, p);
+    if (et) set.add(et);
+  }
+  return ETAPAS.filter(et => set.has(et));
+}
+
+/**
+ * El estado que se envía a un docente, recortado a sus ciclos: alumnado, elecciones, histórico, evaluaciones,
+ * informes y ajustes solo de alumnos de clases de esos ciclos; de los escenarios, solo los responsables de esos
+ * ciclos. Clases, docentes, turnos y catálogo quedan (estructura del centro, sin alumnado).
+ */
+export function recortarACiclos<S extends EstadoEscenaris>(s: S, ciclos: readonly Etapa[]): S {
+  const clases = new Set(s.clases.filter(c => ciclos.includes(etapaDe(c.nivel))).map(c => c.id));
+  const alumnos = s.alumnos.filter(a => clases.has(a.claseId));
+  const vivos = new Set(alumnos.map(a => a.id));
+  const de = <T extends { alumnoId: string }>(xs: T[]) => xs.filter(x => vivos.has(x.alumnoId));
+  return {
+    ...s,
+    alumnos,
+    elecciones: de(s.elecciones), historico: de(s.historico), participaciones: de(s.participaciones),
+    documentos: de(s.documentos), versiones: de(s.versiones), ajustes: de(s.ajustes),
+    escenarios: s.escenarios.map(e => ({ ...e, responsables: Object.fromEntries(Object.entries(e.responsables).filter(([et]) => ciclos.includes(et as Etapa))) })),
+  };
 }

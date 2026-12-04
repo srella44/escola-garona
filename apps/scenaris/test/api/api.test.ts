@@ -125,12 +125,14 @@ describe('elecciones: cupo, 4.ª, 5.ª y carreras', () => {
     expect((await elegir(a4.id, tutor, { excepcional: true })).datos).toEqual({ ok: true, tipo: 'cuarta' });
     expect((await elegir(a5.id, tutor, { excepcional: true })).estado).toBe(422);
     expect((await elegir(a5.id, admin, { excepcional: true })).estado).toBe(422);
-    expect((await elegir(a5.id, admin, { excepcional: true, motiu: 'Excepcion ficticia' })).datos.tipo).toBe('administracion');
+    // Fuera de su tutoría, la dirección necesita la excepción explícita (la interfaz la confirma antes).
+    expect((await elegir(a5.id, admin, { excepcional: true, motiu: 'Excepcion ficticia' })).datos.missatge).toBe('Aguesta classa non ei era tua tutoria: coma direccion, cau confirmar era excepcion.');
+    expect((await elegir(a5.id, admin, { excepcional: true, motiu: 'Excepcion ficticia', excepcio: true })).datos.tipo).toBe('administracion');
     expect(m.sql(`SELECT placa, motiu FROM eleccions WHERE alumne_id = ? AND trimestre_id = 't3'`, a5.id)[0]).toEqual({ placa: 'direccio', motiu: 'Excepcion ficticia' });
     expect(m.sql(`SELECT count(*) AS n FROM registre WHERE accio = 'Plaça excepcionau (direccion)'`)[0].n).toBe(1);
     // Nadie repite: tampoco la dirección.
     const hecho = s.elecciones.find(e => e.alumnoId === a1.id && e.trimestreId === 't1' && e.escenarioId)!.escenarioId!;
-    const rep = await m.pedir('POST', '/api/eleccions', { alumneId: a1.id, trimestreId: 't3', torn: 1, escenariId: hecho, excepcional: true, motiu: 'x' }, { cookie: admin });
+    const rep = await m.pedir('POST', '/api/eleccions', { alumneId: a1.id, trimestreId: 't3', torn: 1, escenariId: hecho, excepcional: true, motiu: 'x', excepcio: true }, { cookie: admin });
     expect([rep.estado, rep.datos.missatge]).toEqual([422, expect.stringMatching(/JA REALIZAT/)]);
     // Tutor de otra clase o un docente sin tutoría: no.
     const b = s.alumnos.find(x => x.claseId === 'c-4b')!;

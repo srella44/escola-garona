@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alternarTurnoAlumnado, asignarResponsables, asignarTutor, cerrarTrimestre, clasesParaElecciones, crearSustitucion, crearTurno, esDireccion,
   fijarFormaCaratula, fijarModoMedia, guardarAlumno, importarDocentes, ponerNotas, previaImportacionDocentes, puedeAsignar, puedeEvaluar,
-  enlazarPendientes, MOTIVO_EN_CAMIN, SOLO_ADMIN_WEB, pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, escenariosDe, tareasEleccion, momentoDocente, evaluable, suprimirEleccion, MENSAJE_TORN_BARRAT, puedeRegistrarEnTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
+  enlazarPendientes, MOTIVO_EN_CAMIN, SOLO_ADMIN_WEB, pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, escenariosDe, tareasEleccion, momentoDocente, evaluable, suprimirEleccion, MENSAJE_TORN_BARRAT, MENSAJE_CORRECCION, MENSAJE_FORA_TUTORIA, poderesNecesarios, ciclosDe, recortarACiclos, puedeRegistrarEnTurno, estadoTurno, fijarEstadoTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
 } from '../src';
 import { INSTANTE_DEMO, estadoInicial } from '../src/semilla';
 
@@ -36,7 +36,7 @@ const acciones: [string, (s: EstadoEscenaris, d: Docente) => Resultado<object>][
     const { esc, alumnos } = cinco(s);
     let st = s;
     for (const [i, a] of alumnos.entries()) {
-      const r = registrarEleccion(st, { alumnoId: a.id, escenarioId: esc, trimestreId: 't3', turno: 1, plazaExcepcional: i >= 3, motivo: i >= 3 ? 'Prova' : undefined }, d, T);
+      const r = registrarEleccion(st, { alumnoId: a.id, escenarioId: esc, trimestreId: 't3', turno: 1, plazaExcepcional: i >= 3, motivo: i >= 3 ? 'Prova' : undefined, excepcion: { motivo: 'Prova de correccion' } }, d, T);
       if (!r.ok) return r;
       st = r.estado;
     }
@@ -97,7 +97,7 @@ describe('«Es mèns scenaris»: elecciones sin evaluación y enlace al dar resp
     const s = { ...s0, escenarios: s0.escenarios.map(e => (e.id === 'e-cuina' ? { ...e, responsables: { ...e.responsables, 'Cicle superior': [] } } : e)) };
     const hecho = new Set([...s.elecciones, ...s.historico].filter(x => x.escenarioId === 'e-cuina').map(x => x.alumnoId));
     const a = s.alumnos.find(x => x.claseId === 'c-4a' && !hecho.has(x.id) && !s.elecciones.some(e => e.alumnoId === x.id && e.trimestreId === 't3' && e.turno === 1))!;
-    const r = registrarEleccion(s, { alumnoId: a.id, escenarioId: 'e-cuina', trimestreId: 't3', turno: 1 }, como('admin'), T);
+    const r = registrarEleccion(s, { alumnoId: a.id, escenarioId: 'e-cuina', trimestreId: 't3', turno: 1, excepcion: { motivo: 'Prova' } }, como('admin'), T);
     if (!r.ok) throw new Error(r.mensaje);
     return { s: r.estado, a };
   }
@@ -148,10 +148,63 @@ describe('elecciones del profesorado solo con el turno abierto (la dirección, s
     expect(suprimirEleccion(cerrado, tutor, pet.alumnoId, 't3', 1, T)).toMatchObject({ ok: false, mensaje: MENSAJE_TORN_BARRAT });
   });
 
-  it.each(['direccio', 'admin'] as const)('%s: también con el turno cerrado', rol => {
-    expect(puedeRegistrarEnTurno({ rol }, { abierto: false })).toBe(true);
-    expect(registrarEleccion(conTurno(false), pet, como(rol), T).ok).toBe(true);
-    expect(marcarNoRealizado(conTurno(false), como(rol), pet.alumnoId, 't3', 1, T).ok).toBe(true);
+  it.each(['direccio', 'admin'] as const)('%s: con el turno no abierto, SOLO con la excepción confirmada y motivo, y queda en el registro', rol => {
+    expect(puedeRegistrarEnTurno({ rol }, { abierto: false })).toBe(false);
+    expect(puedeRegistrarEnTurno({ rol }, { abierto: false }, { motivo: '  ' })).toBe(false);
+    expect(puedeRegistrarEnTurno({ rol }, { abierto: false, estado: 'Acabat' }, { motivo: 'Error de la tutora' })).toBe(true);
+    expect(registrarEleccion(conTurno(false), pet, como(rol), T)).toMatchObject({ ok: false, mensaje: MENSAJE_CORRECCION });
+    const r = registrarEleccion(conTurno(false), { ...pet, excepcion: { motivo: 'Error de la tutora' } }, como(rol), T);
+    if (!r.ok) throw new Error(r.mensaje);
+    expect(r.estado.registro[0]).toMatchObject({ accion: 'Excepcion de direccion', detalle: expect.stringContaining('Excepcion confirmada (fòra dera tutoria, torn pròxim) · Motiu: Error de la tutora') });
+    expect(marcarNoRealizado(conTurno(false), como(rol), pet.alumnoId, 't3', 1, T).ok).toBe(false);
+    expect(marcarNoRealizado(conTurno(false), como(rol), pet.alumnoId, 't3', 1, T, { motivo: 'Absent tot eth torn' }).ok).toBe(true);
+    expect(suprimirEleccion(r.estado, como(rol), pet.alumnoId, 't3', 1, T).ok).toBe(false);
+    expect(suprimirEleccion(r.estado, como(rol), pet.alumnoId, 't3', 1, T, { motivo: 'Doble' }).ok).toBe(true);
+  });
+
+  it.each(['direccio', 'admin'] as const)('%s: fuera de su tutoría (turno abierto), con la excepción explícita (sin motivo)', rol => {
+    expect(registrarEleccion(conTurno(true), pet, como(rol), T)).toMatchObject({ ok: false, mensaje: MENSAJE_FORA_TUTORIA });
+    const r = registrarEleccion(conTurno(true), { ...pet, excepcion: {} }, como(rol), T);
+    if (!r.ok) throw new Error(r.mensaje);
+    expect(r.estado.registro[0]).toMatchObject({ accion: 'Excepcion de direccion', detalle: expect.stringMatching(/Excepcion confirmada \(fòra dera tutoria\)$/) });
+    expect(poderesNecesarios(s0, como(rol), 'c-4a', { abierto: false, estado: 'Acabat' })).toEqual(['tutoria', 'torn']);
+    expect(poderesNecesarios(s0, tutor, 'c-4a', { abierto: false })).toEqual([]);
+  });
+
+  it('el tutor no registra en un turno «Pròxim» ni «Acabat», ni con motivo', () => {
+    for (const estado of ['Pròxim', 'Acabat'] as const) {
+      const s = { ...s0, turnos: s0.turnos.map(t => (t.trimestreId === 't3' && t.numero === 1 ? { ...t, abierto: false, estado } : t)) };
+      expect(registrarEleccion(s, { ...pet, excepcion: { motivo: 'Jo' } }, tutor, T)).toMatchObject({ ok: false, mensaje: MENSAJE_TORN_BARRAT });
+    }
+  });
+});
+
+describe('estados del turno: Pròxim · Dubèrt · Acabat', () => {
+  it('estadoTurno: «abierto» manda (compatibilidad); si no, Acabat o Pròxim', () => {
+    expect(estadoTurno({ abierto: true })).toBe('Dubèrt');
+    expect(estadoTurno({ abierto: true, estado: 'Acabat' })).toBe('Dubèrt');
+    expect(estadoTurno({ abierto: false, estado: 'Acabat' })).toBe('Acabat');
+    expect(estadoTurno({ abierto: false })).toBe('Pròxim');
+    expect(estadoTurno({ abierto: false, estado: 'Dubèrt' })).toBe('Pròxim');
+  });
+  it('fijarEstadoTurno: solo la administración; deja «abierto» coherente y lo registra', () => {
+    const t = s0.turnos.find(x => x.trimestreId === 't3' && x.numero === 1)!;
+    expect(fijarEstadoTurno(s0, como('direccio'), t.id, 'Acabat', T)).toMatchObject({ ok: false, mensaje: SOLO_ADMIN_WEB });
+    expect(fijarEstadoTurno(s0, sinCargo, t.id, 'Dubèrt', T)).toMatchObject({ ok: false, mensaje: SOLO_ADMIN_WEB });
+    const a = fijarEstadoTurno(s0, como('admin'), t.id, 'Dubèrt', T);
+    if (!a.ok) throw new Error(a.mensaje);
+    expect(a.estado.turnos.find(x => x.id === t.id)).toMatchObject({ abierto: true, estado: 'Dubèrt' });
+    const b = fijarEstadoTurno(a.estado, como('admin'), t.id, 'Acabat', T);
+    if (!b.ok) throw new Error(b.mensaje);
+    expect(b.estado.turnos.find(x => x.id === t.id)).toMatchObject({ abierto: false, estado: 'Acabat' });
+    expect(b.estado.registro[0].accion).toBe('Torn acabat');
+    expect(fijarEstadoTurno(s0, como('admin'), t.id, 'Nada' as never, T).ok).toBe(false);
+  });
+  it('no se abre un turno de un trimestre barrat', () => {
+    const c = cerrarTrimestre(s0, como('admin'), 't3', true, T);
+    if (!c.ok) throw new Error(c.mensaje);
+    const t = s0.turnos.find(x => x.trimestreId === 't3')!;
+    expect(fijarEstadoTurno(c.estado, como('admin'), t.id, 'Dubèrt', T).ok).toBe(false);
   });
 });
 
@@ -186,5 +239,36 @@ describe('evaluable · trimestre del texto compartido', () => {
   it('en el trimestre «escrita» no hace falta rúbrica', () => {
     const p = s0.participaciones.find(x => x.trimestreId === 't2' && x.estado === 'Pendent')!;
     expect(evaluable(s0, p)).toBe(true);
+  });
+});
+
+describe('ciclos de un docente y estado recortado a sus ciclos («Distribucion Scenaris»)', () => {
+  // Darius (d-m1) solo en Cicle superior: Laboratòri y Robòtica, nada en los otros ciclos.
+  const s = {
+    ...s0, escenarios: s0.escenarios.map(e => (['e-labo', 'e-robot'].includes(e.id)
+      ? { ...e, responsables: { ...e.responsables, Infantila: ['d-m2'], 'Cicle iniciau': ['d-m2'] } } : e)),
+  };
+  const darius: Docente = { id: 'd-m1', nombre: 'Mèstre Darius', rol: 'mestre' };
+  it('responsable de un escenario del ciclo, tutor de una clase del ciclo o sustituto: ese ciclo; la dirección, todos', () => {
+    expect(ciclosDe(s, darius)).toEqual(['Cicle superior']);
+    expect(ciclosDe(s, como('admin'))).toEqual(['Infantila', 'Cicle iniciau', 'Cicle superior']);
+    expect(ciclosDe(s, como('direccio'))).toHaveLength(3);
+    expect(ciclosDe(s, { id: 'nadie', nombre: 'X', rol: 'mestre' })).toEqual([]);
+    // Tutor de una clase de 1èr (Cicle iniciau) sin escenarios.
+    const conTutoria = { ...s, clases: s.clases.map(c => (c.nivel === '1èr' ? { ...c, tutorId: 'nadie' } : c)) };
+    expect(ciclosDe(conTutoria, { id: 'nadie', nombre: 'X', rol: 'mestre' })).toEqual(['Cicle iniciau']);
+    // Con una baja vigente, el sustituto hereda los ciclos del titular.
+    const b = crearSustitucion({ ...s, docentes: [...s.docentes, { id: 'nadie', nombre: 'X', rol: 'mestre' }] }, como('admin'), { titularId: 'd-m1', sustitutoId: 'nadie', inicio: '2026-01-01', finPrevista: null }, 'b-x', T);
+    if (!b.ok) throw new Error(b.mensaje);
+    expect(ciclosDe({ ...b.estado, hoy: '2026-12-04' }, { id: 'nadie', nombre: 'X', rol: 'mestre' })).toEqual(['Cicle superior']);
+  });
+  it('recortarACiclos: sin alumnado, elecciones ni responsables de otros ciclos', () => {
+    const conInf = { ...s, alumnos: [...s.alumnos, { id: 'a-inf', nombre: 'Petit', nombrePila: 'Petit', apellidos: '', claseId: s.clases.find(c => c.nivel === 'I3')!.id }] } as EstadoEscenaris;
+    const r = recortarACiclos(conInf, ['Cicle superior']);
+    expect(r.alumnos.some(a => a.id === 'a-inf')).toBe(false);
+    expect(r.alumnos.length).toBe(s.alumnos.length);
+    expect(r.escenarios.every(e => Object.keys(e.responsables).every(k => k === 'Cicle superior'))).toBe(true);
+    expect(recortarACiclos(conInf, ['Infantila']).alumnos.map(a => a.id)).toEqual(['a-inf']);
+    expect(recortarACiclos(conInf, ['Infantila']).elecciones).toEqual([]);
   });
 });

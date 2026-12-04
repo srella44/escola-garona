@@ -225,8 +225,9 @@ export function agrupar(s: EstadoEscenaris, parts: readonly Participacion[]): Gr
   const grupos = [...m.values()];
   for (const g of grupos) g.parts.sort((a, b) => orden(a.alumnoId) - orden(b.alumnoId));
   const nEtapa = (e: Etapa | null) => (e ? ['Infantila', 'Cicle iniciau', 'Cicle superior'].indexOf(e) : 9);
-  return grupos.sort((a, b) => a.trimestreId.localeCompare(b.trimestreId) || a.turno - b.turno
-    || (escenario(s, a.escenarioId)?.nombre ?? '').localeCompare(escenario(s, b.escenarioId)?.nombre ?? '') || nEtapa(a.etapa) - nEtapa(b.etapa));
+  // Ciclo primero (orden de escuela), luego escenario y turno: nunca se intercalan ciclos.
+  return grupos.sort((a, b) => a.trimestreId.localeCompare(b.trimestreId) || nEtapa(a.etapa) - nEtapa(b.etapa)
+    || (escenario(s, a.escenarioId)?.nombre ?? '').localeCompare(escenario(s, b.escenarioId)?.nombre ?? '') || a.turno - b.turno);
 }
 
 /** Orden de trabajo: primero lo empezado, después lo pendiente; dentro, trimestre, turno y lista de clase. */
