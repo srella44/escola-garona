@@ -1404,7 +1404,16 @@ async function main() {
       const n = s.alumnos.filter(a => mias.includes(a.claseId)).length;
       if ((await lista.locator('li').count()) !== n) throw new Error(`tutora: ${await lista.locator('li').count()} informes ≠ ${n}`);
       if (await t.getByRole('main').getByRole('group').filter({ hasText: /(au|èr|I\d) [A-D]/ }).count()) throw new Error('selector de clase con una sola tutoría');
+      // Estadísticas por clase ARRIBA (antes del trimestre y la lista) y visibles sin desplazar a 390 × 844.
+      const estad = t.getByRole('region', { name: 'Estadistiques per classa' });
+      const tutoriaEst = estad.getByRole('button', { name: /^Estadistiques de 4au A:/ });
+      await tutoriaEst.waitFor();
+      const [yEst, yLista] = [await tutoriaEst.boundingBox(), await lista.boundingBox()];
+      if (!(yEst.y + yEst.height <= yLista.y)) throw new Error('las estadísticas no están encima de la lista');
+      if (yEst.y + yEst.height > 844) throw new Error(`estadísticas fuera de la pantalla (y=${yEst.y})`);
       await tutor.captura('informes-tutoria');
+      await tutoriaEst.click();
+      await t.getByRole('heading', { name: 'Estadistiques · 4au A' }).waitFor();
       // Dirección sin tutoría: ningún informe aquí; enlace a la Consòla.
       await d.goto(BASE);
       await inici(d);
