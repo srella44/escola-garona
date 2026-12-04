@@ -169,17 +169,26 @@ describe('elecciones: cupo, 4.ª, 5.ª y carreras', () => {
     expect((await m.pedir('POST', '/api/eleccions/suprimir', { alumneId: a, trimestreId: 't1', torn: 1 }, { cookie: tutor })).estado).toBe(422);
   });
 
-  it('enlace: al activarlo, cada elección pendiente crea su evaluación con los responsables', async () => {
+  it('enlace siempre activo y autorreparable: una elección sin ficha la recibe en la próxima carga (sin interruptor)', async () => {
     const m = await montar();
-    const admin = await m.entrar('d-admin');
-    const antes = (await m.pedir('GET', '/api/direccio/enlac', undefined, { cookie: admin })).datos;
-    expect(antes.actiu).toBe(false);
-    expect(antes.pendents.length).toBe(0); // todo enlazable: la lista de pendientes con causa es para lo que falla
-    const r = await m.pedir('POST', '/api/direccio/enlac', { actiu: true }, { cookie: admin });
-    expect(r.estado).toBe(200);
     expect(m.sql(`SELECT count(*) AS n FROM eleccions WHERE estat = 'Enregistrada'`)[0].n).toBe(0);
-    expect(m.sql(`SELECT count(*) AS n FROM participacions WHERE trimestre_id = 't1' AND torn = 3`)[0].n).toBe(8);
-    expect((await m.pedir('POST', '/api/direccio/enlac', { actiu: false }, { cookie: await m.entrar('d-t4a') })).estado).toBe(403);
+    // El caso de producción: elección «Enregistrada» enlazable, sin su ficha.
+    const el = m.sql(`SELECT e.id, e.alumne_id, e.trimestre_id, e.torn FROM eleccions e JOIN participacions p ON p.eleccio_id = e.id
+      WHERE e.estat = 'Enlaçada' AND p.estat = 'Pendent' LIMIT 1`)[0];
+    expect(el).toBeDefined();
+    m.sql(`DELETE FROM participacions WHERE eleccio_id = ?`, el.id);
+    m.sql(`UPDATE eleccions SET estat = 'Enregistrada' WHERE id = ?`, el.id);
+    // Cualquier docente que cargue el estado lo repara (la ficha sale en el mismo GET).
+    const est = (await m.pedir('GET', '/api/estat', undefined, { cookie: await m.entrar('d-t4a') })).datos.estado;
+    expect(m.sql(`SELECT estat FROM eleccions WHERE id = ?`, el.id)[0].estat).toBe('Enlaçada');
+    expect(m.sql(`SELECT count(*) AS n FROM participacions WHERE eleccio_id = ?`, el.id)[0].n).toBe(1);
+    expect(m.sql(`SELECT accio, detall FROM registre ORDER BY id DESC LIMIT 1`)[0]).toEqual({ accio: 'Enlaç automatic', detall: '1 avaloracion creada' });
+    expect(est.elecciones.find((e: { id: string }) => e.id === el.id).estado).toBe('Enlaçada');
+    // Una segunda carga no hace nada más.
+    await m.pedir('GET', '/api/estat', undefined, { cookie: await m.entrar('d-admin') });
+    expect(m.sql(`SELECT count(*) AS n FROM registre WHERE accio = 'Enlaç automatic'`)[0].n).toBe(1);
+    // El interruptor ya no existe.
+    expect((await m.pedir('POST', '/api/direccio/enlac', { actiu: false }, { cookie: await m.entrar('d-admin') })).estado).toBe(404);
   });
 });
 

@@ -4,7 +4,7 @@ import { useSesion, type Ruta } from '../sesion';
 import {
   abierta, agrupar, alumnoDe, claseDeAlumno, leerModo, ordenTrabajo, rutaEvaluar, rutaGrupo, trimCorto, trimestreDe,
 } from '../componentes/comun';
-import { PastillaEsc, varEsc } from '../componentes/Escenario';
+import { ChipEtapa, PastillaEsc, varEsc } from '../componentes/Escenario';
 import {
   bajaVigente, docente, esResponsable, fechaCorta,
   escenario, momentoDocente, type Escenario,
@@ -66,7 +66,7 @@ export function VistaInici() {
                 <button type="button" onClick={() => ir(t.r)} className="flex min-h-16 w-full items-center gap-3 rounded-3xl border-2 border-linha bg-superficie px-3 py-2 text-left hover:border-blau/30">
                   {t.icono}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-extrabold">{t.t}</span>
+                    <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-extrabold">{t.t}</span><ChipEtapa etapa={t.etapa} /></span>
                     <span className="block truncate text-xs font-semibold text-suau">{t.d}</span>
                   </span>
                   <ChevronRight size={18} className="shrink-0 text-suau" />
@@ -92,13 +92,13 @@ function Ara({ m, otras }: { m: ReturnType<typeof momentoDocente>; otras: number
     const clases = [...new Set(m.grupo.parts.map(p => claseDeAlumno(estado, p.alumnoId).nombre))];
     titulo = `Avalorar ${esc?.nombre ?? '—'}`;
     meta = `${clases.join(' e ')} · Torn ${m.grupo.turno} · rubrica T${trimestreDe(estado, m.grupo.trimestreId).numero}`;
-    barra = { hechos: m.total - m.pendientes, total: m.total, texto: <><b className="font-black">{m.pendientes} de {m.total}</b> pendents</>, derecha: `${m.total - m.pendientes} hèts` };
+    barra = { hechos: m.total - m.pendientes, total: m.total, texto: <><b className="font-black">{m.pendientes} de {m.total}</b> pendents</>, derecha: `${m.total - m.pendientes} ${m.total - m.pendientes === 1 ? 'hèt' : 'hèts'}` };
     accion = { t: 'Contunhar', r: rutaGrupo(estado, yo, m.grupo, leerModo()) };
   } else if (m.tipo === 'texto') {
     esc = escenario(estado, m.siguiente.escenarioId);
     titulo = `Era tua part deth tèxte de ${m.pendientes} ${m.pendientes === 1 ? 'alumne' : 'alumnes'}`;
     meta = `${trimestreDe(estado, m.trimestreId).nombre} · comentari compartit · prumèr: ${alumnoDe(estado, m.siguiente.alumnoId).nombre}`;
-    barra = { hechos: m.total - m.pendientes, total: m.total, texto: <><b className="font-black">{m.pendientes} de {m.total}</b> pendents</>, derecha: `${m.total - m.pendientes} hèts` };
+    barra = { hechos: m.total - m.pendientes, total: m.total, texto: <><b className="font-black">{m.pendientes} de {m.total}</b> pendents</>, derecha: `${m.total - m.pendientes} ${m.total - m.pendientes === 1 ? 'hèt' : 'hèts'}` };
     const g = agrupar(estado, estado.participaciones.filter(p => esResponsable(estado, yo.id, p) && p.trimestreId === m.trimestreId)).find(x => x.parts.includes(m.siguiente));
     accion = { t: 'Contunhar', r: rutaEvaluar(estado, m.siguiente, g?.parts.filter(abierta).sort(ordenTrabajo(estado)).map(p => p.alumnoId)) };
   } else if (m.tipo === 'eleccions') {
@@ -108,7 +108,7 @@ function Ara({ m, otras }: { m: ReturnType<typeof momentoDocente>; otras: number
     barra = { hechos: m.total - m.sinEscenario, total: m.total, texto: <><b className="font-black">{m.total - m.sinEscenario} de {m.total}</b> damb scenari</>, derecha: 'Eleccions' };
     accion = { t: 'Assignar scenaris', r: { v: 'eleccions', claseId: m.claseId, turnoId: m.turno.id } };
   } else {
-    // Sin nada que evaluar ni elegir, pero con otras tareas (informes, enlaces…): no decir «tot al dia».
+    // Sin nada que evaluar ni elegir, pero con otras tareas (informes…): no decir «tot al dia».
     titulo = otras ? 'Arren entà avalorar ara' : 'As tot al dia!';
     meta = otras ? `Te demoren ${otras} ${otras === 1 ? 'tasca' : 'tasques'} en «Per hèr».` : 'Non te demore arren pendent. Bon trabalh!';
   }
@@ -126,6 +126,7 @@ function Ara({ m, otras }: { m: ReturnType<typeof momentoDocente>; otras: number
         {icono}
         <div className="min-w-0">
           <h2 className="text-[1.35rem] leading-tight font-black">{titulo}</h2>
+          {m.tipo === 'avaluar' && <ChipEtapa etapa={m.grupo.etapa} className="mt-1" />}
           <p className="mt-0.5 text-sm font-semibold text-suau">{meta}</p>
         </div>
       </div>

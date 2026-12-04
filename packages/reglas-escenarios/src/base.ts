@@ -27,6 +27,8 @@ export const etapaDeAlumno = (s: EstadoEscenaris, alumnoId: string): Etapa | und
 
 /** Dirección y administración deciden lo mismo en las reglas; la administración además gestiona cuentas. */
 export const esDireccion = (d: Pick<Docente, 'rol'>) => d.rol === 'direccio' || d.rol === 'admin';
+/** Solo la administración (no la dirección): abrir y cerrar la web del alumnado. */
+export const esAdministracion = (d: Pick<Docente, 'rol'>) => d.rol === 'admin';
 /**
  * Tutor de la clase HOY: el tutor guardado o, si está de baja, su sustituto (ADR 0013). El titular de baja
  * no lo es mientras dura la baja (solo consulta).

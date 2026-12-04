@@ -97,11 +97,10 @@ async function cargarAbiertas(c: Carga, escenarioId: string, obertes: boolean) {
 }
 
 /**
- * Con el enlace activo, las elecciones del curso que esperan enlace en este escenario (y lo de esos alumnos): al
+ * Las elecciones del curso que esperan enlace en este escenario (y lo de esos alumnos): al
  * darle responsables, la regla las enlaza en el mismo lote.
  */
 async function cargarEsperando(c: Carga, escenarioId: string) {
-  if (!c.s.config.enlace) return;
   const curso = c.s.curso.id;
   await c.elecciones(`e.estat = 'Enregistrada' AND e.escenari_id = ? AND t.curs_id = ?`, escenarioId, curso);
   const alumnos = [...new Set(c.s.elecciones.filter(e => e.estado === 'Enregistrada' && e.escenarioId === escenarioId).map(e => e.alumnoId))];

@@ -147,7 +147,7 @@ export class Carga {
       docentes, escenarios, rubricas, turnos,
       elecciones: [], historico: [], participaciones: [], versiones: [], documentos: [], ajustes: [],
       config: {
-        enlace: conf.enlac === '1', modoMedia: conf.mode_mitjana === 'celdas' ? 'celdas' : MODO_MEDIA_POR_DEFECTO,
+        modoMedia: conf.mode_mitjana === 'celdas' ? 'celdas' : MODO_MEDIA_POR_DEFECTO,
         formaCaratula: (FORMAS_CARATULA as readonly string[]).includes(conf.forma_caratula) ? conf.forma_caratula as FormaCaratula : 'adhesiu',
       },
       registro: [],

@@ -1,5 +1,5 @@
 import { NIVELES, type Nivel } from '../etapas';
-import { idEleccion, idParticipacion } from '../elecciones';
+import { enlazarPendientes, idEleccion, idParticipacion } from '../elecciones';
 import { MODO_MEDIA_POR_DEFECTO } from '../informes';
 import type {
   Alumno, Clase, Docente, DocumentoTexto, Eleccion, Escenario, EstadoEscenaris, Historico, Indicador, Participacion,
@@ -293,7 +293,8 @@ export function estadoInicial(): EstadoEscenaris {
   const t1 = eleccionesT1();
   const elecciones = [...t1, ...eleccionesT2(t1)];
   const textos = textosIniciales(participacionesIniciales(elecciones));
-  return {
+  // El enlace elección → evaluación está siempre activo: toda elección enlazable ya tiene su evaluación.
+  return enlazarPendientes({
     curso: { id: 'curs-2026', nombre: '2026–2027' },
     trimestres: TRIMESTRES.map(t => ({ ...t })),
     clases: CLASES,
@@ -309,7 +310,7 @@ export function estadoInicial(): EstadoEscenaris {
     documentos: [...informesT1(textos.participaciones), ...textos.documentos],
     ajustes: [],
     sustituciones: [],
-    config: { enlace: false, modoMedia: MODO_MEDIA_POR_DEFECTO },
+    config: { modoMedia: MODO_MEDIA_POR_DEFECTO },
     registro: [{ at: '2026-11-20T09:12:00.000Z', quien: 'Mèstre Bòrt', accion: '4a plaça (tutor)', detalle: '4au B · Ràdio · Torn 3' }],
-  };
+  }).estado;
 }

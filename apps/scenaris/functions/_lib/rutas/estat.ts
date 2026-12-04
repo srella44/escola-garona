@@ -1,5 +1,6 @@
 import { clasesTutor, esDireccion, sustituidosPor, type Registro } from '@garona/reglas-escenarios';
 import { perfil } from '../acceso';
+import { repararEnlaces } from './direccio';
 import { Carga } from '../carga';
 import { filas } from '../db';
 import { json } from '../http';
@@ -19,6 +20,7 @@ import { docenteDe, type Ctx } from '../tipos';
 async function estat(ctx: Ctx) {
   const u = ctx.usuario!;
   const dir = esDireccion(u);
+  await repararEnlaces(ctx);
   const c = await Carga.abrir(ctx, { usuarios: dir, bajas: dir });
   const curso = c.s.curso.id;
   const enCurso = `(SELECT id FROM trimestres WHERE curs_id = ?)`;

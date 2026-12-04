@@ -1,9 +1,9 @@
 import {
-  alumno, anotar, claseDe, nombreCorto, disponibleEnEtapa, esDireccion, escenario, esTutorDe, fallo, firma, nombreAlumno, puedeAsignar, responsablesDe, rubricaPara, trimCorto, trimestre,
+  alumno, anotar, claseDe, nombreCorto, disponibleEnEtapa, esAdministracion, esDireccion, escenario, esTutorDe, fallo, firma, nombreAlumno, puedeAsignar, responsablesDe, rubricaPara, trimCorto, trimestre,
 } from './base';
 import { esResponsable } from './efectivo';
 import { CUPO, ocupacion, yaRealizado, type Plaza } from './plazas';
-import { eligeElAlumno, etapaDe } from './etapas';
+import { eligeElAlumno, etapaDe, type Etapa } from './etapas';
 import { validarEleccion, type ErrorEleccion } from './eleccion';
 import { turnoAdmiteNivel, turnoOfreceEscenario } from './turnos';
 import type { Docente, Eleccion, FormaCaratula, IconoEscenario, EstadoEscenaris, Participacion, Resultado, TipoPlazaEleccion, TurnoEleccion } from './tipos';
@@ -69,7 +69,7 @@ export const MENSAJES: Record<ErrorEleccion, string> = {
   ELECCION_CONFIRMADA: 'Ja as confirmat un scenari entad aguest torn.',
 };
 /** El profesorado (no la dirección) solo registra o cambia elecciones con el turno abierto. */
-export const MENSAJE_TORN_BARRAT = 'Eth torn ei barrat: era direccion l’a de daurir.';
+export const MENSAJE_TORN_BARRAT = 'Eth torn ei barrat: era administracion l’a de daurir.';
 /**
  * ¿Puede este docente registrar o cambiar elecciones en el turno? El alumnado y el profesorado, solo con el
  * turno abierto (el interruptor «Web der alumnat»); la dirección y la administración, siempre (supuesto por
@@ -83,7 +83,7 @@ export interface PeticionRegistro {
   plazaExcepcional?: boolean; motivo?: string;
 }
 
-/** Guarda una elección si las reglas lo permiten (y la enlaza con la evaluación si el enlace está activo). */
+/** Guarda una elección si las reglas lo permiten (y la enlaza siempre con su evaluación). */
 export function registrarEleccion(s: EstadoEscenaris, p: PeticionRegistro, actor: ActorEleccion, instante: string): Resultado<{ tipo: TipoPlazaEleccion | 'sense cambi' }> {
   const a = alumno(s, p.alumnoId);
   const cl = claseDe(s, p.alumnoId);
@@ -143,7 +143,8 @@ export function registrarEleccion(s: EstadoEscenaris, p: PeticionRegistro, actor
   else if (r.tipo === 'cuarta') estado = anotar(estado, quien, '4a plaça (tutor)', detalle, instante);
   else if (previa) estado = anotar(estado, quien, 'Eleccion corregida', detalle, instante);
   else if (esAlumno(actor)) estado = anotar(estado, quien, 'Eleccion der alumne', detalle, instante);
-  if (s.config.enlace) estado = enlazarEleccion(estado, eleccion.id).estado;
+  // Enlace siempre activo: la elección crea (o mueve) su evaluación en el acto si el escenario tiene responsables.
+  estado = enlazarEleccion(estado, eleccion.id).estado;
   return { ok: true, estado, tipo: r.tipo };
 }
 
@@ -266,11 +267,10 @@ export function enlazarPendientes(s: EstadoEscenaris): { estado: EstadoEscenaris
 }
 
 /**
- * Con el enlace activo, enlaza las elecciones pendientes de UN escenario (al darle responsables, por ejemplo).
+ * Enlaza las elecciones pendientes de UN escenario (al darle responsables, por ejemplo).
  * Devuelve cuántas evaluaciones se han creado; las que aún no se pueden siguen pendientes.
  */
 export function enlazarPendientesDe(s: EstadoEscenaris, escenarioId: string): { estado: EstadoEscenaris; enlazadas: number } {
-  if (!s.config.enlace) return { estado: s, enlazadas: 0 };
   let estado = s;
   let enlazadas = 0;
   for (const e of s.elecciones.filter(x => x.estado === 'Enregistrada' && x.escenarioId === escenarioId)) {
@@ -281,48 +281,41 @@ export function enlazarPendientesDe(s: EstadoEscenaris, escenarioId: string): { 
   return { estado, enlazadas };
 }
 
-export type CausaPendiente = 'enlace' | 'responsables' | 'otra';
-export interface GrupoPendiente { turno: number; alumnoIds: string[]; causa: CausaPendiente; motivo: string }
-export const MOTIVO_ENLACE_DESACTIVAT = 'Er enlaç eleccion → avaloracion ei desactivat.';
+export type CausaPendiente = 'responsables' | 'otra';
+export interface GrupoPendiente { turno: number; etapa: Etapa | null; alumnoIds: string[]; causa: CausaPendiente; motivo: string }
+
+/** Lo que se ve mientras una elección enlazable aún no tiene su ficha (se crea en la próxima carga). */
+export const MOTIVO_EN_CAMIN = 'Era ficha d’avaloracion se cree automaticament.';
 
 /**
- * Alumnado elegido en un escenario y trimestre que AÚN no tiene evaluación (elección «Enregistrada»), por turno
- * y causa: el enlace desactivado, el escenario sin responsables en la etapa, u otra (rúbrica, conflicto…).
- * «Es mèns scenaris» lo enseña bajo el escenario para que nadie desaparezca.
+ * Alumnado elegido en un escenario y trimestre que AÚN no tiene evaluación (elección «Enregistrada»), por turno,
+ * ETAPA y causa: el escenario sin responsables en la etapa, u otra (rúbrica, conflicto…; o nada: se enlaza en la
+ * próxima carga). «Es mèns scenaris» lo enseña bajo el escenario para que nadie desaparezca.
  */
 export function pendientesDeEnlace(s: EstadoEscenaris, escenarioId: string, trimestreId: string): GrupoPendiente[] {
   const out: GrupoPendiente[] = [];
   const els = s.elecciones.filter(e => e.estado === 'Enregistrada' && e.escenarioId === escenarioId && e.trimestreId === trimestreId)
     .sort((a, b) => a.turno - b.turno);
   for (const e of els) {
-    const m = s.config.enlace ? motivoPendiente(s, e) : MOTIVO_ENLACE_DESACTIVAT;
-    if (!m) continue;
-    const causa: CausaPendiente = !s.config.enlace ? 'enlace' : /responsable/.test(m) ? 'responsables' : 'otra';
-    const g = out.find(x => x.turno === e.turno && x.motivo === m);
-    if (g) g.alumnoIds.push(e.alumnoId); else out.push({ turno: e.turno, alumnoIds: [e.alumnoId], causa, motivo: m });
+    const m = motivoPendiente(s, e) ?? MOTIVO_EN_CAMIN;
+    const causa: CausaPendiente = /responsable/.test(m) ? 'responsables' : 'otra';
+    const cl = s.clases.find(c => c.id === e.claseId);
+    const etapa = cl ? etapaDe(cl.nivel) : null;
+    const g = out.find(x => x.turno === e.turno && x.etapa === etapa && x.motivo === m);
+    if (g) g.alumnoIds.push(e.alumnoId); else out.push({ turno: e.turno, etapa, alumnoIds: [e.alumnoId], causa, motivo: m });
   }
   return out;
 }
 
-/* ---------- Dirección: enlace, turnos y web del alumnado ---------- */
+/* ---------- Dirección: turnos y web del alumnado ---------- */
 
 const SOLO_DIRECCION = 'Sonque era direccion pòt hèr aquerò.';
 
-export function fijarEnlace(s: EstadoEscenaris, actor: Docente, activo: boolean, instante: string): Resultado<{ pendientes: number }> {
-  if (!esDireccion(actor)) return fallo(SOLO_DIRECCION);
-  let estado: EstadoEscenaris = { ...s, config: { ...s.config, enlace: activo } };
-  let pendientes = 0;
-  if (activo) {
-    const r = enlazarPendientes(estado);
-    estado = r.estado;
-    pendientes = r.pendientes.length;
-  }
-  return { ok: true, estado: anotar(estado, actor.nombre, activo ? 'Enlaç activat' : 'Enlaç desactivat', '', instante), pendientes };
-}
+export const SOLO_ADMIN_WEB = 'Sonque era administracion pòt dobrir o barrar era web der alumnat.';
 
-/** Abre o cierra la web del alumnado para un turno. Solo la dirección (los tutores no lo necesitan). */
+/** Abre o cierra la web del alumnado para un turno. Solo la administración (Consòla › Web der alumnat). */
 export function alternarTurnoAlumnado(s: EstadoEscenaris, actor: Docente, turnoId: string, abierto: boolean, instante: string): Resultado {
-  if (!esDireccion(actor)) return fallo(SOLO_DIRECCION);
+  if (!esAdministracion(actor)) return fallo(SOLO_ADMIN_WEB);
   const t = s.turnos.find(x => x.id === turnoId);
   if (!t) return fallo('Torn non trobat.');
   const tri = trimestre(s, t.trimestreId);

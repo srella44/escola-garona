@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, ListChecks, UserRound } from 'lucide-react';
 import { useSesion } from '../sesion';
 import { abierta, agrupar, claseDeAlumno, guardarModo, leerModo, rutaGrupo, trimCorto, trimestreDe, type ModoAvaluar } from '../componentes/comun';
-import { PastillaEsc, varEsc } from '../componentes/Escenario';
+import { ChipEtapa, PastillaEsc, varEsc } from '../componentes/Escenario';
 import { Cabecera, Chips, Puntos, Segmentado, Vacio } from '../ui';
 import { esResponsable, escenario } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
@@ -24,7 +24,7 @@ export function VistaAvalorar() {
 
   return (
     <div className="space-y-3">
-      <Cabecera titulo="Avalorar" subtitulo="Es tòns grops, per scenari e torn." />
+      <Cabecera titulo="Avalorar" subtitulo="Es tòns grops, per scenari, torn e etapa." />
       <Segmentado etiqueta="Mòde d’avalorar" valor={modo} onCambio={m => { setModo(m); guardarModo(m); }} opciones={[
         { v: 'alumne', t: <><UserRound size={16} /> Per alumne</> },
         { v: 'indicador', t: <><ListChecks size={16} /> Per indicador</> },
@@ -46,7 +46,7 @@ export function VistaAvalorar() {
               <div className="flex items-center gap-3">
                 <PastillaEsc e={e} mida="lg" tono="fuerte" inclinada="e" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-black">{e?.nombre ?? '—'} <span className="font-bold text-suau">· Torn {g.turno}</span></p>
+                  <p className="flex min-w-0 items-center gap-1.5"><span className="truncate font-black">{e?.nombre ?? '—'} <span className="font-bold text-suau">· Torn {g.turno}</span></span><ChipEtapa etapa={g.etapa} /></p>
                   <p className="truncate text-xs font-semibold text-suau">{trimCorto(estado, g.trimestreId)} · {escrita ? 'tèxte compartit' : 'rubrica'} · {clases}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-black ${pend ? 'bg-avis-suau text-avis' : 'bg-ok-suau text-ok'}`}>{pend ? `${pend} pend.` : 'Fèt'}</span>
@@ -54,7 +54,7 @@ export function VistaAvalorar() {
               <div className="mt-2.5 flex items-center gap-3">
                 <Puntos estados={g.parts.map(p => p.estado)} className="min-w-0 flex-1" />
                 <button type="button" onClick={() => ir(rutaGrupo(estado, yo, g, modo))}
-                  aria-label={`Avalorar ${e?.nombre ?? ''}, torn ${g.turno}: ${pend} pendents`}
+                  aria-label={`Avalorar ${e?.nombre ?? ''}${g.etapa ? ` (${g.etapa})` : ''}, torn ${g.turno}: ${pend} ${pend === 1 ? 'pendent' : 'pendents'}`}
                   className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-sm font-black ${pend ? 'bg-irange text-irange-tinta' : 'border-2 border-linha text-blau'}`}>
                   {pend ? 'Contunhar' : 'Veir'} {modo === 'indicador' && !escrita ? <ListChecks size={16} /> : <ArrowRight size={16} />}
                 </button>

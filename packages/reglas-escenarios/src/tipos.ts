@@ -135,8 +135,6 @@ export interface DocumentoTexto {
 export type ModoMedia = 'celdas' | 'medias';
 
 export interface Configuracion {
-  /** Enlace elección → evaluación (desactivado por defecto). */
-  enlace: boolean;
   modoMedia: ModoMedia;
   /** Forma con que se ven las carátulas de los escenarios (por defecto «adhesiu»). */
   formaCaratula?: FormaCaratula;

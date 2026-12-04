@@ -42,8 +42,8 @@ export function sentenciasCambios(ctx: Ctx, antes: EstadoEscenaris, despues: Est
     if (d.cerrado) cierres.push(st); else out.push(st);
   }
   if (!igual(antes.config, despues.config)) {
-    out.push(db.prepare(`INSERT INTO configuracio (clau, valor) VALUES ('enlac', ?), ('mode_mitjana', ?), ('forma_caratula', ?) ON CONFLICT (clau) DO UPDATE SET valor = excluded.valor`)
-      .bind(despues.config.enlace ? '1' : '0', despues.config.modoMedia, despues.config.formaCaratula ?? 'adhesiu'));
+    out.push(db.prepare(`INSERT INTO configuracio (clau, valor) VALUES ('mode_mitjana', ?), ('forma_caratula', ?) ON CONFLICT (clau) DO UPDATE SET valor = excluded.valor`)
+      .bind(despues.config.modoMedia, despues.config.formaCaratula ?? 'adhesiu'));
   }
   out.push(...sentenciasCentro(ctx, antes, despues, actor));
   const turnos = diff(antes, despues, s => s.turnos, x => x.id);

@@ -8,7 +8,7 @@ import {
 import { useDatos } from '../datos';
 import { useSesion, type Ruta } from '../sesion';
 import { Buscador, EstadoChip, Puntos } from '../ui';
-import { PastillaEsc } from './Escenario';
+import { ChipEtapa, PastillaEsc } from './Escenario';
 
 /* Consultas de pantalla sobre el estado (nunca `undefined`: con datos filtrados por rol puede faltar algo). */
 export const alumnoDe = (s: EstadoEscenaris, id: string): Alumno => alumno(s, id) ?? { id, nombre: '—', claseId: '' };
@@ -98,10 +98,12 @@ export function guardarModo(m: ModoAvaluar) {
   try { localStorage.setItem(CLAVE_MODO, m); } catch { /* sin almacenamiento */ }
 }
 
-/** El grupo (escenario · trimestre · turno) de una evaluación, con las del mismo docente o de todos (dirección). */
+/** El grupo (escenario · trimestre · turno · etapa) de una evaluación, con las del mismo docente o de todos (dirección). */
 export function grupoDe(s: EstadoEscenaris, clave: string): Grupo | undefined {
   const [trimestreId, escenarioId, turno] = clave.split('|');
-  return agrupar(s, s.participaciones.filter(p => p.trimestreId === trimestreId && p.escenarioId === escenarioId && p.turno === Number(turno)))[0];
+  const grupos = agrupar(s, s.participaciones.filter(p => p.trimestreId === trimestreId && p.escenarioId === escenarioId && p.turno === Number(turno)));
+  // Claves antiguas sin etapa (enlaces guardados): el primer grupo.
+  return grupos.find(g => g.clave === clave) ?? (clave.split('|').length === 3 ? grupos[0] : undefined);
 }
 
 /**
@@ -147,7 +149,7 @@ export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false,
           className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left hover:bg-fons/60">
           <PastillaEsc e={e} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-extrabold">{e.nombre} <span className="font-semibold text-suau">· Torn {g.turno}</span></span>
+            <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-extrabold">{e.nombre} <span className="font-semibold text-suau">· Torn {g.turno}</span></span><ChipEtapa etapa={g.etapa} /></span>
             <span className="block truncate text-xs text-suau">
               {conTrimestre ? `${trimCorto(estado, g.trimestreId)} · ` : ''}{clases}{conResponsables ? ` · ${nombresResponsables(estado, g.parts[0].responsables)}` : ''}
             </span>
@@ -158,7 +160,7 @@ export function FilaGrupo({ g, yo, conTrimestre = true, conResponsables = false,
         {siguiente ? (
           <button type="button" onClick={() => ir(rutaEvaluar(estado, siguiente, lista))}
             className="flex min-h-11 shrink-0 items-center gap-1 rounded-2xl bg-blau px-3 text-sm font-extrabold text-white hover:bg-blau-fosc"
-            aria-label={`Avalorar ${e.nombre}, torn ${g.turno}: ${pendientes.length} pendents`}>
+            aria-label={`Avalorar ${e.nombre}${g.etapa ? ` (${g.etapa})` : ''}, torn ${g.turno}: ${pendientes.length} ${pendientes.length === 1 ? 'pendent' : 'pendents'}`}>
             {pendientes.length} <ChevronRight size={16} />
           </button>
         ) : pendientes.length ? (

@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Lock, Plus, ShieldAlert, Trash2, UserX, Zap } from 'lucide-react';
-import { clasesParaElecciones, CUPO, puedeRegistrarEnTurno } from '@garona/reglas-escenarios';
+import { clasesParaElecciones, CUPO, MENSAJE_TORN_BARRAT, puedeRegistrarEnTurno } from '@garona/reglas-escenarios';
 import { useSesion } from '../sesion';
 import {
   alumnosDeClase, nombresResponsables, trimestreDe,
 } from '../componentes/comun';
-import { Boton, Chips, Etiqueta, Interruptor, Modal, Progreso, Segmentado, Vacio } from '../ui';
+import { Boton, Chips, Etiqueta, Modal, Progreso, Segmentado, Vacio } from '../ui';
 import { PastillaEsc, varEsc } from '../componentes/Escenario';
 import { Caratula } from '../componentes/Caratula';
 import { TarjetaAventura } from '../componentes/TarjetaAventura';
@@ -130,11 +130,6 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
     setPaso({ tipo: 'elegir' });
     avisar('ok', desmarcar ? 'ABSENT desmercat.' : 'Eleccion suprimida: plaça liurada.');
   };
-  const alternarTurno = async () => {
-    const abrir = !turno.abierto;
-    const r = await ejecutar({ t: 'webTurno', turnoId: turno.id, abierto: abrir });
-    if (r.ok) avisar('ok', abrir ? 'Torn dubèrt entar alumnat: era web der alumnat ja lo mòstre.' : 'Torn barrat entar alumnat.');
-  };
 
   const filas = alumnos.map(a => ({ a, ...celda(a.id, turno) }));
   const pasa = (f: Filtro, x: (typeof filas)[number]) => f === 'sense' ? !x.el : f === 'enlacos' ? x.el?.estado === 'Enregistrada' : true;
@@ -184,21 +179,20 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
           </div>
           {bloqueado(turno) ? null : pendientesTurno.length > 0 ? (
             <Boton variante="accio" className="w-full sm:w-auto" onClick={() => abrir(pendientesTurno[0].id, turno)}>
-              <Zap size={16} /> Enregistrar {pendientesTurno.length} pendents
+              <Zap size={16} /> Enregistrar {pendientesTurno.length} {pendientesTurno.length === 1 ? 'pendent' : 'pendents'}
             </Boton>
           ) : <Etiqueta tono="ok">Tota era classa a scenari</Etiqueta>}
         </div>
         {bloqueado(turno) && (
           <p className="mt-3 flex items-center gap-2 rounded-2xl bg-fons p-3 text-sm font-bold text-suau" data-testid="torn-barrat">
-            <Lock size={16} className="shrink-0" /> Eth torn ei barrat: era direccion l’a de daurir.
+            <Lock size={16} className="shrink-0" /> {MENSAJE_TORN_BARRAT}
           </p>
         )}
-        {esAdmin ? (
-          <div className="mt-3 flex items-center justify-between gap-3 border-t-2 border-linha pt-2">
-            <span className="text-sm"><b>Web der alumnat</b> <span className="text-suau">· {turno.abierto ? 'aguest torn ei dubèrt' : 'barrada'}</span></span>
-            <Interruptor activo={turno.abierto} etiqueta="Torn dubèrt entar alumnat" onCambio={alternarTurno} />
-          </div>
-        ) : turno.abierto && <p className="mt-2 text-xs text-suau">Era direccion a dubèrt aguest torn: es alumnes de 4au a 6au tanben pòden triar ena web der alumnat.</p>}
+        {/* Solo lectura: la web del alumnado se abre y se cierra únicamente en Consòla › Web der alumnat (administración). */}
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-suau" data-testid="estat-torn">
+          <Etiqueta tono={turno.abierto ? 'ok' : 'neutro'}>{turno.abierto ? 'Torn dubèrt' : 'Torn barrat'}</Etiqueta>
+          {turno.abierto ? 'Es alumnes de 4au a 6au tanben pòden triar ena web der alumnat.' : 'Era web der alumnat non mòstre aguest torn.'}
+        </p>
       </div>
 
       {/* 1 · Alumne: la lista del turno con el estado de cada uno. */}
@@ -302,7 +296,7 @@ export function VistaElecciones({ claseInicial, turnoInicial }: { claseInicial?:
             </div>
 
             {soloLectura ? (
-              <p className="flex items-center gap-2 rounded-2xl bg-fons p-3 text-sm font-bold text-suau"><Lock size={16} className="shrink-0" /> Eth torn ei barrat: era direccion l’a de daurir.</p>
+              <p className="flex items-center gap-2 rounded-2xl bg-fons p-3 text-sm font-bold text-suau"><Lock size={16} className="shrink-0" /> Eth torn ei barrat: era administracion l’a de daurir.</p>
             ) : paso.tipo === 'confirmar' ? (() => {
               const e = escenario(estado, paso.escenarioId)!;
               const n = ocup(e.id, t);

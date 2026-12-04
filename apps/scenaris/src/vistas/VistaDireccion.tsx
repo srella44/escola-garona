@@ -1,34 +1,26 @@
-import { useState } from 'react';
 import { Link2, Radio } from 'lucide-react';
-import { fuente } from '../fuente';
-import { mensajeError, type PendienteEnlace } from '../fuente/tipos';
+import { esAdministracion, escenario, motivoPendiente, nombreAlumno, trimestre } from '@garona/reglas-escenarios';
 import { Boton, Etiqueta, Interruptor, Tarjeta, Vacio } from '../ui';
 import { CabeceraConsola } from './consola/Consola';
 import { useDatos } from '../datos';
 
 /*
- * Consòla › Web der alumnat (dirección): web del alumnado turno a turno (cerrada por defecto; solo la
- * dirección la abre), turnos nuevos y enlace elección → evaluación con la lista de pendientes y su causa.
+ * Consòla › Web der alumnat: web del alumnado turno a turno (cerrada por defecto; SOLO la administración la
+ * abre o la cierra, aquí y en ningún otro sitio; la dirección la ve en lectura) y turnos nuevos. El enlace
+ * elección → evaluación es automático y sin interruptor: aquí solo se listan, si las hay, las elecciones que
+ * aún esperan su evaluación y por qué (escenario sin responsables, sin rúbrica…).
  * El cierre de trimestres está en «Trimèstres»; el catálogo y los responsables, en «Scenaris».
  */
 export function VistaDireccion() {
-  const { estado, ejecutar, avisar } = useDatos();
-  const [pendientes, setPendientes] = useState<PendienteEnlace[] | null>(null);
-  const sinEnlace = estado.elecciones.filter(e => e.estado === 'Enregistrada').length;
+  const { estado, ejecutar, avisar, yo } = useDatos();
+  const admin = esAdministracion(yo);
   const abiertos = estado.turnos.filter(t => t.abierto);
-
-  const comprobar = async () => {
-    try { setPendientes((await fuente.enlacePendientes()).pendents); } catch (e) { avisar('error', mensajeError(e)); }
-  };
-  const enlace = async (activo: boolean) => {
-    const r = await ejecutar({ t: 'enlace', activo });
-    if (r.ok) avisar('ok', activo ? 'Enlaç activat: es eleccions pendentes an era sua avaloracion.' : 'Enlaç desactivat.');
-    if (activo) void comprobar();
-  };
+  const esperando = estado.elecciones.filter(e => e.estado === 'Enregistrada' && e.escenarioId)
+    .map(e => ({ e, motivo: motivoPendiente(estado, e) ?? 'Se crearà ena pròcha carga.' }));
 
   return (
     <div className="space-y-4">
-      <CabeceraConsola titulo="Web der alumnat" icono={<Radio />} subtitulo="Torns d’eleccion de 4au a 6au e enlaç damb era avaloracion." />
+      <CabeceraConsola titulo="Web der alumnat" icono={<Radio />} subtitulo={admin ? 'Torns d’eleccion de 4au a 6au: dobrir e barrar era web der alumnat.' : 'Torns d’eleccion de 4au a 6au. Sonque era administracion dobrís o barra era web der alumnat.'} />
       <div className={`flex items-center gap-3 rounded-2xl p-3 text-sm ring-1 ${abiertos.length ? 'bg-ok-suau text-ok ring-ok/20' : 'bg-superficie text-suau ring-linha'}`} data-testid="estat-web">
         <Radio size={18} className="shrink-0" />
         <span className="flex-1">{abiertos.length
@@ -54,10 +46,12 @@ export function VistaDireccion() {
                         <p className="flex flex-wrap items-center gap-2 font-semibold">{t.nombre} {t.abierto && <Etiqueta tono="ok">Dubèrt entar alumnat</Etiqueta>}</p>
                         <p className="text-xs text-suau">Nivèus: {t.niveles.join(', ') || 'toti'} · Scenaris: {t.escenarios.length || 'catalòg complèt'}</p>
                       </div>
-                      <Interruptor activo={t.abierto} disabled={tri.cerrado} etiqueta={`${tri.nombre} · ${t.nombre}: web der alumnat`}
-                        onCambio={() => void ejecutar({ t: 'webTurno', turnoId: t.id, abierto: !t.abierto }).then(r => {
-                          if (r.ok) avisar('ok', t.abierto ? 'Web der alumnat barrada entad aguest torn.' : 'Web der alumnat dubèrta entad aguest torn.');
-                        })} />
+                      {admin ? (
+                        <Interruptor activo={t.abierto} disabled={tri.cerrado} etiqueta={`${tri.nombre} · ${t.nombre}: web der alumnat`}
+                          onCambio={() => void ejecutar({ t: 'webTurno', turnoId: t.id, abierto: !t.abierto }).then(r => {
+                            if (r.ok) avisar('ok', t.abierto ? 'Web der alumnat barrada entad aguest torn.' : 'Web der alumnat dubèrta entad aguest torn.');
+                          })} />
+                      ) : <Etiqueta tono={t.abierto ? 'ok' : 'neutro'}>{t.abierto ? 'Torn dubèrt' : 'Torn barrat'}</Etiqueta>}
                     </li>
                   ))}
                 </ul>
@@ -66,28 +60,17 @@ export function VistaDireccion() {
           })}
         </Tarjeta>
 
-        <div className="space-y-4">
-          <Tarjeta>
-            <h2 className="mb-1 flex items-center gap-2 font-bold"><Link2 size={18} /> Enlaç eleccion → avaloracion</h2>
-            <p className="text-sm text-suau">Quan ei actiu, cada eleccion cree en madeish moment era ficha d’avaloracion damb es responsables deth scenari ena etapa. Per defècte ei desactivat.</p>
-            <div className="mt-3 flex items-center justify-between rounded-xl bg-fons px-3 py-2">
-              <span className="font-semibold">{estado.config.enlace ? 'Actiu' : 'Desactivat'}</span>
-              <Boton variante={estado.config.enlace ? 'secundario' : 'primario'} onClick={() => void enlace(!estado.config.enlace)}>{estado.config.enlace ? 'Desactivar' : 'Activar'}</Boton>
-            </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span>Eleccions sense avaloracion: <Etiqueta tono={sinEnlace ? 'avis' : 'ok'}>{sinEnlace}</Etiqueta></span>
-              <Boton variante="suave" onClick={() => void comprobar()}>Comprovar enlaç</Boton>
-            </div>
-            {pendientes && (pendientes.length ? (
-              <ul className="mt-2 divide-y-2 divide-linha rounded-xl border-2 border-linha">
-                {pendientes.map((x, i) => (
-                  <li key={i} className="px-3 py-2 text-sm"><b>{x.alumne}</b> · {x.escenari} · {x.trimestre} · Torn {x.torn}<p className="text-xs text-error">{x.motiu}</p></li>
-                ))}
-              </ul>
-            ) : <p className="mt-2 text-sm text-ok">Totes es eleccions se pòden enlaçar: cap de problèma.</p>)}
+        {esperando.length > 0 && (
+          <Tarjeta data-testid="esperant-avaloracion">
+            <h2 className="mb-1 flex items-center gap-2 font-bold"><Link2 size={18} /> Eleccions que demoren era sua avaloracion</h2>
+            <p className="text-sm text-suau">Cada eleccion cree soleta era sua ficha d’avaloracion. Aguestes encara non la pòden auer: quan se resolve eth motiu, se cree automaticament.</p>
+            <ul className="mt-2 divide-y-2 divide-linha rounded-xl border-2 border-linha">
+              {esperando.map(({ e, motivo }) => (
+                <li key={e.id} className="px-3 py-2 text-sm"><b>{nombreAlumno(estado, e.alumnoId)}</b> · {escenario(estado, e.escenarioId)?.nombre ?? '—'} · {trimestre(estado, e.trimestreId)?.nombre ?? ''} · Torn {e.turno}<p className="text-xs text-error">{motivo}</p></li>
+              ))}
+            </ul>
           </Tarjeta>
-
-        </div>
+        )}
       </div>
     </div>
   );

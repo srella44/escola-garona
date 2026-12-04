@@ -2,6 +2,7 @@ import {
   alumno, anotar, claseDe, esDireccion, escenario, esTutorDe, fallo, firma, indicadoresDe, media, nombreAlumno, puedeEvaluar, trimestre,
 } from './base';
 import { esResponsable } from './efectivo';
+import { etapaDe, type Etapa } from './etapas';
 import { recalcularInforme, documentoDe } from './textos';
 import type { Docente, EstadoEscenaris, Indicador, Nota, Participacion, Resultado } from './tipos';
 
@@ -199,22 +200,33 @@ export function siguientePendiente(s: EstadoEscenaris, yo: Docente, actual: Part
 export const abierta = (p: Pick<Participacion, 'estado'>) => p.estado === 'Pendent' || p.estado === 'En cors';
 export const ordenEstado: Record<Participacion['estado'], number> = { 'En cors': 0, Pendent: 1, Acabada: 2, ABSENT: 3 };
 
-export interface Grupo { clave: string; trimestreId: string; escenarioId: string; turno: number; parts: Participacion[] }
+export interface Grupo { clave: string; trimestreId: string; escenarioId: string; turno: number; etapa: Etapa | null; parts: Participacion[] }
 
-/** Agrupa evaluaciones por trimestre, escenario y turno (lo que un docente evalúa de una vez). */
+/** Etapa del alumno de una evaluación (por el nivel de su clase); null si no se encuentra. */
+export function etapaDeParticipacion(s: EstadoEscenaris, p: Pick<Participacion, 'alumnoId'>): Etapa | null {
+  const cl = claseDe(s, p.alumnoId);
+  return cl ? etapaDe(cl.nivel) : null;
+}
+
+/**
+ * Agrupa evaluaciones por trimestre, escenario, turno y ETAPA (lo que un docente evalúa de una vez): el alumnado
+ * de etapas distintas de un mismo escenario nunca se mezcla (otra rúbrica, a menudo otros responsables).
+ */
 export function agrupar(s: EstadoEscenaris, parts: readonly Participacion[]): Grupo[] {
   const orden = (id: string) => s.alumnos.findIndex(a => a.id === id);
   const m = new Map<string, Grupo>();
   for (const p of parts) {
-    const clave = `${p.trimestreId}|${p.escenarioId}|${p.turno}`;
-    const g = m.get(clave) ?? { clave, trimestreId: p.trimestreId, escenarioId: p.escenarioId, turno: p.turno, parts: [] };
+    const etapa = etapaDeParticipacion(s, p);
+    const clave = `${p.trimestreId}|${p.escenarioId}|${p.turno}|${etapa ?? ''}`;
+    const g = m.get(clave) ?? { clave, trimestreId: p.trimestreId, escenarioId: p.escenarioId, turno: p.turno, etapa, parts: [] };
     g.parts.push(p);
     m.set(clave, g);
   }
   const grupos = [...m.values()];
   for (const g of grupos) g.parts.sort((a, b) => orden(a.alumnoId) - orden(b.alumnoId));
+  const nEtapa = (e: Etapa | null) => (e ? ['Infantila', 'Cicle iniciau', 'Cicle superior'].indexOf(e) : 9);
   return grupos.sort((a, b) => a.trimestreId.localeCompare(b.trimestreId) || a.turno - b.turno
-    || (escenario(s, a.escenarioId)?.nombre ?? '').localeCompare(escenario(s, b.escenarioId)?.nombre ?? ''));
+    || (escenario(s, a.escenarioId)?.nombre ?? '').localeCompare(escenario(s, b.escenarioId)?.nombre ?? '') || nEtapa(a.etapa) - nEtapa(b.etapa));
 }
 
 /** Orden de trabajo: primero lo empezado, después lo pendiente; dentro, trimestre, turno y lista de clase. */

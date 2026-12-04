@@ -4,11 +4,11 @@ import { useSesion, type Ruta } from '../sesion';
 import {
   abierta, guardarModo, grupoDe, nombresResponsables, rutaGrupo, trimestrePorDefecto, turnosDe, alumnoDe, claseDeAlumno, trimestreDe,
 } from '../componentes/comun';
-import { PastillaEsc } from '../componentes/Escenario';
+import { ChipEtapa, PastillaEsc } from '../componentes/Escenario';
 import { Rubrica } from '../componentes/Rubrica';
 import { TextoCompartido } from '../componentes/TextoCompartido';
 import { COLOR_ESTADO, EstadoChip, Puntos, Segmentado, Vacio } from '../ui';
-import { escenario, esTutorDe, esDireccion, puedeAsignar, puedeEvaluar, eleccionDe, documentoDe, type Participacion } from '@garona/reglas-escenarios';
+import { escenario, etapaDeParticipacion, esTutorDe, esDireccion, puedeAsignar, puedeEvaluar, eleccionDe, documentoDe, type Participacion } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
 
 type RutaFicha = Extract<Ruta, { v: 'ficha' }>;
@@ -138,7 +138,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
                 <li key={f.turno} className="flex min-h-14 items-center gap-2 rounded-2xl border-2 border-dashed border-linha px-3 text-sm text-suau">
                   <span className="font-bold text-tinta">T{f.turno}</span>
                   <span className="min-w-0 flex-1 truncate">
-                    {f.eleccion?.estado === 'ABSENT' ? 'ABSENT · torn non realizat' : esc ? `${esc.nombre} · enlaç pendent` : 'Sense scenari'}
+                    {f.eleccion?.estado === 'ABSENT' ? 'ABSENT · torn non realizat' : esc ? `${esc.nombre} · sense avaloracion encara` : 'Sense scenari'}
                   </span>
                   {esTutor && puedeAsignar(estado, yo) && f.eleccion?.estado !== 'ABSENT' && (
                     <button type="button" onClick={() => ir({ v: 'eleccions', claseId: clase.id })} className="min-h-11 px-1 font-extrabold text-blau">Assignar</button>
@@ -169,6 +169,7 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
         <div ref={zona} className="scroll-mt-[7.75rem] space-y-3">
           <div className="flex items-center gap-2 px-1 text-sm">
             <span className="min-w-0 truncate font-black">{escenario(estado, elegida.escenarioId)?.nombre} · Torn {elegida.turno}</span>
+            <ChipEtapa etapa={etapaDeParticipacion(estado, elegida)} />
             <EstadoChip estado={elegida.estado} />
             {(puedeEvaluar(estado, yo, elegida) || esTutorDe(estado, yo, clase.id)) && doc?.estado !== 'Validat' && (
               <button type="button" onClick={() => absencia(elegida)}

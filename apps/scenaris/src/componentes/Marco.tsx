@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   Bell, BookOpen, School, ChartColumn, ChevronDown, ClipboardCheck, ClipboardList, FileText, GraduationCap, House, LayoutGrid,
   Menu, Plus, Settings2, Shield, Star, UserRound, Users, X,
@@ -8,6 +8,7 @@ import { Perfil } from './Perfil';
 import { Modal } from '../ui';
 import { clasesTutor, esDireccion, puedeAsignar, type Docente, type RolDocente } from '@garona/reglas-escenarios';
 import { tareasDocente } from './Tareas';
+import { ChipEtapa } from './Escenario';
 import { useDatos } from '../datos';
 import { SECCIONES } from '../vistas/consola/Consola';
 
@@ -115,7 +116,7 @@ export function BarraSuperior() {
                   className="flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 border-linha px-3 py-2 text-left hover:bg-fons">
                   {a.icono}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-extrabold">{a.t}</span>
+                    <span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-sm font-extrabold">{a.t}</span><ChipEtapa etapa={a.etapa} /></span>
                     <span className="block truncate text-xs text-suau">{a.d}</span>
                   </span>
                   {nuevosAlAbrir.has(a.k) && <span className="shrink-0 rounded-full bg-error-viu px-2 py-0.5 text-[11px] font-black text-white">NAU</span>}
@@ -199,62 +200,94 @@ export function NavInferior() {
   );
 }
 
-/** Menú completo del profesorado: cajón en el móvil («Mès»), barra lateral fija en escritorio. */
+/** Grupos del menú abiertos o cerrados (por dispositivo). */
+const CLAU_MENU = 'scenaris-menu-grops';
+function leerMenu(): Record<string, boolean> {
+  try { return JSON.parse(localStorage.getItem(CLAU_MENU) ?? '{}') as Record<string, boolean>; } catch { return {}; }
+}
+function guardarMenu(m: Record<string, boolean>) {
+  try { localStorage.setItem(CLAU_MENU, JSON.stringify(m)); } catch { /* sin almacenamiento: cerrados por defecto */ }
+}
+
+/** Color de cada grupo del menú (paleta D): icono, barra izquierda y fondo suave; también en el activo. */
+const COLOR_GRUPO = { avaloracion: '#2b59c3', classes: '#17804e', seguiment: '#5647af', consola: '#c75a00' } as const;
+type IdGrupo = keyof typeof COLOR_GRUPO;
+const varGrupo = (c: string) => ({ ['--g' as string]: c });
+
+/** Pantallas de la Consòla (la entrada única «Consòla» queda activa en todas). */
+const enConsola = (r: Ruta) => r.v === 'consola' || r.v === 'cEscenari' || SECCIONES.some(x => x.r.v === r.v);
+
+/**
+ * Menú completo del profesorado: cajón en el móvil («Mès»), barra lateral fija en escritorio. Los grupos están
+ * cerrados por defecto (salvo el de la pantalla actual) y cada uno tiene su color; lo abierto se recuerda en el
+ * dispositivo. La Consòla es UNA entrada (dirección): abre «Seccions» y desde allí se elige la sección.
+ */
 export function MenuLateral({ alNavegar }: { alNavegar?: () => void }) {
   const { estado, yo } = useDatos();
   const { ruta, raiz } = useSesion();
-  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({ avaloracion: true, classes: true, seguiment: true, admin: true });
+  const [guardados, setGuardados] = useState<Record<string, boolean>>(leerMenu);
+  // Esta pantalla: el grupo que la contiene se abre aunque estuviera cerrado (salvo que se cierre aquí mismo).
+  const [cerradoAqui, setCerradoAqui] = useState<{ v: string; id: string } | null>(null);
   // Tutor aunque la clase aún no tenga alumnado (también la dirección y la administración).
   const esTutor = clasesTutor(estado, yo).length > 0;
   const go = (r: Ruta) => { raiz(r); alNavegar?.(); };
-
-  const Item = ({ e, sub = false }: { e: Entrada; sub?: boolean }) => {
-    const activa = e.activa(ruta);
-    return (
-      <button type="button" onClick={() => go(e.ruta)} aria-current={activa ? 'page' : undefined}
-        className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-bold transition ${sub ? 'pl-9' : ''} ${activa ? 'bg-sorelh text-tinta' : 'text-tinta/80 hover:bg-fons'}`}>
-        <e.icono size={18} className="shrink-0" /> <span className="flex-1">{e.t}</span>
-      </button>
-    );
-  };
-  const Grupo = ({ id, t, icono: Icono, children }: { id: string; t: string; icono: typeof House; children: ReactNode }) => (
-    <div>
-      <button type="button" onClick={() => setAbiertos(a => ({ ...a, [id]: !a[id] }))} aria-expanded={abiertos[id]}
-        className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-bold text-tinta/80 hover:bg-fons">
-        <Icono size={18} /> <span className="flex-1">{t}</span>
-        <ChevronDown size={16} className={`transition ${abiertos[id] ? 'rotate-180' : ''}`} />
-      </button>
-      {abiertos[id] && <div className="mt-0.5 space-y-0.5">{children}</div>}
-    </div>
-  );
   const e = (t: string, icono: typeof House, r: Ruta, activa?: (x: Ruta) => boolean): Entrada =>
     ({ t, icono, ruta: r, activa: activa ?? (x => x.v === r.v) });
 
+  const Item = ({ e, color }: { e: Entrada; color?: string }) => {
+    const activa = e.activa(ruta);
+    return (
+      <button type="button" onClick={() => go(e.ruta)} aria-current={activa ? 'page' : undefined} style={color ? varGrupo(color) : undefined}
+        className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-bold transition ${color ? 'menu-sub' : ''} ${activa ? (color ? 'menu-sub-activo' : 'bg-sorelh text-tinta') : 'text-tinta/80 hover:bg-fons'}`}>
+        <e.icono size={18} className={`shrink-0 ${color ? 'menu-g-icono' : ''}`} /> <span className="flex-1">{e.t}</span>
+      </button>
+    );
+  };
+  const Grupo = ({ id, t, icono: Icono, entradas }: { id: IdGrupo; t: string; icono: typeof House; entradas: Entrada[] }) => {
+    const contiene = entradas.some(x => x.activa(ruta));
+    const cerradoForzado = cerradoAqui?.id === id && cerradoAqui.v === ruta.v;
+    const abierto = contiene ? !cerradoForzado : !!guardados[id];
+    const alternar = () => {
+      if (contiene) { setCerradoAqui(abierto ? { v: ruta.v, id } : null); return; }
+      const m = { ...guardados, [id]: !abierto };
+      setGuardados(m); guardarMenu(m);
+    };
+    const color = COLOR_GRUPO[id];
+    return (
+      <div className="menu-grupo rounded-2xl" style={varGrupo(color)} data-grupo={id}>
+        <button type="button" onClick={alternar} aria-expanded={abierto}
+          className={`menu-g-cap flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-extrabold ${contiene ? 'menu-g-cap-activo' : ''}`}>
+          <Icono size={18} className="menu-g-icono shrink-0" /> <span className="flex-1">{t}</span>
+          {contiene && !abierto && <span className="size-2 rounded-full bg-[var(--g)]" aria-hidden />}
+          <ChevronDown size={16} className={`transition ${abierto ? 'rotate-180' : ''}`} />
+        </button>
+        {abierto && <div className="menu-g-items mt-0.5 ml-4 space-y-0.5 pl-2">{entradas.map(x => <Item key={x.t} e={x} color={color} />)}</div>}
+      </div>
+    );
+  };
+
   return (
     <nav className="flex flex-1 flex-col overflow-y-auto px-3 pb-4" aria-label="Menú principal">
-      <div className="space-y-0.5">
+      <div className="space-y-1">
         <Item e={e('Inici', House, { v: 'inici' })} />
         <Item e={e('Classes', School, { v: 'alumnat' }, x => x.v === 'alumnat' || x.v === 'clase' || x.v === 'estadisticas')} />
-        <Grupo id="avaloracion" t="Avaloracion" icono={ClipboardCheck}>
-          <Item sub e={e('Avalorar', ClipboardCheck, { v: 'avalorar' }, x => x.v === 'avalorar' || x.v === 'indicador' || x.v === 'ficha')} />
-          <Item sub e={e('Informes', FileText, { v: 'informes' }, x => x.v === 'informes' || x.v === 'informe')} />
-        </Grupo>
-        <Grupo id="classes" t="Es mies classes" icono={Users}>
-          {esTutor && <Item sub e={e('Tutoria', GraduationCap, { v: 'tutoria' })} />}
-          <Item sub e={e('Es mèns scenaris', BookOpen, { v: 'mesScenaris' })} />
-        </Grupo>
-        <Item e={e('Scenari', LayoutGrid, { v: 'scenaris' })} />
-        <Grupo id="seguiment" t="Seguiment" icono={ClipboardList}>
-          <Item sub e={e('Eth mèn seguiment', ClipboardCheck, { v: 'seguiment', general: false }, x => x.v === 'seguiment' && !x.general)} />
-          <Item sub e={e('Seguiment generau', ChartColumn, { v: 'seguiment', general: true }, x => x.v === 'seguiment' && x.general)} />
-        </Grupo>
+        <Grupo id="avaloracion" t="Avaloracion" icono={ClipboardCheck} entradas={[
+          e('Avalorar', ClipboardCheck, { v: 'avalorar' }, x => x.v === 'avalorar' || x.v === 'indicador' || x.v === 'ficha'),
+          e('Informes', FileText, { v: 'informes' }, x => x.v === 'informes' || x.v === 'informe'),
+        ]} />
+        <Grupo id="classes" t="Es mies classes" icono={Users} entradas={[
+          ...(esTutor ? [e('Tutoria', GraduationCap, { v: 'tutoria' })] : []),
+          e('Es mèns scenaris', BookOpen, { v: 'mesScenaris' }),
+        ]} />
+        <Item e={e('Distribucion Scenaris', LayoutGrid, { v: 'scenaris' })} />
+        <Grupo id="seguiment" t="Seguiment" icono={ClipboardList} entradas={[
+          e('Eth mèn seguiment', ClipboardCheck, { v: 'seguiment', general: false }, x => x.v === 'seguiment' && !x.general),
+          e('Seguiment generau', ChartColumn, { v: 'seguiment', general: true }, x => x.v === 'seguiment' && x.general),
+        ]} />
       </div>
       {esDireccion(yo) && (
         <div className="mt-4 border-t-2 border-linha pt-3">
-          <Grupo id="admin" t="Consòla" icono={Shield}>
-            <Item sub e={e('Seccions', LayoutGrid, { v: 'consola' })} />
-            {SECCIONES.map(x => <Item key={x.r.v} sub e={e(x.t, x.icono, x.r, r => r.v === x.r.v || (x.r.v === 'cScenaris' && r.v === 'cEscenari'))} />)}
-          </Grupo>
+          <Item e={e('Consòla', Shield, { v: 'consola' }, enConsola)} color={COLOR_GRUPO.consola} />
         </div>
       )}
       <p className="mt-auto flex items-center gap-2 px-3 pt-6 text-xs font-semibold text-suau">

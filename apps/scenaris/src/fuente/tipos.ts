@@ -30,7 +30,6 @@ export type Accion =
   | { t: 'ajuste'; alumnoId: string; trimestreId: string; objetivo: string; valor: number; motivo: string }
   | { t: 'webTurno'; turnoId: string; abierto: boolean }
   | { t: 'nuevoTurno'; trimestreId: string }
-  | { t: 'enlace'; activo: boolean }
   | { t: 'modoMedia'; modo: ModoMedia }
   | { t: 'trimestre'; trimestreId: string; cerrado: boolean }
   /* Consola de la dirección */
@@ -53,7 +52,6 @@ export interface CuentaDocente {
   acces: 'actiu' | 'codi' | 'sense'; intents: number; blocatFins: string | null;
 }
 export interface DocenteCreado { id: string; nom: string; usuari: string; rol: RolDocente }
-export interface PendienteEnlace { alumne: string; escenari: string; trimestre: string; torn: number; motiu: string }
 
 export type DatosAlumno = VistaAlumno | { obert: false };
 
@@ -87,7 +85,6 @@ export interface Fuente {
   desbloquear(docenteId: string): Promise<void>;
   editarDocente(docenteId: string, nom: string, rol: RolDocente): Promise<void>;
   activarDocente(docenteId: string, actiu: boolean): Promise<void>;
-  enlacePendientes(): Promise<{ actiu: boolean; pendents: PendienteEnlace[] }>;
   /** Baja temporal con un sustituto NUEVO (solo administración): cuenta, código de activación y baja en un paso. */
   bajaConSustitutoNuevo(d: { titularId: string; nom: string; usuari: string; inicio: string; finPrevista: string | null }): Promise<{ codi: string; caduca: string }>;
   /**

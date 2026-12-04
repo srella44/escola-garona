@@ -213,3 +213,11 @@ li > button:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--col
   body::before { display: none; }
   main { padding: 0 !important; }
 }
+
+/* Menú: cada grupo con su color (--g): icono, cabecera, barra izquierda de sus entradas y entrada activa. */
+.menu-g-icono { color: var(--g); }
+.menu-g-cap { color: color-mix(in srgb, var(--g) 55%, var(--color-tinta)); }
+.menu-g-cap:hover, .menu-g-cap-activo { background: color-mix(in srgb, var(--g) 8%, #fff); }
+.menu-g-items { border-left: 3px solid color-mix(in srgb, var(--g) 35%, #fff); }
+.menu-sub:hover { background: color-mix(in srgb, var(--g) 7%, #fff); }
+.menu-sub-activo { background: color-mix(in srgb, var(--g) 16%, #fff); color: var(--color-tinta); box-shadow: inset 4px 0 0 var(--g); }

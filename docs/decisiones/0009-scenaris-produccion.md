@@ -31,6 +31,11 @@ camino que la AEE (ADR 0005 y 0008). Datos de menores: notas, textos cualitativo
   `esDireccion` (= `direccio` o `admin`), en reglas, enrutador e interfaz; tests acción por acción
   (`packages/reglas-escenarios/test/roles.test.ts`, `apps/scenaris/test/api/roles.test.ts`). Un tutor (de
   cualquier rol) tiene su clase en «Assignar scenaris» aunque aún no tenga alumnado (`clasesParaElecciones`).
+  *Excepción 2026-12-04 (confirmado por el usuario):* abrir y cerrar la web del alumnado es SOLO de `admin`
+  (`esAdministracion`; ruta `POST /api/direccio/torns/:id/alumnat` con acceso `admin`), y solo desde Consòla › Web der
+  alumnat. Dirección y administración SÍ registran elecciones con el turno cerrado (el profesorado no).
+  *Enlace elección → evaluación (2026-12-04):* siempre activo, sin interruptor; `GET /api/estat` repara en silencio
+  las elecciones «Enregistrada» que ya se pueden enlazar (`repararEnlaces`).
 - **Alumnado (ADR 0004):** solo usuario escolar, y **solo mientras la dirección tiene un turno abierto** (si no, la
   API ni mira el usuario y la web dice «barrada»). 5 fallos por usuario → pausa de 5 min y el doble después (hasta
   24 h), límites por IP, cookie aparte `__Host-scenaris-alumne` (`SameSite=Strict`, 30 min), datos mínimos

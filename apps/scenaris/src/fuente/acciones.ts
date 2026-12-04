@@ -1,5 +1,5 @@
 import {
-  ajustar, alternarAbsencia, alternarTurnoAlumnado, barrarTorn, cerrarParticipacion, cerrarTrimestre, crearTurno, fijarEnlace, fijarModoMedia,
+  ajustar, alternarAbsencia, alternarTurnoAlumnado, barrarTorn, cerrarParticipacion, cerrarTrimestre, crearTurno, fijarModoMedia,
   guardarTexto, marcarNoRealizado, ponerNotas, reabrirInforme, reabrirParticipacion, reabrirTorn, registrarEleccion, revisarInforme, suprimirEleccion,
   acabarSustitucion, crearSustitucion, alternarBajaAlumno, asignarResponsables, asignarTutor, fijarFormaCaratula, guardarAlumno, guardarEscenario,
   type Docente, type EstadoEscenaris,
@@ -37,10 +37,6 @@ export function aplicar(s: EstadoEscenaris, a: Accion, yo: Docente, instante: st
     case 'ajuste': return ajustar(s, yo, a.alumnoId, a.trimestreId, a.objetivo, a.valor, a.motivo, instante);
     case 'webTurno': return alternarTurnoAlumnado(s, yo, a.turnoId, a.abierto, instante);
     case 'nuevoTurno': return crearTurno(s, yo, a.trimestreId, idNuevo(), instante);
-    case 'enlace': {
-      const r = fijarEnlace(s, yo, a.activo, instante);
-      return r.ok ? { ok: true, estado: r.estado, extra: { pendents: r.pendientes } } : r;
-    }
     case 'modoMedia': return fijarModoMedia(s, yo, a.modo, instante);
     case 'trimestre': return cerrarTrimestre(s, yo, a.trimestreId, a.cerrado, instante);
     case 'alumno': {

@@ -126,9 +126,23 @@ function candidatos(s, claseId, escenarioId) {
   const hecho = new Set([...s.elecciones, ...s.historico].filter(e => e.escenarioId === escenarioId).map(e => e.alumnoId));
   return s.alumnos.filter(a => a.claseId === claseId && !hecho.has(a.id));
 }
+const SECCIONS_CONSOLA = ['Alumnat', 'Professorat', 'Tutories', 'Scenaris', 'Web der alumnat', 'Trimèstres', 'Progrès', 'Configuracion'];
+/** Abre los grupos cerrados del menú (cerrados por defecto). */
+async function abrirGrupos(nav) {
+  for (let i = 0; i < 8 && await nav.locator('button[aria-expanded="false"]').count(); i++) await nav.locator('button[aria-expanded="false"]').first().click();
+}
+/** «Mès» → entrada del menú; las secciones de la Consòla, por la entrada única «Consòla» y su página «Seccions». */
 async function menuMes(page, entrada) {
   await page.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Mès' }).click();
-  await page.getByRole('navigation', { name: 'Menú principal' }).getByRole('button', { name: entrada, exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Menú principal' });
+  if (entrada === 'Seccions' || entrada === 'Consòla' || SECCIONS_CONSOLA.includes(entrada)) {
+    await nav.getByRole('button', { name: 'Consòla', exact: true }).click();
+    if (entrada === 'Seccions' || entrada === 'Consòla') return;
+    await page.getByRole('list', { name: 'Seccions dera consòla' }).getByRole('button', { name: new RegExp(`^${entrada}`) }).click();
+    return;
+  }
+  await abrirGrupos(nav);
+  await nav.getByRole('button', { name: entrada, exact: true }).click();
 }
 /** Pantalla de elecciones en el 3.er trimestre, torn 1 (botón «+» de la barra de arriba). */
 async function eleccionesT3(page, clase) {
@@ -209,7 +223,7 @@ async function main() {
       await t.reload();
       await inici(t);
       await eleccionesT3(t);
-      await t.getByTestId('torn-barrat').getByText('Eth torn ei barrat: era direccion l’a de daurir.').waitFor();
+      await t.getByTestId('torn-barrat').getByText('Eth torn ei barrat: era administracion l’a de daurir.').waitFor();
       if (!(await t.getByRole('main').locator('li > button', { hasText: a1.nombre }).first().isDisabled())) throw new Error('fila activa con el turno cerrado');
       await tutor.captura('eleccions-torn-barrat');
       const r = await post(t, '/api/eleccions', { alumneId: a1.id, trimestreId: 't3', torn: 1, escenariId: esc.id });
@@ -722,8 +736,7 @@ async function main() {
       await d.getByRole('main').getByRole('button', { name: 'Anar a Consòla › Alumnat' }).click();
       await d.getByRole('heading', { name: 'Alumnat', exact: true }).waitFor();
       // Tutora: su «Tutoria» en el menú aunque la clase esté vacía.
-      await d.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Mès' }).click();
-      await d.getByRole('navigation', { name: 'Menú principal' }).getByRole('button', { name: 'Tutoria', exact: true }).click();
+      await menuMes(d, 'Tutoria');
       await d.getByRole('main').getByRole('region', { name: /^Classa (4au B|5au C)$/ }).waitFor();
       if (await d.getByText('Non ès tutor de cap de classa', { exact: false }).count()) throw new Error('sin tutoría');
       sinErrores(dir, 'direccio');
@@ -852,8 +865,7 @@ async function main() {
     };
     let versioActual = '';
     // ---------------------------------------------------------------- «Es mèns scenaris» sin responsables y «Classes» con el número de alumnos
-    await paso('scenaris · elección sin responsable → aparece con «enlaç pendent»; al asignarlo se crea la evaluación', async () => {
-      if (!(await post(d, '/api/direccio/enlac', { actiu: true })).ok()) throw new Error('enlace');
+    await paso('scenaris · elección sin responsable → aparece «sense avaloracion encara»; al asignarlo se crea la evaluación', async () => {
       if (!(await post(d, '/api/direccio/escenaris/e-cuina/responsables', { etapa: 'Cicle superior', docents: [] })).ok()) throw new Error('sin responsables');
       let s = await estado(d);
       const a = candidatos(s, 'c-4b', 'e-cuina').find(x => !s.elecciones.some(e => e.alumnoId === x.id && e.trimestreId === 't3' && e.turno === 1));
@@ -861,7 +873,7 @@ async function main() {
       if (!r.ok()) throw new Error(`elección ${r.status()} ${await r.text()}`);
       await d.goto(BASE);
       await inici(d);
-      await menuMes(d, 'Scenari');
+      await menuMes(d, 'Distribucion Scenaris');
       await d.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^3au trim/ }).click();
       const esp = d.getByRole('list', { name: 'Codina: alumnat sense avaloracion' });
       await esp.getByText('Sense responsable: assigna-li-ne en Consòla › Scenaris.').waitFor();
@@ -882,12 +894,68 @@ async function main() {
       if (!p || p.escenarioId !== 'e-cuina' || p.responsables.join() !== 'd-m2') throw new Error(`sin evaluación ${JSON.stringify(p)}`);
       await d.goto(BASE);
       await inici(d);
-      await menuMes(d, 'Scenari');
+      await menuMes(d, 'Distribucion Scenaris');
       await d.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^3au trim/ }).click();
       await d.getByRole('heading', { name: /Codina/ }).first().waitFor();
       if (await d.getByRole('list', { name: 'Codina: alumnat sense avaloracion' }).count()) throw new Error('sigue pendiente');
       await dir.captura('mens-scenaris-enlacat');
-      if (!(await post(d, '/api/direccio/enlac', { actiu: false })).ok()) throw new Error('enlace off');
+      sinErrores(dir, 'direccio');
+    });
+    await paso('M/T · «Es mèns scenaris»: elegidos siempre visibles (también sin ficha) y un bloque por etapa con su chip', async () => {
+      // Un alumno de 2au (Cicle iniciau) y uno de 4au (Cicle superior) en Codina, el mismo turno nuevo sin filtros.
+      const alta = await post(d, '/api/direccio/alumnes', { nom: 'Ona', cognoms: 'Etapa', classeId: 'c-2au-a', usuari: 'o.etapa2019' });
+      if (!alta.ok()) throw new Error(`alta ${alta.status()} ${await alta.text()}`);
+      const ci = (await alta.json()).id;
+      const rt = await post(d, '/api/direccio/torns', { trimestreId: 't3' });
+      if (!rt.ok()) throw new Error(`torn ${rt.status()}`);
+      const torn = (await rt.json()).torn;
+      let s = await estado(d);
+      const cs = candidatos(s, 'c-4a', 'e-cuina').find(x => !s.elecciones.some(e => e.alumnoId === x.id && e.trimestreId === 't3' && e.turno === torn.numero));
+      for (const id of [ci, cs.id]) {
+        const r = await post(d, '/api/eleccions', { alumneId: id, trimestreId: 't3', torn: torn.numero, escenariId: 'e-cuina' });
+        if (!r.ok()) throw new Error(`elección ${r.status()} ${await r.text()}`);
+      }
+      s = await estado(d);
+      // Enlace automático: el de 4au ya tiene ficha; el de 2au espera (sin rúbrica de Cicle iniciau) y se ve igualmente.
+      if (!s.participaciones.some(p => p.alumnoId === cs.id && p.turno === torn.numero && p.trimestreId === 't3')) throw new Error('4au sin ficha');
+      if (s.elecciones.find(e => e.alumnoId === ci && e.trimestreId === 't3').estado !== 'Enregistrada') throw new Error('2au debía esperar');
+      const el = await abrir(browser, 'elna', { permitidos: [/status of 4\d\d/] });
+      ctxs.push(el);
+      const u = el.page;
+      await entrar(u, 'elna.demo');
+      await inici(u);
+      await menuMes(u, 'Es mèns scenaris');
+      await u.getByRole('group', { name: 'Trimèstre' }).getByRole('button', { name: /^3au trim/ }).click();
+      const codina = u.getByRole('region', { name: 'Codina' });
+      const bCs = codina.getByRole('group', { name: 'Codina · Cicle superior' });
+      const bCi = codina.getByRole('group', { name: 'Codina · Cicle iniciau' });
+      await bCs.getByTestId('chip-etapa').first().waitFor();
+      await bCi.getByText('Ona Etapa').waitFor();
+      await bCi.getByText(/Non i a rubrica/).waitFor();
+      if (await bCs.getByText('Ona Etapa').count()) throw new Error('2au mezclado con Cicle superior');
+      await bCi.scrollIntoViewIfNeeded();
+      await el.captura('mens-scenaris-etapes');
+      await u.setViewportSize({ width: 1280, height: 900 });
+      await bCs.scrollIntoViewIfNeeded();
+      await el.captura('mens-scenaris-etapes-ample');
+      // Menú lateral: grupos cerrados salvo el de la pantalla actual, con su color; Consòla no está (no es dirección).
+      const nav = u.getByRole('navigation', { name: 'Menú principal' });
+      if ((await nav.getByRole('button', { name: 'Es mies classes' }).getAttribute('aria-expanded')) !== 'true') throw new Error('grupo actual cerrado');
+      if ((await nav.getByRole('button', { name: 'Seguiment' }).getAttribute('aria-expanded')) !== 'false') throw new Error('grupo no actual abierto');
+      if (await nav.getByRole('button', { name: 'Consòla' }).count()) throw new Error('Consòla para el profesorado');
+      await el.captura('menu-grops-ample');
+      await u.setViewportSize({ width: 390, height: 844 });
+      sinErrores(el, 'elna');
+      // La dirección: una sola entrada «Consòla» (abre «Seccions»), «Distribucion Scenaris» y grupos de color.
+      await d.goto(BASE);
+      await inici(d);
+      await d.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Mès' }).click();
+      const navD = d.getByRole('navigation', { name: 'Menú principal' });
+      await navD.getByRole('button', { name: 'Distribucion Scenaris', exact: true }).waitFor();
+      if (await navD.getByRole('button', { name: 'Web der alumnat', exact: true }).count()) throw new Error('secciones de la consòla en el menú');
+      await dir.captura('menu-mes-grops');
+      await navD.getByRole('button', { name: 'Consòla', exact: true }).click();
+      await d.getByRole('list', { name: 'Seccions dera consòla' }).waitFor();
       sinErrores(dir, 'direccio');
     });
     await paso('web del alumnado · turno nuevo sin filtros abierto → el alumno entra y ve los escenarios', async () => {
@@ -989,6 +1057,7 @@ async function main() {
         await inici(pg);
         await pg.getByRole('navigation', { name: 'Navegacion rapida' }).getByRole('button', { name: 'Mès' }).click();
         const menu = pg.getByRole('navigation', { name: 'Menú principal' });
+        await abrirGrupos(menu);
         const botones = menu.getByRole('button');
         const nombres = [];
         for (let i = 0; i < await botones.count(); i++) {

@@ -59,3 +59,18 @@ export function Plazas({ n, cupo, realizado = false, compacta = false }: { n: nu
     </span>
   );
 }
+
+/** Color de cada etapa: el mismo en todas las cabeceras de grupo (Es mèns scenaris, Avalorar, Ara, Per hèr, rúbrica). */
+export const COLOR_ETAPA: Record<string, string> = { Infantila: '#c2417f', 'Cicle iniciau': '#17804e', 'Cicle superior': '#5647af' };
+
+/** Chip de la etapa del grupo: el alumnado de etapas distintas de un escenario nunca va bajo la misma cabecera. */
+export function ChipEtapa({ etapa, className = '' }: { etapa: string | null | undefined; className?: string }) {
+  if (!etapa) return null;
+  const c = COLOR_ETAPA[etapa] ?? '#626a86';
+  return (
+    <span data-testid="chip-etapa" style={{ color: c, background: `color-mix(in srgb, ${c} 12%, #fff)`, borderColor: `color-mix(in srgb, ${c} 35%, #fff)` }}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-px align-middle text-[11px] font-extrabold ${className}`}>
+      {etapa}
+    </span>
+  );
+}

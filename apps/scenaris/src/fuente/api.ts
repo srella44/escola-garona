@@ -1,7 +1,7 @@
 import type { Docente, EstadoEscenaris, FilaPreviaDocente, FilaPrevista, RolDocente } from '@garona/reglas-escenarios';
 import { CODIGO_VERSION } from '@garona/actualizacion';
 import { actualizador } from '../version';
-import { ErrorFuente, type Accion, type CuentaDocente, type DatosAlumno, type DocenteCreado, type Fuente, type PendienteEnlace, type Perfil, type ResultadoAccion } from './tipos';
+import { ErrorFuente, type Accion, type CuentaDocente, type DatosAlumno, type DocenteCreado, type Fuente, type Perfil, type ResultadoAccion } from './tipos';
 
 /*
  * Fuente «api»: Pages Functions + D1. Cookies de sesión HttpOnly (`credentials: 'same-origin'`);
@@ -62,7 +62,6 @@ function peticion(a: Accion): [string, Datos] {
     case 'ajuste': return ['/api/informes/ajust', { alumneId: a.alumnoId, trimestreId: a.trimestreId, objectiu: a.objetivo, valor: a.valor, motiu: a.motivo }];
     case 'webTurno': return [`/api/direccio/torns/${enc(a.turnoId)}/alumnat`, { obert: a.abierto }];
     case 'nuevoTurno': return ['/api/direccio/torns', { trimestreId: a.trimestreId }];
-    case 'enlace': return ['/api/direccio/enlac', { actiu: a.activo }];
     case 'modoMedia': return ['/api/direccio/mitjana', { mode: a.modo }];
     case 'trimestre': return [`/api/direccio/trimestres/${enc(a.trimestreId)}`, { barrat: a.cerrado }];
     case 'alumno': return ['/api/direccio/alumnes', { id: a.id, nom: a.datos.nombrePila, cognoms: a.datos.apellidos, classeId: a.datos.claseId, usuari: a.datos.usuario }];
@@ -123,7 +122,6 @@ export function crearFuenteApi(): Fuente {
     bajaConSustitutoNuevo: async d => pedir<{ codi: string; caduca: string }>('POST', '/api/direccio/baixes', {
       titularId: d.titularId, nouSubstitut: { nom: d.nom, usuari: d.usuari }, inici: d.inicio, fiPrevista: d.finPrevista,
     }),
-    enlacePendientes: async () => pedir<{ actiu: boolean; pendents: PendienteEnlace[] }>('GET', '/api/direccio/enlac'),
     webAlumnat: async () => pedir<{ obert: boolean; sessio: boolean }>('GET', '/api/alumnat/web'),
     entrarAlumno: async usuari => { await pedir('POST', '/api/alumnat/entrar', { usuari }); },
     salirAlumno: async () => { await pedir('POST', '/api/alumnat/sortir'); },

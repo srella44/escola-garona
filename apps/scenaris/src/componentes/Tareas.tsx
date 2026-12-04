@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FileCheck2, Link2, ListChecks, Radio, UserRoundX } from 'lucide-react';
+import { FileCheck2, ListChecks, UserRoundX } from 'lucide-react';
 import {
   bajaVigente, docente, escenario, esDireccion, esResponsable, esTutorDe, evaluable, fechaCorta, indicadoresDe, momentoDocente, tareasEleccion,
   type EstadoEscenaris, type Docente,
@@ -11,14 +11,17 @@ import { PastillaEsc, varEsc } from './Escenario';
 /*
  * Tareas del docente: las de «Per hèr» (Inici) y las de la campana de avisos salen de aquí, para que digan
  * lo mismo. Solo lo que se puede hacer: elecciones de turnos ABIERTOS, evaluaciones evaluables (trimestre
- * abierto, con rúbrica o texto), informes por revisar, enlaces pendientes y la web abierta (dirección), y la
- * baja temporal propia.
+ * abierto, con rúbrica o texto), informes por revisar y la baja temporal propia. Nada de estados informativos
+ * (web abierta, enlaces: el enlace es automático). Cada tarea lleva a su pantalla exacta; las de un grupo
+ * llevan la etapa (chip de color), porque un escenario puede tener grupos de etapas distintas.
  */
 export type Tarea = {
   /** Identidad estable de la tarea (la campana recuerda las vistas). */
   k: string; icono: ReactNode; t: string; d: string; r: Ruta;
   /** La misma que la tarjeta «Ara» de Inici (allí no se repite). */
   esAra?: boolean;
+  /** Etapa del grupo (chip de color junto al título). */
+  etapa?: string | null;
 };
 
 /** Icono de tarea sin escenario: cuadrado suave del color dado. */
@@ -55,19 +58,12 @@ export function tareasDocente(estado: EstadoEscenaris, yo: Docente): Tarea[] {
     const completas = ev.filter(p => p.estado === 'En cors' && indicadoresDe(estado, p).length > 0 && indicadoresDe(estado, p).every(i => p.notas[i.id] !== undefined));
     if (completas.length) {
       tareas.push({ k: `bar-${g.clave}-${completas.length}`, icono: <PastillaEsc e={e} inclinada="e" />, t: `Barrar ${completas.length} ${completas.length === 1 ? 'avaloracion' : 'avaloracions'}`,
-        d: `${e?.nombre ?? '—'} · Torn ${g.turno} · ${trimCorto(estado, g.trimestreId)}`, r: rutaEvaluar(estado, completas[0], g.parts.map(p => p.alumnoId)) });
+        d: `${e?.nombre ?? '—'} · Torn ${g.turno} · ${trimCorto(estado, g.trimestreId)}`, etapa: g.etapa, r: rutaEvaluar(estado, completas[0], g.parts.map(p => p.alumnoId)) });
     }
     if (!ev.length) continue;
     tareas.push({ k: `g-${g.clave}-${ev.length}`, icono: <PastillaEsc e={e} inclinada="d" />, t: `Avalorar ${e?.nombre ?? '—'}`,
-      d: `${ev.length} de ${g.parts.length} pendents · Torn ${g.turno} · ${trimCorto(estado, g.trimestreId)}`, r: rutaGrupo(estado, yo, g, leerModo()),
+      d: `${ev.length} de ${g.parts.length} pendents · Torn ${g.turno} · ${trimCorto(estado, g.trimestreId)}`, etapa: g.etapa, r: rutaGrupo(estado, yo, g, leerModo()),
       esAra: (m.tipo === 'avaluar' && m.grupo.clave === g.clave) || (m.tipo === 'texto' && m.trimestreId === g.trimestreId) });
-  }
-  if (esDireccion(yo)) {
-    const enlaces = estado.elecciones.filter(e => e.estado === 'Enregistrada').length;
-    if (enlaces) tareas.push({ k: `enl-${enlaces}`, icono: <Ic color="#5647af"><Link2 size={21} /></Ic>, t: `${enlaces} eleccions sense avaloracion`, d: 'Consòla · enlaç pendent', r: { v: 'cWeb' } });
-    const web = estado.turnos.filter(t => t.abierto);
-    if (web.length) tareas.push({ k: `web-${web.map(t => t.id).join('.')}`, icono: <Ic color="#21a366"><Radio size={21} /></Ic>, t: 'Web der alumnat dubèrta',
-      d: web.map(t => `${trimCorto(estado, t.trimestreId)} · ${t.nombre}`).join(', '), r: { v: 'cWeb' } });
   }
   return tareas;
 }

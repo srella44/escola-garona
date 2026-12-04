@@ -9,9 +9,7 @@ import { montar } from './ayuda';
 
 type M = Awaited<ReturnType<typeof montar>>;
 const acciones: [string, (m: M) => [string, unknown]][] = [
-  ['abrir la web del alumnado', () => ['/api/direccio/torns/r-6/alumnat', { obert: true }]],
   ['turno nuevo', () => ['/api/direccio/torns', { trimestreId: 't3' }]],
-  ['enlace', () => ['/api/direccio/enlac', { actiu: true }]],
   ['regla de la media', () => ['/api/direccio/mitjana', { mode: 'celdas' }]],
   ['barrar el trimestre', () => ['/api/direccio/trimestres/t3', { barrat: true }]],
   ['reabrir una evaluación', m => [`/api/avaloracions/${m.sql(`SELECT id FROM participacions WHERE estat = 'Acabada' LIMIT 1`)[0].id}/reobrir`, {}]],
@@ -58,6 +56,15 @@ describe('roles en la API: administración = dirección', () => {
   });
 });
 
+describe('web del alumnado: abrir y cerrar turnos, SOLO la administración', () => {
+  it.each([['admin', 200], ['direccio', 403], ['mestre', 403]] as const)('%s → %i', async (rol, esperado) => {
+    const { m, cookie } = await con(rol);
+    const r = await m.pedir('POST', '/api/direccio/torns/r-6/alumnat', { obert: true }, { cookie });
+    expect(r.estado, JSON.stringify(r.datos)).toBe(esperado);
+    expect(m.sql(`SELECT obert_alumnat FROM torns WHERE id = 'r-6'`)[0].obert_alumnat).toBe(esperado === 200 ? 1 : 0);
+  });
+});
+
 describe('«Assignar scenaris» con una tutoría sin alumnado', () => {
   it('la administración, tutora de una clase vacía, la tiene en su estado y puede registrar en ella', async () => {
     const m = await montar();
@@ -73,7 +80,6 @@ describe('elección sin responsables → «enlaç pendent» → al asignarlos se
   it('el servidor carga las elecciones que esperan y las enlaza en el mismo lote', async () => {
     const m = await montar();
     const admin = await m.entrar('d-admin');
-    expect((await m.pedir('POST', '/api/direccio/enlac', { actiu: true }, { cookie: admin })).estado).toBe(200);
     expect((await m.pedir('POST', '/api/direccio/escenaris/e-cuina/responsables', { etapa: 'Cicle superior', docents: [] }, { cookie: admin })).estado).toBe(200);
     const a = String(m.sql(`SELECT m.alumne_id FROM matricules m WHERE m.classe_id = 'c-4a' AND m.alumne_id NOT IN (SELECT alumne_id FROM eleccions WHERE escenari_id = 'e-cuina'
       OR (trimestre_id = 't3' AND torn = 1)) LIMIT 1`)[0].alumne_id);
@@ -109,7 +115,7 @@ describe('elecciones del profesorado solo con el turno abierto', () => {
     const tutor = await m.entrar('d-t4a');
     const pide = (cookie: string, alumneId: string) => m.pedir('POST', '/api/eleccions', { alumneId, trimestreId: 't3', torn: 1, escenariId: escPara(alumneId) }, { cookie });
     const r = await pide(tutor, libres[0]);
-    expect([r.estado, r.datos.missatge]).toEqual([422, 'Eth torn ei barrat: era direccion l’a de daurir.']);
+    expect([r.estado, r.datos.missatge]).toEqual([422, 'Eth torn ei barrat: era administracion l’a de daurir.']);
     expect((await pide(await m.entrar('d-admin'), libres[0])).estado).toBe(200);
     m.sql(`UPDATE torns SET obert_alumnat = 1 WHERE trimestre_id = 't3' AND numero = 1`);
     expect((await pide(tutor, libres[1])).estado).toBe(200);

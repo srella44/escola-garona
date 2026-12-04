@@ -1,6 +1,6 @@
 import { normalizarUsuarioEscolar } from '@garona/acceso';
 import {
-  cambiarCaratula, crearSustitucion, enlazarPendientes, fechaLocal, escenario, importarAlumnos, importarDocentes, previaImportacionDocentes, limpiarDocente, motivoNoBaja, motivoNoCambioRol, nombreAlumno, previaImportacion,
+  cambiarCaratula, crearSustitucion, fechaLocal, importarAlumnos, importarDocentes, previaImportacionDocentes, limpiarDocente, motivoNoBaja, motivoNoCambioRol, previaImportacion,
   registrarEleccion, trimestre, turnosAbiertosAlumno, vistaAlumno,
   type Docente, type EstadoEscenaris, type RolDocente,
 } from '@garona/reglas-escenarios';
@@ -149,13 +149,6 @@ export function crearFuenteDemo(): Fuente {
     },
     codigo: async () => ({ codi: '246810', caduca: new Date(Date.now() + 72 * 3600_000).toISOString() }),
     desbloquear: async () => undefined,
-    enlacePendientes: async () => ({
-      actiu: estado.config.enlace,
-      pendents: enlazarPendientes(estado).pendientes.map(p => ({
-        alumne: nombreAlumno(estado, p.eleccion.alumnoId), escenari: escenario(estado, p.eleccion.escenarioId)?.nombre ?? '—',
-        trimestre: trimestre(estado, p.eleccion.trimestreId)?.nombre ?? '', torn: p.eleccion.turno, motiu: p.motivo,
-      })),
-    }),
     webAlumnat: async () => ({ obert: estado.turnos.some(t => t.abierto && !trimestre(estado, t.trimestreId)?.cerrado), sessio: !!alumnoId }),
     entrarAlumno: async (usuari: string) => {
       if (!estado.turnos.some(t => t.abierto)) throw new ErrorFuente(403, 'Ara era web der alumnat ei barrada. Quan era direccion la dubrisque, poderàs triar.', 'web_barrada');

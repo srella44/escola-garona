@@ -52,3 +52,6 @@ poner el cartel de cada escenario (los pósteres de la escuela) como carátula, 
 - Confirmado (2026-12-01): responsables por escenario y etapa, para todo el curso. El usuario escolar lo traerá el
   fichero de importación (columna de usuario, ver `importacion.ts`); el propuesto solo rellena celdas vacías.
 - Por confirmar: forma por defecto «adhesiu»; la baja del alumnado no borra nada.
+- *2026-12-04:* confirmado por el usuario que «Es mèns scenaris» puede salir vacío (quien no es responsable de nada) y
+  que dirección y administración registran elecciones con el turno cerrado. La Consòla es una sola entrada del menú
+  que abre «Seccions»; el interruptor del enlace desaparece (enlace automático, ADR 0009).

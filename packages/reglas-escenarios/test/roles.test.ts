@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   alternarTurnoAlumnado, asignarResponsables, asignarTutor, cerrarTrimestre, clasesParaElecciones, crearSustitucion, crearTurno, esDireccion,
-  fijarEnlace, fijarFormaCaratula, fijarModoMedia, guardarAlumno, importarDocentes, ponerNotas, previaImportacionDocentes, puedeAsignar, puedeEvaluar,
-  pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, escenariosDe, tareasEleccion, momentoDocente, evaluable, suprimirEleccion, MENSAJE_TORN_BARRAT, puedeRegistrarEnTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
+  fijarFormaCaratula, fijarModoMedia, guardarAlumno, importarDocentes, ponerNotas, previaImportacionDocentes, puedeAsignar, puedeEvaluar,
+  enlazarPendientes, MOTIVO_EN_CAMIN, SOLO_ADMIN_WEB, pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, escenariosDe, tareasEleccion, momentoDocente, evaluable, suprimirEleccion, MENSAJE_TORN_BARRAT, puedeRegistrarEnTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
 } from '../src';
 import { INSTANTE_DEMO, estadoInicial } from '../src/semilla';
 
@@ -27,9 +27,7 @@ function cinco(s: EstadoEscenaris) {
 }
 
 const acciones: [string, (s: EstadoEscenaris, d: Docente) => Resultado<object>][] = [
-  ['abrir la web del alumnado', (s, d) => alternarTurnoAlumnado(s, d, 'r-6', true, T)],
   ['turno nuevo', (s, d) => crearTurno(s, d, 't3', 'r-nou', T)],
-  ['enlace elección → evaluación', (s, d) => fijarEnlace(s, d, true, T)],
   ['regla de la media', (s, d) => fijarModoMedia(s, d, 'celdas', T)],
   ['barrar el trimestre', (s, d) => cerrarTrimestre(s, d, 't3', true, T)],
   ['reabrir una evaluación acabada', (s, d) => reabrirParticipacion(s, d, s.participaciones.find(p => p.estado === 'Acabada')!.id, T)],
@@ -95,8 +93,8 @@ describe('«Assignar scenaris»: la tutoría aunque no tenga alumnado', () => {
 
 describe('«Es mèns scenaris»: elecciones sin evaluación y enlace al dar responsables', () => {
   /** Codina sin responsables en Cicle superior y una elección de 4au A en el 3.er trimestre, torn 1. */
-  function preparar(enlace: boolean) {
-    const s = { ...s0, config: { ...s0.config, enlace }, escenarios: s0.escenarios.map(e => (e.id === 'e-cuina' ? { ...e, responsables: { ...e.responsables, 'Cicle superior': [] } } : e)) };
+  function preparar() {
+    const s = { ...s0, escenarios: s0.escenarios.map(e => (e.id === 'e-cuina' ? { ...e, responsables: { ...e.responsables, 'Cicle superior': [] } } : e)) };
     const hecho = new Set([...s.elecciones, ...s.historico].filter(x => x.escenarioId === 'e-cuina').map(x => x.alumnoId));
     const a = s.alumnos.find(x => x.claseId === 'c-4a' && !hecho.has(x.id) && !s.elecciones.some(e => e.alumnoId === x.id && e.trimestreId === 't3' && e.turno === 1))!;
     const r = registrarEleccion(s, { alumnoId: a.id, escenarioId: 'e-cuina', trimestreId: 't3', turno: 1 }, como('admin'), T);
@@ -104,21 +102,32 @@ describe('«Es mèns scenaris»: elecciones sin evaluación y enlace al dar resp
     return { s: r.estado, a };
   }
   it('sin responsables: la elección queda esperando, con su causa; al asignarlos se enlaza sola', () => {
-    const { s, a } = preparar(true);
+    const { s, a } = preparar();
     expect(s.participaciones.some(p => p.alumnoId === a.id && p.trimestreId === 't3' && p.turno === 1)).toBe(false);
-    expect(pendientesDeEnlace(s, 'e-cuina', 't3')).toEqual([{ turno: 1, alumnoIds: [a.id], causa: 'responsables', motivo: expect.stringMatching(/responsables/) }]);
+    expect(pendientesDeEnlace(s, 'e-cuina', 't3')).toEqual([{ turno: 1, etapa: 'Cicle superior', alumnoIds: [a.id], causa: 'responsables', motivo: expect.stringMatching(/responsables/) }]);
     const r = asignarResponsables(s, como('admin'), 'e-cuina', 'Cicle superior', ['d-m2'], T);
     if (!r.ok) throw new Error(r.mensaje);
     expect(r.enlazadas).toBe(1);
     expect(r.estado.participaciones.find(p => p.alumnoId === a.id && p.trimestreId === 't3' && p.turno === 1)).toMatchObject({ escenarioId: 'e-cuina', responsables: ['d-m2'], estado: 'Pendent' });
     expect(pendientesDeEnlace(r.estado, 'e-cuina', 't3')).toEqual([]);
-    expect(r.estado.registro[0]).toMatchObject({ accion: 'Enlaç', detalle: 'Codina · 1 avaloracions creades' });
+    expect(r.estado.registro[0]).toMatchObject({ accion: 'Enlaç', detalle: 'Codina · 1 avaloracion creada' });
   });
-  it('con el enlace desactivado: causa «enlace» y los responsables no enlazan nada', () => {
-    const { s, a } = preparar(false);
-    expect(pendientesDeEnlace(s, 'e-cuina', 't3')).toMatchObject([{ turno: 1, alumnoIds: [a.id], causa: 'enlace' }]);
-    const r = asignarResponsables(s, como('admin'), 'e-cuina', 'Cicle superior', ['d-m2'], T);
-    expect(r.ok && r.enlazadas).toBe(0);
+  it('enlace siempre activo: la elección enlazable crea su ficha en el acto; la que no, la crea enlazarPendientes en cuanto se puede', () => {
+    const { s, a } = preparar();
+    // Simula una ficha que no se creó (como la de producción): enlazable pero «Enregistrada».
+    const conRubrica = { ...s, escenarios: s0.escenarios };
+    expect(pendientesDeEnlace(conRubrica, 'e-cuina', 't3')).toEqual([{ turno: 1, etapa: 'Cicle superior', alumnoIds: [a.id], causa: 'otra', motivo: MOTIVO_EN_CAMIN }]);
+    const r = enlazarPendientes(conRubrica);
+    expect(r.pendientes).toEqual([]);
+    expect(r.estado.participaciones.find(p => p.alumnoId === a.id && p.trimestreId === 't3' && p.turno === 1)).toMatchObject({ escenarioId: 'e-cuina', estado: 'Pendent' });
+  });
+});
+
+describe('web del alumnado: abrir y cerrar turnos, SOLO la administración', () => {
+  it('admin sí; dirección y profesorado no', () => {
+    expect(alternarTurnoAlumnado(s0, como('admin'), 'r-6', true, T).ok).toBe(true);
+    expect(alternarTurnoAlumnado(s0, como('direccio'), 'r-6', true, T)).toMatchObject({ ok: false, mensaje: SOLO_ADMIN_WEB });
+    expect(alternarTurnoAlumnado(s0, como('mestre'), 'r-6', true, T)).toMatchObject({ ok: false, mensaje: SOLO_ADMIN_WEB });
   });
 });
 
@@ -130,7 +139,7 @@ describe('elecciones del profesorado solo con el turno abierto (la dirección, s
 
   it('el tutor: cerrado → «Eth torn ei barrat…»; abierto → sí', () => {
     expect(registrarEleccion(conTurno(false), pet, tutor, T)).toMatchObject({ ok: false, mensaje: MENSAJE_TORN_BARRAT });
-    expect(MENSAJE_TORN_BARRAT).toBe('Eth torn ei barrat: era direccion l’a de daurir.');
+    expect(MENSAJE_TORN_BARRAT).toBe('Eth torn ei barrat: era administracion l’a de daurir.');
     expect(registrarEleccion(conTurno(true), pet, tutor, T).ok).toBe(true);
     expect(marcarNoRealizado(conTurno(false), tutor, pet.alumnoId, 't3', 1, T)).toMatchObject({ ok: false, mensaje: MENSAJE_TORN_BARRAT });
     const conEleccion = registrarEleccion(conTurno(true), pet, tutor, T);

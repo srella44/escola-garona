@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CUPO, abierta, agrupar, ajustar, ajustePendiente, alternarAbsencia, alternarTurnoAlumnado, atribuirAutoria, avisosDe, barrarTorn, cerrarParticipacion,
-  cerrarTrimestre, crearTurno, diffPalabras, documentoDe, eleccionDe, enlazarPendientes, fijarEnlace, fijarModoMedia, guardarTexto, historial, informe,
+  cerrarTrimestre, crearTurno, diffPalabras, documentoDe, eleccionDe, enlazarPendientes, fijarModoMedia, guardarTexto, historial, informe,
   marcarNoRealizado, motivoPendiente, ocupadas, opcionesTurno, ordenTrabajo, participacionDe, planCambioCurso, plazasCurso, ponerNotas, reabrirInforme,
   reabrirParticipacion, reabrirTorn, registrarEleccion, rellenarBloque, resumenBloque, revisarInforme, siguienteIndicadorVacio, siguientePendiente,
   suprimirEleccion, trimestrePorDefecto, turnosAbiertosAlumno, versionesDe, indicadoresDe,
@@ -33,9 +33,9 @@ describe('semilla ficticia respeta las reglas', () => {
     expect(new Set(ALUMNOS.map(a => a.usuario)).size).toBe(ALUMNOS.length);
     for (const a of ALUMNOS) expect(a.usuario).toMatch(/^\p{Ll}\.\p{Ll}+20\d\d$/u);
   });
-  it('ningún turno abierto al alumnado por defecto y enlace desactivado', () => {
+  it('ningún turno abierto al alumnado por defecto y toda elección enlazable con su evaluación', () => {
     expect(s0.turnos.some(t => t.abierto)).toBe(false);
-    expect(s0.config.enlace).toBe(false);
+    expect(enlazarPendientes(s0).estado.participaciones.length).toBe(s0.participaciones.length);
     expect(s0.config.modoMedia).toBe('medias');
   });
   it('nadie repite escenario', () => {
@@ -84,7 +84,7 @@ describe('registrar elecciones', () => {
     expect(elegir(s0, a.id, esc, yo('d-m1')).ok).toBe(false);
     expect(elegir(s0, a.id, esc, tutor4b).ok).toBe(false);
     const s = ok(elegir(s0, a.id, esc, tutor4a));
-    expect(eleccionDe(s, a.id, 't1', 3)).toMatchObject({ escenarioId: esc, origen: 'Mèstre', plaza: 'normal', estado: 'Enregistrada', claseId: 'c-4a', autorId: 'd-t4a' });
+    expect(eleccionDe(s, a.id, 't1', 3)).toMatchObject({ escenarioId: esc, origen: 'Mèstre', plaza: 'normal', estado: 'Enlaçada', claseId: 'c-4a', autorId: 'd-t4a' });
   });
 
   it('nadie repite: tampoco la dirección con plaza excepcional', () => {
@@ -189,27 +189,25 @@ describe('registrar elecciones', () => {
     expect(registrarEleccion(s0, { alumnoId: 'a-c-4a-1', escenarioId: 'e-bib', trimestreId: 't1', turno: 1 }, tutor4a, T).ok).toBe(false);
   });
 
-  it('enlace: al activarlo crea las evaluaciones pendientes con los responsables; sin rúbrica queda pendiente', () => {
-    const s = ok(fijarEnlace(s0, admin, true, T));
-    const e = s0.elecciones.find(x => x.estado === 'Enregistrada')!;
-    const p = participacionDe(s, e.alumnoId, e.trimestreId, e.turno)!;
-    expect(p).toMatchObject({ escenarioId: e.escenarioId, estado: 'Pendent', rubricaId: 'rb-cs-1', eleccionId: e.id });
-    expect(p.responsables.length).toBeGreaterThan(0);
-    expect(eleccionDe(s, e.alumnoId, e.trimestreId, e.turno)!.estado).toBe('Enlaçada');
+  it('enlace siempre activo: registrar crea la evaluación en el acto; sin rúbrica queda pendiente con motivo', () => {
+    const s = s0;
+    const e = s0.elecciones.find(x => x.estado === 'Enlaçada' && x.trimestreId === 't1')!;
+    const p0 = participacionDe(s, e.alumnoId, e.trimestreId, e.turno)!;
+    expect(p0).toMatchObject({ escenarioId: e.escenarioId, eleccionId: e.id });
     // Sin rúbrica activa → pendiente con motivo.
-    const sinRubrica = { ...s0, rubricas: [] };
-    expect(motivoPendiente(sinRubrica, e)).toMatch(/rubrica/);
+    const pend = { ...e, estado: 'Enregistrada' as const };
+    const sinRubrica = { ...s0, rubricas: [], elecciones: s0.elecciones.map(x => (x.id === e.id ? pend : x)), participaciones: s0.participaciones.filter(x => x.id !== p0.id) };
+    expect(motivoPendiente(sinRubrica, pend)).toMatch(/rubrica/);
     expect(enlazarPendientes(sinRubrica).pendientes.length).toBeGreaterThan(0);
-    // Con el enlace activo, registrar crea la evaluación en el acto.
     const a = libres(s)[0];
     const esc = nuevoPara(s, a.id, ['e-teatre']);
     const s2 = ok(elegir(s, a.id, esc, tutor4a));
-    expect(participacionDe(s2, a.id, 't1', 3)).toMatchObject({ escenarioId: esc });
+    expect(participacionDe(s2, a.id, 't1', 3)).toMatchObject({ escenarioId: esc, estado: 'Pendent' });
+    expect(eleccionDe(s2, a.id, 't1', 3)!.estado).toBe('Enlaçada');
     // Corregir mueve la evaluación intacta.
     const otro = nuevoPara(s2, a.id, ['e-teatre', esc]);
     const s3 = ok(elegir(s2, a.id, otro, tutor4a));
     expect(participacionDe(s3, a.id, 't1', 3)).toMatchObject({ escenarioId: otro, id: participacionDe(s2, a.id, 't1', 3)!.id });
-    expect(fijarEnlace(s0, tutor4a, true, T).ok).toBe(false);
   });
 
   it('turno nuevo: solo la dirección, número siguiente', () => {

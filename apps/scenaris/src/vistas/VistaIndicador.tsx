@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, Info, Lock, UserRound, Zap } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
 import { alumnoDe, claseDeAlumno, grupoDe, guardarModo, rutaEvaluar, rutaGrupo, trimestreDe } from '../componentes/comun';
-import { PastillaEsc, varEsc } from '../componentes/Escenario';
+import { ChipEtapa, PastillaEsc, varEsc } from '../componentes/Escenario';
 import { Descriptores, Desfer, FilaNotas } from '../componentes/Notas';
 import { Vacio } from '../ui';
 import {
@@ -76,8 +76,8 @@ export function VistaIndicador({ ruta }: { ruta: RutaIndicador }) {
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Tornar" onClick={tornar} className="grid size-11 shrink-0 place-items-center rounded-2xl border-2 border-linha bg-superficie hover:bg-fons"><ArrowLeft size={20} /></button>
           <div className="min-w-0 flex-1 leading-tight">
-            <h1 className="truncate text-[17px] font-black">{esc?.nombre ?? '—'} · Torn {g.turno}</h1>
-            <p className="truncate text-xs font-semibold text-suau">{tri.nombre} · {parts.length} alumnes · {[...new Set(parts.map(p => claseDeAlumno(estado, p.alumnoId).nombre))].join(', ')}</p>
+            <h1 className="flex min-w-0 items-center gap-1.5 text-[17px] font-black"><span className="truncate">{esc?.nombre ?? '—'} · Torn {g.turno}</span><ChipEtapa etapa={g.etapa} /></h1>
+            <p className="truncate text-xs font-semibold text-suau">{tri.nombre} · {parts.length} {parts.length === 1 ? 'alumne' : 'alumnes'} · {[...new Set(parts.map(p => claseDeAlumno(estado, p.alumnoId).nombre))].join(', ')}</p>
           </div>
           <PastillaEsc e={esc} mida="md" tono="fuerte" inclinada="d" />
         </div>

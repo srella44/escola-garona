@@ -203,10 +203,10 @@ export function asignarResponsables(s: EstadoEscenaris, yo: Docente, escenarioId
   return { ok: true, estado: en.estado, actualizadas, enlazadas: en.enlazadas };
 }
 
-/** Con responsables nuevos, las elecciones que esperaban el enlace se enlazan ya (si el enlace está activo). */
+/** Con responsables nuevos, las elecciones que esperaban el enlace se enlazan ya. */
 function enlazarNuevos(s: EstadoEscenaris, escenarioId: string, nombre: string, yo: Docente, instante: string) {
   const r = enlazarPendientesDe(s, escenarioId);
-  return { estado: r.enlazadas ? anotar(r.estado, yo.nombre, 'Enlaç', `${nombre} · ${r.enlazadas} avaloracions creades`, instante) : r.estado, enlazadas: r.enlazadas };
+  return { estado: r.enlazadas ? anotar(r.estado, yo.nombre, 'Enlaç', `${nombre} · ${r.enlazadas} ${r.enlazadas === 1 ? 'avaloracion creada' : 'avaloracions creades'}`, instante) : r.estado, enlazadas: r.enlazadas };
 }
 
 export interface DatosEscenario {
