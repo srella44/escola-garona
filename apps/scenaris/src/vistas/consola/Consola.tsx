@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
-  CalendarRange, ChartColumn, ChevronRight, GraduationCap, Radio, Shapes, Shield, SlidersHorizontal, UserCog, Users, type LucideIcon,
+  CalendarRange, ChartColumn, ChevronRight, FileCheck2, GraduationCap, ListChecks, Radio, Shapes, Shield, SlidersHorizontal, UserCog, Users, type LucideIcon,
 } from 'lucide-react';
-import { contarEstados, type EstadoEscenaris , pl } from '@garona/reglas-escenarios';
+import { contarEstados, pendientesConsola, type EstadoEscenaris , pl } from '@garona/reglas-escenarios';
 import { useDatos } from '../../datos';
 import { useSesion, type Ruta } from '../../sesion';
-import { clasesConAlumnos } from '../../componentes/comun';
+import { alumnoDe, clasesConAlumnos, trimCorto } from '../../componentes/comun';
 import { Cabecera, Chips, Volver } from '../../ui';
 
 /*
@@ -53,6 +53,7 @@ export function VistaConsola() {
   return (
     <div className="space-y-4">
       <Cabecera titulo="Consòla" icono={<Shield />} subtitulo={`${estado.curso.nombre} · gestion deth centre`} />
+      <PendentsConsola />
       <ul className="grid gap-2 lg:grid-cols-2" aria-label="Seccions dera consòla">
         {SECCIONES.map(x => (
           <li key={x.r.v}>
@@ -69,6 +70,57 @@ export function VistaConsola() {
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * «Pendents dera consòla»: lo del centro entero que ya no está en «Per hèr» (allí solo salen las tareas de tutor y
+ * de responsable de escenario, también para la dirección). Alumnos sin escenario en turnos abiertos, por clase, e
+ * informes por revisar de todo el centro. Si no hay nada, no se pinta.
+ */
+function PendentsConsola() {
+  const { estado } = useDatos();
+  const { ir } = useSesion();
+  const [totes, setTotes] = useState(false);
+  const p = pendientesConsola(estado);
+  const items: { k: string; icono: ReactNode; t: string; d: string; r: Ruta }[] = [];
+  if (p.informes.length) {
+    const d = p.informes[0];
+    items.push({ k: 'informes', icono: <FileCheck2 size={20} />, t: `Revisar ${pl(p.informes.length, 'informe', 'informes')}`,
+      d: `Tot eth centre · prumèr: ${alumnoDe(estado, d.alumnoId).nombre} (${trimCorto(estado, d.trimestreId)})`, r: { v: 'informe', alumnoId: d.alumnoId, trimestreId: d.trimestreId } });
+  }
+  for (const x of p.eleccions) {
+    const c = estado.clases.find(y => y.id === x.claseId);
+    items.push({ k: `el-${x.claseId}-${x.turno.id}`, icono: <ListChecks size={20} />, t: `${pl(x.sinEscenario, 'alumne', 'alumnes')} sense scenari`,
+      d: `Eleccions · ${c?.nombre ?? '—'} · ${x.turno.nombre} · ${trimCorto(estado, x.turno.trimestreId)}`, r: { v: 'eleccions', claseId: x.claseId, turnoId: x.turno.id } });
+  }
+  if (!items.length) return null;
+  const visibles = totes ? items : items.slice(0, 4);
+  return (
+    <section aria-labelledby="pendents-consola" data-testid="pendents-consola">
+      <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
+        <h2 id="pendents-consola" className="text-lg font-black">Pendents dera consòla</h2>
+        {items.length > 4 && (
+          <button type="button" onClick={() => setTotes(!totes)} aria-expanded={totes} className="min-h-11 px-1 text-sm font-extrabold text-blau">
+            {totes ? 'Veir mens' : `Veir totes (${items.length})`}
+          </button>
+        )}
+      </div>
+      <ul className="grid gap-2 lg:grid-cols-2">
+        {visibles.map(x => (
+          <li key={x.k}>
+            <button type="button" onClick={() => ir(x.r)} className="flex min-h-16 w-full items-center gap-3 rounded-3xl border-2 border-linha bg-superficie px-3 py-2 text-left hover:border-blau/30">
+              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[14px] bg-avis-suau text-tinta">{x.icono}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-extrabold">{x.t}</span>
+                <span className="block truncate text-xs font-semibold text-suau">{x.d}</span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-suau" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alternarTurnoAlumnado, asignarResponsables, asignarTutor, cerrarTrimestre, clasesParaElecciones, crearSustitucion, crearTurno, esDireccion,
   fijarFormaCaratula, fijarModoMedia, guardarAlumno, importarDocentes, ponerNotas, previaImportacionDocentes, puedeAsignar, puedeEvaluar,
-  enlazarPendientes, MOTIVO_EN_CAMIN, SOLO_ADMIN_WEB, pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, escenariosDe, tareasEleccion, momentoDocente, evaluable, suprimirEleccion, MENSAJE_TORN_BARRAT, MENSAJE_CORRECCION, MENSAJE_FORA_TUTORIA, poderesNecesarios, ciclosDe, recortarACiclos, MENSAJE_FORA_GROP, MENSAJE_MOTIU_EXCEPCION, poderParticipacion, poderInforme, puedeRegistrarEnTurno, estadoTurno, fijarEstadoTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
+  enlazarPendientes, MOTIVO_EN_CAMIN, SOLO_ADMIN_WEB, pendientesDeEnlace, reabrirParticipacion, registrarEleccion, marcarNoRealizado, escenariosDe, tareasEleccion, momentoDocente, informesPorRevisar, pendientesConsola, evaluable, suprimirEleccion, MENSAJE_TORN_BARRAT, MENSAJE_CORRECCION, MENSAJE_FORA_TUTORIA, poderesNecesarios, ciclosDe, recortarACiclos, MENSAJE_FORA_GROP, MENSAJE_MOTIU_EXCEPCION, poderParticipacion, poderInforme, puedeRegistrarEnTurno, estadoTurno, fijarEstadoTurno, type Docente, type EstadoEscenaris, type Resultado, type RolDocente,
 } from '../src';
 import { INSTANTE_DEMO, estadoInicial } from '../src/semilla';
 
@@ -225,6 +225,37 @@ describe('«Es mèns scenaris», tareas y turnos cerrados', () => {
     const t3 = s0.turnos.find(t => t.trimestreId === 't3' && t.numero === 1)!;
     const uno = { ...cerrados, turnos: cerrados.turnos.map(t => (t.id === t3.id ? { ...t, abierto: true } : t)) };
     expect(tareasEleccion(uno, tutor).map(x => x.turno.id)).toEqual([t3.id]);
+  });
+
+  it('«Per hèr» de la dirección: solo sus tareas de tutor y responsable; lo del centro, en la Consòla', () => {
+    const abiertos = { ...s0, turnos: s0.turnos.map(t => ({ ...t, abierto: true })) };
+    // Hay trabajo del centro (alumnos sin escenario en varias clases; informes por revisar de otras tutorías).
+    const centro = pendientesConsola(abiertos);
+    expect(new Set(centro.eleccions.map(x => x.claseId)).size).toBeGreaterThan(1);
+    expect(centro.informes.length).toBeGreaterThan(0);
+    for (const rol of ['admin', 'direccio'] as RolDocente[]) {
+      // Sin tutoría: ni elecciones ni informes de otros como tarea; «Ara» no le manda a elegir.
+      const dir = como(rol);
+      expect(tareasEleccion(abiertos, dir)).toEqual([]);
+      expect(informesPorRevisar(abiertos, dir)).toEqual([]);
+      expect(momentoDocente(abiertos, dir).tipo).not.toBe('eleccions');
+      // Dirección que además es tutora de 4au A: exactamente lo que ve la tutora de esa clase.
+      const tutora = { ...abiertos, clases: abiertos.clases.map(c => (c.id === 'c-4a' ? { ...c, tutorId: 'd-admin' } : c)) };
+      const comoTutora: Docente = { id: 'd-admin', nombre: 'Direccion (demo)', rol: 'mestre' };
+      expect(tareasEleccion(tutora, dir)).toEqual(tareasEleccion(tutora, comoTutora));
+      expect(tareasEleccion(tutora, dir).every(x => x.claseId === 'c-4a')).toBe(true);
+      expect(informesPorRevisar(tutora, dir)).toEqual(informesPorRevisar(tutora, comoTutora));
+      expect(momentoDocente(tutora, dir)).toEqual(momentoDocente(tutora, comoTutora));
+      // Y puede seguir registrando en cualquier clase (lo que puede hacer no cambia).
+      expect(puedeAsignar(abiertos, dir, 'c-4b')).toBe(true);
+    }
+    // La tutora de 4au A ve sus informes por revisar y los de las demás clases no.
+    const aura: Docente = { id: 'd-t4a', nombre: 'Mèstra Aura', rol: 'mestre' };
+    const deAura = informesPorRevisar(abiertos, aura);
+    expect(deAura.every(d => abiertos.alumnos.find(a => a.id === d.alumnoId)?.claseId === 'c-4a')).toBe(true);
+    expect(centro.informes.length).toBeGreaterThanOrEqual(deAura.length);
+    // Con los turnos cerrados, la Consòla no pide elecciones.
+    expect(pendientesConsola({ ...s0, turnos: s0.turnos.map(t => ({ ...t, abierto: false })) }).eleccions).toEqual([]);
   });
 
   it('evaluable: abierta, trimestre no barrado y con rúbrica o texto', () => {

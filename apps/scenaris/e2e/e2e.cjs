@@ -1298,6 +1298,39 @@ async function main() {
       const ara = d.getByRole('region', { name: 'Ara' });
       if ((await d.locator('main section:has(h2:text("Per hèr")) li').count()) && (await ara.getByText('As tot al dia!').count())) throw new Error('«tot al dia» con tareas');
     });
+    await paso('«Per hèr» de la dirección sin tareas de administración; están en «Pendents dera consòla»', async () => {
+      let s = await estado(d);
+      const t3 = s.turnos.find(x => x.trimestreId === 't3' && x.numero === 2) ?? s.turnos.find(x => x.trimestreId === 't3');
+      if (!(await post(d, `/api/direccio/torns/${t3.id}/alumnat`, { obert: true })).ok()) throw new Error('abrir');
+      try {
+        s = await estado(d);
+        // Solo puede tener tareas de elección de su tutoría (si la tiene); las demás clases, en la Consòla.
+        const suyas = s.clases.filter(c => c.tutorId === 'd-admin').map(c => c.nombre);
+        const ajenas = (textos) => textos.filter(x => /sense scenari/.test(x) && !suyas.some(n => x.includes(` ${n} `)));
+        await d.goto(BASE);
+        await inici(d);
+        const vt = d.getByRole('button', { name: /^Veir totes/ });
+        if (await vt.count()) await vt.click();
+        const perHer = await d.locator('main section:has(h2:text("Per hèr")) li').allInnerTexts();
+        if (ajenas(perHer).length) throw new Error(`tarea de elección de otras clases en «Per hèr» de la dirección: ${ajenas(perHer).join(' | ')}`);
+        if (!suyas.length && await d.getByRole('main').getByText(/^Revisar \d+ informes?$/).count()) throw new Error('informes de otras tutorías en «Per hèr» de la dirección');
+        await d.getByRole('button', { name: /^Avisos/ }).click();
+        const lista = d.getByRole('dialog', { name: 'Avisos' });
+        await lista.waitFor();
+        const avisos = await lista.locator('li').allInnerTexts();
+        if (ajenas(avisos).length) throw new Error(`aviso de elección de otras clases para la dirección: ${ajenas(avisos).join(' | ')}`);
+        await d.keyboard.press('Escape');
+        await menuMes(d, 'Consòla');
+        const pend = d.getByTestId('pendents-consola');
+        await pend.getByRole('heading', { name: 'Pendents dera consòla' }).waitFor();
+        await pend.getByText(/sense scenari$/).first().waitFor();
+        await dir.captura('consola-pendents');
+        await pend.locator('li', { hasText: /sense scenari/ }).first().getByRole('button').click();
+        await d.getByRole('heading', { name: 'Eleccions' }).waitFor();
+      } finally {
+        await post(d, `/api/direccio/torns/${t3.id}/alumnat`, { obert: false });
+      }
+    });
     await paso('classes · cada grupo enseña cuántos alumnos tiene', async () => {
       await d.goto(BASE);
       await inici(d);

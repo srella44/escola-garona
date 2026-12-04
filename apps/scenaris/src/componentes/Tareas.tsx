@@ -1,16 +1,17 @@
 import type { ReactNode } from 'react';
 import { FileCheck2, ListChecks, UserRoundX } from 'lucide-react';
 import {
-  bajaVigente, docente, escenario, esDireccion, esResponsable, esTutorDe, evaluable, fechaCorta, indicadoresDe, momentoDocente, tareasEleccion,
+  bajaVigente, docente, escenario, esResponsable, evaluable, fechaCorta, indicadoresDe, informesPorRevisar, momentoDocente, tareasEleccion,
   type EstadoEscenaris, type Docente,
 } from '@garona/reglas-escenarios';
 import type { Ruta } from '../sesion';
-import { agrupar, alumnoDe, claseDeAlumno, clasesConAlumnos, leerModo, rutaEvaluar, rutaGrupo, trimCorto } from './comun';
+import { agrupar, alumnoDe, leerModo, rutaEvaluar, rutaGrupo, trimCorto } from './comun';
 import { PastillaEsc, varEsc } from './Escenario';
 
 /*
  * Tareas del docente: las de «Per hèr» (Inici) y las de la campana de avisos salen de aquí, para que digan
- * lo mismo. Solo lo que se puede hacer: elecciones de turnos ABIERTOS, evaluaciones evaluables (trimestre
+ * lo mismo. Solo las de tutor y responsable de escenario, también para la dirección y la administración
+ * (lo del centro entero, en «Pendents dera consòla»). Solo lo que se puede hacer: elecciones de turnos ABIERTOS, evaluaciones evaluables (trimestre
  * abierto, con rúbrica o texto), informes por revisar y la baja temporal propia. Nada de estados informativos
  * (web abierta, enlaces: el enlace es automático). Cada tarea lleva a su pantalla exacta; las de un grupo
  * llevan la etapa (chip de color), porque un escenario puede tener grupos de etapas distintas.
@@ -38,8 +39,8 @@ export function tareasDocente(estado: EstadoEscenaris, yo: Docente): Tarea[] {
       d: `${baja.finPrevista ? `Enquia eth ${fechaCorta(baja.finPrevista)} · ` : ''}es tues tasques les hè ${docente(estado, baja.sustitutoId)?.nombre ?? '—'}`, r: { v: 'inici' } });
   }
   const mias = estado.participaciones.filter(p => esResponsable(estado, yo.id, p));
-  const clasesTut = esDireccion(yo) ? clasesConAlumnos(estado) : clasesConAlumnos(estado).filter(c => esTutorDe(estado, yo, c.id));
-  const informes = estado.documentos.filter(d => d.estado === 'Entà revisar' && clasesTut.some(c => c.id === claseDeAlumno(estado, d.alumnoId).id));
+  // Solo lo de su tutoría y sus escenarios, también para la dirección: lo del centro está en la Consòla.
+  const informes = informesPorRevisar(estado, yo);
   if (informes.length) {
     const d = informes[0];
     tareas.push({ k: `inf-${informes.length}`, icono: <Ic color="#2b59c3"><FileCheck2 size={21} /></Ic>, t: `Revisar ${informes.length} ${informes.length === 1 ? 'informe' : 'informes'}`,

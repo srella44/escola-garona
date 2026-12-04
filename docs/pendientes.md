@@ -158,3 +158,6 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 ## AEE · «Familhes» por clase y pack plegado (2026-12-04)
 - Aranés nuevo por validar: «Sense classa» (grupo del alumnado sin clase), «N alumne / N alumnes» (cabecera de cada clase), «Pack · N activitat(s)» (fila del pack en Activitats), «Activitats deth pack · N» (lista, lector de pantalla), «Activitats incluses (N)» (botón plegable), «Includís N activitat(s)» (Inscripcion naua).
 - Confirmar con la AEE: grupos cerrados por defecto sin búsqueda (abiertos al buscar o filtrar); el pack plegado también en la pestaña «Inscripcions».
+
+## Scenaris · «Per hèr» sin tareas de administración (2026-12-04)
+- Aranés nuevo por validar: «Pendents dera consòla», «Tot eth centre · prumèr: …».

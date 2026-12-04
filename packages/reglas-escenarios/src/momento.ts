@@ -10,7 +10,7 @@ import type { Docente, EstadoEscenaris, Participacion, TurnoEleccion } from './t
  * Orden: 1) un turno abierto al alumnado con alumnos de mis clases aún sin escenario (período de elección);
  * 2) mi siguiente trabajo (rúbrica: el grupo; 2.º trimestre: mi parte del texto compartido);
  * 3) un turno de un trimestre abierto con alumnos de mis clases sin escenario; 4) todo al día.
- * Mis clases: la tutoría (la dirección, todas las que tienen alumnado).
+ * Mis clases: la tutoría (también para la dirección: lo del centro está en la Consòla, `pendientesConsola`).
  */
 
 export type Momento =
@@ -19,10 +19,43 @@ export type Momento =
   | { tipo: 'texto'; trimestreId: string; siguiente: Participacion; pendientes: number; total: number }
   | { tipo: 'aldia' };
 
-/** Clases que un docente gestiona en elecciones: su tutoría (la dirección, todas con alumnado). */
+/**
+ * Clases que son TAREA de elección de un docente («Ara», «Per hèr», campana): solo su tutoría (efectiva), con
+ * alumnado. Igual para la dirección y la administración (pedido del usuario, 2026-12-04): sus tareas son las de
+ * tutor y responsable; lo de todo el centro sale en la Consòla (`pendientesConsola`). Lo que PUEDEN hacer no
+ * cambia (`clasesParaElecciones`, `puedeAsignar`).
+ */
 export function clasesDeEleccion(s: EstadoEscenaris, yo: Docente) {
+  const conAlumnos = new Set(s.alumnos.map(a => a.claseId));
+  return clasesTutor(s, yo).filter(c => conAlumnos.has(c.id));
+}
+
+/** Informes «Entà revisar» de las clases de las que el docente es tutor (efectivo): tarea de tutor, también para la dirección. */
+export function informesPorRevisar(s: EstadoEscenaris, yo: Pick<Docente, 'id'>) {
+  const mias = new Set(clasesTutor(s, yo).map(c => c.id));
+  const claseDe = new Map(s.alumnos.map(a => [a.id, a.claseId]));
+  return s.documentos.filter(d => d.estado === 'Entà revisar' && mias.has(claseDe.get(d.alumnoId) ?? ''));
+}
+
+/**
+ * «Pendents dera consòla» (solo dirección y administración): lo del centro entero que ya no sale en «Per hèr».
+ * Turnos ABIERTOS (de trimestres no barrados) con alumnos sin escenario, por clase; informes «Entà revisar» de
+ * clases sin tutor o de otros tutores. Las de la propia tutoría también salen aquí (es la vista del centro).
+ */
+export function pendientesConsola(s: EstadoEscenaris) {
+  const abiertos = s.turnos.filter(t => t.abierto && !trimestre(s, t.trimestreId)?.cerrado)
+    .sort((a, b) => a.trimestreId.localeCompare(b.trimestreId) || a.numero - b.numero);
   const conAlumnos = s.clases.filter(c => s.alumnos.some(a => a.claseId === c.id));
-  return esDireccion(yo) ? conAlumnos : clasesTutor(s, yo).filter(c => conAlumnos.includes(c));
+  const eleccions: { claseId: string; turno: TurnoEleccion; sinEscenario: number }[] = [];
+  for (const t of abiertos) {
+    for (const c of conAlumnos) {
+      const n = sinEscenario(s, c.id, t).length;
+      if (n) eleccions.push({ claseId: c.id, turno: t, sinEscenario: n });
+    }
+  }
+  const activos = new Set(s.alumnos.map(a => a.id));
+  const informes = s.documentos.filter(d => d.estado === 'Entà revisar' && activos.has(d.alumnoId));
+  return { eleccions, informes };
 }
 
 /**
