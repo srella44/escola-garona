@@ -17,8 +17,9 @@ migrations_dir = "../../migrations/escola"
 #   ARRENCADA_CLAU  TEMPORAL: solo para dar el primer código a las cuentas de administración; borrarlo justo después.
 # En local van en apps/scenaris/.dev.vars (ignorado por git; plantilla en .dev.vars.example).
 # Variable opcional (no secreta): ORIGENS = orígenes extra permitidos en peticiones que cambian datos.
-# Variable opcional (no secreta): TUTORIA_ENLLAC = ids de docente (separados por comas) que pueden usar el enlace con
-# Tutoria (ADR 0022). Se fija en Cloudflare (Pages › Settings › Variables), no aquí; sin ella, nadie lo ve.
+# TUTORIA_ENLLAC = ids de docente (separados por comas) que pueden usar el enlace con Tutoria (ADR 0022). Va como
+# SECRETO de Cloudflare (Pages › Settings › Variables, tipo «Secret»): una variable normal la borra cada despliegue,
+# porque este fichero manda sobre las variables no secretas. Sin ella, nadie lo ve.
 
 # Previsualizaciones: NUNCA la D1 de producción (como la AEE, ADR 0008). Están desactivadas en el proyecto;
 # si se activan, crear una D1 aparte (`escola-preview`, solo datos ficticios) y poner aquí su id.
