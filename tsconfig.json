@@ -1,4 +1,4 @@
 {
   "files": [],
-  "references": [{ "path": "./packages/reglas-escenarios" }, { "path": "./packages/acceso" }, { "path": "./packages/reglas-aee" }, { "path": "./packages/actualizacion" }, { "path": "./apps/aee/tsconfig.functions.json" }, { "path": "./apps/scenaris/tsconfig.functions.json" }]
+  "references": [{ "path": "./packages/reglas-escenarios" }, { "path": "./packages/acceso" }, { "path": "./packages/reglas-aee" }, { "path": "./packages/actualizacion" }, { "path": "./packages/reglas-evidencias" }, { "path": "./apps/evidencias" }, { "path": "./apps/aee/tsconfig.functions.json" }, { "path": "./apps/scenaris/tsconfig.functions.json" }]
 }

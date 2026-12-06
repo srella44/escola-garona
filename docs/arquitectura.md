@@ -10,6 +10,7 @@ Propuesta para reconstruir fuera de Zite las 4 aplicaciones del centro. Las espe
 | 2 | **Scenaris · Eleccion** | Alumnado de 4au a 6au | Código individual aleatorio, con límite de intentos |
 | 3 | ~~**Bibliotèques**~~ (descartada el 2026-12-04, sigue en Zite; ADR 0021) (4au B + Generau) | Comunidad escolar, quioscos, equipo de biblioteca | Catálogo público; quiosco con token de dispositivo y carnet; consola con contraseña |
 | 4 | **AEE** | Administración de la AEE y monitores | Usuario + contraseña o PIN largo, con códigos de activación de un solo uso |
+| 5 | **Evidéncies d'aprenentatge** (añadida el 2026-12-06; Google Apps Script, ADR 0023) | Alumnado de 4au a 6au | Cuenta de Google del centro |
 
 Las apps 1 y 2 van conectadas: comparten base de datos y **un único módulo de reglas** (cupos, no repetición, enlace con la evaluación). La app 2 es una interfaz pública muy pequeña sobre la misma API.
 

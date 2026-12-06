@@ -1,0 +1,11 @@
+{
+  "name": "@garona/evidencias",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite-node scripts/construir-cli.ts"
+  },
+  "dependencies": {
+    "@garona/reglas-evidencias": "*"
+  }
+}
