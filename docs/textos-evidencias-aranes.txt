@@ -1,0 +1,187 @@
+EVIDÉNCIES D'APRENENTATGE · TÈXTES EN ARANÉS
+Corrige directamente sobre cada línea y devuélvemelo. Lo que va entre {llaves} lo rellena la web.
+
+CABECERA
+1. Evidéncies d'aprenentatge
+2. Documenta çò qu'as aprés e crea era tua fiche
+3. Era tua fiche se va emplenant mentre escrives.
+4. Era tua fiche.
+5. Un moment…
+
+SIN SESIÓN
+6. Entra damb eth tòn compte
+7. Aguesta pagina ei sonque entar alumnat dera escòla. Entra en Google damb eth tòn compte @escolagarona.com e torna a daurir era pagina.
+
+PASOS Y BOTONES
+8. Qué documentes?
+9. Qui ès?
+10. Eth tòn trabalh
+11. Reflexions
+12. Seguent
+13. Enrè
+14. Veir era fiche
+15. (opcionau)
+
+PASO 1
+16. Qué vòs documentar?
+17. Tria eth tipe de trabalh.
+18. Projècte
+19. Scenaris
+20. Prepauses scientifiques
+21. Prepausa scientifica
+22. Expèrts en lengües
+23. Carpeta d'aprenentatge
+24. Itinerari personalizat
+
+PASO 2
+25. Entres coma {correu}. Aciu recebràs era fiche.
+26. Nòm e cognoms
+27. Cors
+28. Data
+29. Correu deth tòn mèstre o mèstra
+30. S'ac escrives, tanben recebrà era fiche.
+
+PASO 3 · PROJÈCTE
+31. Nòm deth projècte
+32. Exemple: Projècte dera Val d'Aran
+33. Fiche n.º
+34. Pòs hèr ua fiche nava cada còp qu’aprenes quauquarren nau.
+35. Coma trabalhes?
+36. Individuau
+37. En parelha
+38. En grop
+39. Es tòns companhs
+
+PASO 3 · SCENARIS
+40. Scenari
+41. Activitat elaborada
+
+PASO 3 · PREPAUSES SCIENTIFIQUES
+42. Centre d'interès
+43. Era situacion problèma
+44. Quin problèma o quina pregunta auíem de resòlver?
+
+PASO 3 · EXPÈRTS EN LENGÜES
+45. Lengua
+46. Aranés
+47. Catalan
+48. Castelhan
+49. Anglés
+50. Francés
+51. Qué as trabalhat?
+52. Pòs triar mès d’un.
+53. Ortografia
+54. Expression escrita
+55. Expression orau
+56. Comprenença lectora
+57. Comprenença orau
+58. Títol deth trabalh
+
+FOTO
+59. Fòto deth tòn trabalh
+60. Ajustar ua fòto
+61. Cambiar era fòto
+62. Pòs hèr-la ara medish damb era camèra o triar-la dera galeria. Vertical o orizontau: non se deforme.
+63. Treir
+64. Fòto triada
+
+ÀUDIO
+65. Àudio
+66. Ajustar un àudio
+67. Cambiar er àudio
+68. Se guardarà en Drive e era fiche portarà un còdi QR entà escotar-lo. Màxim 15 MB.
+
+PASO 4 · REFLEXIONS
+69. Pensa e respon damb es tues paraules.
+70. Grad de satisfaccion
+71. {N} de 5
+
+PROJÈCTE
+72. Qué volem saber?
+73. Qué è hèt?
+74. Qué è aprés?
+75. Coma auem trabalhat amassa?
+76. E ara, qué vòs saber?
+
+SCENARIS
+77. Coma m'è planificat?
+78. Qué ei çò que mès m'a costat en procès d'elaboracion?
+79. Qué ei çò que mens m'a costat en procès d'elaboracion?
+80. Ès orgulhós/a (capinaut/a) damb era tua creacion finau? Per qué?
+81. Qué è aprés d'un error?
+
+PREPAUSES SCIENTIFIQUES
+82. Qué sabia abans?
+83. Qué è hèt entà trobar era solucion?
+84. Pensa ena caisha d'aprenentatge e enes activitats.
+85. Entà qué me servís çò qu'è aprés?
+
+EXPÈRTS EN LENGÜES
+86. Paraules o expressions naues qu'è aprés
+87. Separa-les damb comes.
+88. Qué m'a costat mès?
+89. Coma ac poderia milhorar?
+
+REVISAR Y ENVIAR
+90. Revisa era tua fiche
+91. S'ei tot ben, envia-la. Se guardarà en dossièr dera escòla e la recebràs per correu.
+92. Enviar era fiche
+93. Corregir
+94. Guardant er àudio…
+95. Creant eth PDF…
+96. Enviant…
+
+HÈT!
+97. Hèt!
+98. Era tua fiche de {tipe} ei guardada en dossièr dera escòla.
+99. S'a enviat a {correu} e {correu}
+100. Correu
+101. Uei non s'a pogut enviar eth correu (limit de Google). Era fiche ei guardada; descarga-la se la vòs ara.
+102. Descargar eth PDF
+103. Fiche n.º {N} d'aguest projècte
+104. Ua auta fiche
+
+ERRORES
+105. Tria un tipe de trabalh.
+106. Escriu nòm e cognom.
+107. Tria eth tòn cors.
+108. Era data non ei corrècta.
+109. Eth correu deth mèstre a d'èster de l'escòla.
+110. Escriu-ac.
+111. Respon aguesta pregunta.
+112. Tria ua opcion.
+113. Ei massa long.
+114. Escriu un nombre.
+115. Ajusta ua fòto deth tòn trabalh.
+116. Non s'a pogut lhéger aguesta imatge.
+117. Aguest àudio non se pòt ajustar (format o mida: màxim 15 MB).
+118. Non s'a pogut cargar eth generador de PDF. Torna a cargar era pagina.
+119. Quauquarren non a anat ben. Torna-ac a ensajar.
+120. Entra damb eth tòn compte de l'escòla (@escolagarona.com).
+121. Revisa era fiche: {error}
+122. As enviat massa fiches en pòc temps. Demora ua ora.
+123. Aguest tipe de fiche non a àudio.
+124. Er àudio non se pòt guardar (format o mida). Màxim 15 MB.
+125. Er àudio non ei deth tòn dossièr.
+126. Eth PDF non ei corrècte. Torna-ac a ensajar.
+
+FICHA PDF
+127. Nòm
+128. Cors
+129. Data
+130. Grad de satisfaccion:
+131. Escòla Garona · Val d'Aran · curs {2026-27}
+132. FICHE
+133. damb {companhs}
+134. REFLEXIONS
+135. Títol:
+136. Paraules e expressions naues
+137. Escota er àudio
+138. Eth còdi QR der àudio apareisherà en enviar era fiche
+
+CORREO
+139. Evidéncia d'aprenentatge · {tipe} · {nòm}
+140. Bon dia {nòm},
+141. Aciu as era tua evidéncia de {tipe} ({document}) deth {data}. Era fiche en PDF va adjunta e tanben ei guardada en dossièr dera escòla.
+142. Er àudio: escotar.
+143. Escòla Garona
