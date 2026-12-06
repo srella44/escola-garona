@@ -2,7 +2,7 @@
 // oxlint-disable-next-line no-unused-vars -- global que usan Codi.js y la página
 var ReglasEvidencias = (function () {
 /*
- * Reglas de «Evidéncies d'aprenentatge» (ADR 0023): qué pide cada tipo de ficha, validación, ruta de Drive, nombre
+ * Reglas de «Evidéncies d’aprenentatge» (ADR 0023): qué pide cada tipo de ficha, validación, ruta de Drive, nombre
  * del PDF y texto del correo. Puras y sin reloj (la fecha de hoy llega como parámetro).
  *
  * Este fichero NO importa nada: `apps/evidencias/scripts/construir.ts` lo convierte en `ReglasEvidencias` (un
@@ -11,7 +11,7 @@ var ReglasEvidencias = (function () {
  */
 const DOMINIO = 'escolagarona.com';
 const CURSOS = ['4au', '5au', '6au'];
-const CARPETA_RAIZ = "Evidéncies d'aprenentatge";
+const CARPETA_RAIZ = "Evidéncies d’aprenentatge";
 /** Límites (bytes). La foto va dentro del PDF; el audio se guarda aparte en Drive. */
 const LIMITES = { pdf: 8000000, audio: 15000000, enviosPorHora: 20 };
 const MAX_TEXTO = 90;
@@ -20,20 +20,20 @@ const ESCENARIOS = ['Miyamoto', 'Julia Otero', 'Arzak', 'Elisabetta Dami', 'Mari
 const LENGUAS = ['Aranés', 'Catalan', 'Castelhan', 'Anglés', 'Francés'];
 const ASPECTOS_LENGUA = ['Ortografia', 'Expression escrita', 'Expression orau', 'Comprenença lectora', 'Comprenença orau'];
 const MODOS = ['Individuau', 'En parelha', 'En grop'];
-const CA = "Carpeta d'aprenentatge";
+const CA = "Carpeta d’aprenentatge";
 const IP = 'Itinerari personalizat';
 const FOTO = { id: 'foto', k: 'foto', l: 'Fòto deth tòn trabalh' };
 const FOTO_OPCIONAL = { ...FOTO, opcional: true };
 const ESTRELLAS = { id: 'stars', k: 'estrellas', l: 'Grad de satisfaccion' };
-const ERROR_OPCIONAL = { id: 'err', k: 'area', l: "Qué è aprés d'un error?", opcional: true };
+const ERROR_OPCIONAL = { id: 'err', k: 'area', l: 'Qué è aprés d’un error?', opcional: true };
 const EN_EQUIPO = { campo: 'mode', distintoDe: 'Individuau' };
 const TIPOS = [
     {
         id: 'projecte', nombre: 'Projècte', titulo: 'Projècte', documento: CA,
         trabajo: [
-            { id: 'tit', k: 'texto', l: 'Nòm deth projècte', ayuda: "Exemple: Projècte dera Val d'Aran", max: 70 },
-            { id: 'n', k: 'numero', l: 'Fiche n.º', ayuda: 'Pòs hèr ua fiche nava cada còp qu’aprenes quauquarren nau.' },
-            { id: 'mode', k: 'opcion', l: 'Coma trabalhes?', opciones: MODOS },
+            { id: 'tit', k: 'texto', l: 'Nòm deth projècte', ayuda: "Exemple: Projècte dera Val d’Aran", max: 70 },
+            { id: 'n', k: 'numero', l: 'Numèro de ficha', ayuda: 'Pòs hèr ua ficha naua cada còp qu’aprenes quauquarren nau.' },
+            { id: 'mode', k: 'opcion', l: 'Com trabalhes?', opciones: MODOS },
             { id: 'comp', k: 'texto', l: 'Es tòns companhs', max: 90, cuando: EN_EQUIPO },
             FOTO,
         ],
@@ -41,8 +41,8 @@ const TIPOS = [
             { id: 'saber', k: 'area', l: 'Qué volem saber?' },
             { id: 'fet', k: 'area', l: 'Qué è hèt?' },
             { id: 'apres', k: 'area', l: 'Qué è aprés?' },
-            { id: 'coop', k: 'area', l: 'Coma auem trabalhat amassa?', cuando: EN_EQUIPO },
-            { id: 'ara', k: 'area', l: 'E ara, qué vòs saber?' },
+            { id: 'coop', k: 'area', l: 'Com auem trabalhat amassa?', cuando: EN_EQUIPO },
+            { id: 'ara', k: 'area', l: 'E ara, qué voi saber?' },
             ESTRELLAS,
         ],
     },
@@ -54,10 +54,10 @@ const TIPOS = [
             FOTO,
         ],
         reflexiones: [
-            { id: 'q1', k: 'area', l: "Coma m'è planificat?" },
-            { id: 'q2', k: 'area', l: "Qué ei çò que mès m'a costat en procès d'elaboracion?" },
-            { id: 'q3', k: 'area', l: "Qué ei çò que mens m'a costat en procès d'elaboracion?" },
-            { id: 'q4', k: 'area', l: 'Ès orgulhós/a (capinaut/a) damb era tua creacion finau? Per qué?' },
+            { id: 'q1', k: 'area', l: 'Com m’è organizat?' },
+            { id: 'q2', k: 'area', l: 'Qué m’a costat mès pendent eth procès d’elaboracion?' },
+            { id: 'q3', k: 'area', l: 'Qué m’a costat mens pendent eth procès d’elaboracion?' },
+            { id: 'q4', k: 'area', l: 'Ès orgulhós o orgulhosa dera tua creacion finau? Per qué?' },
             ERROR_OPCIONAL,
             ESTRELLAS,
         ],
@@ -65,15 +65,15 @@ const TIPOS = [
     {
         id: 'prepauses', nombre: 'Prepauses scientifiques', titulo: 'Prepausa scientifica', documento: CA,
         trabajo: [
-            { id: 'ci', k: 'texto', l: "Centre d'interès", max: 70 },
-            { id: 'prob', k: 'area', l: 'Era situacion problèma', ayuda: 'Quin problèma o quina pregunta auíem de resòlver?', max: 260 },
+            { id: 'ci', k: 'texto', l: 'Centre d’interès', max: 70 },
+            { id: 'prob', k: 'area', l: 'Era situacion problèma', ayuda: 'Quin problèma auíem de resòlver o a quina pregunta auíem de respóner?', max: 260 },
             FOTO,
         ],
         reflexiones: [
             { id: 'abans', k: 'area', l: 'Qué sabia abans?' },
-            { id: 'fet', k: 'area', l: 'Qué è hèt entà trobar era solucion?', ayuda: "Pensa ena caisha d'aprenentatge e enes activitats." },
+            { id: 'fet', k: 'area', l: 'Qué è hèt entà trobar era solucion?', ayuda: 'Pensa ena caisha d’aprenentatge e enes activitats que as hèt.' },
             { id: 'apres', k: 'area', l: 'Qué è aprés?' },
-            { id: 'servis', k: 'area', l: "Entà qué me servís çò qu'è aprés?" },
+            { id: 'servis', k: 'area', l: 'Entà qué me servís çò qu’è aprés?' },
             ERROR_OPCIONAL,
             ESTRELLAS,
         ],
@@ -82,16 +82,16 @@ const TIPOS = [
         id: 'experts', nombre: 'Expèrts en lengües', titulo: 'Expèrts en lengües', documento: IP,
         trabajo: [
             { id: 'lang', k: 'opcion', l: 'Lengua', opciones: LENGUAS },
-            { id: 'area', k: 'multi', l: 'Qué as trabalhat?', ayuda: 'Pòs triar mès d’un.', opciones: ASPECTOS_LENGUA },
+            { id: 'area', k: 'multi', l: 'Qué as trabalhat?', ayuda: 'Pòs triar mès d’ua opcion.', opciones: ASPECTOS_LENGUA },
             { id: 'tit', k: 'texto', l: 'Títol deth trabalh' },
             FOTO_OPCIONAL,
             { id: 'audio', k: 'audio', l: 'Àudio', opcional: true },
         ],
         reflexiones: [
             { id: 'fet', k: 'area', l: 'Qué è hèt?' },
-            { id: 'voc', k: 'area', l: "Paraules o expressions naues qu'è aprés", ayuda: 'Separa-les damb comes.', max: 200 },
-            { id: 'cost', k: 'area', l: "Qué m'a costat mès?" },
-            { id: 'milh', k: 'area', l: 'Coma ac poderia milhorar?' },
+            { id: 'voc', k: 'area', l: 'Paraules o expressions naues qu’è aprés', ayuda: 'Separa-les damb comes.', max: 200 },
+            { id: 'cost', k: 'area', l: 'Qué m’a costat mès?' },
+            { id: 'milh', k: 'area', l: 'Com ac poiria milhorar?' },
             ESTRELLAS,
         ],
     },
@@ -166,16 +166,16 @@ function cursoEscolar(iso) {
 }
 const MSG = {
     tipo: 'Tria un tipe de trabalh.',
-    nom: 'Escriu nòm e cognom.',
+    nom: 'Escriu eth nòm e es cognòms.',
     curs: 'Tria eth tòn cors.',
     data: 'Era data non ei corrècta.',
-    prof: "Eth correu deth mèstre a d'èster de l'escòla.",
-    texto: "Escriu-ac.",
-    area: 'Respon aguesta pregunta.',
+    prof: 'Eth correu deth mèstre o dera mèstra a d’èster dera escòla.',
+    texto: 'Escriu-ac.',
+    area: 'Respon ad aguesta pregunta.',
     opcion: 'Tria ua opcion.',
-    massaLong: 'Ei massa long.',
+    massaLong: 'Eth tèxte ei massa long.',
     numero: 'Escriu un nombre.',
-    foto: 'Ajusta ua fòto deth tòn trabalh.',
+    foto: 'Ahig ua fòto deth tòn trabalh.',
 };
 /**
  * Valida la ficha ya normalizada. `hoy` en ISO (fecha local del centro). Devuelve un error por campo (clave = id del
@@ -286,7 +286,7 @@ function extensionAudio(mime) {
 const esc = (s) => s.replace(/[&<>"']/g, (c) => { var _a; return (_a = ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]) !== null && _a !== void 0 ? _a : c; });
 function asuntoCorreo(f) {
     const t = tipoDe(f.tipo);
-    return `Evidéncia d'aprenentatge · ${t ? t.nombre : ''} · ${f.nom}`;
+    return `Evidéncia d’aprenentatge · ${t ? t.nombre : ''} · ${f.nom}`;
 }
 /** Cuerpo HTML del correo (el PDF va adjunto; la carpeta de Drive es del centro y el alumno no la ve). */
 function cuerpoCorreo(f, enlaces = {}) {
@@ -295,9 +295,9 @@ function cuerpoCorreo(f, enlaces = {}) {
     const [d, m, a] = [f.data.slice(8, 10), f.data.slice(5, 7), f.data.slice(0, 4)];
     const linea = (s) => `<p style="margin:0 0 10px">${s}</p>`;
     return [
-        linea(`Bon dia ${esc((_a = f.nom.split(' ')[0]) !== null && _a !== void 0 ? _a : '')},`),
-        linea(`Aciu as era tua evidéncia de <b>${esc(t ? t.nombre : '')}</b> (${esc(t ? t.documento : '')}) deth ${d}/${m}/${a}. Era fiche en PDF va adjunta e tanben ei guardada en dossièr dera escòla.`),
-        enlaces.audio ? linea(`Er àudio: <a href="${esc(enlaces.audio)}">escotar</a>.`) : '',
+        linea(`Bon dia, ${esc((_a = f.nom.split(' ')[0]) !== null && _a !== void 0 ? _a : '')},`),
+        linea(`Aciu as era tua evidéncia de <b>${esc(t ? t.nombre : '')}</b> (${esc(t ? t.documento : '')}) deth ${d}/${m}/${a}. T’enviam era ficha en PDF coma archiu adjunt. Tanben ei sauvada en dossièr dera escòla.`),
+        enlaces.audio ? linea(`<a href="${esc(enlaces.audio)}">Escota er àudio</a>.`) : '',
         linea('Escòla Garona'),
     ].join('');
 }

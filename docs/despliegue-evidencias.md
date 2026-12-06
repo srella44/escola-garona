@@ -46,7 +46,7 @@ no hace falta difundirlos.
 1. En el editor, elegir la función `doGet` arriba y pulsar **Ejecutar**.
 2. Google pide permisos: **Revisar permisos** › la cuenta del centro › **Permitir**. Son: ver y gestionar los ficheros
    de Drive, enviar correo como la cuenta y ver la dirección de correo de quien usa la web.
-3. La ejecución acaba bien (devuelve la página). Si dice «Entra damb eth tòn compte», también es normal: el editor no es
+3. La ejecución acaba bien (devuelve la página). Si dice «Entra damb eth tòn compde», también es normal: el editor no es
    la web.
 
 ## 3. Publicar
@@ -57,7 +57,7 @@ no hace falta difundirlos.
    ponerla en el Classroom o en un acceso directo en las tabletas.
 
 ## 4. Carpeta de Drive
-- La primera ficha enviada crea en el Drive de la cuenta del centro la carpeta **«Evidéncies d'aprenentatge»** (y
+- La primera ficha enviada crea en el Drive de la cuenta del centro la carpeta **«Evidéncies d’aprenentatge»** (y
   dentro: curso escolar › curso › alumno) y guarda su id en las **propiedades del script** (`CARPETA_ARREL`).
 - **Compartir esa carpeta con el profesorado** (clic derecho › Compartir › tutores como «Lector»; o «Editor» si deben
   poder mover o borrar). Lo que se comparte en la carpeta raíz vale para todo lo que hay dentro.
@@ -78,12 +78,12 @@ no hace falta difundirlos.
   Basta con la unidad de la cuenta del centro; no hace falta abrirlo al alumnado.
 
 ## 6. Probar (con datos inventados)
-1. Abrir la URL con **una cuenta de alumno de prueba** (o la del maestro): arriba debe salir «Entres coma …@escolagarona.com».
+1. Abrir la URL con **una cuenta de alumno de prueba** (o la del maestro): arriba debe salir «As entrat damb …@escolagarona.com».
 2. Hacer una ficha de cada tipo con un nombre inventado (por ejemplo, «Aina Serra Bonet»), una foto cualquiera y, en
    Expèrts, un audio corto. Poner el correo de un maestro en la copia.
 3. Comprobar: llega el correo al alumno y la copia al maestro, con el PDF adjunto; el PDF se ve bien y con el logo; está
-   en Drive en «Evidéncies d'aprenentatge › 2026-27 › 5au › Aina Serra Bonet»; el QR del audio abre el audio desde un
-   móvil sin sesión iniciada; el botón «Descargar eth PDF» descarga el fichero.
+   en Drive en «Evidéncies d’aprenentatge › 2026-27 › 5au › Aina Serra Bonet»; el QR del audio abre el audio desde un
+   móvil sin sesión iniciada; el botón «Baishar eth PDF» descarga el fichero.
 4. Abrir la URL **con una cuenta de fuera del centro** (Gmail personal): Google no debe dejar entrar.
 5. **Borrar las fichas y carpetas de prueba** del Drive.
 

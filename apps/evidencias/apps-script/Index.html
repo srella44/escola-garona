@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="oc-x-aranes">
-<!-- Evidéncies d'aprenentatge · página (Apps Script, ADR 0023). Las reglas llegan de ReglesPagina.html (generado). -->
+<!-- Evidéncies d’aprenentatge · página (Apps Script, ADR 0023). Las reglas llegan de ReglesPagina.html (generado). -->
 <head>
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday, for children of 4au–6au: cheerful, very clear, one thing per screen
-   IDEA the school's own evidence sheets (IP and Carpeta d'aprenentatge), filling themselves in as the pupil answers
+   IDEA the school's own evidence sheets (IP and Carpeta d’aprenentatge), filling themselves in as the pupil answers
    PICTURE the A4 sheet with the school logo, live beside the form; each of the 4 types has its own sheet design
    COLOUR Scenaris «Pati de colors»: cream ground, blue ink, orange for action; blue/orange/green/purple per type
    TYPE Nunito 900 titles, Nunito text; answers on the sheets in blue "pen" ink
@@ -205,11 +205,11 @@ input:focus,textarea:focus{border-color:var(--blau);outline:none}
 <body>
 <header class="top">
   <img class="logo" alt="Escòla Garona">
-  <div><h1>Evidéncies d'aprenentatge</h1><p>Documenta çò qu'as aprés e crea era tua fiche</p></div>
+  <div><h1>Evidéncies d’aprenentatge</h1><p>Documenta çò qu’as aprés e crea era tua ficha.</p></div>
 </header>
 <main class="wrap" id="wrap">
   <section id="form" aria-live="polite"></section>
-  <aside class="side"><p class="cap" id="cap">Era tua fiche se va emplenant mentre escrives.</p><div class="pw" id="pw"></div></aside>
+  <aside class="side"><p class="cap" id="cap">Era tua ficha s’aumplís mentre escrius.</p><div class="pw" id="pw"></div></aside>
 </main>
 <div class="busy" id="busy" role="status"><span id="busyT">Un moment…</span></div>
 <div id="shot"></div>
@@ -259,7 +259,7 @@ const box = (l,v) => '<div class="box"><b>'+esc(l)+':</b><span class="ans f1">'+
 const idrow = () => '<div class="idrow">'+box("Nòm",S.nom)+box("Cors",S.curs)+box("Data",fmtDate(S.data))+'</div>';
 const cell = (q,v,cls,ico,k) => '<div class="cell '+(cls||"")+'"'+(k?' style="--k:'+k+'"':'')+'><div class="q">'+(ico||"")+esc(q)+'</div><div class="ans fa">'+esc(v)+'</div></div>';
 const ph = () => S.photo ? '<div class="ph"><img src="'+S.photo+'" alt=""></div>' : '';
-const foot = t => '<div class="foot"><span>Escòla Garona · Val d\'Aran · curs '+esc(R.cursoEscolar(S.data))+'</span><span>'+esc(t.documento)+' · '+esc(t.titulo)+'</span></div>';
+const foot = t => '<div class="foot"><span>Escòla Garona · Val d’Aran · cors '+esc(R.cursoEscolar(S.data))+'</span><span>'+esc(t.documento)+' · '+esc(t.titulo)+'</span></div>';
 const head = (k,n,right,white) => '<div class="hd">'+(white?'<div class="lp"><img src="'+LOGO+'" alt=""></div>':'<img class="hd-logo" src="'+LOGO+'" alt="">')+'<div><div class="k">'+esc(k)+'</div><div class="n">'+esc(n)+'</div></div>'+right+'</div>';
 const ICO = {
   plus:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#17804e"/><path d="M8 4v8M4 8h8" stroke="#fff" stroke-width="2.4"/></svg>',
@@ -275,7 +275,7 @@ function sheet(){
   const W = id => v[id] || "";
   if (t.id==="projecte"){
     const sh = R.campoActivo(t.trabajo.find(c=>c.id==="comp"), v);
-    return '<div class="paper pj">'+head(t.documento,t.titulo,'<div class="ver"><small>FICHE</small><b>'+esc(W("n")||"–")+'</b></div>',1)+idrow()
+    return '<div class="paper pj">'+head(t.documento,t.titulo,'<div class="ver"><small>FICHA</small><b>'+esc(W("n")||"–")+'</b></div>',1)+idrow()
      +'<div class="pjt cell"><div class="q">Projècte</div><div class="ans f1">'+esc(W("tit"))+'</div></div>'
      +'<div class="modes">'+R.MODOS.map(x=>'<span class="'+(x===W("mode")?"on":"")+'">'+esc(x)+'</span>').join("")+(sh&&W("comp")?'<em>damb '+esc(W("comp"))+'</em>':'')+'</div>'
      +'<div class="main'+(S.photo?"":" np")+'">'+ph()+'<div class="rt">'+cell(lbl("saber"),W("saber"),"card",ICO.q,"#2b59c3")+'</div></div>'
@@ -301,7 +301,7 @@ function sheet(){
   }
   const lg = W("lang"), ar = W("area").split("|"), words = W("voc").split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);
   const qs = audioUrl ? qrSrc(audioUrl) : "";
-  const qr = qs ? '<div class="qr"><img src="'+qs+'" alt=""><span>Escota er àudio</span></div>' : (audioFile ? '<div class="qr none">Eth còdi QR der àudio apareisherà en enviar era fiche</div>' : '');
+  const qr = qs ? '<div class="qr"><img src="'+qs+'" alt=""><span>Escota er àudio</span></div>' : (audioFile ? '<div class="qr none">Eth còdi QR der àudio apareisherà quan envies era ficha.</div>' : '');
   const media = S.photo || qr;
   return '<div class="paper ex">'+head(t.documento,t.titulo,lg?'<div class="lang"><b>'+esc(LANG_CODE[lg]||"")+'</b><small>'+esc(lg)+'</small></div>':'',1)+idrow()
    +'<div class="areas">'+R.ASPECTOS_LENGUA.map(a=>'<span class="'+(ar.includes(a)?"on":"")+'">'+esc(a)+'</span>').join("")+'</div>'
@@ -336,41 +336,41 @@ function control(c){
   if (c.k==="area"){ const m = c.max||R.MAX_AREA; return wrapF(c.id,esc(c.l)+'<span class="count" id="n-'+c.id+'">'+v.length+'/'+m+'</span>','<textarea id="v-'+c.id+'" maxlength="'+m+'" rows="3">'+esc(v)+'</textarea>',c.opcional,c.ayuda); }
   if (c.k==="opcion" || c.k==="multi"){ const sel = c.k==="multi" ? v.split("|") : [v]; return wrapF(c.id,esc(c.l),'<div class="chips">'+c.opciones.map(o=>'<button type="button" style="--sc:'+(SC_COL[o]||col)+'" data-set="'+c.id+'" '+(c.k==="multi"?'data-multi="1" ':'')+'data-val="'+esc(o)+'" aria-pressed="'+sel.includes(o)+'">'+esc(o)+'</button>').join("")+'</div>',c.opcional,c.ayuda); }
   if (c.k==="estrellas") return wrapF(c.id,esc(c.l),'<div class="stars" role="radiogroup">'+[1,2,3,4,5].map(i=>'<button type="button" role="radio" aria-checked="'+(v===String(i))+'" aria-label="'+i+' de 5" data-set="'+c.id+'" data-val="'+i+'" class="'+(i<=(+v||0)?"on":"")+'">'+STAR+'</button>').join("")+'</div>',c.opcional);
-  if (c.k==="foto") return wrapF("foto",esc(c.l),'<div class="drop"><label><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>'+(S.photo?"Cambiar era fòto":"Ajustar ua fòto")+'<input type="file" id="ph" accept="image/*"></label>'+(S.photo?'<img src="'+S.photo+'" alt="Fòto triada"><button class="rm" type="button" id="rmph">Treir</button>':'<p>Pòs hèr-la ara medish damb era camèra o triar-la dera galeria. Vertical o orizontau: non se deforme.</p>')+'</div>',c.opcional);
-  if (c.k==="audio") return wrapF("audio",esc(c.l),'<div class="drop"><label><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'+(audioFile?"Cambiar er àudio":"Ajustar un àudio")+'<input type="file" id="au" accept="audio/*"></label>'+(audioFile?'<audio controls src="'+audioObj+'"></audio><button class="rm" type="button" id="rmau">Treir</button>':'<p>Se guardarà en Drive e era fiche portarà un còdi QR entà escotar-lo. Màxim 15 MB.</p>')+'</div>',c.opcional);
+  if (c.k==="foto") return wrapF("foto",esc(c.l),'<div class="drop"><label><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>'+(S.photo?"Cambiar era fòto":"Ahíger ua fòto")+'<input type="file" id="ph" accept="image/*"></label>'+(S.photo?'<img src="'+S.photo+'" alt="Fòto triada"><button class="rm" type="button" id="rmph">Trèir</button>':'<p>Hè ua fòto ara madeish o tria-la dera galeria. Era fòto non se deformarà, tant se ei verticau com se ei orizontau.</p>')+'</div>',c.opcional);
+  if (c.k==="audio") return wrapF("audio",esc(c.l),'<div class="drop"><label><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'+(audioFile?"Cambiar er àudio":"Ahíger un àudio")+'<input type="file" id="au" accept="audio/*"></label>'+(audioFile?'<audio controls src="'+audioObj+'"></audio><button class="rm" type="button" id="rmau">Trèir</button>':'<p>Er àudio se sauvarà en Drive. Era ficha aurà un còdi QR entà escotar-lo. Màxim: 15 MB.</p>')+'</div>',c.opcional);
   return "";
 }
-const nav = next => '<div class="nav">'+(S.step>0?'<button class="btn-sec" data-go="back" type="button">Enrè</button>':'')+'<button class="btn-main" data-go="next" type="button">'+next+'</button></div>';
+const nav = next => '<div class="nav">'+(S.step>0?'<button class="btn-sec" data-go="back" type="button">Endarrèr</button>':'')+'<button class="btn-main" data-go="next" type="button">'+next+'</button></div>';
 
 function render(){
   wrap.classList.toggle("fin", S.step>=4);
-  document.getElementById("cap").textContent = S.step>=4 ? "Era tua fiche." : "Era tua fiche se va emplenant mentre escrives.";
+  document.getElementById("cap").textContent = S.step>=4 ? "Era tua ficha." : "Era tua ficha s’aumplís mentre escrius.";
   const t = T(), f = ficha(); let h = "";
   if (!CORREU){
-    h = '<h2>Entra damb eth tòn compte</h2><p class="lead">Aguesta pagina ei sonque entar alumnat dera escòla. Entra en Google damb eth tòn compte <b>@'+esc(DOMINI)+'</b> e torna a daurir era pagina.</p>';
+    h = '<h2>Entra damb eth tòn compde</h2><p class="lead">Aguesta pagina ei sonque entar alumnat dera escòla. Entra en Google damb eth tòn compde <b>@'+esc(DOMINI)+'</b> e torna a daurir era pagina.</p>';
   } else if (S.step===0){
     h = steps()+'<h2>Qué vòs documentar?</h2><p class="lead">Tria eth tipe de trabalh.</p>'
      +'<div class="types">'+R.TIPOS.map(x=>'<button type="button" class="type" style="--c:'+PRES[x.id].c+'" data-type="'+x.id+'" aria-pressed="'+(S.type===x.id)+'"><svg viewBox="0 0 48 48" style="color:'+PRES[x.id].c+'">'+PRES[x.id].ico+'</svg><span><b>'+esc(x.nombre)+'</b><br><small>'+esc(x.documento)+'</small></span></button>').join("")+'</div>'
-     +(errs.tipo?'<p class="msg" style="display:block">'+esc(errs.tipo)+'</p>':'')+nav("Seguent");
+     +(errs.tipo?'<p class="msg" style="display:block">'+esc(errs.tipo)+'</p>':'')+nav("Següent");
   } else if (S.step===1){
-    h = steps()+'<h2>Qui ès?</h2><p class="lead">Entres coma <b>'+esc(CORREU)+'</b>. Aciu recebràs era fiche.</p>'
-     +wrapF("nom","Nòm e cognoms",'<input type="text" id="w-nom" autocomplete="name" maxlength="60" value="'+esc(S.nom)+'">')
+    h = steps()+'<h2>Qui ès?</h2><p class="lead">As entrat damb <b>'+esc(CORREU)+'</b>. Aciu recebràs era ficha.</p>'
+     +wrapF("nom","Nòm e cognòms",'<input type="text" id="w-nom" autocomplete="name" maxlength="60" value="'+esc(S.nom)+'">')
      +wrapF("curs","Cors",'<div class="seg">'+R.CURSOS.map(c=>'<button type="button" data-curs="'+c+'" aria-pressed="'+(S.curs===c)+'">'+c+'</button>').join("")+'</div>')
      +wrapF("data","Data",'<input type="date" id="w-data" value="'+esc(S.data)+'">')
-     +wrapF("prof","Correu deth tòn mèstre o mèstra",'<input type="email" id="w-prof" inputmode="email" placeholder="@'+esc(DOMINI)+'" value="'+esc(S.prof)+'">',1,"S'ac escrives, tanben recebrà era fiche.")
-     +nav("Seguent");
+     +wrapF("prof","Correu deth tòn mèstre o dera tua mèstra",'<input type="email" id="w-prof" inputmode="email" placeholder="@'+esc(DOMINI)+'" value="'+esc(S.prof)+'">',1,"Se i escrius eth sòn correu, eth tòn mèstre o era tua mèstra tanben recebrà era ficha.")
+     +nav("Següent");
   } else if (S.step===2 || S.step===3){
     h = steps()+(S.step===2?'<h2>Eth tòn trabalh</h2><p class="lead">'+esc(t.nombre)+' · '+esc(t.documento)+'</p>':'<h2>Reflexions</h2><p class="lead">Pensa e respon damb es tues paraules.</p>')
-     +R.camposActivos(t,S.step,f.v).map(control).join("")+nav(S.step===2?"Seguent":"Veir era fiche");
+     +R.camposActivos(t,S.step,f.v).map(control).join("")+nav(S.step===2?"Següent":"Veir era ficha");
   } else if (S.step===4){
-    h = '<h2>Revisa era tua fiche</h2><p class="lead">S\'ei tot ben, envia-la. Se guardarà en dossièr dera escòla e la recebràs per correu.</p>'
-     +'<div class="nav" style="margin-top:0"><button class="btn-main" id="send" type="button">Enviar era fiche</button></div><div id="res"></div>'
+    h = '<h2>Revisa era tua ficha</h2><p class="lead">Se tot ei ben, envia-la. Era ficha se sauvarà en dossièr dera escòla e la recebràs per correu.</p>'
+     +'<div class="nav" style="margin-top:0"><button class="btn-main" id="send" type="button">Enviar era ficha</button></div><div id="res"></div>'
      +'<div class="nav"><button class="btn-sec" data-go="back" type="button">Corregir</button></div>';
   } else {
-    h = '<h2>Hèt!</h2><p class="lead">Era tua fiche de '+esc(t.nombre)+' ei guardada en dossièr dera escòla.</p>'
-     +'<dl class="dest">'+(sent.enviat?'<dt>S\'a enviat a</dt><dd>'+sent.correus.map(esc).join(" e ")+'</dd>':'<dt>Correu</dt><dd>Uei non s\'a pogut enviar eth correu (limit de Google). Era fiche ei guardada; descarga-la se la vòs ara.</dd>')+'</dl>'
-     +'<div class="nav"><button class="btn-main" id="dl" type="button">Descargar eth PDF</button></div>'
-     +'<div class="nav">'+(t.id==="projecte"?'<button class="btn-sec" id="again" type="button">Fiche n.º '+((parseInt(V("n"),10)||0)+1)+' d\'aguest projècte</button>':'')+'<button class="btn-sec" id="new" type="button">Ua auta fiche</button></div>';
+    h = '<h2>Hèt!</h2><p class="lead">Era tua ficha de '+esc(t.nombre)+' s’a sauvat en dossièr dera escòla.</p>'
+     +'<dl class="dest">'+'<dt>Correu</dt><dd>'+(sent.enviat?'Era ficha s’a enviat a '+sent.correus.map(esc).join(" e a ")+'.':'Aué non s’a pogut enviar eth correu pr’amor deth limit de Google. Era ficha ja ei sauvada. Se la vòs ara, baisha-la.')+'</dd>'+'</dl>'
+     +'<div class="nav"><button class="btn-main" id="dl" type="button">Baishar eth PDF</button></div>'
+     +'<div class="nav">'+(t.id==="projecte"?'<button class="btn-sec" id="again" type="button">Ficha numèro '+((parseInt(V("n"),10)||0)+1)+' d’aguest projècte</button>':'')+'<button class="btn-sec" id="new" type="button">Ua auta ficha</button></div>';
   }
   form.innerHTML = h;
   preview();
@@ -399,7 +399,7 @@ const audioMime = file => file.type || ({m4a:"audio/mp4",mp3:"audio/mpeg",wav:"a
 const busy = t => { document.getElementById("busyT").textContent = t; document.getElementById("busy").classList.toggle("on", !!t); };
 
 async function makePdf(){
-  if (!window.html2canvas || !window.jspdf) throw new Error("Non s'a pogut cargar eth generador de PDF. Torna a cargar era pagina.");
+  if (!window.html2canvas || !window.jspdf) throw new Error("Non s’a pogut cargar eth generador de PDF. Torna a cargar era pagina.");
   const shot = document.getElementById("shot");
   try {
     await document.fonts.ready;
@@ -419,7 +419,7 @@ async function send(btn){
   btn.disabled = true;
   try {
     if (audioFile && !audioId){
-      busy("Guardant er àudio…");
+      busy("Sauvant er àudio…");
       const r = await run("pujarAudio", f, {mime:audioMime(audioFile), b64:await toB64(audioFile)});
       audioId = r.id; audioUrl = r.url; preview();
     }
@@ -476,9 +476,9 @@ form.addEventListener("input", e=>{
 });
 form.addEventListener("change", async e=>{
   const el = e.target, file = el.files && el.files[0]; if (!file) return;
-  if (el.id==="ph"){ try { S.photo = await shrink(file); delete errs.foto; save(); } catch(err){ errs.foto = "Non s'a pogut lhéger aguesta imatge."; } render(); }
+  if (el.id==="ph"){ try { S.photo = await shrink(file); delete errs.foto; save(); } catch(err){ errs.foto = "Non s’a pogut léger aguesta imatge."; } render(); }
   if (el.id==="au"){
-    if (!R.audioAceptado(audioMime(file), file.size)){ errs.audio = "Aguest àudio non se pòt ajustar (format o mida: màxim 15 MB)."; render(); return; }
+    if (!R.audioAceptado(audioMime(file), file.size)){ errs.audio = "Non s’a pogut ahíger er àudio. Revisa eth format der archiu o era sua mida. Màxim: 15 MB."; render(); return; }
     dropAudio(); audioFile = file; audioObj = URL.createObjectURL(file); delete errs.audio; render();
   }
 });

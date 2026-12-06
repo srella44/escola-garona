@@ -1,5 +1,5 @@
 /*
- * Reglas de «Evidéncies d'aprenentatge» (ADR 0023): qué pide cada tipo de ficha, validación, ruta de Drive, nombre
+ * Reglas de «Evidéncies d’aprenentatge» (ADR 0023): qué pide cada tipo de ficha, validación, ruta de Drive, nombre
  * del PDF y texto del correo. Puras y sin reloj (la fecha de hoy llega como parámetro).
  *
  * Este fichero NO importa nada: `apps/evidencias/scripts/construir.ts` lo convierte en `ReglasEvidencias` (un
@@ -9,7 +9,7 @@
 
 export const DOMINIO = 'escolagarona.com';
 export const CURSOS = ['4au', '5au', '6au'] as const;
-export const CARPETA_RAIZ = "Evidéncies d'aprenentatge";
+export const CARPETA_RAIZ = "Evidéncies d’aprenentatge";
 
 /** Límites (bytes). La foto va dentro del PDF; el audio se guarda aparte en Drive. */
 export const LIMITES = { pdf: 8_000_000, audio: 15_000_000, enviosPorHora: 20 };
@@ -42,26 +42,26 @@ export interface Tipo {
   /** Título de la ficha. */
   titulo: string;
   /** Documento del centro donde va la evidencia. */
-  documento: "Carpeta d'aprenentatge" | 'Itinerari personalizat';
+  documento: "Carpeta d’aprenentatge" | 'Itinerari personalizat';
   trabajo: Campo[];
   reflexiones: Campo[];
 }
 
-const CA = "Carpeta d'aprenentatge";
+const CA = "Carpeta d’aprenentatge";
 const IP = 'Itinerari personalizat';
 const FOTO: Campo = { id: 'foto', k: 'foto', l: 'Fòto deth tòn trabalh' };
 const FOTO_OPCIONAL: Campo = { ...FOTO, opcional: true };
 const ESTRELLAS: Campo = { id: 'stars', k: 'estrellas', l: 'Grad de satisfaccion' };
-const ERROR_OPCIONAL: Campo = { id: 'err', k: 'area', l: "Qué è aprés d'un error?", opcional: true };
+const ERROR_OPCIONAL: Campo = { id: 'err', k: 'area', l: 'Qué è aprés d’un error?', opcional: true };
 const EN_EQUIPO = { campo: 'mode', distintoDe: 'Individuau' };
 
 export const TIPOS: Tipo[] = [
   {
     id: 'projecte', nombre: 'Projècte', titulo: 'Projècte', documento: CA,
     trabajo: [
-      { id: 'tit', k: 'texto', l: 'Nòm deth projècte', ayuda: "Exemple: Projècte dera Val d'Aran", max: 70 },
-      { id: 'n', k: 'numero', l: 'Fiche n.º', ayuda: 'Pòs hèr ua fiche nava cada còp qu’aprenes quauquarren nau.' },
-      { id: 'mode', k: 'opcion', l: 'Coma trabalhes?', opciones: MODOS },
+      { id: 'tit', k: 'texto', l: 'Nòm deth projècte', ayuda: "Exemple: Projècte dera Val d’Aran", max: 70 },
+      { id: 'n', k: 'numero', l: 'Numèro de ficha', ayuda: 'Pòs hèr ua ficha naua cada còp qu’aprenes quauquarren nau.' },
+      { id: 'mode', k: 'opcion', l: 'Com trabalhes?', opciones: MODOS },
       { id: 'comp', k: 'texto', l: 'Es tòns companhs', max: 90, cuando: EN_EQUIPO },
       FOTO,
     ],
@@ -69,8 +69,8 @@ export const TIPOS: Tipo[] = [
       { id: 'saber', k: 'area', l: 'Qué volem saber?' },
       { id: 'fet', k: 'area', l: 'Qué è hèt?' },
       { id: 'apres', k: 'area', l: 'Qué è aprés?' },
-      { id: 'coop', k: 'area', l: 'Coma auem trabalhat amassa?', cuando: EN_EQUIPO },
-      { id: 'ara', k: 'area', l: 'E ara, qué vòs saber?' },
+      { id: 'coop', k: 'area', l: 'Com auem trabalhat amassa?', cuando: EN_EQUIPO },
+      { id: 'ara', k: 'area', l: 'E ara, qué voi saber?' },
       ESTRELLAS,
     ],
   },
@@ -82,10 +82,10 @@ export const TIPOS: Tipo[] = [
       FOTO,
     ],
     reflexiones: [
-      { id: 'q1', k: 'area', l: "Coma m'è planificat?" },
-      { id: 'q2', k: 'area', l: "Qué ei çò que mès m'a costat en procès d'elaboracion?" },
-      { id: 'q3', k: 'area', l: "Qué ei çò que mens m'a costat en procès d'elaboracion?" },
-      { id: 'q4', k: 'area', l: 'Ès orgulhós/a (capinaut/a) damb era tua creacion finau? Per qué?' },
+      { id: 'q1', k: 'area', l: 'Com m’è organizat?' },
+      { id: 'q2', k: 'area', l: 'Qué m’a costat mès pendent eth procès d’elaboracion?' },
+      { id: 'q3', k: 'area', l: 'Qué m’a costat mens pendent eth procès d’elaboracion?' },
+      { id: 'q4', k: 'area', l: 'Ès orgulhós o orgulhosa dera tua creacion finau? Per qué?' },
       ERROR_OPCIONAL,
       ESTRELLAS,
     ],
@@ -93,15 +93,15 @@ export const TIPOS: Tipo[] = [
   {
     id: 'prepauses', nombre: 'Prepauses scientifiques', titulo: 'Prepausa scientifica', documento: CA,
     trabajo: [
-      { id: 'ci', k: 'texto', l: "Centre d'interès", max: 70 },
-      { id: 'prob', k: 'area', l: 'Era situacion problèma', ayuda: 'Quin problèma o quina pregunta auíem de resòlver?', max: 260 },
+      { id: 'ci', k: 'texto', l: 'Centre d’interès', max: 70 },
+      { id: 'prob', k: 'area', l: 'Era situacion problèma', ayuda: 'Quin problèma auíem de resòlver o a quina pregunta auíem de respóner?', max: 260 },
       FOTO,
     ],
     reflexiones: [
       { id: 'abans', k: 'area', l: 'Qué sabia abans?' },
-      { id: 'fet', k: 'area', l: 'Qué è hèt entà trobar era solucion?', ayuda: "Pensa ena caisha d'aprenentatge e enes activitats." },
+      { id: 'fet', k: 'area', l: 'Qué è hèt entà trobar era solucion?', ayuda: 'Pensa ena caisha d’aprenentatge e enes activitats que as hèt.' },
       { id: 'apres', k: 'area', l: 'Qué è aprés?' },
-      { id: 'servis', k: 'area', l: "Entà qué me servís çò qu'è aprés?" },
+      { id: 'servis', k: 'area', l: 'Entà qué me servís çò qu’è aprés?' },
       ERROR_OPCIONAL,
       ESTRELLAS,
     ],
@@ -110,16 +110,16 @@ export const TIPOS: Tipo[] = [
     id: 'experts', nombre: 'Expèrts en lengües', titulo: 'Expèrts en lengües', documento: IP,
     trabajo: [
       { id: 'lang', k: 'opcion', l: 'Lengua', opciones: LENGUAS },
-      { id: 'area', k: 'multi', l: 'Qué as trabalhat?', ayuda: 'Pòs triar mès d’un.', opciones: ASPECTOS_LENGUA },
+      { id: 'area', k: 'multi', l: 'Qué as trabalhat?', ayuda: 'Pòs triar mès d’ua opcion.', opciones: ASPECTOS_LENGUA },
       { id: 'tit', k: 'texto', l: 'Títol deth trabalh' },
       FOTO_OPCIONAL,
       { id: 'audio', k: 'audio', l: 'Àudio', opcional: true },
     ],
     reflexiones: [
       { id: 'fet', k: 'area', l: 'Qué è hèt?' },
-      { id: 'voc', k: 'area', l: "Paraules o expressions naues qu'è aprés", ayuda: 'Separa-les damb comes.', max: 200 },
-      { id: 'cost', k: 'area', l: "Qué m'a costat mès?" },
-      { id: 'milh', k: 'area', l: 'Coma ac poderia milhorar?' },
+      { id: 'voc', k: 'area', l: 'Paraules o expressions naues qu’è aprés', ayuda: 'Separa-les damb comes.', max: 200 },
+      { id: 'cost', k: 'area', l: 'Qué m’a costat mès?' },
+      { id: 'milh', k: 'area', l: 'Com ac poiria milhorar?' },
       ESTRELLAS,
     ],
   },
@@ -214,16 +214,16 @@ export function cursoEscolar(iso: string): string {
 
 export const MSG = {
   tipo: 'Tria un tipe de trabalh.',
-  nom: 'Escriu nòm e cognom.',
+  nom: 'Escriu eth nòm e es cognòms.',
   curs: 'Tria eth tòn cors.',
   data: 'Era data non ei corrècta.',
-  prof: "Eth correu deth mèstre a d'èster de l'escòla.",
-  texto: "Escriu-ac.",
-  area: 'Respon aguesta pregunta.',
+  prof: 'Eth correu deth mèstre o dera mèstra a d’èster dera escòla.',
+  texto: 'Escriu-ac.',
+  area: 'Respon ad aguesta pregunta.',
   opcion: 'Tria ua opcion.',
-  massaLong: 'Ei massa long.',
+  massaLong: 'Eth tèxte ei massa long.',
   numero: 'Escriu un nombre.',
-  foto: 'Ajusta ua fòto deth tòn trabalh.',
+  foto: 'Ahig ua fòto deth tòn trabalh.',
 };
 
 /**
@@ -311,7 +311,7 @@ const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;',
 
 export function asuntoCorreo(f: Ficha): string {
   const t = tipoDe(f.tipo);
-  return `Evidéncia d'aprenentatge · ${t ? t.nombre : ''} · ${f.nom}`;
+  return `Evidéncia d’aprenentatge · ${t ? t.nombre : ''} · ${f.nom}`;
 }
 
 /** Cuerpo HTML del correo (el PDF va adjunto; la carpeta de Drive es del centro y el alumno no la ve). */
@@ -320,9 +320,9 @@ export function cuerpoCorreo(f: Ficha, enlaces: { audio?: string } = {}): string
   const [d, m, a] = [f.data.slice(8, 10), f.data.slice(5, 7), f.data.slice(0, 4)];
   const linea = (s: string) => `<p style="margin:0 0 10px">${s}</p>`;
   return [
-    linea(`Bon dia ${esc(f.nom.split(' ')[0] ?? '')},`),
-    linea(`Aciu as era tua evidéncia de <b>${esc(t ? t.nombre : '')}</b> (${esc(t ? t.documento : '')}) deth ${d}/${m}/${a}. Era fiche en PDF va adjunta e tanben ei guardada en dossièr dera escòla.`),
-    enlaces.audio ? linea(`Er àudio: <a href="${esc(enlaces.audio)}">escotar</a>.`) : '',
+    linea(`Bon dia, ${esc(f.nom.split(' ')[0] ?? '')},`),
+    linea(`Aciu as era tua evidéncia de <b>${esc(t ? t.nombre : '')}</b> (${esc(t ? t.documento : '')}) deth ${d}/${m}/${a}. T’enviam era ficha en PDF coma archiu adjunt. Tanben ei sauvada en dossièr dera escòla.`),
+    enlaces.audio ? linea(`<a href="${esc(enlaces.audio)}">Escota er àudio</a>.`) : '',
     linea('Escòla Garona'),
   ].join('');
 }

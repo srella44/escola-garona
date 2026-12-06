@@ -1,5 +1,5 @@
 /*
- * Evidéncies d'aprenentatge · servidor (Google Apps Script, ADR 0023).
+ * Evidéncies d’aprenentatge · servidor (Google Apps Script, ADR 0023).
  *
  * Web app publicada «Ejecutar como: yo» (la cuenta del centro, dueña de la carpeta de Drive y remitente de los
  * correos) y «Quién tiene acceso: cualquier usuario de escolagarona.com». Así Google identifica al alumno
@@ -21,7 +21,7 @@ function doGet() {
   t.correu = usuari_();
   t.domini = domini_();
   return t.evaluate()
-    .setTitle("Evidéncies d'aprenentatge")
+    .setTitle("Evidéncies d’aprenentatge")
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -40,10 +40,10 @@ function include_(nom) {
 // oxlint-disable-next-line no-unused-vars -- entrada de Apps Script
 function pujarAudio(ficha, audio) {
   var ctx = preparar_(ficha);
-  if (!ctx.ficha.audio) throw new Error("Aguest tipe de fiche non a àudio.");
+  if (!ctx.ficha.audio) throw new Error('Aguest tipe de ficha non admet àudio.');
   var bytes = Utilities.base64Decode(String((audio && audio.b64) || ''));
   var mime = String((audio && audio.mime) || '');
-  if (!R.audioAceptado(mime, bytes.length)) throw new Error("Er àudio non se pòt guardar (format o mida). Màxim 15 MB.");
+  if (!R.audioAceptado(mime, bytes.length)) throw new Error('Non s’a pogut sauvar er àudio. Revisa eth format der archiu o era sua mida. Màxim: 15 MB.');
   var carpeta = carpetaAlumne_(ctx.ficha, ctx.correu);
   var fitxer = carpeta.createFile(Utilities.newBlob(bytes, mime, R.nombreArchivo(ctx.ficha, R.extensionAudio(mime))));
   var public_ = true;
@@ -72,7 +72,7 @@ function enviarFitxa(ficha, pdfB64, audioId) {
   var audioUrl = '';
   if (audioId) {
     var audio = DriveApp.getFileById(String(audioId));
-    if (!dinsCarpeta_(audio, carpeta)) throw new Error("Er àudio non ei deth tòn dossièr.");
+    if (!dinsCarpeta_(audio, carpeta)) throw new Error('Er àudio non ei deth tòn dossièr.');
     audioUrl = 'https://drive.google.com/file/d/' + audio.getId() + '/view';
   }
   var pdf = carpeta.createFile(Utilities.newBlob(bytes, 'application/pdf', R.nombreArchivo(ctx.ficha)));
@@ -112,12 +112,12 @@ function avui_() {
 /** Identifica, limita y valida. Devuelve la ficha normalizada y el correo del alumno. */
 function preparar_(fichaCruda) {
   var correu = usuari_();
-  if (!correu) throw new Error("Entra damb eth tòn compte de l'escòla (@" + domini_() + ').');
+  if (!correu) throw new Error('Entra damb eth tòn compde dera escòla (@' + domini_() + ').');
   limitar_(correu);
   var ficha = R.normalizarFicha(fichaCruda || {});
   var errors = R.validarFicha(ficha, { hoy: avui_(), dominio: domini_() });
   var claus = Object.keys(errors);
-  if (claus.length) throw new Error('Revisa era fiche: ' + errors[claus[0]]);
+  if (claus.length) throw new Error('Revisa era ficha: ' + errors[claus[0]]);
   return { ficha: ficha, correu: correu };
 }
 

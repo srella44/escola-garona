@@ -23,7 +23,7 @@ describe('fichas válidas de los 4 tipos', () => {
   });
   it('los cuatro tipos tienen tipo de documento y estrellas', () => {
     expect(TIPOS.map((t) => t.id)).toEqual(['projecte', 'scenaris', 'prepauses', 'experts']);
-    expect(TIPOS.filter((t) => t.documento === "Carpeta d'aprenentatge").map((t) => t.id)).toEqual(['projecte', 'prepauses']);
+    expect(TIPOS.filter((t) => t.documento === 'Carpeta d’aprenentatge').map((t) => t.id)).toEqual(['projecte', 'prepauses']);
     for (const t of TIPOS) expect(t.reflexiones.some((c) => c.k === 'estrellas')).toBe(true);
   });
 });
@@ -56,8 +56,8 @@ describe('validación', () => {
   });
   it('textos demasiado largos y respuestas vacías', () => {
     const e = validarFicha(base('scenaris', { ...SCENARIS, act: 'x'.repeat(91), q1: '', q2: 'ok' }), { hoy: HOY });
-    expect(e).toEqual({ act: 'Ei massa long.', q1: 'Respon aguesta pregunta.', q2: 'Respon aguesta pregunta.' });
-    expect(validarFicha(base('scenaris', { ...SCENARIS, q3: 'x'.repeat(381) }), { hoy: HOY }).q3).toBe('Ei massa long.');
+    expect(e).toEqual({ act: 'Eth tèxte ei massa long.', q1: 'Respon ad aguesta pregunta.', q2: 'Respon ad aguesta pregunta.' });
+    expect(validarFicha(base('scenaris', { ...SCENARIS, q3: 'x'.repeat(381) }), { hoy: HOY }).q3).toBe('Eth tèxte ei massa long.');
   });
   it('número de ficha del proyecto: 1 a 999', () => {
     expect(validarFicha(base('projecte', { ...PROJECTE, n: '0' }), { hoy: HOY }).n).toBeTruthy();
@@ -127,13 +127,13 @@ describe('Drive, nombres y correo', () => {
   });
   it('asunto y cuerpo del correo escapan lo que escribe el alumno', () => {
     const f = base('scenaris', SCENARIS, { nom: 'Aina <b>Serra</b>' });
-    expect(asuntoCorreo(f)).toBe("Evidéncia d'aprenentatge · Scenaris · Aina <b>Serra</b>");
+    expect(asuntoCorreo(f)).toBe('Evidéncia d’aprenentatge · Scenaris · Aina <b>Serra</b>');
     const html = cuerpoCorreo(f, { audio: 'https://drive.google.com/file/d/y/view' });
-    expect(html).toContain('Bon dia Aina,');
+    expect(html).toContain('Bon dia, Aina,');
     expect(html).toContain('06/12/2026');
-    expect(html).toContain('escotar');
+    expect(html).toContain('Escota er àudio');
     expect(html).not.toContain('<b>Serra');
-    expect(cuerpoCorreo(f)).not.toContain('escotar');
+    expect(cuerpoCorreo(f)).not.toContain('Escota er àudio');
   });
 });
 

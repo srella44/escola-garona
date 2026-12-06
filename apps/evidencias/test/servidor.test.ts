@@ -97,12 +97,12 @@ beforeEach(() => {
 describe('identidad y validación en el servidor', () => {
   it('solo cuentas del centro', () => {
     entorno.usuario = 'algu@gmail.com';
-    expect(() => ctx.enviarFitxa(FICHA, PDF, null)).toThrow(/compte de l'escòla/);
+    expect(() => ctx.enviarFitxa(FICHA, PDF, null)).toThrow(/compde dera escòla/);
     entorno.usuario = '';
-    expect(() => ctx.enviarFitxa(FICHA, PDF, null)).toThrow(/compte de l'escòla/);
+    expect(() => ctx.enviarFitxa(FICHA, PDF, null)).toThrow(/compde dera escòla/);
   });
   it('rechaza una ficha que no cumple las reglas, aunque la página la deje pasar', () => {
-    expect(() => ctx.enviarFitxa({ ...FICHA, v: { ...FICHA.v, sc: 'Inventat' } }, PDF, null)).toThrow(/Revisa era fiche/);
+    expect(() => ctx.enviarFitxa({ ...FICHA, v: { ...FICHA.v, sc: 'Inventat' } }, PDF, null)).toThrow(/Revisa era ficha/);
     expect(() => ctx.enviarFitxa({ ...FICHA, foto: false }, PDF, null)).toThrow(/fòto/);
     expect(() => ctx.enviarFitxa({ ...FICHA, prof: 'algu@gmail.com' }, PDF, null)).toThrow(/mèstre/);
   });
@@ -119,7 +119,7 @@ describe('Drive y correo', () => {
   it('crea raíz › curso escolar › curso › alumno, guarda el PDF y lo envía al alumno y al maestro', () => {
     const r = ctx.enviarFitxa(FICHA, PDF, null) as { enviat: boolean; correus: string[] };
     const raiz = entorno.raiz!;
-    expect(raiz.nombre).toBe("Evidéncies d'aprenentatge");
+    expect(raiz.nombre).toBe('Evidéncies d’aprenentatge');
     expect(entorno.props.CARPETA_ARREL).toBe(raiz.id);
     const alumno = raiz.hijas[0].hijas[0].hijas[0];
     expect([raiz.hijas[0].nombre, raiz.hijas[0].hijas[0].nombre, alumno.nombre]).toEqual(['2026-27', '5au', 'Aina Serra Bonet']);
@@ -165,7 +165,7 @@ describe('audio con QR', () => {
     expect(entorno.raiz!.hijas[0].hijas[0].hijas[0].ficheros[0].compartir).toBe('DOMAIN_WITH_LINK');
   });
   it('rechaza audio en tipos sin audio, formatos raros y audios de otra carpeta', () => {
-    expect(() => ctx.pujarAudio(FICHA, AUDIO)).toThrow(/non a àudio/);
+    expect(() => ctx.pujarAudio(FICHA, AUDIO)).toThrow(/non admet àudio/);
     expect(() => ctx.pujarAudio(EXPERTS, { mime: 'application/zip', b64: AUDIO.b64 })).toThrow(/àudio/);
     const a = ctx.pujarAudio(EXPERTS, AUDIO) as { id: string };
     entorno.usuario = 'nil.riu@escolagarona.com';
