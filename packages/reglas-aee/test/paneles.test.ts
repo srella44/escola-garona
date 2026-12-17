@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   agendaMonitor, anularCobros, cifrasInscripcion, avanzarLiquidaciones, cobrarConceptos, conceptosPendientes, deudaVencida, familiasConDeuda,
-  guardarLista, liquidacionesPorHacer, marcarSesion, mesMonitor, pagoSesion, plantilla, resumenLiquidacion, saldoConcepto, tareasAdmin,
+  estadoLista, estadoPase, guardarLista, liquidacionesPorHacer, marcarSesion, mesMonitor, pagoSesion, plantilla, resumenLiquidacion, saldoConcepto, tareasAdmin,
   validarSubstituciones, type Actor, type EstadoAee, type Resultado,
 } from '../src/index';
 import { ADMIN, AHORA_DEMO, estadoInicial } from '../src/semilla';
@@ -29,6 +29,28 @@ describe('«Ara»: la clase de ahora sin elegir actividad', () => {
     const cambios = Object.fromEntries(plantilla(s, s.sesiones.find(x => x.id === id)!).map(p => [p.alumno.id, 'PRESENT' as const]));
     const s2 = ok(guardarLista(s, id, cambios, mon('m-aina'), AHORA_DEMO));
     expect(agendaMonitor(s2, 'm-aina', AHORA_DEMO).foco?.fase).toBe('hecha');
+  });
+  it('un pase parcial sigue en curso, pendiente de administración y recuperable al día siguiente', () => {
+    const ses = agendaMonitor(s, 'm-pau', AHORA_DEMO).foco!.ses;
+    const filas = plantilla(s, ses);
+    const monPau = mon('m-pau');
+    const uno = filas[0].alumno.id;
+    const parcial = ok(guardarLista(s, ses.id, { [uno]: 'ABSENT' }, monPau, AHORA_DEMO));
+    expect(estadoLista(parcial, ses, AHORA_DEMO)).toBe('Lista passada'); // Criterio histórico de informes.
+    expect(estadoPase(parcial, ses, AHORA_DEMO)).toBe('Lista parciau');
+    expect(agendaMonitor(parcial, monPau.id, AHORA_DEMO).foco).toMatchObject({ ses: { id: ses.id }, fase: 'en-curso' });
+    expect(tareasAdmin(parcial, AHORA_DEMO).listasHoy).toContainEqual(ses);
+    const manana = { fecha: '2026-11-27', hora: '08:00' };
+    expect(agendaMonitor(parcial, monPau.id, manana).listasPendientes).toContainEqual(ses);
+    const resto = Object.fromEntries(filas.slice(1).map(f => [f.alumno.id, 'PRESENT' as const]));
+    const completa = ok(guardarLista(parcial, ses.id, resto, monPau, AHORA_DEMO));
+    expect(estadoPase(completa, ses, AHORA_DEMO)).toBe('Lista passada');
+    expect(agendaMonitor(completa, monPau.id, manana).listasPendientes).not.toContainEqual(ses);
+    expect(tareasAdmin(completa, AHORA_DEMO).listasHoy).not.toContainEqual(ses);
+    const quitar = ok(guardarLista(completa, ses.id, { [uno]: 'Pendent' }, monPau, AHORA_DEMO));
+    expect(estadoPase(quitar, ses, AHORA_DEMO)).toBe('Lista parciau');
+    expect(estadoPase(quitar, { ...ses, tipo: 'Cancelada' }, AHORA_DEMO)).toBe('Anullada');
+    expect(estadoPase(quitar, ses, { ...AHORA_DEMO, hora: '08:00' })).toBe('Futura');
   });
   it('lista las clases pasadas sin lista y las próximas, solo del monitor', () => {
     const a = agendaMonitor(s, 'm-marta', AHORA_DEMO);

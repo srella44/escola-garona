@@ -16,7 +16,9 @@ export function puedePasarLista(_s: EstadoAee, ses: Sesion, actor: Actor, ahora:
   return { ok: true, motivo: '' };
 }
 
-export function plantilla(s: EstadoAee, ses: Sesion): { alumno: Alumno; estado: EstadoAsistencia; prueba: boolean }[] {
+/** La agenda usa inscripciones y pruebas de alumnado no archivado, sin cargar fichas.
+ * La asistencia previa siempre conserva al alumno, incluso tras archivar su ficha. */
+export function miembrosLista(s: Pick<EstadoAee, 'temporada' | 'inscripciones' | 'asistencias' | 'pruebas'>, ses: Sesion) {
   const cubre = (i: Inscripcion) => i.inicio <= ses.fecha && ses.fecha <= i.fin &&
     (i.actividadId === ses.actividadId || (i.actividadId === PACK_ID && s.temporada.config.packIncluye.includes(ses.actividadId)));
   const ids = new Set(s.inscripciones.filter(cubre).map(i => i.alumnoId));
@@ -24,6 +26,11 @@ export function plantilla(s: EstadoAee, ses: Sesion): { alumno: Alumno; estado: 
   for (const a of previas) ids.add(a.alumnoId);
   const pruebas = new Set(s.pruebas.filter(p => p.sesionId === ses.id && p.estado !== 'Anullada').map(p => p.alumnoId));
   for (const id of pruebas) ids.add(id);
+  return { ids, previas, pruebas };
+}
+
+export function plantilla(s: EstadoAee, ses: Sesion): { alumno: Alumno; estado: EstadoAsistencia; prueba: boolean }[] {
+  const { ids, previas, pruebas } = miembrosLista(s, ses);
   return [...ids]
     .map(id => alumno(s, id))
     .filter((a): a is Alumno => !!a && (!a.archivado || previas.some(p => p.alumnoId === a.id)))
@@ -112,4 +119,17 @@ export function estadoLista(s: EstadoAee, ses: Sesion, ahora: Ahora): EstadoList
   if (ses.tipo === 'Cancelada') return 'Anullada';
   if (!sesionEmpezada(ses, ahora)) return 'Futura';
   return s.asistencias.some(a => a.sesionId === ses.id && a.estado !== 'Pendent') ? 'Lista passada' : 'Lista pendenta';
+}
+
+/** Avance del pase de lista. El criterio histórico de los informes (una marca) sigue en estadoLista. */
+export function estadoPase(s: EstadoAee, ses: Sesion, ahora: Ahora): EstadoLista | 'Lista parciau' {
+  const estado = estadoLista(s, ses, ahora);
+  if (estado !== 'Lista passada') return estado;
+  const marcados = s.asistencias.filter(a => a.sesionId === ses.id && a.estado !== 'Pendent').length;
+  return marcados < (ses.totalLista ?? plantilla(s, ses).length) ? 'Lista parciau' : estado;
+}
+
+export function faltaCompletar(s: EstadoAee, ses: Sesion, ahora: Ahora): boolean {
+  const pase = estadoPase(s, ses, ahora);
+  return pase === 'Lista pendenta' || pase === 'Lista parciau';
 }

@@ -1,4 +1,4 @@
-import { estadoLista, mesDe, mesesEntre, minF, pagoSesion, sesionesPrevistas, sumarDias } from '@garona/reglas-aee';
+import { estadoPase, mesDe, mesesEntre, minF, pagoSesion, sesionesPrevistas, sumarDias } from '@garona/reglas-aee';
 import { Carga } from '../carga';
 import { nombres, type Ruta } from '../comun';
 import { generarPendientes } from '../generacion';
@@ -29,6 +29,7 @@ async function agenda(ctx: Ctx) {
   await c.asistencias(ses.map(x => x.id));
   // Lo pendiente de resolver (de cualquier fecha) va siempre: la agenda lo cuenta y lo enseña aparte.
   const porResolver = await c.sesionesPorResolver();
+  await c.totalesLista();
   await c.liquidacionesMeses([...new Set([...mesesEntre(desde, fins), ...porResolver.map(x => mesDe(x.fecha))])]);
   const s = c.estado();
   const previstas = fins >= hoy ? sesionesPrevistas(s, desde < hoy ? hoy : desde, fins, ctx.ahora)
@@ -36,7 +37,7 @@ async function agenda(ctx: Ctx) {
   return json({
     desde, fins,
     sesiones: s.sesiones.filter(x => x.fecha >= desde && x.fecha <= fins && (!monitor || x.monitorId === monitor || x.titularId === monitor) && (!actividad || x.actividadId === actividad))
-      .map(x => ({ ...x, pago: pagoSesion(s, x), lista: estadoLista(s, x, ctx.ahora) })),
+      .map(x => ({ ...x, pago: pagoSesion(s, x), lista: estadoPase(s, x, ctx.ahora) })),
     previstas, liquidaciones: s.liquidaciones.filter(l => l.mes >= mesDe(desde) && l.mes <= mesDe(minF(fins, hoy))).map(l => ({ monitorId: l.monitorId, mes: l.mes, estado: l.estado })),
     ...nombres(s), ...instantanea(c, ctx.usuario!),
   });

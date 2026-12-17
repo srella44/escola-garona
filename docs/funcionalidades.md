@@ -242,3 +242,16 @@ Regla pura con tests (`packages/reglas-aee/test/final.test.ts`), servidor que va
 
 ## Scenaris · enlace con Tutoria solo para quien lo tiene activado (2026-12-04, ADR 0022)
 - «Enllaç damb Tutoria» (perfil) y la exportación solo para los docentes de la variable `TUTORIA_ENLLAC` del proyecto de Cloudflare; el resto del profesorado no ve el apartado ni puede crear ni usar una clave. Tests en `apps/scenaris/test/api/enllac.test.ts`.
+
+## AEE · pase de lista y administración en móvil (2026-12-17)
+- Se puede abrir la lista tocando la tarjeta de la clase en curso. Cada fila muestra el nombre completo y dos botones, «Present» y «Absent». Tocar de nuevo la opción marcada deja al alumno pendiente.
+- Una lista guardada a medias queda como «Lista parciau» y permite «Contunhar». El monitor y la administración la siguen viendo entre las tareas pendientes, también al día siguiente.
+- Al volver con cambios pendientes se puede guardar y salir, seguir editando o salir sin guardar. La lista muestra el progreso y mantiene la opción de deshacer.
+- La Consòla tiene accesos inferiores a «Familhes», «Crubar» y «Sessions». En cobros se leen los nombres completos y se desglosa la deuda de las fichas archivadas.
+- La agenda usa `estadoPase` y calcula el tamaño de las listas con marcas por lotes, sin enviar nuevas fichas. Los informes mantienen el criterio histórico de `estadoLista`. Se conservan las reglas de cobro y el esquema de datos.
+
+## Scenaris · inicio, evaluación y elección en móvil (2026-12-17)
+- En el inicio de dirección, «Gestion deth centre» separa los informes y las elecciones pendientes del centro de las tareas docentes personales. Permite ir al primer grupo pendiente, a los turnos o a la Consòla.
+- La rúbrica compacta muestra el progreso y permite saltar al próximo indicador pendiente. Los botones 1 a 4 de cada bloque solo rellenan los huecos. Se puede deshacer y consultar los descriptores.
+- La barra de la ficha se adapta al nombre del alumno. La evaluación por indicador admite nombres largos y los créditos ocupan menos espacio en el móvil.
+- Antes de confirmar la elección, el alumnado ve el escenario seleccionado y el aviso completo de que después necesitará ayuda para cambiarlo. El aviso también se asocia al botón para lectores de pantalla.

@@ -36,25 +36,26 @@ export function Creditos({ relleno = false }: { relleno?: boolean }) {
   }, [visible]);
   const complet = n === PASSES;
 
-  const texto = 'text-[11px] font-extrabold uppercase tracking-[0.12em] text-suau';
+  const texto = 'text-[10px] font-extrabold uppercase tracking-[0.06em] sm:text-[11px] sm:tracking-[0.1em] text-suau';
   return (
-    <footer ref={ref} className={`mt-8 rounded-t-[2rem] border-t-2 border-linha bg-sorelh-suau/70 ${relleno ? 'pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0' : 'pb-[env(safe-area-inset-bottom)]'}`}>
-      <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-4 px-4 py-6 text-center md:flex-row md:justify-between md:px-8 md:text-left">
-        <p className={`${texto} order-3 md:order-none`}>
+    <footer ref={ref} className={`mt-3 border-t-2 border-linha/70 bg-superficie/40 ${relleno ? 'mb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:mb-0' : 'pb-[env(safe-area-inset-bottom)]'}`}>
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-3 text-left sm:px-6 lg:px-8">
+        <p className={`${texto} order-3 min-w-0 flex-1 md:order-none md:flex-initial`}>
           © {new Date().getFullYear()} Prètzhèt Digitau · Val d’Aran
           <span className="block text-suau/70">{DEMO ? `Scenaris v${VERSION} · demo` : `Scenaris v${VERSION}`}</span>
         </p>
-        <span className="creditos-pastilha order-1 inline-flex items-center gap-2.5 rounded-full border-2 border-linha bg-superficie py-1 pr-1 pl-4 md:order-none"
+        <span className="creditos-pastilha order-1 inline-flex items-center gap-1.5 rounded-full border border-linha bg-superficie py-0.5 pr-0.5 pl-2.5 md:order-none"
           role="img" aria-label={complet ? 'Prètzhèt: 4 de 4, avalorat' : `Prètzhèt: ${n} de 4`}>
-          <span className="text-sm font-black text-tinta" aria-hidden>Prètzhèt</span>
-          <span aria-hidden className={`passa-lista inline-flex min-h-9 min-w-[4.75rem] items-center justify-center gap-1 rounded-full px-3 text-[13px] font-black tabular-nums ${complet ? 'complet bg-ok text-white' : 'bg-linha text-suau'}`}>
+          <span className="text-xs font-black text-tinta" aria-hidden>Prètzhèt</span>
+          <span aria-hidden className={`passa-lista inline-flex min-h-7 min-w-14 items-center justify-center gap-1 rounded-full px-2 text-xs font-black tabular-nums ${complet ? 'complet bg-ok text-white' : 'bg-linha text-suau'}`}>
             {n}/{PASSES}{complet && <span className="text-sm">✓</span>}
           </span>
         </span>
-        <div className="order-2 flex items-center gap-2.5 md:order-none">
-          <span className={texto}>Desvolopat per</span>
-          <img src={logoPretzhet} alt="Prètzhèt Digitau" width={452} height={202} className={`firma h-10 w-auto ${visible ? 'firmant' : ''}`} loading="lazy" />
+        <div className="order-2 flex items-center justify-end gap-1 md:order-none md:gap-2">
+          <span className={`${texto} max-[440px]:sr-only`}>Desvolopat per</span>
+          <img src={logoPretzhet} alt="Prètzhèt Digitau" width={452} height={202} className={`firma h-8 w-auto ${visible ? 'firmant' : ''}`} loading="lazy" />
         </div>
+        <span aria-hidden className="order-2 basis-full md:hidden" />
         <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
           className={`${texto} order-4 min-h-11 hover:text-tinta md:order-none`}>Tornar naut ↑</button>
       </div>

@@ -1,5 +1,5 @@
 import {
-  agendaMonitor, candidatosSubstitucion, estadoLista, mesDe, mesEnviado, mesMonitor, minF, pagoSesion, sesionesDeMonitor, sumarDias, vigente,
+  agendaMonitor, candidatosSubstitucion, estadoPase, mesDe, mesEnviado, mesMonitor, minF, pagoSesion, sesionesDeMonitor, sumarDias, vigente,
 } from '@garona/reglas-aee';
 import { Carga, fila } from '../carga';
 import { nombres, type Ruta } from '../comun';
@@ -27,6 +27,7 @@ async function ara(ctx: Ctx) {
   await c.liquidacionesMeses([mes], u.id);
   // Alumnado de las clases de hoy (la tarjeta de «ahora» cuenta alumnos y presentes).
   for (const x of ses.filter(y => y.fecha === hoy && y.monitorId === u.id)) await c.plantillaDe(x.id);
+  await c.totalesLista();
   const s = estadoVisible(c.estado(), u);
   const a = agendaMonitor(s, u.id, ctx.ahora);
   const m = mesMonitor(s, u.id, mes);
@@ -61,12 +62,13 @@ async function mesMonitorRuta(ctx: Ctx) {
   await c.asistencias(ses.map(x => x.id));
   await c.liquidacionesMeses([mes], u.id);
   await c.asignacionesDeMonitor(u.id);
+  await c.totalesLista();
   const s = estadoVisible(c.estado(), u);
   const m = mesMonitor(s, u.id, mes);
   const propias = new Set(s.asignaciones.filter(x => x.monitorId === u.id && vigente(x.desde, x.hasta, ctx.ahora.fecha)).map(x => x.actividadId));
   return json({
     mes, bloqueado: mesEnviado(s, u.id, mes),
-    sesiones: sesionesDeMonitor(s, u.id, mes).map(x => ({ ...x, lista: estadoLista(s, x.ses, ctx.ahora), pago: pagoSesion(s, x.ses) })),
+    sesiones: sesionesDeMonitor(s, u.id, mes).map(x => ({ ...x, lista: estadoPase(s, x.ses, ctx.ahora), pago: pagoSesion(s, x.ses) })),
     resumen: { ...m.r, liq: undefined }, enEspera: m.enEspera, estimadoEspera: m.estimadoEspera,
     companhs: candidatosSubstitucion(s, u.id).map(x => ({ id: x.id, nombre: x.nombre })),
     activitatsExtra: s.actividades.filter(a => propias.has(a.id)).map(a => ({ id: a.id, nombre: a.nombre })),

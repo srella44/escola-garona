@@ -25,16 +25,19 @@ export function resolverVista(v: Vista, r: Roles): Vista {
 }
 
 /** Pestaña de la barra inferior: una pantalla o, `cajon`, el cajón «Mès» con las secciones de la Consòla. */
-export interface PestanaBarra { id: 'inici' | 'mies' | 'consola' | 'mas'; t: string; v?: Vista; consola?: boolean; cajon?: boolean }
+export interface PestanaBarra { id: 'inici' | 'mies' | 'consola' | 'familhes' | 'sessions' | 'mas'; t: string; v?: Vista; consola?: boolean; cajon?: boolean }
 
 /**
  * Barra inferior (móvil), con la acción del día en el centro, según la cara (roles de `rolesDeCara`):
  *  - monitor: Inici · [Passar lista] · Es mies classes
- *  - Consòla: Consòla · [Crubar] · Mès («Mès» solo lleva las secciones de la Consòla)
+ *  - Consòla: Consòla · Familhes · [Crubar] · Sessions · Mès («Mès» solo lleva las secciones de la Consòla)
  */
 export function barraInferior(r: Roles): { izquierda: PestanaBarra[]; derecha: PestanaBarra[] } {
   if (!r.admin) return { izquierda: [{ id: 'inici', t: 'Inici', v: 'ara' }], derecha: [{ id: 'mies', t: 'Es mies classes', v: 'mes' }] };
-  return { izquierda: [{ id: 'consola', t: 'Consòla', v: 'consola', consola: true }], derecha: [{ id: 'mas', t: 'Mès', cajon: true }] };
+  return {
+    izquierda: [{ id: 'consola', t: 'Consòla', v: 'consola', consola: true }, { id: 'familhes', t: 'Familhes', v: 'familhes' }],
+    derecha: [{ id: 'sessions', t: 'Sessions', v: 'sessions' }, { id: 'mas', t: 'Mès', cajon: true }],
+  };
 }
 
 /** Entradas de monitor de la barra lateral (encima de la línea): solo para quien da clases. */

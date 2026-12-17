@@ -44,6 +44,7 @@ async function inici(ctx: Ctx) {
   await c.sesionesRango(`${mesDe(hoy)}-01`, hoy);
   await c.liquidacionesMeses([...meses, mesDe(hoy)]);
   await c.finanzasTemporada();
+  await c.totalesLista();
   const s = c.estado();
   const t = tareasAdmin(s, ctx.ahora);
   const alumno = (id: string) => s.alumnos.find(a => a.id === id);

@@ -99,14 +99,18 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
   // API: solo la página que ha mandado el servidor (con sus totales); demo: todo el estado.
   const ids = extra.ids as string[] | undefined;
   // ~460 familias: deudas, socios y actividades con índices por alumno (una pasada), no una búsqueda por fila.
-  const filas = useMemo(() => {
+  const { filas, deudaArchivada } = useMemo(() => {
     const porId = new Map(estado.alumnos.map(a => [a.id, a]));
     const base = ids ? ids.map(id => porId.get(id)).filter((a): a is NonNullable<typeof a> => !!a) : estado.alumnos;
     const deudas = deudasVencidas(estado, ahora);
     const socios = new Set(estado.socios.filter(x => x.temporadaId === estado.temporada.id && x.socio).map(x => x.alumnoId));
     const acts = new Map<string, string[]>();
     for (const i of estado.inscripciones) if (i.estado === 'Actiu') acts.set(i.alumnoId, [...(acts.get(i.alumnoId) ?? []), i.actividadId]);
-    return base.map(a => ({ a, deuda: deudas.get(a.id) ?? 0, socio: socios.has(a.id), acts: acts.get(a.id) ?? [] }));
+    // El total de Consòla incluye las archivadas. Aquí se desglosan aunque la página esté filtrada.
+    return {
+      filas: base.map(a => ({ a, deuda: deudas.get(a.id) ?? 0, socio: socios.has(a.id), acts: acts.get(a.id) ?? [] })),
+      deudaArchivada: estado.alumnos.reduce((total, a) => a.archivado ? total + (deudas.get(a.id) ?? 0) : total, 0),
+    };
   }, [estado, ahora, ids]);
   const cuenta = (extra.cuentas as { deute: number; socis: number; archivadi: number } | undefined)
     ?? { deute: filas.filter(x => x.deuda > 0 && !x.a.archivado).length, socis: filas.filter(x => x.socio).length, archivadi: filas.filter(x => x.a.archivado).length };
@@ -119,7 +123,7 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
     .filter(x => !texto || normalizar(`${x.a.nombre} ${x.a.clase}`).includes(normalizar(texto)))
     .sort((x, y) => (filtro === 'deute' ? y.deuda - x.deuda : 0) || x.a.nombre.localeCompare(y.a.nombre));
   const r = (extra.resumen as ReturnType<typeof resumenCobros> | undefined) ?? resumenCobros(estado);
-  const vencido = (extra.vencido as number | undefined) ?? filas.reduce((t, x) => t + x.deuda, 0);
+  const vencido = (extra.vencido as number | undefined) ?? filas.reduce((t, x) => t + (x.a.archivado && !pasada ? 0 : x.deuda), 0);
   const exportar = () => { fuente.exportarCsv(lista.map(x => x.a.id)).catch(() => {}); };
   const grupos = (extra.grops as string[] | undefined) ?? [...new Set(estado.alumnos.map(a => a.clase))].sort(compararClases);
   // Agrupada por clase en el orden de la escuela. Sin buscar ni filtrar, los grupos empiezan cerrados (22
@@ -151,6 +155,9 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
       )}
       <section aria-label="Crubaments dera temporada" className="rounded-2xl border border-linha bg-superficie p-4">
         <p><span className="text-2xl font-bold tracking-tight">{euros(vencido)}</span> <span className="text-sm text-suau">de deute vençut</span></p>
+        {!pasada && deudaArchivada > 0 && (
+          <p className="mt-0.5 text-xs font-semibold text-suau">Archivadi · {euros(deudaArchivada)} · Totau · {euros(vencido + deudaArchivada)}</p>
+        )}
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-fons" role="progressbar" aria-label="Crubat dera temporada" aria-valuenow={Math.round((r.cobrado / Math.max(1, r.previsto)) * 100)} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full bg-ok" style={{ width: `${(r.cobrado / Math.max(1, r.previsto)) * 100}%` }} />
         </div>
@@ -183,7 +190,7 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
       )}
 
       {/* Por clase (I3 A… 6au C, «Sense classa» al final): cabecera con la clase y cuántos alumnos; dentro, una
-          línea por familia (también a 390 px): nombre, deuda y «Crubar». Grupo, actividades y socio, al desplegar. */}
+          fila por familia, con el importe debajo del nombre en móvil. Grupo, actividades y socio, al desplegar. */}
       <Lista etiqueta={`${lista.length} familhes`} testid="lista-familhes">
         {porClase.map(g => {
           const gAb = grupoAbierto(g.clase);
@@ -204,10 +211,12 @@ function ListaFamilias({ filtro, setFiltro, texto, setTexto, pagina, setPagina, 
                       <li key={a.id}>
                         <div className="flex items-center gap-1 pr-3">
                           <button onClick={() => setAbierta(ab ? null : a.id)} aria-expanded={ab} aria-label={`${a.nombre}${deuda > 0 ? ` · ${euros(deuda)}` : ' · ath dia'}`}
-                            className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left ${ab ? 'bg-fons' : ''}`}>
-                            <Avatar nombre={a.nombre} tono="marca" />
-                            <span className="min-w-0 flex-1 truncate font-semibold">{a.nombre}</span>
-                            {deuda > 0 ? <b className="shrink-0 text-sm">{euros(deuda)}</b> : <span className="shrink-0 text-xs font-bold text-ok">Ath dia</span>}
+                            className={`flex min-h-16 min-w-0 flex-1 items-center gap-2 py-2 pl-2.5 text-left sm:gap-3 sm:pl-4 ${ab ? 'bg-fons' : ''}`}>
+                            <span className="hidden shrink-0 min-[360px]:block"><Avatar nombre={a.nombre} tono="marca" /></span>
+                            <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+                              <span className="min-w-0 flex-1 font-bold leading-snug [overflow-wrap:anywhere]">{a.nombre}</span>
+                              {deuda > 0 ? <b className="shrink-0 text-sm text-bosc tabular-nums">{euros(deuda)}</b> : <span className="shrink-0 text-xs font-bold text-ok">Ath dia</span>}
+                            </span>
                             <ChevronDown size={18} aria-hidden className={`shrink-0 text-suau transition-transform motion-reduce:transition-none ${ab ? 'rotate-180' : ''}`} />
                           </button>
                           {deuda > 0 && !a.archivado && !pasada && (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, ClipboardCheck, Hourglass, Pencil, Plus } from 'lucide-react';
 import {
-  ESTADO_PAGO_TXT, candidatosSubstitucion, estadoLista, euros, fechaTxt, horasTxt, mesDe, mesEnviado, mesTxt,
+  ESTADO_PAGO_TXT, candidatosSubstitucion, estadoPase, faltaCompletar, euros, fechaTxt, horasTxt, mesDe, mesEnviado, mesTxt,
   mesesEntre, minutosEntre, nombreActividad, nombreMonitor, sesionEmpezada, sesionesDeMonitor, mesMonitor,
   type EstadoLiq, type Sesion, type Actor,
 } from '@garona/reglas-aee';
@@ -106,8 +106,8 @@ function MonMesIn({ mes, setMes }: { mes: string; setMes: (m: string) => void })
                     : papel === 'cedida' ? <span className="text-sm text-suau">—</span>
                       : pago.estado === 'pagable' ? <span className="text-sm font-bold">{euros(pago.importe)}</span>
                         : <Etiqueta tono={pago.estado === 'refusada' ? 'error' : 'avis'}>{pago.estado === 'refusada' ? 'Refusada' : 'Per validar'}</Etiqueta>}
-                  {papel !== 'cedida' && ses.tipo !== 'Cancelada' && sesionEmpezada(ses, ahora) && estadoLista(estado, ses, ahora) === 'Lista pendenta' &&
-                    <span className="mt-0.5 block text-[11px] font-bold text-avis">sense lista</span>}
+                  {papel !== 'cedida' && faltaCompletar(estado, ses, ahora) &&
+                    <span className="mt-0.5 block text-[11px] font-bold text-avis">{estadoPase(estado, ses, ahora) === 'Lista parciau' ? 'Lista parciau' : 'sense lista'}</span>}
                 </span>
               </button>
             </li>
@@ -128,12 +128,12 @@ function HojaSesion({ ses, actor, cerrar, lista, corregir }: { ses: Sesion; acto
   const fila = sesionesDeMonitor(estado, actor.id, mesDe(ses.fecha)).find(x => x.ses.id === ses.id);
   const editable = ses.plaza !== null && ses.titularId === actor.id && !mesEnviado(estado, actor.id, mesDe(ses.fecha));
   const puedeLista = ses.monitorId === actor.id && ses.tipo !== 'Cancelada' && sesionEmpezada(ses, ahora);
-  const el = estadoLista(estado, ses, ahora);
+  const el = estadoPase(estado, ses, ahora);
   return (
     <Modal titulo={nombreActividad(estado, ses.actividadId)} onCerrar={cerrar}
       pie={(puedeLista || editable) && <>
         {editable && <Boton variante="secundario" onClick={corregir}><Pencil size={16} aria-hidden /> Corregir</Boton>}
-        {puedeLista && <Boton onClick={lista}><ClipboardCheck size={16} aria-hidden /> {el === 'Lista passada' ? 'Revisar lista' : 'Passar lista'}</Boton>}
+        {puedeLista && <Boton onClick={lista}><ClipboardCheck size={16} aria-hidden /> {el === 'Lista parciau' ? 'Contunhar' : el === 'Lista passada' ? 'Revisar lista' : 'Passar lista'}</Boton>}
       </>}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt className="text-suau">Dia</dt><dd className="font-semibold">{fechaTxt(ses.fecha)} · {ses.inicio}–{ses.fin} ({horasTxt(ses.minutos)})</dd>

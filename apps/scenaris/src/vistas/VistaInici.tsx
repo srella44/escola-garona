@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, CheckCircle2, ChevronRight, PartyPopper, PencilLine, Users } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronRight, FileCheck2, ListChecks, PartyPopper, PencilLine, Radio, Shield, Users } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
 import {
   abierta, agrupar, alumnoDe, claseDeAlumno, leerModo, ordenTrabajo, rutaEvaluar, rutaGrupo, trimCorto, trimestreDe,
 } from '../componentes/comun';
 import { ChipEtapa, PastillaEsc, varEsc } from '../componentes/Escenario';
 import {
-  bajaVigente, docente, esResponsable, fechaCorta,
+  bajaVigente, docente, esDireccion, esResponsable, fechaCorta, pendientesConsola, pl,
   escenario, listaY, momentoDocente, type Escenario,
 } from '@garona/reglas-escenarios';
 import { useDatos } from '../datos';
@@ -16,7 +16,7 @@ import { tareasDocente, type Tarea } from '../componentes/Tareas';
  * Inici: responde a «¿qué toca ahora?». Una tarjeta grande «Ara» que sabe en qué momento del curso estamos
  * (elegir escenario, evaluar con rúbrica, aportar al texto del 2.º trimestre) y lleva en un toque al siguiente
  * alumno o indicador; debajo, «Per hèr»: como mucho 4 tareas y «Veir totes». Igual para todo el profesorado
- * (también la dirección, que imparte escenarios); la gestión está en «Mès › Consòla».
+ * (también la dirección, que imparte escenarios). Dirección recibe además un resumen separado del centro.
  */
 
 export function VistaInici() {
@@ -47,8 +47,9 @@ export function VistaInici() {
         </p>
       )}
       <Ara m={m} otras={tareas.length} />
+      {esDireccion(yo) && <Centro />}
 
-      <section>
+      {(tareas.length > 0 || !esDireccion(yo)) && <section>
         <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
           <h2 className="text-lg font-black">Per hèr</h2>
           {tareas.length > 4 && (
@@ -66,8 +67,8 @@ export function VistaInici() {
                 <button type="button" onClick={() => ir(t.r)} className="flex min-h-16 w-full items-center gap-3 rounded-3xl border-2 border-linha bg-superficie px-3 py-2 text-left hover:border-blau/30">
                   {t.icono}
                   <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-extrabold">{t.t}</span><ChipEtapa etapa={t.etapa} /></span>
-                    <span className="block truncate text-xs font-semibold text-suau">{t.d}</span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1"><span className="font-extrabold leading-tight [overflow-wrap:anywhere]">{t.t}</span><ChipEtapa etapa={t.etapa} /></span>
+                    <span className="mt-1 block text-xs font-semibold text-suau">{t.d}</span>
                   </span>
                   <ChevronRight size={18} className="shrink-0 text-suau" />
                 </button>
@@ -75,8 +76,50 @@ export function VistaInici() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
     </div>
+  );
+}
+
+/** Accesos de la dirección, separados de los avisos personales de cada docente. */
+function Centro() {
+  const { estado } = useDatos();
+  const { ir } = useSesion();
+  const { informes, eleccions } = pendientesConsola(estado);
+  const primero = informes[0];
+  const clases = new Set(eleccions.map(x => x.claseId)).size;
+  const turno = eleccions[0];
+  return (
+    <section aria-label="Gestion deth centre" data-testid="inici-centre">
+      <button type="button" onClick={() => ir({ v: 'consola' })} className="mb-1 flex min-h-11 w-full items-center gap-1.5 rounded-xl px-1 text-left hover:bg-superficie">
+        <Shield size={20} className="text-blau" aria-hidden />
+        <span className="flex-1 text-base font-black min-[360px]:text-lg">Gestion deth centre</span>
+        <span className="text-sm font-extrabold text-blau">Consòla</span>
+        <ChevronRight className="text-blau" size={18} aria-hidden />
+      </button>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" onClick={() => ir({ v: 'cInformes', trimestreId: primero?.trimestreId, claseId: estado.alumnos.find(a => a.id === primero?.alumnoId)?.claseId })}
+          className="flex min-h-16 items-center gap-3 rounded-3xl border-2 border-linha bg-superficie p-3 text-left hover:border-blau/40">
+          <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${primero ? 'bg-avis-suau text-avis' : 'bg-ok-suau text-ok'}`}><FileCheck2 size={22} aria-hidden /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-black">Informes deth centre</span>
+            <span className={`block text-sm font-bold ${primero ? 'text-avis' : 'text-ok'}`}>{primero ? `${pl(informes.length, 'informe', 'informes')} entà revisar` : 'Arren entà revisar'}</span>
+          </span>
+          <ChevronRight className="shrink-0 text-suau" size={18} aria-hidden />
+        </button>
+        <button type="button" onClick={() => ir(turno ? { v: 'eleccions', claseId: turno.claseId, turnoId: turno.turno.id } : { v: 'cWeb' })}
+          className="flex min-h-16 items-center gap-3 rounded-3xl border-2 border-linha bg-superficie p-3 text-left hover:border-blau/40">
+          <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${turno ? 'bg-avis-suau text-avis' : 'bg-blau-suau text-blau'}`}>
+            {turno ? <ListChecks size={22} aria-hidden /> : <Radio size={22} aria-hidden />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-black">{turno ? 'Assignar scenaris' : 'Torns'}</span>
+            <span className={`block text-sm font-bold ${turno ? 'text-avis' : 'text-suau'}`}>{turno ? `${pl(clases, 'classa', 'classes')} damb alumnes sense scenari` : 'Web der alumnat'}</span>
+          </span>
+          <ChevronRight className="shrink-0 text-suau" size={18} aria-hidden />
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -109,8 +152,9 @@ function Ara({ m, otras }: { m: ReturnType<typeof momentoDocente>; otras: number
     accion = { t: 'Assignar scenaris', r: { v: 'eleccions', claseId: m.claseId, turnoId: m.turno.id } };
   } else {
     // Sin nada que evaluar ni elegir, pero con otras tareas (informes…): no decir «tot al dia».
-    titulo = otras ? 'Arren entà avalorar ara' : 'As tot al dia!';
-    meta = otras ? `Te demoren ${otras} ${otras === 1 ? 'tasca' : 'tasques'} en «Per hèr».` : 'Non te demore arren pendent. Bon trabalh!';
+    titulo = otras || esDireccion(yo) ? 'Arren entà avalorar ara' : 'As tot al dia!';
+    meta = otras ? `Te demoren ${otras} ${otras === 1 ? 'tasca' : 'tasques'} en «Per hèr».`
+      : esDireccion(yo) ? 'Es tues tasques de docent, ath dia.' : 'Non te demore arren pendent. Bon trabalh!';
   }
   if (m.tipo === 'eleccions') icono = <span style={varEsc({ color: '#ff8a1f' })} className="esc-icono inclinat-d grid size-14 shrink-0 place-items-center rounded-[22px]" aria-hidden><Users size={28} /></span>;
   else if (m.tipo === 'aldia') icono = <span style={varEsc({ color: '#21a366' })} className="esc-icono inclinat-d grid size-14 shrink-0 place-items-center rounded-[22px]" aria-hidden><PartyPopper size={28} /></span>;

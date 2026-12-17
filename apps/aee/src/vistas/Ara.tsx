@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarDays, ChevronRight, CircleCheckBig, Clock, Sun, UserRoundCog, Users, Wallet } from 'lucide-react';
 import {
-  DIAS, MESES, diaSemana, euros, fechaTxt, horasTxt, mesDe, nombreActividad, nombreMonitor, plantilla, agendaMonitor, mesMonitor,
+  DIAS, MESES, diaSemana, estadoPase, euros, fechaTxt, horasTxt, mesDe, nombreActividad, nombreMonitor, plantilla, agendaMonitor, mesMonitor,
   type Sesion, type FaseClase,
 } from '@garona/reglas-aee';
 import { ConPantalla, useDatos } from '../datos';
@@ -36,7 +36,7 @@ export function SaludoInicio() {
  * (móvil) o dos (tableta apaisada y escritorio): la clase de ahora en la tarjeta «Ara» del color de la actividad
  * (o un vacío amable con la próxima si hoy no hay clase), el resto de hoy y «Per hèr» (solo tareas de monitor:
  * listas por pasar y sus substituciones); al lado, el mes y las próximas clases. «Passar lista» es el botón
- * grande de la barra (no se repite aquí).
+ * grande de la barra. La tarjeta abre directamente su propia clase.
  */
 export function Ara() {
   return <ConPantalla p={{ p: 'ara' }}><AraIn /></ConPantalla>;
@@ -67,12 +67,15 @@ function BloqueMonitor() {
       {resto.length > 0 && (
         <Seccion titulo="Aué tanben" n={resto.length}>
           <ul className="divide-y divide-linha">
-            {resto.map(({ ses, fase }) => (
-              <li key={ses.id}>
-                <FilaClase ses={ses} detalle={FASE[fase].t(ses)} tono={FASE[fase].tono}
-                  accion={fase === 'mas-tarde' ? undefined : fase === 'hecha' ? 'Revisar' : 'Passar'} onClick={() => abrirLista(ses.id)} />
-              </li>
-            ))}
+            {resto.map(({ ses, fase }) => {
+              const parcial = estadoPase(estado, ses, ahora) === 'Lista parciau';
+              return (
+                <li key={ses.id}>
+                  <FilaClase ses={ses} detalle={parcial ? 'Lista parciau' : FASE[fase].t(ses)} tono={parcial ? 'avis' : FASE[fase].tono}
+                    accion={fase === 'mas-tarde' ? undefined : parcial ? 'Contunhar' : fase === 'hecha' ? 'Revisar' : 'Passar'} onClick={() => abrirLista(ses.id)} />
+                </li>
+              );
+            })}
           </ul>
         </Seccion>
       )}
@@ -95,9 +98,10 @@ function PerHerMonitor() {
   return (
     <Seccion titulo="Per hèr" n={n || undefined} id="per-her-monitor">
       <ul className="divide-y divide-linha" data-testid="per-her-monitor">
-        {a.listasPendientes.slice(0, max).map(ses => (
-          <li key={ses.id}><FilaClase ses={ses} fecha detalle={`Lista pendenta · ${DIAS[diaSemana(ses.fecha)]} · ${ses.inicio}–${ses.fin}`} accion="Passar" onClick={() => abrirLista(ses.id)} /></li>
-        ))}
+        {a.listasPendientes.slice(0, max).map(ses => {
+          const pase = estadoPase(estado, ses, ahora);
+          return <li key={ses.id}><FilaClase ses={ses} fecha detalle={`${pase} · ${DIAS[diaSemana(ses.fecha)]} · ${ses.inicio}–${ses.fin}`} accion={pase === 'Lista parciau' ? 'Contunhar' : 'Passar'} onClick={() => abrirLista(ses.id)} /></li>;
+        })}
         {a.listasPendientes.length > max && <li className="px-4 py-2.5 text-xs text-suau">E {a.listasPendientes.length - max} listes mès en «Es mies classes».</li>}
         {subs.map(p => (
           <li key={p.clave} className="flex min-h-16 items-center gap-3 px-3 py-2.5">
@@ -121,11 +125,13 @@ function PerHerMonitor() {
 
 /**
  * Tarjeta «Ara» (como la de Scenaris): fondo suave del color de la actividad, su inicial en una pastilla girada,
- * la hora, el grupo y, cuando la lista ya está abierta, la barra de lo marcado. Solo informa: la lista se pasa
- * con el botón «Passar lista» de la barra.
+ * la hora, el grupo y, desde el inicio de la clase, un botón que cubre la tarjeta y abre esa lista.
  */
 function TarjetaAra({ ses, fase }: { ses: Sesion; fase: FaseClase }) {
   const { estado, ahora } = useDatos();
+  const { abrirLista } = useNav();
+  const parcial = estadoPase(estado, ses, ahora) === 'Lista parciau';
+  const accion = parcial ? 'Contunhar' : fase === 'hecha' ? 'Revisar' : 'Passar lista';
   const act = estado.actividades.find(x => x.id === ses.actividadId);
   const filas = plantilla(estado, ses);
   const aProva = filas.filter(f => f.prueba).length;
@@ -133,7 +139,7 @@ function TarjetaAra({ ses, fase }: { ses: Sesion; fase: FaseClase }) {
   const presentes = filas.filter(f => f.estado === 'PRESENT').length;
   const nombre = nombreActividad(estado, ses.actividadId);
   return (
-    <section className="ara rounded-[1.75rem] p-4 sm:p-5" style={varCss('--act', colorActividad(ses.actividadId))} aria-label="Classa d’ara">
+    <section className="ara relative rounded-[1.75rem] p-4 sm:p-5" style={varCss('--act', colorActividad(ses.actividadId))} aria-label="Classa d’ara">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="ara-eyebrow flex items-center gap-2 text-[11.5px] font-black uppercase tracking-[0.1em]">
           <span className="relative flex size-2" aria-hidden>
@@ -142,7 +148,7 @@ function TarjetaAra({ ses, fase }: { ses: Sesion; fase: FaseClase }) {
           </span>
           {ROTULO[fase]}
         </p>
-        <Etiqueta tono={FASE[fase].tono}>{FASE[fase].t(ses)}</Etiqueta>
+        <Etiqueta tono={parcial ? 'avis' : FASE[fase].tono}>{parcial ? 'Lista parciau' : FASE[fase].t(ses)}</Etiqueta>
       </div>
       <div className="mt-3 flex items-center gap-3.5">
         <span className="ara-icono inclinat-d grid size-14 shrink-0 place-items-center rounded-[22px] text-2xl font-black" aria-hidden>{nombre.charAt(0)}</span>
@@ -173,6 +179,13 @@ function TarjetaAra({ ses, fase }: { ses: Sesion; fase: FaseClase }) {
             </div>
           </div>
         )}
+      {fase !== 'mas-tarde' && (
+        <button type="button" onClick={() => abrirLista(ses.id)} aria-label={`${accion} · ${nombre} · ${ses.inicio}`}
+          className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-bosc px-3 text-sm font-bold text-white after:absolute after:inset-0 after:rounded-[1.75rem] hover:bg-bosc-fosc">
+          {accion}
+          <span className="flex items-center gap-1">{parcial && `${filas.length - marcados} ${filas.length - marcados === 1 ? 'pendent' : 'pendents'}`}<ChevronRight size={18} aria-hidden /></span>
+        </button>
+      )}
     </section>
   );
 }
@@ -217,9 +230,9 @@ export function FilaClase({ ses, detalle, tono, accion, onClick, fecha = false }
       <span className="min-w-0 flex-1">
         <b className="flex items-center gap-1.5 text-[15px]">
           <span className="punt-act size-2 shrink-0 rounded-full" style={varCss('--act', colorActividad(ses.actividadId))} aria-hidden />
-          <span className="truncate">{nombreActividad(estado, ses.actividadId)}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{nombreActividad(estado, ses.actividadId)}</span>
         </b>
-        <span className="mt-0.5 block truncate text-xs text-suau">{tono ? <Etiqueta tono={tono}>{detalle}</Etiqueta> : detalle}</span>
+        <span className="mt-0.5 block text-xs text-suau [&>span]:whitespace-normal">{tono ? <Etiqueta tono={tono}>{detalle}</Etiqueta> : detalle}</span>
       </span>
       {accion
         ? <span className="inline-flex min-h-10 shrink-0 items-center gap-0.5 rounded-xl bg-bosc-suau pl-3 pr-2 text-sm font-bold text-bosc">{accion}<ChevronRight size={16} aria-hidden /></span>

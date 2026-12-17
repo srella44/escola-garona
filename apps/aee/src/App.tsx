@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
-import { CalendarDays, ClipboardCheck, HandCoins, House, Menu, Shield, X, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, HandCoins, House, Menu, Shield, Users, X, type LucideIcon } from 'lucide-react';
 import { agendaMonitor, type Actor } from '@garona/reglas-aee';
 import { ConPantalla, DatosProvider, hoyInicial, useApp } from './datos';
 import { fuente } from './fuente';
@@ -201,10 +201,10 @@ function Marco() {
 
   /*
    * Barra inferior (móvil), como la de Scenaris, según la cara (`barraInferior`): monitor «Inici · [Passar lista] ·
-   * Es mies classes»; Consòla «Consòla · [Crubar] · Mès» («Mès» abre el cajón con las secciones de la Consòla).
+   * Es mies classes»; Consòla «Consòla · Familhes · [Crubar] · Sessions · Mès» («Mès» abre el cajón con las secciones de la Consòla).
    */
   const { izquierda, derecha } = barraInferior(roles);
-  const ICONO: Record<PestanaBarra['id'], LucideIcon> = { inici: House, mies: CalendarDays, consola: Shield, mas: Menu };
+  const ICONO: Record<PestanaBarra['id'], LucideIcon> = { inici: House, mies: CalendarDays, consola: Shield, familhes: Users, sessions: CalendarDays, mas: Menu };
   const columnas = izquierda.length + derecha.length + 1;
   const itemAbajo = (it: PestanaBarra) => {
     const Icono = ICONO[it.id];
@@ -215,7 +215,7 @@ function Marco() {
         </button>
       );
     }
-    const on = it.consola ? consola : actual === it.v;
+    const on = it.consola ? consola && actual !== 'familhes' && actual !== 'sessions' : actual === it.v;
     return (
       <button key={it.id} type="button" onClick={() => nav.ir(it.v!)} aria-current={on ? 'page' : undefined} style={it.consola ? varCss('--g', COLOR_CONSOLA) : undefined}
         className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${on ? (it.consola ? 'tinta-g' : 'text-bosc') : it.consola ? 'tinta-g' : 'text-suau hover:text-tinta'}`}>
@@ -327,7 +327,7 @@ function InterruptorCara({ cara, cambiar }: { cara: Cara; cambiar: (c: Cara) => 
     <div role="group" aria-label="Cara dera app" data-testid="interruptor-cara" className="ml-auto flex shrink-0 rounded-2xl bg-superficie p-1 ring-1 ring-linha sm:ml-2">
       {opciones.map(o => (
         <button key={o.c} type="button" aria-pressed={cara === o.c} onClick={() => cambiar(o.c)}
-          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-extrabold transition motion-reduce:transition-none ${cara === o.c ? o.on : 'text-suau hover:text-tinta'}`}>
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[13px] font-extrabold transition motion-reduce:transition-none ${cara === o.c ? o.on : 'text-suau hover:text-tinta'}`}>
           <o.icono size={15} aria-hidden className="hidden sm:inline" />{o.t}
         </button>
       ))}

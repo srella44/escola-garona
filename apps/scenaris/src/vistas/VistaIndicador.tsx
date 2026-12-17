@@ -76,8 +76,8 @@ export function VistaIndicador({ ruta }: { ruta: RutaIndicador }) {
       <div className="sticky top-16 z-30 -mx-4 border-b-2 border-linha bg-fons/95 px-3 pt-2 pb-2 backdrop-blur lg:-mx-8 lg:px-6">
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Tornar" onClick={tornar} className="grid size-11 shrink-0 place-items-center rounded-2xl border-2 border-linha bg-superficie hover:bg-fons"><ArrowLeft size={20} /></button>
-          <div className="min-w-0 flex-1 leading-tight">
-            <h1 className="flex min-w-0 items-center gap-1.5 text-[17px] font-black"><span className="truncate">{esc?.nombre ?? '—'} · Torn {g.turno}</span><ChipEtapa etapa={g.etapa} /></h1>
+          <div className="min-w-[5rem] flex-1 leading-tight">
+            <h1 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[17px] font-black"><span className="[overflow-wrap:anywhere]">{esc?.nombre ?? '—'} · Torn {g.turno}</span><ChipEtapa etapa={g.etapa} /></h1>
             <p className="truncate text-xs font-semibold text-suau">{tri.nombre} · {parts.length} {parts.length === 1 ? 'alumne' : 'alumnes'} · {[...new Set(parts.map(p => claseDeAlumno(estado, p.alumnoId).nombre))].join(', ')}</p>
           </div>
           <PastillaEsc e={esc} mida="md" tono="fuerte" inclinada="d" />
@@ -108,10 +108,10 @@ export function VistaIndicador({ ruta }: { ruta: RutaIndicador }) {
       </section>
       {niveles && <Descriptores ind={ind} nivel={niveles.nivel} onCerrar={() => setNiveles(null)} />}
 
-      <div className="flex items-center gap-2 px-0.5">
+      <div className="flex flex-wrap items-center gap-1.5 px-0.5">
         {vaciosBloque && (
           <button type="button" onClick={bloque3} aria-label={`Tot eth blòc ${ind.bloque}: 3`}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ok px-4 text-sm font-black text-white hover:brightness-110">
+            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-ok px-2 text-[13px] min-[390px]:px-4 min-[390px]:text-sm font-black text-white hover:brightness-110">
             <Zap size={15} strokeWidth={2.4} /> Tot eth blòc a 3
           </button>
         )}
@@ -120,7 +120,7 @@ export function VistaIndicador({ ruta }: { ruta: RutaIndicador }) {
         guardarModo('alumne');
         const p = parts.filter(abierta).find(x => notasEditables(estado, yo, x)) ?? parts[0];
         reemplazar(p ? rutaEvaluar(estado, p, lista) : rutaGrupo(estado, yo, g, 'alumne'));
-      }} className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border-2 border-linha bg-superficie px-3 text-xs font-extrabold text-blau hover:bg-fons">
+      }} className="inline-flex min-h-11 items-center gap-1 rounded-2xl border-2 border-linha bg-superficie px-1.5 text-xs min-[390px]:px-3 font-extrabold text-blau hover:bg-fons">
         <UserRound size={15} /> Per alumne
       </button>
       </div>
@@ -131,10 +131,10 @@ export function VistaIndicador({ ruta }: { ruta: RutaIndicador }) {
           const editable = notasEditables(estado, yo, p);
           const ini = a.nombre.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
           return (
-            <li key={p.id} className="flex items-center gap-2 py-2 pr-2 pl-2.5">
-              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-fons text-[11px] font-black text-suau">{ini}</span>
-              <span className="min-w-0 flex-1 leading-tight">
-                <span className="block truncate text-[14.5px] font-extrabold">{a.nombre}</span>
+            <li key={p.id} className="flex flex-wrap items-center gap-2 px-2.5 py-2 max-[369px]:[&>div]:w-full max-[369px]:[&>div]:justify-between">
+              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-fons text-[11px] min-[370px]:max-[440px]:hidden font-black text-suau">{ini}</span>
+              <span className="min-w-[5rem] flex-1 leading-tight">
+                <span className="block text-[14.5px] font-extrabold [overflow-wrap:anywhere]">{a.nombre}</span>
                 {!editable && (
                   <span className="flex items-center gap-1 text-[11px] font-bold text-suau">
                     <Lock size={11} /> {p.estado === 'ABSENT' ? 'Absència' : p.estado === 'Acabada' ? 'Acabada' : 'Sonque consulta'}
