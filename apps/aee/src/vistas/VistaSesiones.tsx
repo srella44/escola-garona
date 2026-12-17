@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CalendarX, Check, ChevronLeft, ChevronRight, ClipboardList, Download, Plus, X } from 'lucide-react';
 import {
-  ESTADO_PAGO_TXT, candidatosSubstitucion, diaSemana, estadoLista, euros, fechaTxt, horasTxt,
+  ESTADO_PAGO_TXT, candidatosSubstitucion, diaSemana, estadoPase, euros, fechaTxt, horasTxt,
   mesCerrado, mesDe, mesTxt, mesesEntre, nombreActividad, nombreMonitor, pagoSesion,
   sesionEmpezada, sesionesPrevistas, sumarDias, type EstadoAee, type Sesion, type SesionPrevista,
 } from '@garona/reglas-aee';
@@ -129,7 +129,7 @@ function FilaSesionAdmin({ ses, onClick }: { ses: Sesion; onClick: () => void })
   const { estado, ahora } = useDatos();
   const p = pagoSesion(estado, ses);
   const e = estadoSesion(estado, ses);
-  const sinLista = ses.tipo !== 'Cancelada' && sesionEmpezada(ses, ahora) && estadoLista(estado, ses, ahora) === 'Lista pendenta';
+  const pase = estadoPase(estado, ses, ahora);
   return (
     <button onClick={onClick} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-fons">
       <ChipHora hora={ses.inicio} />
@@ -138,7 +138,7 @@ function FilaSesionAdmin({ ses, onClick }: { ses: Sesion; onClick: () => void })
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-suau">
           <span>{nombreMonitor(estado, ses.monitorId)}{ses.substitucion ? ` per ${nombreMonitor(estado, ses.titularId)}` : ''}</span>
           {e && <Etiqueta tono={e.tono}>{e.t}</Etiqueta>}
-          {sinLista && <span className="font-bold text-avis">sense lista</span>}
+          {(pase === 'Lista pendenta' || pase === 'Lista parciau') && <span className="font-bold text-avis">{pase === 'Lista parciau' ? pase : 'sense lista'}</span>}
         </span>
       </span>
       <span className="shrink-0 text-sm font-bold">{p.estado === 'pagable' ? (p.importe === null ? <Etiqueta tono="avis">Sense tarifa</Etiqueta> : euros(p.importe)) : ''}</span>
@@ -198,10 +198,11 @@ function HojaSesionAdminIn({ ses, cerrar, estado, ahora, hacer, versio, abrirLis
   // Con algo por resolver, «Validar»/«Aprovar» es la acción principal y «Sauvar cambis» pasa a secundaria.
   const pendiente = p.estado === 'pendent-validacion' || p.estado === 'pendent-aprovacion';
   const lista = ses.tipo !== 'Cancelada' && sesionEmpezada(ses, ahora);
+  const pase = estadoPase(estado, ses, ahora);
   return (
     <Modal titulo={nombreActividad(estado, ses.actividadId)} onCerrar={cerrar}
       pie={(editable || lista) && <>
-        {lista && <Boton variante="secundario" onClick={() => { cerrar(); abrirLista(ses.id); }}><ClipboardList size={16} aria-hidden /> {estadoLista(estado, ses, ahora) === 'Lista passada' ? 'Veir lista' : 'Passar lista'}</Boton>}
+        {lista && <Boton variante="secundario" onClick={() => { cerrar(); abrirLista(ses.id); }}><ClipboardList size={16} aria-hidden /> {pase === 'Lista parciau' ? 'Contunhar' : pase === 'Lista passada' ? 'Veir lista' : 'Passar lista'}</Boton>}
         {editable && <Boton variante={pendiente ? 'secundario' : 'primario'} disabled={quien === 'substitut' && !sub} onClick={guardar}>Sauvar cambis</Boton>}
       </>}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">

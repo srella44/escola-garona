@@ -29,11 +29,11 @@ export function FilaNotas({ valor, disabled, onPoner, forma, etiqueta, descripto
     onPoner(v);
   };
   const base = forma === 'gran'
-    ? 'relative grid h-14 place-items-center rounded-2xl text-lg font-black transition'
-    : 'relative grid size-10 shrink-0 place-items-center rounded-full text-[15px] font-black transition';
+    ? 'relative grid h-12 place-items-center sm:h-14 rounded-2xl text-lg font-black transition'
+    : 'relative grid size-11 shrink-0 place-items-center rounded-full text-[15px] font-black transition';
   return (
     <div role="group" aria-label={etiqueta}
-      className={forma === 'gran' ? 'grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-2 sm:max-w-md' : 'flex shrink-0 items-center gap-1'}>
+      className={forma === 'gran' ? 'grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-1 min-[370px]:gap-2 sm:max-w-md' : 'flex shrink-0 items-center gap-1'}>
       {VALORES.map(n => (
         <button key={n} type="button" disabled={disabled} aria-pressed={valor === n}
           title={descriptores ? descriptores[n - 1] : undefined}
@@ -47,8 +47,8 @@ export function FilaNotas({ valor, disabled, onPoner, forma, etiqueta, descripto
       <button type="button" disabled={disabled} aria-pressed={valor === 'NO'} aria-label="Non avalorat" title="Non avalorat"
         onClick={() => onPoner('NO')}
         className={forma === 'gran'
-          ? `nota nota-no h-14 rounded-2xl px-2 text-[11px] leading-tight font-extrabold disabled:cursor-default ${disabled && valor !== 'NO' ? 'opacity-45' : ''}`
-          : `nota nota-no grid size-9 shrink-0 place-items-center rounded-full text-sm font-black disabled:cursor-default ${disabled && valor !== 'NO' ? 'opacity-45' : ''}`}>
+          ? `nota nota-no h-12 rounded-2xl px-1 min-[375px]:px-2 sm:h-14 text-[11px] leading-tight font-extrabold disabled:cursor-default ${disabled && valor !== 'NO' ? 'opacity-45' : ''}`
+          : `nota nota-no grid size-11 shrink-0 place-items-center rounded-full text-sm font-black disabled:cursor-default ${disabled && valor !== 'NO' ? 'opacity-45' : ''}`}>
         {forma === 'gran' ? <span aria-hidden>Non<br />avalorat</span> : <span aria-hidden>–</span>}
       </button>
     </div>

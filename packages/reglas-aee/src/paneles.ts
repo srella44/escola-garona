@@ -1,4 +1,4 @@
-import { estadoLista, sesionEmpezada } from './asistencia';
+import { estadoPase, faltaCompletar, sesionEmpezada } from './asistencia';
 import { asignacionesVigentes } from './calendario';
 import { anularCobro, registrarCobro, revisarTarifas, saldoConcepto } from './familias';
 import { mesDe, mesesEntre, sumarDias } from './formato';
@@ -25,7 +25,7 @@ const viva = (x: Sesion) => x.tipo !== 'Cancelada' && x.aprobacion !== 'Refusada
 
 export function faseClase(s: EstadoAee, ses: Sesion, ahora: Ahora): FaseClase {
   if (!sesionEmpezada(ses, ahora)) return 'mas-tarde';
-  if (estadoLista(s, ses, ahora) === 'Lista passada') return 'hecha';
+  if (estadoPase(s, ses, ahora) === 'Lista passada') return 'hecha';
   return ses.fecha === ahora.fecha && ses.fin > ahora.hora ? 'en-curso' : 'lista-pendiente';
 }
 
@@ -43,7 +43,7 @@ export function agendaMonitor(s: EstadoAee, monitorId: string, ahora: Ahora, dia
   const foco = [...hoy].sort((a, b) => PRIORIDAD[a.fase] - PRIORIDAD[b.fase] || a.ses.inicio.localeCompare(b.ses.inicio))[0] ?? null;
   const desde = sumarDias(ahora.fecha, -14);
   const listasPendientes = s.sesiones
-    .filter(x => x.monitorId === monitorId && viva(x) && x.fecha >= desde && x.fecha < ahora.fecha && estadoLista(s, x, ahora) === 'Lista pendenta')
+    .filter(x => x.monitorId === monitorId && viva(x) && x.fecha >= desde && x.fecha < ahora.fecha && faltaCompletar(s, x, ahora))
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || a.inicio.localeCompare(b.inicio));
   const proximas: SesionPrevista[] = sesionesPrevistas(s, sumarDias(ahora.fecha, 1), sumarDias(ahora.fecha, dias), ahora)
     .filter(p => p.monitorId === monitorId);
@@ -170,7 +170,7 @@ export function tareasAdmin(s: EstadoAee, ahora: Ahora) {
   const pruebas: Prueba[] = s.pruebas.filter(p => p.estado === 'Pendent');
   // Revisadas: ya vistas, esperan la respuesta de la familia (se listan aparte, sin contar como tarea nueva).
   const pruebasRevisadas: Prueba[] = s.pruebas.filter(p => p.estado === 'Revisat').sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const listasHoy = s.sesiones.filter(x => x.fecha === ahora.fecha && viva(x) && estadoLista(s, x, ahora) === 'Lista pendenta');
+  const listasHoy = s.sesiones.filter(x => x.fecha === ahora.fecha && viva(x) && faltaCompletar(s, x, ahora));
   const configuracion: string[] = [];
   const sinTarifa = s.monitores.filter(m => m.activo && m.rol !== 'Administrador AEE' && m.tarifaHora === null);
   for (const m of sinTarifa) configuracion.push(`${m.nombre}: sense tarifa per ora.`);

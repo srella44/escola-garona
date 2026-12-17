@@ -1,4 +1,4 @@
-import type { EstadoAee, Temporada } from '@garona/reglas-aee';
+import { miembrosLista, type EstadoAee, type Temporada } from '@garona/reglas-aee';
 import {
   aActividad, aAjuste, aAlumno, aAsignacion, aAsistencia, aCobro, aConcepto, aHorario, aInscripcion, aLiquidacion, aMonitor, aNoLectivo, aPrueba,
   aSesion, aSocio, aSubstitucion, aTarifa, aTemporada,
@@ -202,6 +202,24 @@ export class Carga {
     if (!sesionIds.length) return this;
     this.poner('asistencias', (await filasEn(this.db, `SELECT * FROM assistencia WHERE sessio_id IN (?#)`, sesionIds)).map(aAsistencia));
     return this;
+  }
+  /** Solo para agendas, después de asistencias(). Dos consultas por lote, sin nombres ni
+   * una petición de plantilla por sesión. Únicamente los totales pasan a la instantánea. */
+  async totalesLista() {
+    const asistencias = this.de('asistencias');
+    const ids = [...new Set(asistencias.filter(a => a.estado !== 'Pendent').map(a => a.sesionId))];
+    if (!ids.length) return;
+    const inscripciones = (await filasEn(this.db,
+      `SELECT DISTINCT i.* FROM sessions s JOIN inscripcions i
+        ON i.inici <= s.data AND i.fi >= s.data AND (i.activitat_id = s.activitat_id OR i.pack = 1)
+       JOIN alumnes a ON a.id = i.alumne_id AND a.archivat = 0
+       WHERE i.temporada_id = ? AND i.estat <> 'Anullada' AND s.id IN (?#)`, ids, this.temporada.id)).map(aInscripcion);
+    const pruebas = (await filasEn(this.db,
+      `SELECT p.* FROM proves p JOIN alumnes a ON a.id = p.alumne_id AND a.archivat = 0 WHERE p.sessio_id IN (?#)`, ids)).map(aPrueba);
+    const datos = { temporada: this.temporada, inscripciones, pruebas, asistencias };
+    const conMarcas = new Set(ids);
+    this.poner('sesiones', this.de('sesiones').filter(s => conMarcas.has(s.id))
+      .map(s => ({ ...s, totalLista: miembrosLista(datos, s).ids.size })));
   }
   async versionDeLista(sesionId: string): Promise<string> {
     const r = await fila(this.db, `SELECT coalesce(max(modificat), '') AS v FROM assistencia WHERE sessio_id = ?`, sesionId);

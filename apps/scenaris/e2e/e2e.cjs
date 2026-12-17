@@ -399,6 +399,9 @@ async function main() {
       triat = (await tarjeta.locator('span.nom-esc').textContent()).trim();
       await tarjeta.click();
       await w.getByRole('list', { name: 'Pas 2 de 3' }).waitFor();
+      const avisoCambio = w.locator('#avis-eleccion');
+      await avisoCambio.waitFor();
+      if (!(await avisoCambio.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight))) throw new Error('aviso de elección recortado');
       await web.captura('confirma');
       await w.getByRole('region', { name: 'Confirmar era eleccion' }).getByRole('button', { name: 'Confirmar' }).click();
       const fet = w.getByRole('dialog', { name: 'Ja as triat!' });
@@ -465,6 +468,8 @@ async function main() {
       const grupo = m.getByRole('main').locator('li', { hasText: '1èr trim.' }).getByRole('button', { name: /^Avalorar / }).first();
       await grupo.click();
       await m.getByTestId('barra-rubrica').waitFor();
+      const orden = await m.getByRole('group', { name: /^Tot eth blòc / }).first().getByRole('button').allInnerTexts();
+      if (orden.join('') !== '1234') throw new Error('orden de las notas del bloque');
       const primero = m.getByRole('group', { name: /^Indicador / }).first();
       await primero.getByRole('button', { name: '4', exact: true }).click();
       await m.getByText('Se sauve sol.').waitFor();
@@ -1356,6 +1361,10 @@ async function main() {
         await inici(d);
         const vt = d.getByRole('button', { name: /^Veir totes/ });
         if (await vt.count()) await vt.click();
+        const centro = d.getByTestId('inici-centre');
+        await centro.getByRole('button', { name: /Informes deth centre/ }).waitFor();
+        await centro.getByRole('button', { name: /Assignar scenaris/ }).waitFor();
+        if (await t.getByTestId('inici-centre').count()) throw new Error('resumen del centro visible para una tutora');
         const perHer = await d.locator('main section:has(h2:text("Per hèr")) li').allInnerTexts();
         if (ajenas(perHer).length) throw new Error(`tarea de elección de otras clases en «Per hèr» de la dirección: ${ajenas(perHer).join(' | ')}`);
         if (!suyas.length && await d.getByRole('main').getByText(/^Revisar \d+ informes?$/).count()) throw new Error('informes de otras tutorías en «Per hèr» de la dirección');

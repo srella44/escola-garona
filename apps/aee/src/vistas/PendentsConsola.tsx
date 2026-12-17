@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { ConPantalla, useCerrarSiDesaparece, useDatos } from '../datos';
 import {
-  MESES, euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, resumenesMes, tareasAdmin,
+  MESES, estadoPase, euros, fechaTxt, frecuenciasDisponibles, horasTxt, mesDe, mesTxt, nombreActividad, nombreMonitor, resumenesMes, tareasAdmin,
 } from '@garona/reglas-aee';
 import { useNav } from '../App';
 import { Avatar, Boton, Etiqueta, Tesela, TXT_LIQ } from '../ui';
@@ -77,6 +77,8 @@ function ResumConsolaIn() {
   const mes = mesDe(ahora.fecha);
   const rs = resumenesMes(estado, mes);
   const deuda = t.familias.reduce((n, f) => n + f.pendiente, 0);
+  const archivadas = t.familias.filter(f => f.alumno.archivado).length;
+  const familias = pl(t.familias.length, 'familha', 'familhes') + (archivadas ? ` (${pl(archivadas, 'archivada', 'archivades')})` : '');
   // Todas las de hoy (también las propias de quien da clases: en la cara de la Consòla no se ve «Inici»).
   const listasHoy = t.listasHoy;
   const liqPend = (l: (typeof t.liquidaciones)[number]) => l.porEstado.Enviada.length + l.porEstado.Revisada.length + (l.mes < mes ? l.porEstado.Borrador.length : 0);
@@ -204,7 +206,7 @@ function ResumConsolaIn() {
     },
     t.familias.length > 0 && {
       id: 'deute', grupo: 'familhes', resumen: `${euros(deuda)} per crubar`, icono: HandCoins, etiqueta: 'Familhes damb deute',
-      titulo: `Crubar ${pl(t.familias.length, 'familha', 'familhes')} · ${euros(deuda)}`,
+      titulo: `Crubar ${familias} · ${euros(deuda)}`,
       detalle: enLinea(t.familias.map(f => f.alumno.nombre)),
       panel: (
         <>
@@ -212,8 +214,8 @@ function ResumConsolaIn() {
             {t.familias.slice(0, 5).map(({ alumno: a, pendiente }) => (
               <li key={a.id} className="flex min-h-14 items-center gap-3 px-4 py-2">
                 <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => ir('familhes', { alumnoId: a.id })}>
-                  <span className="block font-semibold">{a.nombre}</span>
-                  <span className="block text-xs text-suau">{a.clase} · <b className="text-tinta">{euros(pendiente)}</b></span>
+                  <span className="block font-semibold [overflow-wrap:anywhere]">{a.nombre}</span>
+                  <span className="block text-xs text-suau">{a.clase} · <b className="text-tinta">{euros(pendiente)}</b>{a.archivado && ' · archivat'}</span>
                 </button>
                 <Boton className="shrink-0 px-3" onClick={() => setCrubar(a.id)}>Crubar</Boton>
               </li>
@@ -226,8 +228,8 @@ function ResumConsolaIn() {
       ),
     },
     listasHoy.length > 0 && {
-      id: 'listes', grupo: 'classes', resumen: `${pl(listasHoy.length, 'lista', 'listes')} d’aué`, icono: ClipboardList, etiqueta: 'Listes d’aué sense passar',
-      titulo: listasHoy.length === 1 ? '1 lista d’aué sense passar' : `${listasHoy.length} listes d’aué sense passar`,
+      id: 'listes', grupo: 'classes', resumen: `${pl(listasHoy.length, 'lista', 'listes')} d’aué`, icono: ClipboardList, etiqueta: 'Listes d’aué per acabar',
+      titulo: listasHoy.length === 1 ? '1 lista d’aué per acabar' : `${listasHoy.length} listes d’aué per acabar`,
       detalle: listasHoy.length === 1
         ? `${corto(nombreActividad(estado, listasHoy[0].actividadId))} · ${nombreMonitor(estado, listasHoy[0].monitorId)}`
         : `${pl(listasHoy.length, 'classa', 'classes')}: ${enLinea(listasHoy.map(x => corto(nombreActividad(estado, x.actividadId))), 24)}`,
@@ -240,6 +242,7 @@ function ResumConsolaIn() {
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{nombreActividad(estado, x.actividadId)}</span>
                   <span className="block text-xs text-suau">{nombreMonitor(estado, x.monitorId)}{x.fin > ahora.hora ? ' · en cors' : ' · acabada'}</span>
+                  {estadoPase(estado, x, ahora) === 'Lista parciau' && <span className="block text-xs font-bold text-avis">Lista parciau</span>}
                 </span>
                 <ChevronRight size={16} className="shrink-0 text-suau" aria-hidden />
               </button>
@@ -349,7 +352,7 @@ function ResumConsolaIn() {
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="cifres">
       {cifras && <Tesela icono={Users} color="#18654c" titulo="Alumnes inscrits" valor={cifras.alumnes} nota={pl(cifras.inscripcions, 'inscripcion', 'inscripcions')} onClick={() => ir('familhes')} />}
       <Tesela icono={HandCoins} color="#9a5a00" titulo="Per crubar" valor={euros(deuda)} tono={deuda ? 'avis' : 'ok'}
-        nota={deuda ? pl(t.familias.length, 'familha', 'familhes') : 'Cap familha damb deute'} onClick={() => ir('familhes', { filtro: 'deute' })} />
+        nota={deuda ? familias : 'Cap familha damb deute'} onClick={() => ir('familhes', { filtro: 'deute' })} />
       <Tesela icono={PiggyBank} color="#0f7c86" titulo={`Crubat en ${nombreMes}`} valor={euros(crubado)} nota="Crubaments deth mes" onClick={() => ir('informes')} />
       <Tesela icono={CalendarDays} color="#2f5fb3" titulo={`Classes de ${nombreMes}`} valor={sesiones}
         nota={`${euros(rs.reduce((n, r) => n + r.total, 0))} monitors · Informes`} onClick={() => ir('informes')} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type TouchEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type TouchEvent } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, FileText, ListChecks, UserX } from 'lucide-react';
 import { useSesion, type Ruta } from '../sesion';
 import {
@@ -46,6 +46,18 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
   const doc = tri.modo === 'escrita' ? documentoDe(estado, alumnoId, trimestreId) : null;
   // Al llegar desde «Inici» o un grupo, bajar directo a la rúbrica o al texto (después del «volver arriba»).
   const zona = useRef<HTMLDivElement>(null);
+  const cabecera = useRef<HTMLDivElement>(null);
+  // Los nombres largos pueden ocupar más de una línea. La barra de progreso sigue bajo el nombre.
+  useLayoutEffect(() => {
+    const el = cabecera.current;
+    if (!el) return;
+    const medir = () => el.parentElement?.style.setProperty('--alto-ficha', `${el.offsetHeight}px`);
+    medir();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(medir);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const foco = ruta.foco && elegida?.id === ruta.partId ? elegida?.id : undefined;
   useEffect(() => {
     if (!foco) return;
@@ -84,11 +96,11 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
   return (
     <div className="space-y-3" onTouchStart={empezarToque} onTouchEnd={acabarToque}>
       {/* Cabecera fija: alumno y cambio rápido al anterior/siguiente de la lista (también deslizando). */}
-      <div className="sticky top-16 z-30 -mx-4 flex h-14 items-center gap-1 border-b-2 border-linha bg-fons/95 px-2 backdrop-blur lg:-mx-8 lg:px-6" data-testid="cabecera-ficha">
+      <div ref={cabecera} className="sticky top-16 z-30 -mx-4 flex min-h-14 items-center gap-1 border-b-2 border-linha bg-fons/95 px-2 backdrop-blur lg:-mx-8 lg:px-6" data-testid="cabecera-ficha">
         <button type="button" aria-label="Tornar" onClick={tornar} className="grid size-11 shrink-0 place-items-center rounded-2xl border-2 border-linha bg-superficie text-tinta hover:bg-fons"><ArrowLeft size={20} /></button>
         <div className="min-w-0 flex-1 pl-1 leading-tight">
-          <h1 className="truncate text-lg font-black">{a.nombre}</h1>
-          <p className="truncate text-xs font-semibold text-suau">{clase.nombre}{lista.length > 1 ? ` · ${pos + 1} de ${lista.length}` : ''}</p>
+          <h1 className="text-base leading-tight font-black [overflow-wrap:anywhere] min-[380px]:text-lg">{a.nombre}</h1>
+          <p className="text-xs font-semibold text-suau">{clase.nombre}{lista.length > 1 ? ` · ${pos + 1} de ${lista.length}` : ''}</p>
         </div>
         {lista.length > 1 && (
           <>
@@ -168,14 +180,16 @@ export function VistaFicha({ ruta }: { ruta: RutaFicha }) {
       )}
 
       {elegida && (
-        <div ref={zona} className="scroll-mt-[7.75rem] space-y-3">
-          <div className="flex items-center gap-2 px-1 text-sm">
-            <span className="min-w-0 truncate font-black">{escenario(estado, elegida.escenarioId)?.nombre} · Torn {elegida.turno}</span>
-            <ChipEtapa etapa={etapaDeParticipacion(estado, elegida)} />
-            <EstadoChip estado={elegida.estado} />
+        <div ref={zona} className="scroll-mt-[calc(4.25rem+var(--alto-ficha,3.5rem))] space-y-1.5">
+          <div className="flex items-center gap-1.5 px-0.5 text-sm">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span className="font-black leading-tight [overflow-wrap:anywhere] max-sm:w-full">{escenario(estado, elegida.escenarioId)?.nombre} · Torn {elegida.turno}</span>
+              <ChipEtapa etapa={etapaDeParticipacion(estado, elegida)} />
+              <EstadoChip estado={elegida.estado} />
+            </div>
             {(puedeEvaluar(estado, yo, elegida) || esTutorDe(estado, yo, clase.id)) && doc?.estado !== 'Validat' && !tri.cerrado && (
               <button type="button" onClick={() => absencia(elegida)}
-                className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-suau hover:bg-fons">
+                className="inline-flex min-h-11 max-w-[40%] items-center gap-1.5 rounded-xl px-1.5 text-xs font-bold text-suau hover:bg-fons">
                 <UserX size={15} /> {elegida.estado === 'ABSENT' ? 'Desmercar absència' : 'Absència'}
               </button>
             )}

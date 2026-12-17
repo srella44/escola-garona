@@ -97,12 +97,13 @@ async function abrir(browser, ancho, nombre, op = {}) {
   return { ctx, page, errores, captura };
 }
 
-/** Pase de lista: toca el botón de estado (que da la vuelta Pendent → Present → Absent) del primer alumno hasta dejarlo en `estado`. */
+/** Cada estado es accesible en un toque, incluso con el filtro de pendientes. */
 async function marcarPrimero(page, estado) {
-  const boton = page.getByTestId('lista').locator('button[data-estado]').first();
-  for (let i = 0; i < 3 && await boton.getAttribute('data-estado') !== estado; i++) await boton.click();
-  if (await boton.getAttribute('data-estado') !== estado) throw new Error(`no se llega a ${estado}`);
-  if (!/Tòca entà cambiar$/.test(await boton.getAttribute('aria-label'))) throw new Error('etiqueta accesible del botón de estado');
+  const fila = page.getByTestId('lista').locator('li[data-estado]').first();
+  const boton = fila.locator(`button[data-marca="${estado}"]`);
+  if (await boton.getAttribute('aria-pressed') !== 'true') await boton.click();
+  if (await fila.getAttribute('data-estado') !== estado || await boton.getAttribute('aria-pressed') !== 'true') throw new Error(`no se llega a ${estado}`);
+  if (!(await boton.getAttribute('aria-label'))?.includes(' · ')) throw new Error('falta el nombre en el botón de estado');
 }
 const aviso = (page, re) => page.locator('[role=status]').filter({ hasText: re }).first().waitFor({ timeout: 10000 });
 
@@ -158,7 +159,7 @@ async function comprobarMenu(page, ancho, { admin, imparte }) {
   if (perfiles !== 1) throw new Error(`«Eth mèn perfil»: ${perfiles}`);
   if (ancho < 1024) {
     const esperada = !admin ? ['Inici', 'Passar lista', 'Es mies classes']
-      : imparte ? ['Inici', 'Es mies classes', 'Passar lista', 'Consòla', 'Mès'] : ['Consòla', 'Crubar', 'Mès'];
+      : imparte ? ['Inici', 'Es mies classes', 'Passar lista', 'Consòla', 'Mès'] : ['Consòla', 'Familhes', 'Crubar', 'Sessions', 'Mès'];
     if (textos.join(' | ') !== esperada.join(' | ')) throw new Error(`barra inferior: ${textos.join(' | ')}`);
   }
   if (!admin) return;
@@ -253,6 +254,10 @@ async function monitor(browser, ancho) {
     await page.getByTestId('lista').waitFor();
     await captura('lista');
     await marcarPrimero(page, 'ABSENT');
+    await page.getByRole('button', { name: 'Tornar', exact: true }).click();
+    const salir = page.getByRole('dialog', { name: 'Cambis sense sauvar' });
+    await salir.getByRole('button', { name: 'Contunhar' }).click();
+    if (await page.getByTestId('lista').locator('li[data-estado]').first().getAttribute('data-estado') !== 'ABSENT') throw new Error('se perdió la ausencia al continuar');
     const todos = page.getByRole('button', { name: /Marcar es \d+ pendents coma presents/ });
     if (await todos.isVisible().catch(() => false)) await todos.click();
     await page.getByRole('button', { name: /^Sauvar lista \(\d+\)$/ }).click();
@@ -306,7 +311,7 @@ async function monitor(browser, ancho) {
     let y = null;
     for (let i = await filas.count() - 1; i >= 0 && y === null; i--) {
       await filas.nth(i).click();
-      const lista = page.getByRole('dialog').getByRole('button', { name: /^(Passar|Revisar) lista$/ });
+      const lista = page.getByRole('dialog').getByRole('button', { name: /^((Passar|Revisar) lista|Contunhar)$/ });
       if (await lista.isVisible().catch(() => false)) {
         y = await page.evaluate(() => window.scrollY);
         await lista.click();
@@ -316,7 +321,7 @@ async function monitor(browser, ancho) {
     }
     if (y === null) throw new Error('cap session damb lista en mes anterior');
     await page.getByTestId('lista').waitFor();
-    const primero = page.getByTestId('lista').locator('button[data-estado]').first();
+    const primero = page.getByTestId('lista').locator('li[data-estado]').first();
     await marcarPrimero(page, await primero.getAttribute('data-estado') === 'PRESENT' ? 'ABSENT' : 'PRESENT');
     await page.getByRole('button', { name: /^Sauvar lista \(\d+\)$/ }).click();
     await aviso(page, /Lista sauvada/);
@@ -653,11 +658,15 @@ async function adminMonitor(browser, ancho) {
     for (const id of ['pendents-consola', 'cifres', 'per-her']) if (await main.getByTestId(id).count()) throw new Error(`«${id}» en «Inici»`);
     if (await main.getByText(/^Crubar \d+ famil/).count()) throw new Error('cobros en «Inici»');
     await captura('inici');
-    // «Passar lista» grande: botón central de la barra (móvil) o de la lateral (escritorio), nunca dentro del inicio.
+    // Acción del día más un acceso contextual en la tarjeta de la clase ya empezada.
     const central = page.getByRole('button', { name: 'Passar lista', exact: true }).filter({ visible: true });
     if (await central.count() !== 1) throw new Error(`«Passar lista» central: ${await central.count()}`);
-    if (await main.getByText('Passar lista', { exact: true }).count()) throw new Error('«Passar lista» duplicado en el inicio');
-    if (await main.getByRole('button', { name: /^(Passar|Revisar) lista: / }).count()) throw new Error('La tarjeta de la clase duplica «Passar lista»');
+    const tarjeta = main.getByRole('region', { name: 'Classa d’ara' });
+    if (await tarjeta.count()) {
+      const habilitada = !(await tarjeta.getByText(/Era lista se dubrís/).count());
+      const acceso = tarjeta.getByRole('button', { name: /^(Passar lista|Contunhar|Revisar) · / });
+      if (await acceso.count() !== Number(habilitada)) throw new Error('Acceso a la lista en la tarjeta de clase');
+    }
     await soloUnNaranja(page);
     await comprobarMenu(page, ancho, { admin: false, imparte: true });
   });
@@ -796,7 +805,7 @@ async function conflicto(browser, ancho) {
     const actual = await (await b.page.request.get(rutaLista)).json();
     if (actual.alumnes[0].estado !== 'ABSENT') throw new Error(`pisado: ${actual.alumnes[0].estado}`);
     // B ya ve lo guardado por A (su borrador se descarta: tiene que volver a marcar a sabiendas).
-    await b.page.waitForFunction(() => document.querySelector('[data-testid=lista] button[data-estado]')?.getAttribute('data-estado') === 'ABSENT');
+    await b.page.waitForFunction(() => document.querySelector('[data-testid=lista] li[data-estado]')?.getAttribute('data-estado') === 'ABSENT');
   });
   await paso(`${ancho} conflicto · sin errores inesperados`, async () => { comprobarErrores(a, 'A'); comprobarErrores(b, 'B'); });
   await a.ctx.close();

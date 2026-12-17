@@ -10,7 +10,7 @@ import { estaDeBaja, nombreAutor, nombresHoy,
 import { useDatos } from '../datos';
 import { alumnoDe } from './comun';
 import { PastillaEsc, varEsc } from './Escenario';
-import { Descriptores, Desfer, FilaNotas } from './Notas';
+import { Descriptores, Desfer, FilaNotas, VALORES } from './Notas';
 
 const CLAVE_AVANZAR = 'scenaris-avancar-sol';
 
@@ -122,32 +122,37 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
   const flecha = 'grid size-12 shrink-0 place-items-center rounded-2xl border-2 border-linha bg-superficie text-tinta disabled:opacity-30';
 
   return (
-    <div ref={raiz} className="scroll-mt-32 space-y-3" style={varEsc(esc)}>
+    <div ref={raiz} className="scroll-mt-32 space-y-2" style={varEsc(esc)}>
       {/* Barra fija bajo la cabecera del alumno: escenario, progreso y salto al siguiente vacío. */}
-      <div className="sticky top-[7.5rem] z-20 rounded-3xl border-2 border-linha bg-superficie/95 px-3 py-2 shadow-[0_10px_22px_-16px_rgb(38_48_74/0.5)] backdrop-blur" data-testid="barra-rubrica">
-        <div className="flex items-center gap-3">
-          <PastillaEsc e={esc} mida="md" tono="fuerte" inclinada="e" />
-          <div className="min-w-0 flex-1">
-            <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-              <span><b className="text-base font-black">{valorados}/{INDICADORES.length}</b> <span className="text-suau">indicadors</span></span>
-              <span className={`font-extrabold whitespace-nowrap ${bloqueada ? 'text-suau' : sinValor ? 'text-avis' : 'text-ok'}`}>
-                {bloqueada ? (barrat ? 'Trimèstre barrat' : cerrada ? 'Acabada' : 'Consulta e avaloracions') : sinValor ? pl(sinValor, 'pendent', 'pendents') : 'Complèt'}
+      <div className="sticky top-[calc(4rem+var(--alto-ficha,3.5rem))] z-20 flex items-center gap-2 rounded-2xl border-2 border-linha bg-superficie px-2 py-1 shadow-sm sm:gap-3 sm:px-3" data-testid="barra-rubrica">
+        <PastillaEsc e={esc} mida="sm" tono="fuerte" inclinada="e" />
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-1 text-xs">
+            <span className="font-bold text-suau"><b className="text-sm font-black text-tinta">{valorados}/{INDICADORES.length}</b> indicadors</span>
+            {(bloqueada || !sinValor) && (
+              <span className={`font-extrabold ${bloqueada ? 'text-suau' : 'text-ok'}`}>
+                {bloqueada ? (barrat ? 'Trimèstre barrat' : cerrada ? 'Acabada' : 'Consulta e avaloracions') : 'Complèt'}
               </span>
-            </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-linha" role="progressbar" aria-valuemin={0} aria-valuemax={INDICADORES.length} aria-valuenow={valorados}>
-              <div className="esc-barra h-full rounded-full transition-all" style={{ width: `${INDICADORES.length ? (valorados / INDICADORES.length) * 100 : 0}%` }} />
-            </div>
+            )}
           </div>
-          {!bloqueada && sinValor > 0 && (
-            <Boton variante="secundario" className="shrink-0 px-3" aria-label="Pròxim indicador pendent" onClick={() => saltarA(siguienteIndicadorVacio(INDICADORES, p.notas, ultimo.current))}>
-              <ArrowDown size={16} /> <span className="hidden sm:inline">Pròxim pendent</span><span className="sm:hidden">Pròxim</span>
-            </Boton>
-          )}
+          <div className="h-2 overflow-hidden rounded-full bg-linha" role="progressbar" aria-label="Indicadors" aria-valuemin={0} aria-valuemax={INDICADORES.length} aria-valuenow={valorados}>
+            <div className="esc-barra h-full rounded-full transition-all" style={{ width: `${INDICADORES.length ? (valorados / INDICADORES.length) * 100 : 0}%` }} />
+          </div>
         </div>
+        {!bloqueada && sinValor > 0 && (
+          <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-blau-suau px-2 text-[13px] font-black text-blau hover:brightness-95 sm:px-3" aria-label="Pròxim indicador pendent" onClick={() => saltarA(siguienteIndicadorVacio(INDICADORES, p.notas, ultimo.current))}>
+            <ArrowDown size={16} aria-hidden /> Pròxim<span className="hidden sm:inline">pendent</span>
+          </button>
+        )}
       </div>
       {!bloqueada && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 px-1 text-xs text-suau">
-          <span>Un toc avalore, un aute desmèrque. <span aria-live="polite">{pendientes ? <b>Sauvant…</b> : 'Se sauve sol.'}</span></span>
+        <div className="flex items-center justify-between gap-2 px-1 text-xs text-suau">
+          <span>
+            <span className="hidden sm:inline">Un toc avalore, un aute desmèrque. </span>
+            <span className="inline-flex items-center gap-1 font-bold" aria-live="polite">
+              {pendientes ? 'Sauvant…' : <><CheckCircle2 size={14} className="text-ok" aria-hidden /> Se sauve sol.</>}
+            </span>
+          </span>
           <button type="button" role="switch" aria-checked={avanzar}
             onClick={() => { setAvanzar(!avanzar); guardarAvanzar(!avanzar); }}
             className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1 font-bold text-tinta">
@@ -177,9 +182,11 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
         const resumen = `${r.hechos}/${r.total}${r.media !== null ? ` · mèdia ${coma(r.media)}` : ''}`;
         const titulo = (
           <>
-            <span className="esc-tinta block text-[11px] font-black tracking-wider uppercase">{inds[0].areaTitulo}</span>
-            <span className="block text-[15px] leading-snug font-black">{bloque} · {inds[0].bloqueTitulo}</span>
-            <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-extrabold ${completo ? 'bg-ok-suau text-ok' : 'bg-fons text-suau'}`}>{resumen}</span>
+            <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span className="esc-tinta text-[11px] font-black tracking-wider uppercase">{inds[0].areaTitulo}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${completo ? 'bg-ok-suau text-ok' : 'bg-fons text-suau'}`}>{resumen}</span>
+            </span>
+            <span className="mt-0.5 block text-[15px] leading-snug font-black">{bloque} · {inds[0].bloqueTitulo}</span>
           </>
         );
         return (
@@ -191,20 +198,20 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
                 {abierto ? <ChevronDown size={18} className="shrink-0 text-suau" /> : <ChevronRight size={18} className="shrink-0 text-suau" />}
               </button>
             ) : (
-              <div className="border-b-2 border-linha px-4 pt-3 pb-3">
+              <div className="border-b-2 border-linha bg-fons/60 px-2.5 py-2 sm:px-4">
                 {titulo}
                 {!bloqueada && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={`Tot eth blòc ${bloque}`}>
-                    <button type="button" onClick={() => rellenar(bloque, 3)} aria-label={`Tot eth blòc ${bloque}: 3`}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ok px-3.5 text-sm font-black text-white hover:brightness-110">
-                      <Zap size={15} strokeWidth={2.4} /> Tot eth blòc a 3
-                    </button>
-                    <span className="ml-1 text-xs font-bold text-suau">o</span>
-                    {[1, 2, 4].map(n => (
-                      <button key={n} type="button" onClick={() => rellenar(bloque, n)} aria-label={`Tot eth blòc ${bloque}: ${n}`}
-                        className="grid size-11 place-items-center rounded-full border-2 border-linha text-sm font-black text-tinta hover:bg-fons">{n}</button>
-                    ))}
-                    <span className="sr-only">Sonque es indicadors vuets.</span>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 sm:justify-start sm:gap-3" role="group" aria-label={`Tot eth blòc ${bloque}`}>
+                    <span className="min-w-0 flex-1 text-xs leading-tight font-extrabold text-suau sm:flex-none">
+                      <Zap className="mr-1 hidden min-[390px]:inline-block" size={14} aria-hidden />
+                      Tot eth blòc<span className="block text-[11px] font-semibold">{pl(r.total - r.hechos, 'vuet', 'vuets')}</span>
+                    </span>
+                    <div className="flex gap-1 sm:gap-2">
+                      {VALORES.map(n => (
+                        <button key={n} type="button" onClick={() => rellenar(bloque, n)} aria-label={`Tot eth blòc ${bloque}: ${n}`}
+                          className="grid size-11 place-items-center rounded-full border-2 border-linha bg-superficie text-sm font-black text-blau hover:border-blau/40 hover:bg-blau-suau">{n}</button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -215,8 +222,8 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
                   const v = p.notas[ind.id];
                   const verNiveles = niveles?.indId === ind.id;
                   return (
-                    <li key={ind.id} id={`ind-${p.id}-${ind.id}`} className="scroll-mb-28 px-4 py-3">
-                      <div className="mb-2 flex items-start gap-2">
+                    <li key={ind.id} id={`ind-${p.id}-${ind.id}`} className="scroll-mb-28 px-2.5 py-2.5 min-[375px]:px-3 sm:px-4 sm:py-3">
+                      <div className="mb-1.5 flex items-start gap-1.5">
                         <p className="flex-1 text-[15px] font-semibold"><span className="esc-tinta font-black">{ind.codigo}.</span> {ind.texto}</p>
                         {ind.descriptores && (
                           <button type="button" aria-label={`Nivèus der indicador ${ind.codigo}`} aria-expanded={verNiveles}
@@ -241,17 +248,17 @@ export function Rubrica({ p, yo, foco = false, anterior, siguienteAlumno }:
         <div className="mx-auto flex max-w-3xl items-center gap-2">
           {anterior !== undefined && <button type="button" aria-label="Alumne anterior" className={flecha} disabled={!anterior} onClick={() => anterior?.()}><ChevronLeft size={20} /></button>}
           {barrat ? (
-            <p className="flex min-w-0 flex-1 items-center justify-center gap-1.5 truncate px-1 text-sm font-bold text-barrat"><Lock size={15} className="shrink-0" /> Trimèstre barrat · sonque consulta.</p>
+            <p className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1 text-center text-sm font-bold text-barrat"><Lock size={15} className="shrink-0" /> Trimèstre barrat · sonque consulta.</p>
           ) : puede && !cerrada && p.estado !== 'ABSENT' ? (
             <Boton variante="accio" className="min-h-12 flex-1 text-base" disabled={!puntuados} onClick={() => (sinValor ? setConfirmar(true) : cerrar())}>
               <CheckCircle2 size={18} /> Barrar avaloracion
             </Boton>
           ) : cerrada && puede && siguiente ? (
             <Boton variante="accio" className="min-h-12 min-w-0 flex-1" onClick={() => irSiguiente(siguiente)}>
-              <span className="truncate">Següent pendent · {alumnoDe(estado, siguiente.alumnoId).nombre}</span> <ChevronRight size={18} className="shrink-0" />
+              <span className="leading-tight [overflow-wrap:anywhere]">Següent pendent · {alumnoDe(estado, siguiente.alumnoId).nombre}</span> <ChevronRight size={18} className="shrink-0" />
             </Boton>
           ) : (
-            <p className="min-w-0 flex-1 truncate px-1 text-center text-sm font-bold text-suau">
+            <p className="min-w-0 flex-1 px-1 text-center text-sm font-bold text-suau">
               {cerrada ? (puede ? 'Cap d’alumne pendent ena tua lista.' : 'Avaloracion acabada.') : p.estado === 'ABSENT' ? 'Absència mercada.' : 'Sonque consulta.'}
             </p>
           )}

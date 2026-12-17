@@ -11,6 +11,39 @@ import { montar } from './ayuda';
 const enc = encodeURIComponent;
 
 describe('instantáneas de pantalla', () => {
+  it('una única marca no completa la lista ni la oculta al monitor o a la administración', async () => {
+    const t = await montar();
+    const cookie = await t.entrar('aina.portet');
+    const admin = await t.entrar('admin.demo');
+    const id = 'a-psico-dj|2026-11-26|p1';
+    const ruta = `/api/lista/${enc(id)}`;
+    const ver = async (url: string, quien = cookie) => {
+      const r = await t.pedir('GET', url, undefined, { cookie: quien });
+      expect(r.estado).toBe(200);
+      return r.datos;
+    };
+    const inicial = await ver(ruta);
+    const ids: string[] = inicial.alumnes.map((a: { id: string }) => a.id);
+    expect(ids.length).toBeGreaterThan(1);
+    const parcial = await t.pedir('POST', ruta, { versio: inicial.versio, canvis: { [ids[0]]: 'ABSENT' } }, { cookie });
+    expect(parcial.datos.estado).toBe('Lista parciau');
+    const ara = await ver('/api/monitor/ara');
+    expect(ara.foco).toMatchObject({ ses: { id, totalLista: ids.length }, fase: 'lista-pendiente' });
+    const mes = await ver('/api/monitor/mes?mes=2026-11');
+    expect(mes.sesiones).toContainEqual(expect.objectContaining({ ses: expect.objectContaining({ id }), lista: 'Lista parciau' }));
+    expect(mes.estat.alumnos).toEqual([]);
+    expect(mes.estat.inscripciones).toEqual([]);
+    const inicio = await ver('/api/admin/inici', admin);
+    expect(inicio.listasHoy).toContainEqual(expect.objectContaining({ id }));
+    const agenda = await ver('/api/admin/sessions', admin);
+    expect(agenda.sesiones).toContainEqual(expect.objectContaining({ id, lista: 'Lista parciau' }));
+    const resto = Object.fromEntries(ids.slice(1).map(k => [k, 'PRESENT']));
+    const completa = await t.pedir('POST', ruta, { versio: parcial.datos.versio, canvis: resto }, { cookie });
+    expect(completa.datos.estado).toBe('Lista passada');
+    expect((await ver('/api/monitor/ara')).foco.fase).toBe('hecha');
+    expect((await ver('/api/admin/inici', admin)).listasHoy).not.toContainEqual(expect.objectContaining({ id }));
+  });
+
   it('«Ara» y «Eth mèn mes» del monitor: las reglas sobre la instantánea dan lo mismo que el servidor', async () => {
     const t = await montar();
     const ck = await t.entrar('aina.portet');

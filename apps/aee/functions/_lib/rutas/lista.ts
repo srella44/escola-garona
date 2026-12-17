@@ -1,5 +1,5 @@
 import {
-  anadirPrueba, BUSQUEDA_PRUEBA, buscarParaPrueba, estadoLista, guardarLista, normalizar, plantilla, puedePasarLista, retirarPrueba, type EstadoAsistencia, type Sesion,
+  anadirPrueba, BUSQUEDA_PRUEBA, buscarParaPrueba, estadoPase, guardarLista, normalizar, plantilla, puedePasarLista, retirarPrueba, type EstadoAsistencia, type Sesion,
 } from '@garona/reglas-aee';
 import { Carga, filas } from '../carga';
 import { ejecutar, quien, type Ruta } from '../comun';
@@ -32,7 +32,7 @@ function respuesta(ctx: Ctx, c: Carga, ses: Sesion, versio: string) {
   return {
     sesion: actual, actividad: s.actividades.find(a => a.id === ses.actividadId)?.nombre ?? '—',
     monitor: s.monitores.find(m => m.id === ses.monitorId)?.nombre ?? '—',
-    acceso: puedePasarLista(s, actual, actorDe(ctx.usuario!), ctx.ahora), estado: estadoLista(s, actual, ctx.ahora),
+    acceso: puedePasarLista(s, actual, actorDe(ctx.usuario!), ctx.ahora), estado: estadoPase(s, actual, ctx.ahora),
     alumnes: plantilla(s, actual).map(p => ({ id: p.alumno.id, nombre: p.alumno.nombre, clase: p.alumno.clase, nivel: p.alumno.nivel, estado: p.estado, prueba: p.prueba })),
     versio, ...instantanea(c, ctx.usuario!),
   };

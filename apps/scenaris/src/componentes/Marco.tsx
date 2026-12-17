@@ -37,16 +37,16 @@ export function LogoEscola({ className = '', decorativo = false }: { className?:
  */
 export function Logo({ subtitulo, escola = true }: { subtitulo?: string; escola?: boolean }) {
   return (
-    <span className="flex min-w-0 items-center gap-2.5">
-      <span className="inclinat-e grid size-10 shrink-0 place-items-center rounded-[14px] bg-sorelh text-tinta shadow-[0_6px_14px_-8px_rgb(38_48_74/0.6)]"><Star size={22} strokeWidth={2.4} /></span>
+    <span className="flex min-w-0 items-center gap-1.5 min-[390px]:gap-2.5">
+      <span className="inclinat-e grid size-8 shrink-0 min-[360px]:size-10 place-items-center rounded-[14px] bg-sorelh text-tinta shadow-[0_6px_14px_-8px_rgb(38_48_74/0.6)]"><Star size={22} strokeWidth={2.4} /></span>
       <span className="leading-tight">
-        <span className="block text-base font-black text-tinta">Scenaris</span>
+        <span className="block text-sm font-black text-tinta min-[360px]:text-base">Scenaris</span>
         {subtitulo && <span className="block text-xs font-semibold text-suau">{subtitulo}</span>}
       </span>
       {!subtitulo && escola && (
         <>
-          <span className="h-8 w-0.5 shrink-0 rounded-full bg-linha" aria-hidden />
-          <LogoEscola className="h-8 sm:h-9" />
+          <span className="hidden h-8 w-0.5 shrink-0 rounded-full bg-linha min-[390px]:block" aria-hidden />
+          <LogoEscola className="h-[18px] min-[360px]:h-6 min-[420px]:h-8 sm:h-9" />
         </>
       )}
     </span>
@@ -121,8 +121,8 @@ export function BarraSuperior() {
       <header className="sticky top-0 z-40 border-b-2 border-linha/70 bg-fons/90 backdrop-blur">
         <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
           <Logo />
-          <div className="ml-auto flex items-center gap-1">
-            {pendientes > 0 && <span className="px-1 text-xs font-semibold text-suau" role="status">Sauvant…</span>}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {pendientes > 0 && <span className="absolute top-full right-2 rounded-b-xl bg-superficie px-2 py-1 text-xs font-semibold text-suau shadow-sm sm:static sm:bg-transparent sm:shadow-none" role="status">Sauvant…</span>}
             {asignar && (
               <button type="button" aria-label="Assignar scenaris" title="Assignar scenaris"
                 onClick={() => ruta.v !== 'eleccions' && ir({ v: 'eleccions' })}
@@ -136,7 +136,7 @@ export function BarraSuperior() {
               )}
             </button>
             <button type="button" aria-label={`Eth mèn perfil · ${yo.nombre}`} onClick={() => setPerfil(true)}
-              className="ml-1 grid size-10 place-items-center rounded-full bg-blau-suau text-sm font-black text-blau hover:brightness-95">
+              className="ml-1 grid size-11 place-items-center rounded-full bg-blau-suau text-sm font-black text-blau hover:brightness-95">
               {yo.nombre.replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase()}
             </button>
           </div>

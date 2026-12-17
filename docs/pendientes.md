@@ -173,3 +173,7 @@ Una app cada vez y **hasta producción** (demo aprobada → versión real → mi
 ## Scenaris · enlace con Tutoria (2026-12-04, ADR 0022)
 - Aranés por validar: «Enllaç damb Tutoria», «Era clau d’enllaç entà Tutoria dèishe que Tutoria liege, sonque entà liéger, es scenaris, es nòtes dera rubrica e es informes dera tua tutoria d’aguest cors.», «Còpia-la ara e empega-la en Tutoria (Ajustes › Enllaç damb Scenaris). Non se tornarà a veir.», «Clau d’enllaç», «Copiar era clau», «Clau copiada.», «Creada», «Darrèr usatge», «Encara non s’a utilizat», «Non as cap clau activa.», «Crear era clau», «Clau naua», «Crear ua clau naua», «Era clau d’ara deishará de foncionar e caderà empegar era naua en Tutoria.», «Revocar», «Revocar era clau», «Tutoria ja non poderà liéger es tues donades de Scenaris enquia que crees ua clau naua.», «Clau revocada.», «Era clau d’enllaç non ei vàlida o s’a revocat.», «Origen non permetut.».
 
+
+## AEE y Scenaris · revisión lingüística de la interfaz móvil (2026-12-17)
+- AEE. Validar «Lista parciau», «Contunhar», «Cambis sense sauvar», «Sauvar e gésser», «Gésser sense sauvar», «Tòca un aute còp entà desmarcar», los recuentos de marcas pendientes y el desglose «Archivadi · Totau».
+- Scenaris. Validar «Gestion deth centre», «Informes deth centre», «Arren entà avalorar ara», «Es tues tasques de docent, ath dia», «Assignar scenaris», «classes damb alumnes sense scenari», «Pròxim pendent», «Tot eth blòc · 3 vuets» y «Dempús non lo poderàs cambiar tu solet».

@@ -161,7 +161,7 @@ export function Modal({ titulo, children, onCerrar, completo = false, pie }: { t
         onClick={e => e.stopPropagation()}>
         <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-linha sm:hidden" />
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-linha px-5 py-1">
-          <h2 className="min-w-0 py-2 text-lg font-bold leading-tight tracking-tight">{titulo}</h2>
+          <h2 className="min-w-0 py-2 text-lg font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{titulo}</h2>
           <button aria-label="Barrar" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-fons" onClick={onCerrar}><X size={20} /></button>
         </div>
         <div className={`min-h-0 flex-1 overflow-y-auto px-5 py-4 ${pie ? '' : 'pb-[max(1rem,env(safe-area-inset-bottom))]'}`}>{children}</div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Check, KeyRound, Moon, X } from 'lucide-react';
+import { ArrowLeft, Check, Info, KeyRound, Moon, X } from 'lucide-react';
 import { type EscenarioPublico, type VistaAlumno as DatosVista } from '@garona/reglas-escenarios';
 import { fuente } from '../fuente';
 import { ErrorFuente, mensajeError } from '../fuente/tipos';
@@ -55,7 +55,7 @@ export function WebAlumnat({ tornar }: { tornar?: () => void }) {
       <header className="mx-auto flex min-h-16 w-full max-w-4xl items-center justify-between gap-2 px-4 py-1 sm:min-h-20">
         <Logo subtitulo="Era mia aventura" />
         <span className="flex items-center gap-2">
-          <LogoEscola className="h-12 sm:h-16" />
+          <LogoEscola className="h-8 min-[370px]:h-11 sm:h-16" />
           {tornar && <Boton variante="secundario" className="px-3 sm:px-4" onClick={tornar} aria-label="Professorat"><ArrowLeft size={16} aria-hidden /><span className="hidden sm:inline">Professorat</span></Boton>}
         </span>
       </header>
@@ -151,11 +151,11 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
   };
 
   return (
-    <div className={seleccion ? 'pb-44' : ''}>
+    <div className={seleccion ? 'pb-[calc(16rem+env(safe-area-inset-bottom))]' : ''}>
       <div className="mb-4 flex items-center gap-3">
         <span className="inclinat-e grid size-12 shrink-0 place-items-center rounded-2xl bg-sorelh text-xl font-black text-tinta" aria-hidden>{nom[0]}</span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl leading-tight font-black">Bon dia, {nom}!</h1>
+          <h1 className="text-xl leading-tight font-black [overflow-wrap:anywhere] min-[380px]:text-2xl">Bon dia, {nom}!</h1>
           <p className="text-sm font-semibold text-suau">{v.alumne.classe}</p>
         </div>
         <Boton variante="secundario" onClick={salir}><ArrowLeft size={16} /> Gésser</Boton>
@@ -207,7 +207,7 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
                 const off = e.realizado || e.lleno;
                 return (
                   <TarjetaAventura key={e.escenarioId} e={{ ...car(e), descripcion: e.descripcion }} forma={v.forma} ocupadas={e.ocupadas}
-                    realizado={e.realizado} lleno={e.lleno} marcado={marcado} disabled={off}
+                    realizado={e.realizado} lleno={e.lleno} marcado={marcado} disabled={off || enviando}
                     onClick={() => setSeleccion(marcado ? null : { turnoId: t.id, esc: e })} />
                 );
               })}
@@ -234,18 +234,21 @@ function Tablero({ v, salir, recargar, setAviso }: { v: DatosVista; salir: () =>
       )}
 
       {seleccion && (
-        <div className="puja fixed inset-x-2 bottom-2 z-50 mx-auto max-w-xl rounded-[2rem] border-2 border-linha bg-superficie px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgb(0_0_0/0.14)]" role="region" aria-label="Confirmar era eleccion" style={varEsc(seleccion.esc)}>
+        <div className="puja fixed inset-x-2 bottom-2 z-50 mx-auto max-h-[calc(100dvh-1rem)] max-w-xl overflow-y-auto rounded-[2rem] border-2 border-linha bg-superficie px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgb(0_0_0/0.14)]" role="region" aria-label="Confirmar era eleccion" style={varEsc(seleccion.esc)}>
           <div className="flex items-center gap-3">
             <span className="esc-icono inclinat-e grid size-14 shrink-0 place-items-center rounded-[20px]" aria-hidden><IconoEsc e={seleccion.esc} size={28} /></span>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-black tracking-wide text-suau uppercase">2 · Confirmar</p>
-              <p className="esc-tinta truncate text-xl font-black">{seleccion.esc.nombre}</p>
-              <p className="truncate text-xs font-semibold text-suau">{seleccion.esc.espacio} · dempús non lo poderàs cambiar tu solet</p>
+              <p className="esc-tinta text-xl font-black leading-tight [overflow-wrap:anywhere]">{seleccion.esc.nombre}</p>
+              <p className="text-sm font-semibold text-suau [overflow-wrap:anywhere]">{seleccion.esc.espacio}</p>
             </div>
           </div>
+          <p id="avis-eleccion" className="mt-3 flex items-start gap-2 rounded-2xl bg-avis-suau px-3 py-2 text-sm leading-snug font-bold text-tinta">
+            <Info size={18} aria-hidden className="mt-0.5 shrink-0 text-avis" /> Dempús non lo poderàs cambiar tu solet.
+          </p>
           <div className="mt-3 grid grid-cols-[auto_1fr] gap-2">
-            <Boton variante="secundario" className="min-h-12" onClick={() => setSeleccion(null)}>Tornar</Boton>
-            <Boton variante="accio" className="min-h-12 text-base" disabled={enviando} onClick={() => void confirmar()}><Check size={18} strokeWidth={3} /> Confirmar</Boton>
+            <Boton variante="secundario" className="min-h-12" disabled={enviando} onClick={() => setSeleccion(null)}>Tornar</Boton>
+            <Boton variante="accio" className="min-h-12 text-base" aria-describedby="avis-eleccion" disabled={enviando} onClick={() => void confirmar()}><Check size={18} strokeWidth={3} /> Confirmar</Boton>
           </div>
         </div>
       )}

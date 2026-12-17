@@ -35,7 +35,7 @@ describe('navegación por rol', () => {
   it('barra inferior: una por cara, sin repetir', () => {
     const ids = (r: Roles) => { const b = barraInferior(r); return [...b.izquierda, ...b.derecha].map(x => x.id); };
     expect(ids(MONITOR)).toEqual(['inici', 'mies']);
-    expect(ids(ADMIN)).toEqual(['consola', 'mas']);
+    expect(ids(ADMIN)).toEqual(['consola', 'familhes', 'sessions', 'mas']);
     for (const r of [MONITOR, ADMIN]) {
       const b = barraInferior(r);
       const destinos = [...b.izquierda, ...b.derecha].map(x => x.v ?? 'cajon');

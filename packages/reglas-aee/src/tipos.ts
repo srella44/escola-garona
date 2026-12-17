@@ -42,6 +42,8 @@ export interface SubstitucionTemporal {
 export type TipoSesion = 'Ordinària' | 'Extraordinària' | 'Recuperacion' | 'Cancelada';
 export interface Sesion {
   id: string;
+  /** Solo en consultas de agenda. Permite mostrar el avance sin enviar el alumnado de cada día. */
+  totalLista?: number;
   /** Identidad estable: actividad|fecha|plaza (o |x<n> para clases extra). Nunca depende de la hora. */
   clave: string;
   actividadId: string; fecha: string; plaza: number | null;
